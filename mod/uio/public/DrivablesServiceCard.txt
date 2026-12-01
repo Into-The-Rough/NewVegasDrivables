@@ -1,0 +1,2 @@
+Drivables\DrivablesServiceCard.xml::MessageMenu
+true

@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "status": "analysis selection; raw pack assets are not runtime-ready positional FNV files",
+  "assignments": [
+    {
+      "vehicle_profile": "Vehicle1",
+      "vehicle_name": "Apocalyptic Buggy",
+      "form": "New Vegas Drivables.esm|000ADB",
+      "engine_set_id": "f4_2_0l_subaru_impreza_gc8_1996",
+      "engine_profile": "F4 2.0L Subaru Impreza GC8 engine",
+      "exhaust_profile": "F4 2.0L Subaru Impreza GC8 exhaust",
+      "reference_jbeam": "vehicles/autobello/autobuggy/F4 2.0L Subaru EJ20G/Autobuggy_F4_2.0L_EJ20G_Engine.jbeam",
+      "idle_rpm": 1185,
+      "shutdown": "art/sound/starter/F4 2.0L Subaru Impreza GC8 ENG SHUTOFF.ogg",
+      "second_best": "b4_2_0l_subaru_impreza_gd_wrx_2003",
+      "decision": "selected"
+    },
+    {
+      "vehicle_profile": "Vehicle2",
+      "vehicle_name": "Hotrod",
+      "form": "New Vegas Drivables.esm|000ADF",
+      "engine_set_id": "v8_426_ci_dodge_challenger_1970",
+      "engine_profile": "V8 426 CI CHALLENGER engine",
+      "exhaust_profile": "V8 426 CI CHALLENGER exhaust",
+      "reference_jbeam": "vehicles/barstow/V8 426CuI Hemi Dodge Challenger/V8_426CuI_Dodge_Engine.jbeam",
+      "idle_rpm": 850,
+      "start": "art/sound/starter/V8 426 CI DODGE ENG STARTUP.ogg",
+      "shutdown": "art/sound/starter/V8 426 CI DODGE ENG SHUTOFF.ogg",
+      "second_best": "v8_6_2l_chevrolet_camaro_z28_1971",
+      "decision": "selected"
+    },
+    {
+      "vehicle_profile": "Vehicle3",
+      "vehicle_name": "Rusty Bicycle",
+      "form": "New Vegas Drivables.esm|000AE6",
+      "engine_set_id": null,
+      "decision": "no engine donor required"
+    },
+    {
+      "vehicle_profile": "Vehicle4",
+      "vehicle_name": "Motorcycle",
+      "form": "New Vegas Drivables.esm|000AE9",
+      "engine_set_id": "b4_2_0l_subaru_impreza_gd_wrx_2003",
+      "engine_profile": "F4 2.0L Subaru Impreza GD WRX engine",
+      "exhaust_profile": "F4 2.0L Subaru Impreza GD WRX exhaust",
+      "reference_jbeam": "vehicles/sbr/F4 2.0L EJ20H Subaru/F4_2.0L_EJ20H_Engine.jbeam",
+      "idle_rpm": 770,
+      "start": "art/sound/starter/RV SOUND B4 2.0L EJ20H SUBARU ENG STARTUP.ogg",
+      "shutdown": "art/sound/starter/RV SOUND B4 2.0L EJ20H SUBARU ENG SHUTOFF.ogg",
+      "second_best": "f4_2_0l_subaru_impreza_gc8_1996",
+      "decision": "selected for test: reuse the coherent Type 736 Buggy bank across the motorcycle RPM range"
+    },
+    {
+      "vehicle_profile": "Vehicle6",
+      "vehicle_name": "Skateboard",
+      "form": "New Vegas Drivables.esm|000AEF",
+      "engine_set_id": null,
+      "decision": "no engine donor required"
+    },
+    {
+      "vehicle_profile": "Vehicle7",
+      "vehicle_name": "Old Rusty Car",
+      "form": "New Vegas Drivables.esm|000AF3",
+      "engine_set_id": "v8_4_6l_ford_crown_victoria_2007",
+      "engine_profile": "V8 4.6L Ford Crown Victoria engine",
+      "exhaust_profile": "V8 4.6L Ford Crown Victoria exhaust",
+      "reference_jbeam": "vehicles/burnside/V8 244CuI Ford Crown Victoria/V8_244CuI_Ford_Crown_Victoria_Engine.jbeam",
+      "idle_rpm": 760,
+      "start": "art/sound/starter/V8 4.6L Ford Crown Victoria ENG STARTUP.ogg",
+      "shutdown": "art/sound/starter/V8 4.6L Ford Crown Victoria ENG SHUTOFF.ogg",
+      "second_best": "v8_6_2l_chevrolet_camaro_z28_1971",
+      "decision": "selected"
+    },
+    {
+      "vehicle_profile": "Vehicle8",
+      "vehicle_name": "Unicycle",
+      "form": "New Vegas Drivables.esm|000AF6",
+      "engine_set_id": null,
+      "decision": "no engine donor required"
+    },
+    {
+      "vehicle_profile": "Vehicle9",
+      "vehicle_name": "Type 736 Buggy",
+      "form": "New Vegas Drivables.esm|000AF8",
+      "engine_set_id": "b4_2_0l_subaru_impreza_gd_wrx_2003",
+      "engine_profile": "F4 2.0L Subaru Impreza GD WRX engine",
+      "exhaust_profile": "F4 2.0L Subaru Impreza GD WRX exhaust",
+      "reference_jbeam": "vehicles/sbr/F4 2.0L EJ20H Subaru/F4_2.0L_EJ20H_Engine.jbeam",
+      "idle_rpm": 770,
+      "start": "art/sound/starter/RV SOUND B4 2.0L EJ20H SUBARU ENG STARTUP.ogg",
+      "shutdown": "art/sound/starter/RV SOUND B4 2.0L EJ20H SUBARU ENG SHUTOFF.ogg",
+      "second_best": "f4_2_0l_subaru_impreza_gc8_1996",
+      "decision": "selected"
+    },
+    {
+      "vehicle_profile": "Vehicle10",
+      "vehicle_name": "Corvega Atomic V8",
+      "form": "New Vegas Drivables.esm|000AFB",
+      "engine_set_id": "v8_5_4l_shelby_gt500_2007",
+      "engine_profile": "V8 5.4L Shelby GT500 2007 engine",
+      "exhaust_profile": "V8 5.4L Shelby GT500 2007 exhaust",
+      "reference_jbeam": "vehicles/wendover/V8 5.4L Ford Mustang GT500 2007/V8_5.4L_Condor_Engine.jbeam",
+      "idle_rpm": 1000,
+      "start": "art/sound/starter/V8 5.4L Shelby GT500 2007 ENG STARTUP.ogg",
+      "shutdown": "art/sound/starter/V8 5.4L Shelby GT500 2007 ENG SHUTOFF.ogg",
+      "second_best": "v8_6_2l_chevrolet_camaro_zl1_2014",
+      "decision": "selected"
+    },
+    {
+      "vehicle_profile": "Vehicle11",
+      "vehicle_name": "Flatbed Truck",
+      "form": "New Vegas Drivables.esm|000AFE",
+      "engine_set_id": "i6_5_9l_dodge_ram_2500_cummins_1999",
+      "engine_profile": "I6 5.9L Cummins Dodge RAM engine",
+      "exhaust_profile": "I6 5.9L Cummins Dodge RAM exhaust",
+      "reference_jbeam": "vehicles/md_series/I6 5.9L Cummins Dodge RAM/I6_5.9L_Cummins_Dodge_RAM_Engine.jbeam",
+      "idle_rpm": 741,
+      "start": "art/sound/starter/I6 5.9L Cummins Dodge RAM ENG STARTUP.ogg",
+      "shutdown": "art/sound/starter/I6 5.9L Cummins Dodge RAM ENG SHUTOFF.ogg",
+      "second_best": "i6_14_9l_peterbilt_359_1971",
+      "decision": "selected"
+    },
+    {
+      "vehicle_profile": "Vehicle12",
+      "vehicle_name": "Wheelchair",
+      "form": "New Vegas Drivables.esm|000B01",
+      "engine_set_id": null,
+      "decision": "no engine donor required"
+    },
+    {
+      "vehicle_profile": "Vehicle13",
+      "vehicle_name": "Highwayman",
+      "form": "New Vegas Drivables.esm|000B03",
+      "engine_set_id": "v8_426_ci_dodge_challenger_1970",
+      "engine_profile": "V8 426 CI CHALLENGER engine",
+      "exhaust_profile": "V8 426 CI CHALLENGER exhaust",
+      "reference_jbeam": "vehicles/barstow/V8 426CuI Hemi Dodge Challenger/V8_426CuI_Dodge_Engine.jbeam",
+      "idle_rpm": 850,
+      "start": "art/sound/starter/V8 426 CI DODGE ENG STARTUP.ogg",
+      "shutdown": "art/sound/starter/V8 426 CI DODGE ENG SHUTOFF.ogg",
+      "second_best": "v8_6_2l_chevrolet_camaro_z28_1971",
+      "decision": "selected"
+    }
+  ]
+}

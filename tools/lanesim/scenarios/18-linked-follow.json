@@ -1,0 +1,61 @@
+{
+	"name": "18-linked-follow",
+	"title": "A follower on sloan-primm behind a slower leader on goodsprings-primm where they share tarmac",
+	"roads": [
+		"goodsprings-primm",
+		"sloan-primm"
+	],
+	"duration": 150,
+	"anchors": {
+		"s": {
+			"kind": "shared",
+			"roadA": "goodsprings-primm",
+			"roadB": "sloan-primm"
+		}
+	},
+	"vehicles": [
+		{
+			"id": 1,
+			"class": "car",
+			"road": "goodsprings-primm",
+			"direction": 0,
+			"anchor": "s",
+			"at": 0,
+			"goal": 2500,
+			"cruise": 5
+		},
+		{
+			"id": 2,
+			"class": "car",
+			"road": "sloan-primm",
+			"direction": 0,
+			"anchor": "s",
+			"at": -1200,
+			"goal": 2500,
+			"cruise": 12
+		}
+	],
+	"expect": [
+		[
+			"completed",
+			"==",
+			2
+		],
+		[
+			"collisionsVehicle",
+			"==",
+			0
+		],
+		[
+			"minSeparation",
+			">=",
+			100
+		],
+		[
+			"ride:2:still.leader",
+			">=",
+			0
+		]
+	],
+	"trafficHalfWidth": 122.6
+}

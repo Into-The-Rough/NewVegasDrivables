@@ -1,0 +1,158 @@
+{
+  "Vehicle16": {
+    "name": "Death Car",
+    "mesh": "death_car",
+    "driver_case": "kFormID_DeathCarBaseLow",
+    "driver": [
+      -20,
+      29,
+      65
+    ],
+    "humans": [
+      [
+        -20,
+        -29,
+        65
+      ],
+      [
+        -90.8,
+        29,
+        65
+      ],
+      [
+        -90.8,
+        -29,
+        65
+      ]
+    ],
+    "human_idles": [
+      "chair",
+      "chair",
+      "chair"
+    ],
+    "dog": [
+      -70,
+      -8,
+      82
+    ],
+    "dog_yaw": -55,
+    "evidence": "The two modelled benches have corresponding cushion, back and frame components separated by 70.83 along X. The rear cushion top reaches Z 79.72. Mesh names are reversed: DeathCarSeatFront is the rear bench in the final vehicle frame."
+  },
+  "Vehicle11": {
+    "name": "Flatbed Truck",
+    "mesh": "truck_flatbed",
+    "driver_case": "kFormID_TruckFlatbedBaseLow",
+    "driver": [
+      105,
+      55,
+      115
+    ],
+    "humans": [
+      [
+        105,
+        -55,
+        130
+      ],
+      [
+        -210,
+        60,
+        109.8
+      ],
+      [
+        -210,
+        -60,
+        109.8
+      ]
+    ],
+    "human_idles": [
+      "chair",
+      "000E0D",
+      "000E0D"
+    ],
+    "dog": [
+      -210,
+      -40,
+      114.2
+    ],
+    "dog_yaw": 0,
+    "evidence": "The cab driver and front passenger now share an upholstered bench with cushion top Z 147 over the raised Z 137.28 base. Their roots and chair idles are unchanged. Two braced standing positions use the aft bed, whose deck is Z 112 and inside width is about 227. The standing KF soles are about 2.24 above its root. Rex sits on the same deck, away from the raised forward platform at X -86..1."
+  },
+  "Vehicle7": {
+    "name": "Old Rusty Car",
+    "mesh": "old_rusty_car",
+    "driver_case": "kFormID_OldRustyCarBaseLow",
+    "driver": [
+      -10,
+      29,
+      20
+    ],
+    "humans": [
+      [
+        -10,
+        -29,
+        20
+      ],
+      [
+        -76.6,
+        29,
+        20
+      ],
+      [
+        -76.6,
+        -29,
+        20
+      ]
+    ],
+    "human_idles": [
+      "chair",
+      "chair",
+      "chair"
+    ],
+    "dog": [
+      -66,
+      -2,
+      52.2
+    ],
+    "dog_yaw": -40,
+    "evidence": "Front and rear upholstered benches now support the existing human row positions, with cushion tops at Z 50 and shortened bases reaching the Z 27.1 floor. Rex's previous floor pose intersects the new benches; his Old Rusty-only root is raised to Z 52.2 and turned diagonally forward across the rear bench. The offline seated-pose preview fits his body inside the cabin and clears the front backrest. Live clothing and creature animation fit remain to be tested in game."
+  },
+  "Vehicle14": {
+    "name": "Patrol Car",
+    "mesh": "patrol_car",
+    "driver_case": "kFormID_PatrolCarBaseLow",
+    "driver": [
+      -15.5,
+      32,
+      20
+    ],
+    "humans": [
+      [
+        -15.5,
+        -32,
+        20
+      ],
+      [
+        -85.5,
+        32,
+        20
+      ],
+      [
+        -85.5,
+        -32,
+        20
+      ]
+    ],
+    "human_idles": [
+      "chair",
+      "chair",
+      "chair"
+    ],
+    "dog": [
+      -69.5,
+      -7.6,
+      53.2
+    ],
+    "dog_yaw": 58,
+    "evidence": "Worn upholstered front and rear benches now support the existing human rows. Cushion tops are at Z 51, with low bases fitted to the Z 39..40 floor. The rear bench remains ahead of X -104 and narrows for the rear wheel arches. Rex is raised above the cushions and turned diagonally across the rear row to clear the front backrest. Human anchors and animations remain unchanged; live clothing and creature fit require an in-game test."
+  }
+}

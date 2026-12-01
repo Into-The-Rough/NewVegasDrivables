@@ -1,0 +1,74 @@
+{
+  "texture": "textures\\drivables\\horde\\ghoul_sprites.dds",
+  "normal_texture": "textures\\drivables\\horde\\ghoul_sprites_n.dds",
+  "format": "DXT5",
+  "mip_count": 13,
+  "atlas_width": 4096,
+  "atlas_height": 4096,
+  "cell_width_px": 128,
+  "cell_height_px": 128,
+  "columns": 32,
+  "rows": 32,
+  "gutter_px": 4,
+  "mips_with_intact_gutter": 3,
+  "uv_origin": "top-left, v grows down",
+  "gaits": [
+    "run",
+    "walk"
+  ],
+  "frames_per_gait": 32,
+  "angles": 16,
+  "cell_index": "(gait * frames_per_gait + frame) * angles + angle",
+  "cell_column": "cell_index % columns",
+  "cell_row": "cell_index / columns (integer division), row 0 at the top",
+  "frame_phase": "frame / frames_per_gait of the clip cycle, frame i is the pose of ghoul_{gait}_{i}.nif",
+  "clips": {
+    "run": {
+      "clip": "meshes\\creatures\\ghoul\\locomotion\\mtfastforward.kf",
+      "cycle_seconds": 0.6666667461395264,
+      "floor_shift": 2
+    },
+    "walk": {
+      "clip": "meshes\\creatures\\ghoul\\locomotion\\mtforward.kf",
+      "cycle_seconds": 1.3333333730697632,
+      "floor_shift": 3
+    }
+  },
+  "projection": "orthographic",
+  "camera_elevation_deg": 8.0,
+  "world_units_per_px": 1.16,
+  "cell_world_width": 148.48,
+  "cell_world_height": 148.48,
+  "pivot_u": 0.5,
+  "pivot_v": 0.09375,
+  "pivot_px_from_bottom": 12.0,
+  "pivot": "ground point under the nif root, the reference position, same origin as the rigid pose nifs after floor_shift",
+  "extents_units": {
+    "half_width": 61.8,
+    "above_pivot": 129.35,
+    "below_pivot": 4.88
+  },
+  "angle_step_deg": 22.5,
+  "angle_convention": "a = 0: viewer straight ahead of the creature, seeing its face. a increases with the viewer moving clockwise around the creature seen from above (+z up, x east, y north, headings clockwise from +y like rotation.z). a = 4: viewer at the creature's right flank, face on the sprite right. a = 12: left flank, face on the sprite left.",
+  "angle_from_world": "bearing_deg = atan2(viewer.x - ref.x, viewer.y - ref.y) in degrees, a = round(wrap_0_360(bearing_deg - heading_deg) / angle_step_deg) % angles",
+  "sprite_axes_creature_space": {
+    "right": "(-cos b, sin b, 0)",
+    "up": "(-sin e sin b, -sin e cos b, cos e)",
+    "toward_viewer": "(sin b cos e, cos b cos e, sin e)",
+    "b": "a * angle_step_deg",
+    "e": "camera_elevation_deg"
+  },
+  "albedo": "unlit diffuse from textures\\creatures\\ghoulferal\\ghoulferal.dds, alpha = coverage, not premultiplied, rgb dilated by nearest fill across each cell",
+  "normal_encoding": "rgb = 0.5 * n + 0.5, x = sprite right, y = sprite up, z = toward the viewer",
+  "normal_alpha": "specular mask from textures\\creatures\\ghoulferal\\ghoulferal_n.dds alpha, averaged over covered samples, dilated like rgb, coverage lives only in the albedo alpha",
+  "alpha_test_source": {
+    "ref": 50,
+    "func": "greater"
+  },
+  "supersample": 4,
+  "shapes": [
+    "FeralGhoul",
+    "Eyes",
+    "Pants"
+  ]
+}

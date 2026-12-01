@@ -1,0 +1,20 @@
+{
+	"name": "06-long-single-file",
+	"title": "The longest single file stretch on a real road with traffic both ways",
+	"road": {"pick": "narrowLongest"},
+	"duration": 480,
+	"hz": [60, 30],
+	"anchors": {"n": {"kind": "narrow", "pick": "longest"}},
+	"vehicles": [
+		{"id": 1, "class": "car", "direction": 0, "anchor": "n", "at": -1500, "goal": 1500},
+		{"id": 2, "class": "truck", "direction": 0, "anchor": "n", "at": -2500, "goal": 1500},
+		{"id": 3, "class": "car", "direction": 1, "anchor": "n", "at": -1500, "goal": 1500},
+		{"id": 4, "class": "car", "direction": 1, "anchor": "n", "at": -2300, "goal": 1500}
+	],
+	"expect": [
+		["completed", "==", 4],
+		["collisionsVehicle", "==", 0],
+		["conflicts", "==", 0],
+		["giveups", "==", 0]
+	]
+}

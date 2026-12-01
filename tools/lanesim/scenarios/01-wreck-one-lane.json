@@ -1,0 +1,24 @@
+{
+	"name": "01-wreck-one-lane",
+	"title": "Wreck in one lane on a wide road: the opposing lane stays usable, the bypass is local",
+	"road": {"pick": "wide"},
+	"duration": 120,
+	"anchors": {"w": {"kind": "wide"}},
+	"props": [{"anchor": "w", "at": 0, "lane": 0, "kind": "car"}],
+	"vehicles": [
+		{"id": 1, "class": "car", "direction": 0, "anchor": "w", "at": -2500, "goal": 1500},
+		{"id": 2, "class": "car", "direction": 0, "anchor": "w", "at": -3300, "goal": 1500},
+		{"id": 3, "class": "car", "direction": 1, "anchor": "w", "at": -2500, "goal": 1500},
+		{"id": 4, "class": "car", "direction": 1, "anchor": "w", "at": -3300, "goal": 1500}
+	],
+	"expect": [
+		["completed", "==", 4],
+		["collisionsVehicle", "==", 0],
+		["collisionsStatic", "==", 0],
+		["giveups", "==", 0],
+		["conflicts", "==", 0],
+		["ride:3:still.total", "<=", 1],
+		["ride:4:still.total", "<=", 1],
+		["longestUnbakedSection", "<=", 3000]
+	]
+}

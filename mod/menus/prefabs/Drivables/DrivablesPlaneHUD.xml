@@ -1,0 +1,701 @@
+<rect name="vehPlaneHUD">
+  <visible>0</visible>
+  <locus>1</locus>
+  <width>500</width>
+  <height>272</height>
+  <depth>15</depth>
+  <x>
+    <copy src="screen()" trait="width" />
+    <sub>524</sub>
+  </x>
+  <y>
+    <copy src="screen()" trait="height" />
+    <sub>296</sub>
+  </y>
+  <_bank>0</_bank>
+  <_horizonX>0</_horizonX>
+  <_horizonY>0</_horizonY>
+  <_horizonWidth>86</_horizonWidth>
+  <_power>0</_power>
+  <_fuel>0</_fuel>
+  <_hull>0</_hull>
+  <_cruise>0</_cruise>
+  <_gearDown>0</_gearDown>
+  <_gearMoving>0</_gearMoving>
+  <_cueR>190</_cueR>
+  <_cueG>181</_cueG>
+  <_cueB>157</_cueB>
+  <_engine0>0</_engine0>
+  <_engine1>0</_engine1>
+  <_engine2>0</_engine2>
+  <_engine3>0</_engine3>
+  <_engineCount>2</_engineCount>
+  <_valid>0</_valid>
+  <image name="planePanel">
+    <visible>1</visible>
+    <x>0</x>
+    <y>0</y>
+    <depth>0</depth>
+    <width>500</width>
+    <height>272</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\panel.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <text name="planeMode">
+    <visible>1</visible>
+    <x>18</x>
+    <y>10</y>
+    <depth>12</depth>
+    <red>245</red>
+    <green>193</green>
+    <blue>111</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <text name="planeTarget">
+    <visible>1</visible>
+    <x>18</x>
+    <y>34</y>
+    <depth>12</depth>
+    <red>175</red>
+    <green>166</green>
+    <blue>143</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <text name="planeCruiseOff">
+    <visible>
+      <copy src="parent()" trait="_cruise" />
+      <eq>0</eq>
+    </visible>
+    <x>353</x>
+    <y>10</y>
+    <depth>12</depth>
+    <red>175</red>
+    <green>166</green>
+    <blue>143</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string>MANUAL</string>
+  </text>
+  <text name="planeCruiseOn">
+    <visible>
+      <copy src="parent()" trait="_cruise" />
+    </visible>
+    <x>333</x>
+    <y>10</y>
+    <depth>12</depth>
+    <red>137</red>
+    <green>211</green>
+    <blue>153</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string>CRUISE HOLD</string>
+  </text>
+  <image name="planeSpeed0">
+    <visible>1</visible>
+    <x>38</x>
+    <y>92</y>
+    <depth>12</depth>
+    <width>24</width>
+    <height>40</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\digit_dash.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeSpeed1">
+    <visible>1</visible>
+    <x>62</x>
+    <y>92</y>
+    <depth>12</depth>
+    <width>24</width>
+    <height>40</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\digit_dash.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeSpeed2">
+    <visible>1</visible>
+    <x>86</x>
+    <y>92</y>
+    <depth>12</depth>
+    <width>24</width>
+    <height>40</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\digit_dash.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeHeight0">
+    <visible>1</visible>
+    <x>368</x>
+    <y>92</y>
+    <depth>12</depth>
+    <width>24</width>
+    <height>40</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\digit_dash.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeHeight1">
+    <visible>1</visible>
+    <x>392</x>
+    <y>92</y>
+    <depth>12</depth>
+    <width>24</width>
+    <height>40</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\digit_dash.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeHeight2">
+    <visible>1</visible>
+    <x>416</x>
+    <y>92</y>
+    <depth>12</depth>
+    <width>24</width>
+    <height>40</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\digit_dash.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeHeight3">
+    <visible>1</visible>
+    <x>440</x>
+    <y>92</y>
+    <depth>12</depth>
+    <width>24</width>
+    <height>40</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\digit_dash.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <text name="planeUnits">
+    <visible>1</visible>
+    <x>54</x>
+    <y>138</y>
+    <depth>12</depth>
+    <red>175</red>
+    <green>166</green>
+    <blue>143</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string>KT</string>
+  </text>
+  <text name="planeClimb">
+    <visible>1</visible>
+    <x>359</x>
+    <y>138</y>
+    <depth>12</depth>
+    <red>175</red>
+    <green>166</green>
+    <blue>143</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string>---</string>
+  </text>
+  <image name="planeHorizon">
+    <visible>
+      <copy src="parent()" trait="_valid" />
+    </visible>
+    <x>
+      <copy src="parent()" trait="_horizonX" />
+      <add>247</add>
+      <sub>
+        <copy src="parent()" trait="_horizonWidth" />
+        <div>2</div>
+      </sub>
+    </x>
+    <y>
+      <copy src="parent()" trait="_horizonY" />
+      <add>118</add>
+    </y>
+    <depth>12</depth>
+    <width>
+      <copy src="parent()" trait="_horizonWidth" />
+    </width>
+    <height>2</height>
+    <red>217</red>
+    <green>230</green>
+    <blue>212</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename>
+    <zoom>-1</zoom>
+    <rotateaxisx>
+      <copy src="parent()" trait="_horizonWidth" />
+      <div>2</div>
+    </rotateaxisx>
+    <rotateaxisy>1</rotateaxisy>
+    <rotateangle>
+      <copy src="parent()" trait="_bank" />
+    </rotateangle>
+  </image>
+  <image name="planeWings">
+    <visible>1</visible>
+    <x>217</x>
+    <y>114</y>
+    <depth>14</depth>
+    <width>60</width>
+    <height>16</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\wings.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeEngineWell0">
+    <visible>
+      <copy src="parent()" trait="_engineCount" />
+      <eq>4</eq>
+    </visible>
+    <x>144</x>
+    <y>101</y>
+    <depth>13</depth>
+    <width>8</width>
+    <height>49</height>
+    <red>24</red>
+    <green>30</green>
+    <blue>29</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeEngine0">
+    <visible>
+      <copy src="parent()" trait="_engineCount" />
+      <eq>4</eq>
+    </visible>
+    <x>146</x>
+    <y>
+      <copy src="parent()" trait="_engine0" />
+      <mul>-41</mul>
+      <add>146</add>
+    </y>
+    <depth>12</depth>
+    <width>4</width>
+    <height>
+      <copy src="parent()" trait="_engine0" />
+      <mul>41</mul>
+    </height>
+    <red>137</red>
+    <green>211</green>
+    <blue>153</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeEngineWell1">
+    <visible>1</visible>
+    <x>168</x>
+    <y>101</y>
+    <depth>13</depth>
+    <width>8</width>
+    <height>49</height>
+    <red>24</red>
+    <green>30</green>
+    <blue>29</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeEngine1">
+    <visible>1</visible>
+    <x>170</x>
+    <y>
+      <copy src="parent()" trait="_engine1" />
+      <mul>-41</mul>
+      <add>146</add>
+    </y>
+    <depth>12</depth>
+    <width>4</width>
+    <height>
+      <copy src="parent()" trait="_engine1" />
+      <mul>41</mul>
+    </height>
+    <red>137</red>
+    <green>211</green>
+    <blue>153</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeEngineWell2">
+    <visible>1</visible>
+    <x>314</x>
+    <y>101</y>
+    <depth>13</depth>
+    <width>8</width>
+    <height>49</height>
+    <red>24</red>
+    <green>30</green>
+    <blue>29</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeEngine2">
+    <visible>1</visible>
+    <x>316</x>
+    <y>
+      <copy src="parent()" trait="_engine2" />
+      <mul>-41</mul>
+      <add>146</add>
+    </y>
+    <depth>12</depth>
+    <width>4</width>
+    <height>
+      <copy src="parent()" trait="_engine2" />
+      <mul>41</mul>
+    </height>
+    <red>137</red>
+    <green>211</green>
+    <blue>153</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeEngineWell3">
+    <visible>
+      <copy src="parent()" trait="_engineCount" />
+      <eq>4</eq>
+    </visible>
+    <x>338</x>
+    <y>101</y>
+    <depth>13</depth>
+    <width>8</width>
+    <height>49</height>
+    <red>24</red>
+    <green>30</green>
+    <blue>29</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeEngine3">
+    <visible>
+      <copy src="parent()" trait="_engineCount" />
+      <eq>4</eq>
+    </visible>
+    <x>340</x>
+    <y>
+      <copy src="parent()" trait="_engine3" />
+      <mul>-41</mul>
+      <add>146</add>
+    </y>
+    <depth>12</depth>
+    <width>4</width>
+    <height>
+      <copy src="parent()" trait="_engine3" />
+      <mul>41</mul>
+    </height>
+    <red>137</red>
+    <green>211</green>
+    <blue>153</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeGearLamp0">
+    <visible>1</visible>
+    <x>18</x>
+    <y>216</y>
+    <depth>12</depth>
+    <width>10</width>
+    <height>10</height>
+    <red>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>118</mul>
+      <add>137</add>
+    </red>
+    <green>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>-15</mul>
+      <add>211</add>
+    </green>
+    <blue>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>-57</mul>
+      <add>153</add>
+    </blue>
+    <alpha>
+      <copy src="parent()" trait="_gearDown" />
+      <add>
+        <copy src="parent()" trait="_gearMoving" />
+      </add>
+      <mul>195</mul>
+      <add>60</add>
+    </alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\lamp.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeGearLamp1">
+    <visible>1</visible>
+    <x>32</x>
+    <y>216</y>
+    <depth>12</depth>
+    <width>10</width>
+    <height>10</height>
+    <red>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>118</mul>
+      <add>137</add>
+    </red>
+    <green>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>-15</mul>
+      <add>211</add>
+    </green>
+    <blue>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>-57</mul>
+      <add>153</add>
+    </blue>
+    <alpha>
+      <copy src="parent()" trait="_gearDown" />
+      <add>
+        <copy src="parent()" trait="_gearMoving" />
+      </add>
+      <mul>195</mul>
+      <add>60</add>
+    </alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\lamp.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeGearLamp2">
+    <visible>1</visible>
+    <x>46</x>
+    <y>216</y>
+    <depth>12</depth>
+    <width>10</width>
+    <height>10</height>
+    <red>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>118</mul>
+      <add>137</add>
+    </red>
+    <green>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>-15</mul>
+      <add>211</add>
+    </green>
+    <blue>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>-57</mul>
+      <add>153</add>
+    </blue>
+    <alpha>
+      <copy src="parent()" trait="_gearDown" />
+      <add>
+        <copy src="parent()" trait="_gearMoving" />
+      </add>
+      <mul>195</mul>
+      <add>60</add>
+    </alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\lamp.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <text name="planeGear">
+    <visible>1</visible>
+    <x>65</x>
+    <y>211</y>
+    <depth>12</depth>
+    <red>245</red>
+    <green>193</green>
+    <blue>111</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <text name="planePower">
+    <visible>1</visible>
+    <x>137</x>
+    <y>211</y>
+    <depth>12</depth>
+    <red>245</red>
+    <green>193</green>
+    <blue>111</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <text name="planeFuel">
+    <visible>1</visible>
+    <x>261</x>
+    <y>211</y>
+    <depth>12</depth>
+    <red>245</red>
+    <green>193</green>
+    <blue>111</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <text name="planeHull">
+    <visible>1</visible>
+    <x>382</x>
+    <y>211</y>
+    <depth>12</depth>
+    <red>245</red>
+    <green>193</green>
+    <blue>111</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <image name="planeBarPower">
+    <visible>1</visible>
+    <x>137</x>
+    <y>234</y>
+    <depth>12</depth>
+    <width>
+      <copy src="parent()" trait="_power" />
+      <mul>90</mul>
+    </width>
+    <height>3</height>
+    <red>245</red>
+    <green>193</green>
+    <blue>111</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeBarFuel">
+    <visible>1</visible>
+    <x>261</x>
+    <y>234</y>
+    <depth>12</depth>
+    <width>
+      <copy src="parent()" trait="_fuel" />
+      <mul>90</mul>
+    </width>
+    <height>3</height>
+    <red>137</red>
+    <green>211</green>
+    <blue>153</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="planeBarHull">
+    <visible>1</visible>
+    <x>382</x>
+    <y>234</y>
+    <depth>12</depth>
+    <width>
+      <copy src="parent()" trait="_hull" />
+      <mul>90</mul>
+    </width>
+    <height>3</height>
+    <red>185</red>
+    <green>196</green>
+    <blue>179</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <text name="planeCue">
+    <visible>1</visible>
+    <x>18</x>
+    <y>241</y>
+    <depth>12</depth>
+    <red>
+      <copy src="parent()" trait="_cueR" />
+    </red>
+    <green>
+      <copy src="parent()" trait="_cueG" />
+    </green>
+    <blue>
+      <copy src="parent()" trait="_cueB" />
+    </blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <text name="planePayload">
+    <visible>1</visible>
+    <x>18</x>
+    <y>168</y>
+    <depth>12</depth>
+    <red>245</red>
+    <green>193</green>
+    <blue>111</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+</rect>

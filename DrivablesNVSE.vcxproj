@@ -1,0 +1,1783 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|Win32">
+      <Configuration>Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{7D3A9F21-4B6C-4E8D-A1F2-C5D6E7F80912}</ProjectGuid>
+    <RootNamespace>DrivablesNVSE</RootNamespace>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectName>DrivablesNVSE</ProjectName>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>MultiByte</CharacterSet>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <ImportGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'" Label="PropertySheets">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <Import Project="DrivablesBuild.props" />
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup>
+    <_ProjectFileVersion>12.0.30501.0</_ProjectFileVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <OutDir>$(SolutionDir)$(Configuration)\</OutDir>
+    <IntDir>$(Configuration)\</IntDir>
+    <LinkIncremental>true</LinkIncremental>
+    <TargetName>NewVegasDrivables</TargetName>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <OutDir>$(SolutionDir)$(Configuration)\</OutDir>
+    <IntDir>$(Configuration)\</IntDir>
+    <LinkIncremental>false</LinkIncremental>
+    <PostBuildEventUseInBuild>true</PostBuildEventUseInBuild>
+    <TargetName>NewVegasDrivables</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
+    <ClCompile>
+      <Optimization>Disabled</Optimization>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)\internal;$(ProjectDir)\nvse;$(ProjectDir)\lib\d3dx9\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;_USRDLL;RUNTIME_VERSION=0x040020D0;RUNTIME;IMGUI_USE_BGRA_PACKED_COLOR;DRIVABLES_BUILD_MODE=$(DrivablesModeValue);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <MinimalRebuild>false</MinimalRebuild>
+      <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
+      <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
+      <PrecompiledHeader />
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>EditAndContinue</DebugInformationFormat>
+      <ForcedIncludeFiles>internal/prefix.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+    </ClCompile>
+    <Link>
+      <ModuleDefinitionFile>exports.def</ModuleDefinitionFile>
+      <AdditionalDependencies>d3dx9.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(ProjectDir)\lib\d3dx9\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalOptions>/PDBALTPATH:%_PDB% %(AdditionalOptions)</AdditionalOptions>
+      <SubSystem>Windows</SubSystem>
+      <RandomizedBaseAddress>false</RandomizedBaseAddress>
+      <DataExecutionPrevention />
+      <TargetMachine>MachineX86</TargetMachine>
+    </Link>
+    <PostBuildEvent>
+      <Message>Installing plugin, config and game assets to VNV mods...</Message>
+      <Command>if not exist "$(ProjectDir)mod\NVSE\Plugins" mkdir "$(ProjectDir)mod\NVSE\Plugins"
+copy /Y "$(TargetPath)" "$(ProjectDir)mod\NVSE\Plugins\$(TargetFileName)"
+copy /Y "$(TargetDir)$(TargetName).pdb" "$(ProjectDir)mod\NVSE\Plugins\$(TargetName).pdb"
+tasklist /FI "IMAGENAME eq FalloutNV.exe" | find /I "FalloutNV.exe" &gt;nul &amp;&amp; (echo game running, deploy skipped to avoid torn asset reads &amp; exit /b 0)
+if not exist "D:\Modding\VNV\mods\" (echo no D:\Modding\VNV\mods folder on this machine, deploy skipped &amp; exit /b 0)
+if not exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins" mkdir "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins"
+copy "$(TargetPath)" "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\$(TargetFileName)"
+copy "$(TargetDir)$(TargetName).pdb" "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\$(TargetName).pdb"
+if not exist "D:\Modding\VNV\mods\New Vegas Drivables\config" mkdir "D:\Modding\VNV\mods\New Vegas Drivables\config"
+copy "$(ProjectDir)config\NewVegasDrivables.ini" "D:\Modding\VNV\mods\New Vegas Drivables\config\NewVegasDrivables.ini"
+copy "$(ProjectDir)config\NewVegasDrivablesImpacts.ini" "D:\Modding\VNV\mods\New Vegas Drivables\config\NewVegasDrivablesImpacts.ini"
+copy "$(ProjectDir)config\NewVegasDrivablesAudio.ini" "D:\Modding\VNV\mods\New Vegas Drivables\config\NewVegasDrivablesAudio.ini"
+for %%f in ("D:\Modding\VNV\overwrite\config\NewVegasDrivables_*.ini" "D:\Modding\VNV\overwrite\config\NewVegasDrivables_*.pre-addons.bak" "D:\Modding\VNV\overwrite\config\NewVegasDrivables_*.tmp" "D:\Modding\VNV\overwrite\config\DrivablesNVSE_*.ini" "D:\Modding\VNV\overwrite\config\DrivablesNVSE_*.pre-addons.bak" "D:\Modding\VNV\overwrite\config\DrivablesNVSE_*.tmp" "D:\Modding\VNV\overwrite\config\DrivablesHorde.ini" "D:\Modding\VNV\overwrite\config\DrivablesRacing.ini") do if exist "%%~f" (del /Q "%%~f" &amp;&amp; echo player reset: removed %%~nxf)
+if not exist "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesPathing.ini" copy "$(ProjectDir)config\DrivablesPathing.ini" "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesPathing.ini"
+if not exist "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesTraffic.ini" copy "$(ProjectDir)config\DrivablesTraffic.ini" "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesTraffic.ini"
+if not exist "D:\Modding\VNV\mods\New Vegas Drivables\config\drivables\journeys" mkdir "D:\Modding\VNV\mods\New Vegas Drivables\config\drivables\journeys"
+if not exist "D:\Modding\VNV\mods\New Vegas Drivables\config\drivables\journeys\novac188.ini" copy "$(ProjectDir)config\drivables\journeys\novac188.ini" "D:\Modding\VNV\mods\New Vegas Drivables\config\drivables\journeys\novac188.ini"
+copy /Y "$(ProjectDir)config\drivables\journeys\novac188-auto*" "D:\Modding\VNV\mods\New Vegas Drivables\config\drivables\journeys\"
+xcopy /E /I /Y /Q "$(ProjectDir)config\drivables\journeys" "D:\Modding\VNV\mods\New Vegas Drivables\config\drivables\journeys" /EXCLUDE:$(ProjectDir)config\drivables\journeys\deploy-exclude.txt
+if exist "$(ProjectDir)config\drivables\patrols" xcopy /E /I /Y /Q "$(ProjectDir)config\drivables\patrols" "D:\Modding\VNV\mods\New Vegas Drivables\config\drivables\patrols"
+if not exist "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesDriveBy.ini" copy "$(ProjectDir)config\DrivablesDriveBy.ini" "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesDriveBy.ini"
+copy "$(ProjectDir)dist\New Vegas Drivables.esm" "D:\Modding\VNV\mods\New Vegas Drivables\New Vegas Drivables.esm"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\DrivablesNVSE.dll" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\DrivablesNVSE.dll"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\DrivablesNVSE.pdb" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\DrivablesNVSE.pdb"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\DrivablesNVSE.esm" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\DrivablesNVSE.esm"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\DrivablesNVSE - Long15.esp" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\DrivablesNVSE - Long15.esp" &amp;&amp; copy "$(ProjectDir)optional\Long15\New Vegas Drivables - Long15.esp" "D:\Modding\VNV\mods\New Vegas Drivables\New Vegas Drivables - Long15.esp"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesNVSE.ini" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesNVSE.ini"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesNVSEAudio.ini" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesNVSEAudio.ini"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesNVSEImpacts.ini" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesNVSEImpacts.ini"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesNVSE" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesNVSE"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\shaders\DrivablesNVSE" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\shaders\DrivablesNVSE"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\textures\characters\bodymods\DrivablesNVSE.esm" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\textures\characters\bodymods\DrivablesNVSE.esm"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\textures\characters\facemods\DrivablesNVSE.esm" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\textures\characters\facemods\DrivablesNVSE.esm"
+if exist "$(ProjectDir)mod\NVSE\Plugins\DrivablesNVSE.dll" del /Q "$(ProjectDir)mod\NVSE\Plugins\DrivablesNVSE.dll" "$(ProjectDir)mod\NVSE\Plugins\DrivablesNVSE.pdb"
+xcopy /Y /E /I "$(ProjectDir)assets\game\rusty-bicycle\meshes\*" "D:\Modding\VNV\mods\New Vegas Drivables\meshes\"
+xcopy /Y /E /I "$(ProjectDir)assets\game\rusty-bicycle\textures\*" "D:\Modding\VNV\mods\New Vegas Drivables\textures\"
+if not exist "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses" mkdir "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses"
+copy "$(ProjectDir)assets\source\rusty-bicycle\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\Rusty Bicycle.md"
+copy "$(ProjectDir)assets\source\hotrod-replacement\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\Hotrod Texture Baked.md"
+copy "$(ProjectDir)assets\source\apocalyptic-off-road-buggy\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\Apocalyptic Off Road Buggy.md"
+copy "$(ProjectDir)assets\source\buggy-type-736\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\Buggy Type 736.md"
+copy "$(ProjectDir)assets\source\corvega\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\Fallout - Corvega Atomic V8.md"
+copy "$(ProjectDir)assets\source\hoverbike\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\HoverBikeTVS.md"
+xcopy /Y /E /I "$(ProjectDir)mod\*" "D:\Modding\VNV\mods\New Vegas Drivables\"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\sound\voice\DrivablesNVSE.esp" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\sound\voice\DrivablesNVSE.esp"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\meshes\drivables\hap_horse\SpecialIdle_DrvHorse_Crap.kf" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\meshes\drivables\hap_horse\SpecialIdle_DrvHorse_Crap.kf"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\meshes\drivables\hap_horse\SpecialIdle_DrvHorse_Crap.kf" exit /b 1
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\MCM\DrivablesNVSE.json" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\MCM\DrivablesNVSE.json"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\MCM\DrivablesRacing.json" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\MCM\DrivablesRacing.json"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\scripts\ln_drivablesnvse-mcm.txt" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\scripts\ln_drivablesnvse-mcm.txt"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\DrivablesNVSE\OnMCMUpdate.gek" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\DrivablesNVSE\OnMCMUpdate.gek"</Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)\internal;$(ProjectDir)\nvse;$(ProjectDir)\lib\d3dx9\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;RUNTIME_VERSION=0x040020D0;RUNTIME;IMGUI_USE_BGRA_PACKED_COLOR;DRIVABLES_BUILD_MODE=$(DrivablesModeValue);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
+      <PrecompiledHeader />
+      <WarningLevel>Level3</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <ForcedIncludeFiles>internal/prefix.h;%(ForcedIncludeFiles)</ForcedIncludeFiles>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+    </ClCompile>
+    <Link>
+      <ModuleDefinitionFile>exports.def</ModuleDefinitionFile>
+      <AdditionalDependencies>d3dx9.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalLibraryDirectories>$(ProjectDir)\lib\d3dx9\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalOptions>/PDBALTPATH:%_PDB% %(AdditionalOptions)</AdditionalOptions>
+      <SubSystem>Windows</SubSystem>
+      <OptimizeReferences>true</OptimizeReferences>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <RandomizedBaseAddress>false</RandomizedBaseAddress>
+      <DataExecutionPrevention />
+      <TargetMachine>MachineX86</TargetMachine>
+    </Link>
+    <PostBuildEvent>
+      <Message>Installing plugin, config and game assets to VNV mods...</Message>
+      <Command>if not exist "$(ProjectDir)mod\NVSE\Plugins" mkdir "$(ProjectDir)mod\NVSE\Plugins"
+copy /Y "$(TargetPath)" "$(ProjectDir)mod\NVSE\Plugins\$(TargetFileName)"
+copy /Y "$(TargetDir)$(TargetName).pdb" "$(ProjectDir)mod\NVSE\Plugins\$(TargetName).pdb"
+tasklist /FI "IMAGENAME eq FalloutNV.exe" | find /I "FalloutNV.exe" &gt;nul &amp;&amp; (echo game running, deploy skipped to avoid torn asset reads &amp; exit /b 0)
+if not exist "D:\Modding\VNV\mods\" (echo no D:\Modding\VNV\mods folder on this machine, deploy skipped &amp; exit /b 0)
+if not exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins" mkdir "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins"
+copy "$(TargetPath)" "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\$(TargetFileName)"
+copy "$(TargetDir)$(TargetName).pdb" "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\$(TargetName).pdb"
+if not exist "D:\Modding\VNV\mods\New Vegas Drivables\config" mkdir "D:\Modding\VNV\mods\New Vegas Drivables\config"
+copy "$(ProjectDir)config\NewVegasDrivables.ini" "D:\Modding\VNV\mods\New Vegas Drivables\config\NewVegasDrivables.ini"
+copy "$(ProjectDir)config\NewVegasDrivablesImpacts.ini" "D:\Modding\VNV\mods\New Vegas Drivables\config\NewVegasDrivablesImpacts.ini"
+copy "$(ProjectDir)config\NewVegasDrivablesAudio.ini" "D:\Modding\VNV\mods\New Vegas Drivables\config\NewVegasDrivablesAudio.ini"
+for %%f in ("D:\Modding\VNV\overwrite\config\NewVegasDrivables_*.ini" "D:\Modding\VNV\overwrite\config\NewVegasDrivables_*.pre-addons.bak" "D:\Modding\VNV\overwrite\config\NewVegasDrivables_*.tmp" "D:\Modding\VNV\overwrite\config\DrivablesNVSE_*.ini" "D:\Modding\VNV\overwrite\config\DrivablesNVSE_*.pre-addons.bak" "D:\Modding\VNV\overwrite\config\DrivablesNVSE_*.tmp" "D:\Modding\VNV\overwrite\config\DrivablesHorde.ini" "D:\Modding\VNV\overwrite\config\DrivablesRacing.ini") do if exist "%%~f" (del /Q "%%~f" &amp;&amp; echo player reset: removed %%~nxf)
+if not exist "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesPathing.ini" copy "$(ProjectDir)config\DrivablesPathing.ini" "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesPathing.ini"
+if not exist "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesTraffic.ini" copy "$(ProjectDir)config\DrivablesTraffic.ini" "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesTraffic.ini"
+if not exist "D:\Modding\VNV\mods\New Vegas Drivables\config\drivables\journeys" mkdir "D:\Modding\VNV\mods\New Vegas Drivables\config\drivables\journeys"
+if not exist "D:\Modding\VNV\mods\New Vegas Drivables\config\drivables\journeys\novac188.ini" copy "$(ProjectDir)config\drivables\journeys\novac188.ini" "D:\Modding\VNV\mods\New Vegas Drivables\config\drivables\journeys\novac188.ini"
+copy /Y "$(ProjectDir)config\drivables\journeys\novac188-auto*" "D:\Modding\VNV\mods\New Vegas Drivables\config\drivables\journeys\"
+xcopy /E /I /Y /Q "$(ProjectDir)config\drivables\journeys" "D:\Modding\VNV\mods\New Vegas Drivables\config\drivables\journeys" /EXCLUDE:$(ProjectDir)config\drivables\journeys\deploy-exclude.txt
+if exist "$(ProjectDir)config\drivables\patrols" xcopy /E /I /Y /Q "$(ProjectDir)config\drivables\patrols" "D:\Modding\VNV\mods\New Vegas Drivables\config\drivables\patrols"
+if not exist "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesDriveBy.ini" copy "$(ProjectDir)config\DrivablesDriveBy.ini" "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesDriveBy.ini"
+copy "$(ProjectDir)dist\New Vegas Drivables.esm" "D:\Modding\VNV\mods\New Vegas Drivables\New Vegas Drivables.esm"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\DrivablesNVSE.dll" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\DrivablesNVSE.dll"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\DrivablesNVSE.pdb" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\DrivablesNVSE.pdb"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\DrivablesNVSE.esm" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\DrivablesNVSE.esm"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\DrivablesNVSE - Long15.esp" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\DrivablesNVSE - Long15.esp" &amp;&amp; copy "$(ProjectDir)optional\Long15\New Vegas Drivables - Long15.esp" "D:\Modding\VNV\mods\New Vegas Drivables\New Vegas Drivables - Long15.esp"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesNVSE.ini" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesNVSE.ini"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesNVSEAudio.ini" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesNVSEAudio.ini"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesNVSEImpacts.ini" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesNVSEImpacts.ini"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesNVSE" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\config\DrivablesNVSE"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\shaders\DrivablesNVSE" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\shaders\DrivablesNVSE"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\textures\characters\bodymods\DrivablesNVSE.esm" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\textures\characters\bodymods\DrivablesNVSE.esm"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\textures\characters\facemods\DrivablesNVSE.esm" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\textures\characters\facemods\DrivablesNVSE.esm"
+if exist "$(ProjectDir)mod\NVSE\Plugins\DrivablesNVSE.dll" del /Q "$(ProjectDir)mod\NVSE\Plugins\DrivablesNVSE.dll" "$(ProjectDir)mod\NVSE\Plugins\DrivablesNVSE.pdb"
+xcopy /Y /E /I "$(ProjectDir)assets\game\rusty-bicycle\meshes\*" "D:\Modding\VNV\mods\New Vegas Drivables\meshes\"
+xcopy /Y /E /I "$(ProjectDir)assets\game\rusty-bicycle\textures\*" "D:\Modding\VNV\mods\New Vegas Drivables\textures\"
+if not exist "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses" mkdir "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses"
+copy "$(ProjectDir)assets\source\rusty-bicycle\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\Rusty Bicycle.md"
+copy "$(ProjectDir)assets\source\hotrod-replacement\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\Hotrod Texture Baked.md"
+copy "$(ProjectDir)assets\source\apocalyptic-off-road-buggy\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\Apocalyptic Off Road Buggy.md"
+copy "$(ProjectDir)assets\source\buggy-type-736\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\Buggy Type 736.md"
+copy "$(ProjectDir)assets\source\corvega\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\Fallout - Corvega Atomic V8.md"
+copy "$(ProjectDir)assets\source\hoverbike\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\HoverBikeTVS.md"
+xcopy /Y /E /I "$(ProjectDir)mod\*" "D:\Modding\VNV\mods\New Vegas Drivables\"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\sound\voice\DrivablesNVSE.esp" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\sound\voice\DrivablesNVSE.esp"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\meshes\drivables\hap_horse\SpecialIdle_DrvHorse_Crap.kf" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\meshes\drivables\hap_horse\SpecialIdle_DrvHorse_Crap.kf"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\meshes\drivables\hap_horse\SpecialIdle_DrvHorse_Crap.kf" exit /b 1
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\MCM\DrivablesNVSE.json" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\MCM\DrivablesNVSE.json"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\MCM\DrivablesRacing.json" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\MCM\DrivablesRacing.json"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\scripts\ln_drivablesnvse-mcm.txt" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\scripts\ln_drivablesnvse-mcm.txt"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\DrivablesNVSE\OnMCMUpdate.gek" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\DrivablesNVSE\OnMCMUpdate.gek"</Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClInclude Include="src\HorseIntroduction.h" />
+    <ClInclude Include="src\SpawnSearchDiagnostics.h" />
+    <ClCompile Include="src\SpawnSearchDiagnostics.cpp" />
+    <ClInclude Include="src\HorseIntroductionPolicy.h" />
+    <ClCompile Include="src\HorseIntroduction.cpp" />
+    <ClInclude Include="src\BuildMode.h" />
+    <ClInclude Include="src\BuildIdentity.h" />
+    <ClInclude Include="src\RoadControlFilter.h" />
+    <ClInclude Include="src\RoadLaneGeometry.h" />
+    <ClInclude Include="src\LaneDrive.h" />
+    <ClInclude Include="src\LaneRoad.h" />
+    <ClInclude Include="src\LaneTraffic.h" />
+    <ClInclude Include="dynamics\RoadCorridor.h" />
+    <ClInclude Include="dynamics\RoadOverlay.h" />
+    <ClInclude Include="dynamics\RoadSections.h" />
+    <ClInclude Include="dynamics\RecoveryLadder.h" />
+    <ClInclude Include="dynamics\DriverModel.h" />
+    <ClInclude Include="src\RoadTrafficAccess.h" />
+    <ClInclude Include="src\TrafficFrustration.h" />
+    <ClInclude Include="src\TrafficYield.h" />
+    <ClCompile Include="src\LaneDrive.cpp" />
+    <ClCompile Include="src\LaneRoad.cpp" />
+    <ClCompile Include="src\RoadTrafficAccess.cpp" />
+    <ClCompile Include="src\TrafficFrustration.cpp" />
+    <ClCompile Include="src\TrafficYield.cpp" />
+    <ClCompile Include="main.cpp" />
+    <ClCompile Include="src\BuildIdentity.cpp">
+      <PreprocessorDefinitions Condition="'$(DrivablesCopyId)'!=''">DRIVABLES_COPY_ID=$(DrivablesCopyId);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <ClCompile Include="commands\ModderCommands.cpp" />
+    <ClCompile Include="drivables\DashboardRuntime.cpp" />
+    <ClCompile Include="drivables\DrivingMap.cpp" />
+    <ClCompile Include="drivables\DrivingHUD.cpp" />
+    <ClCompile Include="drivables\DrivingHeadingStrip.cpp" />
+    <ClCompile Include="drivables\ContactSampling.cpp" />
+    <ClCompile Include="drivables\SteeringRuntime.cpp" />
+    <ClCompile Include="drivables\PlayerDriveInput.cpp" />
+    <ClCompile Include="drivables\WheelClearanceQueries.cpp" />
+    <ClCompile Include="drivables\WheelPose.cpp" />
+    <ClCompile Include="drivables\MountSuspension.cpp" />
+    <ClCompile Include="drivables\SuspensionSprings.cpp" />
+    <ClCompile Include="drivables\WheelSurfaceRuntime.cpp" />
+    <ClCompile Include="drivables\RoadSupportRuntime.cpp" />
+    <ClCompile Include="drivables\WheelClearance.cpp" />
+    <ClCompile Include="drivables\ControllerSupport.cpp" />
+    <ClCompile Include="drivables\HopperRuntime.cpp" />
+    <ClCompile Include="drivables\HopperContactSound.cpp" />
+    <ClCompile Include="drivables\HopperGateTransit.cpp" />
+    <ClCompile Include="drivables\HopperGateWorld.cpp" />
+    <ClCompile Include="drivables\HopperArrivalQuery.cpp" />
+    <ClCompile Include="drivables\NativeTravellerFollow.cpp" />
+    <ClCompile Include="drivables\TravellerCrowd.cpp" />
+    <ClCompile Include="drivables\WallResponse.cpp" />
+    <ClCompile Include="drivables\BumperProbe.cpp" />
+    <ClCompile Include="drivables\LandingRuntime.cpp" />
+    <ClCompile Include="drivables\HoverGlideRuntime.cpp" />
+    <ClCompile Include="drivables\ChassisAttitude.cpp" />
+    <ClCompile Include="drivables\JumpSlowMotion.cpp" />
+    <ClCompile Include="drivables\JumpReadout.cpp" />
+    <ClCompile Include="drivables\LoopReadout.cpp" />
+    <ClCompile Include="drivables\AerobaticsReadout.cpp" />
+    <ClCompile Include="drivables\StuntCourse.cpp" />
+    <ClCompile Include="drivables\StuntDiagnostics.cpp" />
+    <ClCompile Include="drivables\MotorcycleTumbleTrace.cpp" />
+    <ClInclude Include="drivables\MotorcycleTumbleTrace.h" />
+    <ClInclude Include="dynamics\MotorcycleTumbleCapture.h" />
+    <ClCompile Include="drivables\HullTouchTrace.cpp" />
+    <ClInclude Include="drivables\HullTouchTrace.h" />
+    <ClCompile Include="drivables\BodyHeaveRuntime.cpp" />
+    <ClCompile Include="drivables\MountSeat.cpp" />
+    <ClCompile Include="drivables\MountGaitInput.cpp" />
+    <ClCompile Include="drivables\MountSolo.cpp" />
+    <ClCompile Include="drivables\MountJump.cpp" />
+    <ClCompile Include="drivables\MountAnimation.cpp" />
+    <ClCompile Include="drivables\MountTemperament.cpp" />
+    <ClCompile Include="drivables\MountMotion.cpp" />
+    <ClCompile Include="drivables\VehiclePackLoader.cpp" />
+    <ClCompile Include="drivables\VehicleAddonProfiles.cpp" />
+    <ClCompile Include="drivables\VehicleFeatureDefinitions.cpp" />
+    <ClCompile Include="drivables\VehicleAddonRegistry.cpp" />
+    <ClCompile Include="drivables\VehicleAddonRig.cpp" />
+    <ClCompile Include="drivables\UserConfigFile.cpp" />
+    <ClCompile Include="drivables\UserSettings.cpp" />
+    <ClCompile Include="drivables\ConfigClosePrompt.cpp" />
+    <ClCompile Include="drivables\ConfigResetPrompt.cpp" />
+    <ClCompile Include="drivables\RiderOutfit.cpp" />
+    <ClCompile Include="drivables\VehicleSettingsIdentity.cpp" />
+    <ClCompile Include="drivables\CarAnimAddonAssets.cpp" />
+    <ClCompile Include="drivables\VehicleAddonParts.cpp" />
+    <ClCompile Include="drivables\VehicleAddonAudio.cpp" />
+    <ClCompile Include="drivables\VehicleProfiles.cpp" />
+    <ClCompile Include="drivables\VehicleHooks.cpp" />
+    <ClCompile Include="drivables\VehicleNodes.cpp" />
+    <ClCompile Include="drivables\RolloverPose.cpp" />
+    <ClCompile Include="drivables\VehiclePoseDiagnostics.cpp" />
+    <ClCompile Include="drivables\RideNavigation.cpp" />
+    <ClCompile Include="drivables\HuntRouting.cpp" />
+    <ClCompile Include="drivables\RoadSurface.cpp" />
+    <ClCompile Include="drivables\WanderPeople.cpp" />
+    <ClCompile Include="drivables\Hostility.cpp" />
+    <ClCompile Include="drivables\RideReadiness.cpp" />
+    <ClCompile Include="drivables\RideRequests.cpp" />
+    <ClCompile Include="drivables\RideBoarding.cpp" />
+	<ClCompile Include="drivables\RideEntry.cpp" />
+	<ClCompile Include="drivables\RideTransition.cpp" />
+    <ClCompile Include="drivables\RideIntent.cpp" />
+    <ClCompile Include="drivables\RideStopRuntime.cpp" />
+    <ClCompile Include="drivables\RideExit.cpp" />
+    <ClCompile Include="drivables\PassengerDoors.cpp" />
+    <ClCompile Include="drivables\RobbedRider.cpp" />
+    <ClCompile Include="drivables\MountSwimming.cpp" />
+    <ClCompile Include="drivables\HorseTravel.cpp" />
+    <ClCompile Include="drivables\HorseObstacle.cpp" />
+    <ClCompile Include="drivables\HorseObstacleRuntime.cpp" />
+    <ClCompile Include="drivables\HorseImpactAudio.cpp" />
+    <ClCompile Include="drivables\MountedMelee.cpp" />
+    <ClCompile Include="drivables\WheelSurfacePresentation.cpp" />
+    <ClCompile Include="drivables\ChassisPresentation.cpp" />
+    <ClCompile Include="drivables\PlanarMotionRuntime.cpp" />
+    <ClCompile Include="drivables\DrivetrainRuntime.cpp" />
+    <ClCompile Include="drivables\DeckRideRuntime.cpp" />
+    <ClCompile Include="drivables\DeckTricksRuntime.cpp" />
+    <ClCompile Include="Drivables.cpp" />
+	<ClCompile Include="drivables\RaceAssets.cpp" />
+	<ClCompile Include="drivables\RaceActorCollision.cpp" />
+	<ClCompile Include="drivables\RaceParkedVehicles.cpp" />
+	<ClCompile Include="drivables\RaceGrid.cpp" />
+	<ClCompile Include="drivables\RaceGridRevs.cpp" />
+    <ClCompile Include="drivables\ConfigKeys.cpp" />
+    <ClCompile Include="drivables\ConfigDocument.cpp" />
+    <ClCompile Include="drivables\WheelGuardDiagnostics.cpp" />
+    <ClCompile Include="drivables\DynamicsDiagnostics.cpp" />
+    <ClCompile Include="drivables\DriveSceneDiagnostics.cpp" />
+    <ClCompile Include="drivables\SpringHealthDiagnostics.cpp" />
+    <ClCompile Include="drivables\ProfileConfig.cpp" />
+    <ClCompile Include="drivables\ConfigMenu.cpp" />
+    <ClCompile Include="drivables\ConfigMenuRenderer.cpp">
+      <ForcedIncludeFiles />
+    </ClCompile>
+    <ClCompile Include="drivables\RenderDevice.cpp" />
+    <ClCompile Include="drivables\VehicleRadio.cpp" />
+    <ClCompile Include="drivables\CamTrim.cpp" />
+    <ClCompile Include="drivables\ParkedVehicles.cpp" />
+    <ClCompile Include="drivables\ParkedDiscovery.cpp" />
+    <ClCompile Include="drivables\BoatRuntime.cpp" />
+    <ClCompile Include="drivables\BoatSpray.cpp" />
+    <ClCompile Include="drivables\VehicleRootPose.cpp" />
+    <ClCompile Include="drivables\HavokPhysics.cpp" />
+    <ClCompile Include="drivables\BicycleStability.cpp" />
+    <ClCompile Include="src\BicycleMass.cpp" />
+    <ClCompile Include="drivables\BicycleGroundFit.cpp" />
+    <ClCompile Include="drivables\BicycleGroundDiagnostics.cpp" />
+    <ClCompile Include="drivables\BicycleRenderDiagnostics.cpp" />
+    <ClCompile Include="drivables\BicycleGroundSurface.cpp" />
+    <ClCompile Include="drivables\BicycleRoads.cpp" />
+    <ClCompile Include="drivables\BicycleRoadPatch.cpp" />
+    <ClCompile Include="drivables\WheelchairGround.cpp" />
+    <ClCompile Include="drivables\WheelchairRider.cpp" />
+    <ClCompile Include="drivables\CarAnim.cpp" />
+    <ClCompile Include="drivables\CycleAnim.cpp" />
+    <ClCompile Include="drivables\CycleMountPose.cpp" />
+    <ClCompile Include="drivables\CycleMountEntry.cpp" />
+    <ClCompile Include="drivables\CycleBoarding.cpp" />
+    <ClCompile Include="drivables\CycleClock.cpp" />
+    <ClCompile Include="drivables\DeckAnim.cpp" />
+	<ClCompile Include="drivables\HorseMount.cpp" />
+	<ClCompile Include="drivables\HorseAnimClock.cpp" />
+	<ClCompile Include="drivables\HorseMotion.cpp" />
+	<ClCompile Include="drivables\HorseHoofContact.cpp" />
+	<ClCompile Include="drivables\HorseHoofTraceContact.cpp" />
+	<ClCompile Include="drivables\TempParticle.cpp" />
+	<ClCompile Include="drivables\HorsePivotNative.cpp" />
+	<ClCompile Include="drivables\HorsePivotTrace.cpp" />
+    <ClCompile Include="drivables\HorseLantern.cpp" />
+    <ClCompile Include="drivables\HorseLife.cpp" />
+	<ClCompile Include="src\HorseAnimationPreparation.cpp" />
+    <ClCompile Include="drivables\HorseInertia.cpp" />
+    <ClCompile Include="drivables\HorseRiderTrace.cpp" />
+    <ClCompile Include="drivables\HorseReins.cpp" />
+    <ClCompile Include="drivables\HorseReinHold.cpp" />
+    <ClCompile Include="drivables\HorseSaddleGun.cpp" />
+	<ClCompile Include="drivables\HorseHoofTrace.cpp" />
+	<ClCompile Include="drivables\MountProxyPair.cpp" />
+	<ClCompile Include="drivables\HorseWalkingCollision.cpp" />
+	<ClCompile Include="drivables\WalkerPush.cpp" />
+	<ClCompile Include="drivables\HorseAnimTrace.cpp" />
+	<ClCompile Include="drivables\HorseMovementTrace.cpp" />
+	<ClCompile Include="drivables\HorseFalls.cpp" />
+	<ClCompile Include="drivables\AiRiderThrow.cpp" />
+	<ClCompile Include="drivables\OrphanHorses.cpp" />
+	<ClCompile Include="drivables\RiderWalks.cpp" />
+	<ClCompile Include="drivables\ConversationGuard.cpp" />
+    <ClCompile Include="drivables\PipBoyRide.cpp" />
+	<ClCompile Include="drivables\HorsePresence.cpp" />
+	<ClCompile Include="drivables\HorseSocial.cpp" />
+	<ClCompile Include="drivables\HorseCamp.cpp" />
+	<ClCompile Include="drivables\HorseStandingGround.cpp" />
+	<ClCompile Include="drivables\HorseJourney.cpp" />
+	<ClCompile Include="drivables\CrashMarker.cpp" />
+	<ClCompile Include="drivables\HorseReactionAnimation.cpp" />
+	<ClCompile Include="drivables\HorseHitLayer.cpp" />
+	<ClCompile Include="drivables\HorseReactions.cpp" />
+	<ClCompile Include="drivables\HorseMovingCare.cpp" />
+	<ClCompile Include="audio\ContextActionAudio.cpp" />
+	<ClCompile Include="drivables\HorseVoice.cpp" />
+	<ClCompile Include="drivables\HorseDroppings.cpp" />
+	<ClCompile Include="drivables\HorseCrap.cpp" />
+	<ClCompile Include="drivables\HorseStimpak.cpp" />
+	<ClCompile Include="drivables\RiderFitness.cpp" />
+	<ClCompile Include="drivables\HorseGunPose.cpp" />
+	<ClCompile Include="drivables\HorseAppearance.cpp" />
+	<ClCompile Include="drivables\HorseCoat.cpp" />
+	<ClCompile Include="drivables\HorseCoatWeather.cpp" />
+	<ClCompile Include="drivables\HorseCoatMaterial.cpp" />
+	<ClCompile Include="drivables\HorseCoatBuild.cpp" />
+	<ClCompile Include="drivables\HorseCoatCache.cpp" />
+	<ClCompile Include="drivables\HorseOwnership.cpp" />
+    <ClCompile Include="drivables\HorseTakeover.cpp" />
+	<ClCompile Include="drivables\WildHorses.cpp" />
+	<ClCompile Include="drivables\HorseAffinity.cpp" />
+	<ClCompile Include="drivables\HorseAffinityFeedback.cpp" />
+	<ClCompile Include="drivables\HorseAffinityFeedbackDraw.cpp" />
+	<ClCompile Include="drivables\HorseAffinityAccess.cpp" />
+	<ClCompile Include="drivables\HorseGunfire.cpp" />
+	<ClCompile Include="drivables\MountLineOfSight.cpp" />
+	<ClCompile Include="drivables\FollowStandoff.cpp" />
+	<ClCompile Include="drivables\MountCombat.cpp" />
+	<ClCompile Include="drivables\CombatTargetWatch.cpp" />
+	<ClCompile Include="drivables\MountDialogue.cpp" />
+	<ClCompile Include="drivables\MountInput.cpp" />
+	<ClCompile Include="drivables\RideControls.cpp" />
+	<ClCompile Include="drivables\Hints.cpp" />
+	<ClCompile Include="drivables\Showtime.cpp" />
+	<ClCompile Include="drivables\Records.cpp" />
+	<ClCompile Include="drivables\Showroom.cpp" />
+	<ClCompile Include="drivables\ShowroomLoading.cpp" />
+	<ClCompile Include="drivables\MenuDraw.cpp" />
+	<ClCompile Include="drivables\GameFiles.cpp" />
+	<ClCompile Include="drivables\GameFonts.cpp">
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+	<ClCompile Include="drivables\GameTextures.cpp">
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+	<ClCompile Include="drivables\NativeUI.cpp" />
+	<ClCompile Include="drivables\GaragePage.cpp" />
+	<ClCompile Include="drivables\RaceCardPage.cpp" />
+	<ClCompile Include="drivables\RacePodium.cpp" />
+	<ClCompile Include="drivables\RacePodiumDraw.cpp" />
+	<ClCompile Include="drivables\RacePodiumTexture.cpp">
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+	<ClCompile Include="drivables\RacePause.cpp" />
+	<ClCompile Include="drivables\RaceStandings.cpp" />
+	<ClCompile Include="drivables\MenuCapture.cpp">
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+	<ClCompile Include="drivables\Overlays.cpp" />
+	<ClCompile Include="drivables\RecordsView.cpp" />
+	<ClCompile Include="drivables\ShowroomPage.cpp" />
+	<ClCompile Include="drivables\PresentationFeed.cpp" />
+	<ClCompile Include="drivables\RacePresentation.cpp" />
+	<ClCompile Include="drivables\RaceLapRecords.cpp" />
+	<ClCompile Include="drivables\RaceAnnouncer.cpp" />
+	<ClCompile Include="drivables\LoadingScreenPairing.cpp" />
+	<ClCompile Include="drivables\LoadingOptions.cpp" />
+	<ClCompile Include="drivables\RacePreparation.cpp" />
+	<ClCompile Include="drivables\LoadingCapture.cpp">
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+	<ClCompile Include="drivables\PadOwnership.cpp" />
+	<ClCompile Include="drivables\HorseFriendlyFire.cpp" />
+	<ClCompile Include="drivables\SealedCab.cpp" />
+	<ClCompile Include="drivables\SeatBodyRelease.cpp" />
+	<ClCompile Include="drivables\HullShots.cpp" />
+	<ClCompile Include="drivables\TravellingShots.cpp" />
+	<ClCompile Include="drivables\MountShots.cpp" />
+	<ClCompile Include="drivables\HorseCommandMenu.cpp" />
+	<ClCompile Include="drivables\RaceWeapons.cpp" />
+    <ClCompile Include="drivables\VehicleAccess.cpp" />
+    <ClCompile Include="drivables\VehicleGarage.cpp" />
+    <ClCompile Include="drivables\VehicleGarageDelivery.cpp" />
+    <ClCompile Include="drivables\VehicleAwards.cpp" />
+    <ClCompile Include="drivables\AwardNotification.cpp" />
+    <ClCompile Include="drivables\AwardNotificationDraw.cpp" />
+    <ClCompile Include="drivables\GarageAccess.cpp" />
+    <ClCompile Include="drivables\WorldDistribution.cpp" />
+    <ClCompile Include="drivables\ArenaLights.cpp" />
+    <ClCompile Include="drivables\OwbHoverBike.cpp" />
+    <ClCompile Include="drivables\CrashSite.cpp" />
+    <ClCompile Include="drivables\WorldVehicleRecovery.cpp" />
+    <ClCompile Include="drivables\BuriedHighwayman.cpp" />
+    <ClCompile Include="drivables\IndustrialDiscovery.cpp" />
+    <ClCompile Include="drivables\IndustrialControls.cpp" />
+    <ClCompile Include="drivables\BucketLoader.cpp" />
+    <ClCompile Include="drivables\BucketLoaderCollision.cpp" />
+    <ClCompile Include="drivables\BucketLoaderLoads.cpp" />
+    <ClCompile Include="drivables\BucketLoaderProbe.cpp" />
+    <ClCompile Include="drivables\StreetCleaner.cpp" />
+    <ClCompile Include="drivables\SweeperCollection.cpp" />
+    <ClCompile Include="drivables\CoveredVehicle.cpp" />
+    <ClCompile Include="drivables\PrimmDeathCar.cpp" />
+    <ClCompile Include="drivables\AlienRecovery.cpp" />
+    <ClCompile Include="drivables\VehicleCargo.cpp" />
+    <ClCompile Include="drivables\RiderAnim.cpp" />
+    <ClCompile Include="drivables\RiderBoneLedger.cpp" />
+    <ClCompile Include="drivables\BarPosture.cpp" />
+    <ClCompile Include="drivables\RiderVisualDiag.cpp" />
+    <ClCompile Include="drivables\SeatedRootPose.cpp" />
+    <ClCompile Include="drivables\BicycleFall.cpp" />
+    <ClCompile Include="drivables\RiderKnockdown.cpp" />
+    <ClCompile Include="drivables\ExitClearance.cpp" />
+    <ClCompile Include="drivables\VehicleCombat.cpp" />
+    <ClCompile Include="drivables\PedestrianImpact.cpp" />
+    <ClCompile Include="drivables\PedestrianAvoidance.cpp" />
+    <ClCompile Include="internal\extra_data.cpp" />
+    <ClCompile Include="internal\netimmerse_collision.cpp" />
+    <ClCompile Include="internal\netimmerse_ref.cpp" />
+    <ClCompile Include="internal\scene_math.cpp" />
+    <ClCompile Include="drivables\VehicleRecovery.cpp" />
+    <ClCompile Include="drivables\StuckRecovery.cpp" />
+    <ClCompile Include="drivables\PlayerRidePersistence.cpp" />
+    <ClCompile Include="drivables\DrivingPause.cpp" />
+    <ClCompile Include="drivables\WorldClock.cpp" />
+    <ClCompile Include="drivables\HullPersistence.cpp" />
+    <ClCompile Include="drivables\Tyres.cpp" />
+    <ClCompile Include="drivables\PuncturedTyre.cpp" />
+    <ClCompile Include="drivables\ParkedTyreContacts.cpp" />
+    <ClCompile Include="drivables\ExhaustFx.cpp" />
+    <ClCompile Include="drivables\MotorcycleMudguard.cpp" />
+    <ClCompile Include="drivables\ObstacleDoorRace.cpp" />
+    <ClCompile Include="drivables\VehiclePathing.cpp" />
+    <ClCompile Include="drivables\TyreSparks.cpp" />
+    <ClCompile Include="drivables\Tracks.cpp" />
+    <ClCompile Include="drivables\TrackLowerRun.cpp" />
+    <ClCompile Include="drivables\TrackBeltSupport.cpp" />
+    <ClCompile Include="drivables\Trailer.cpp" />
+    <ClCompile Include="drivables\TrailerHitching.cpp" />
+    <ClCompile Include="drivables\TowJoint.cpp" />
+    <ClCompile Include="drivables\TowedRigs.cpp" />
+    <ClCompile Include="drivables\TankTurret.cpp" />
+    <ClCompile Include="drivables\TankFlamer.cpp" />
+    <ClCompile Include="drivables\APCRearRamp.cpp" />
+    <ClCompile Include="drivables\TankFlameStream.cpp" />
+    <ClCompile Include="drivables\BrakeGlow.cpp" />
+    <ClCompile Include="drivables\HotPipe.cpp" />
+    <ClCompile Include="drivables\Kickstart.cpp" />
+    <ClCompile Include="drivables\Roost.cpp" />
+    <ClCompile Include="drivables\MotorcycleWhip.cpp" />
+    <ClCompile Include="drivables\AiAltitude.cpp" />
+    <ClCompile Include="drivables\AiGunnery.cpp" />
+    <ClCompile Include="drivables\AirCombat.cpp" />
+    <ClCompile Include="drivables\MissileWarning.cpp" />
+    <ClCompile Include="drivables\HeapWatch.cpp" />
+    <ClCompile Include="src\HeapAllocationHistory.cpp" />
+    <ClCompile Include="drivables\RefDeleteWatch.cpp" />
+    <ClCompile Include="drivables\SceneRootGuard.cpp" />
+    <ClCompile Include="drivables\PackageLoadWatch.cpp" />
+    <ClCompile Include="drivables\AirChase.cpp" />
+    <ClCompile Include="drivables\AiUnstick.cpp" />
+    <ClCompile Include="drivables\LaneBlockers.cpp" />
+    <ClCompile Include="drivables\LaneRounds.cpp" />
+    <ClCompile Include="drivables\LaneRuntime.cpp" />
+    <ClCompile Include="drivables\LaneSlices.cpp" />
+    <ClCompile Include="drivables\LaneSweep.cpp" />
+    <ClCompile Include="drivables\PatrolRoads.cpp" />
+    <ClCompile Include="drivables\PatrolHalts.cpp" />
+    <ClCompile Include="drivables\RoadObstacles.cpp" />
+    <ClCompile Include="src\TrafficHorn.cpp" />
+    <ClCompile Include="src\RiderOnFootTrace.cpp" />
+    <ClCompile Include="src\RouteAccess.cpp" />
+    <ClCompile Include="drivables\InboundSlow.cpp" />
+    <ClCompile Include="drivables\MotorcycleContact.cpp" />
+    <ClCompile Include="drivables\MotorcycleDramaFx.cpp" />
+    <ClCompile Include="drivables\MotorcycleParking.cpp" />
+    <ClCompile Include="camera\DrivingFov.cpp" />
+    <ClCompile Include="camera\FovProbe.cpp" />
+    <ClCompile Include="camera\DrivingCameraMotion.cpp" />
+    <ClCompile Include="camera\CameraLookDiagnostics.cpp" />
+    <ClCompile Include="camera\DrivingCameraClearance.cpp" />
+    <ClCompile Include="camera\DrivingCameraHandoff.cpp" />
+    <ClCompile Include="camera\ChaseOrbit.cpp" />
+    <ClCompile Include="camera\RideViews.cpp" />
+    <ClCompile Include="drivables\DriveCamera.cpp" />
+    <ClCompile Include="camera\RiderFirstPerson.cpp" />
+    <ClCompile Include="drivables\CompanionPassenger.cpp" />
+    <ClCompile Include="drivables\SeatOccupancy.cpp" />
+    <ClCompile Include="drivables\SeatClone.cpp" />
+    <ClCompile Include="drivables\TandemStoker.cpp" />
+    <ClCompile Include="drivables\SeatedBody.cpp" />
+    <ClCompile Include="drivables\SeatArmedPose.cpp" />
+    <ClCompile Include="drivables\SeatAim.cpp" />
+    <ClCompile Include="drivables\SeatSights.cpp" />
+    <ClCompile Include="drivables\ArmSequenceTrace.cpp" />
+    <ClCompile Include="drivables\NpcPassengers.cpp" />
+    <ClCompile Include="drivables\PilotAim.cpp" />
+    <ClCompile Include="drivables\SeatBoarding.cpp" />
+    <ClCompile Include="drivables\PlayerSeat.cpp" />
+    <ClCompile Include="drivables\GroundWatch.cpp" />
+    <ClCompile Include="drivables\SeatGauge.cpp" />
+    <ClCompile Include="drivables\SpentRide.cpp" />
+    <ClCompile Include="drivables\RouteRecorder.cpp" />
+    <ClCompile Include="drivables\RideCrews.cpp" />
+    <ClCompile Include="drivables\CompanionMounts.cpp" />
+    <ClCompile Include="drivables\PlayerSide.cpp" />
+    <ClCompile Include="drivables\CompanionMountCatchup.cpp" />
+    <ClCompile Include="drivables\PoseShadow.cpp" />
+    <ClCompile Include="drivables\ParkedPose.cpp" />
+    <ClCompile Include="drivables\FlightQuery.cpp" />
+    <ClCompile Include="drivables\SceneQueries.cpp" />
+    <ClCompile Include="drivables\VehicleWaterRuntime.cpp" />
+    <ClCompile Include="drivables\HornReactions.cpp" />
+    <ClCompile Include="drivables\HorseTethers.cpp" />
+    <ClCompile Include="drivables\HorseGateTransit.cpp" />
+    <ClCompile Include="drivables\HorseArrival.cpp" />
+    <ClCompile Include="drivables\HorseFastTravel.cpp" />
+    <ClCompile Include="drivables\HitchingRails.cpp" />
+    <ClCompile Include="drivables\MapIcons.cpp" />
+    <ClCompile Include="drivables\WorldSupplies.cpp" />
+    <ClCompile Include="drivables\CoolantLoot.cpp" />
+    <ClCompile Include="drivables\CompanionPositionCompat.cpp" />
+    <ClCompile Include="commands\RampCommands.cpp" />
+    <ClCompile Include="commands\TowCommands.cpp" />
+    <ClCompile Include="commands\DirtCommands.cpp" />
+    <ClCompile Include="commands\PassengerCommands.cpp" />
+    <ClCompile Include="commands\JourneyCommands.cpp" />
+    <ClCompile Include="commands\SeatCommands.cpp" />
+    <ClCompile Include="commands\TestDriveCommands.cpp" />
+    <ClCompile Include="drivables\HorseStaminaRuntime.cpp" />
+    <ClCompile Include="drivables\RestingVehicle.cpp" />
+    <ClCompile Include="drivables\HorseWhistle.cpp" />
+    <ClCompile Include="drivables\RiderStepsAside.cpp" />
+    <ClCompile Include="drivables\SuspensionRuntime.cpp" />
+    <ClCompile Include="drivables\VehicleServiceRuntime.cpp" />
+    <ClCompile Include="drivables\VehicleIntroduction.cpp" />
+    <ClCompile Include="drivables\VehicleInspectionSummary.cpp" />
+    <ClCompile Include="drivables\VehicleRepairTools.cpp" />
+    <ClCompile Include="drivables\VehicleServiceTransactions.cpp" />
+    <ClCompile Include="drivables\VehicleDelivery.cpp" />
+    <ClCompile Include="drivables\BombSight.cpp" />
+    <ClCompile Include="drivables\FlightPathMarker.cpp" />
+    <ClCompile Include="drivables\FixedWingGunSight.cpp" />
+    <ClCompile Include="drivables\CourseMarker.cpp" />
+    <ClCompile Include="drivables\StuntXP.cpp" />
+    <ClCompile Include="drivables\CrushArena.cpp" />
+    <ClCompile Include="drivables\StuntRims.cpp" />
+    <ClCompile Include="drivables\VehicleInteraction.cpp" />
+    <ClCompile Include="drivables\VehicleInspection.cpp" />
+    <ClCompile Include="drivables\SpawnRetirement.cpp" />
+    <ClCompile Include="drivables\VehicleServiceSnapshot.cpp" />
+    <ClCompile Include="drivables\HorsePetting.cpp" />
+	<ClCompile Include="drivables\HorseReciprocalCare.cpp" />
+    <ClCompile Include="drivables\HorseCommandRuntime.cpp" />
+    <ClCompile Include="drivables\RoadsideDestruction.cpp" />
+    <ClCompile Include="drivables\DoorDamageRuntime.cpp" />
+    <ClCompile Include="drivables\HeadlightRuntime.cpp" />
+    <ClCompile Include="drivables\ParkedKickFx.cpp" />
+    <ClCompile Include="drivables\VehicleDamageFrame.cpp" />
+    <ClCompile Include="drivables\ParachuteRuntime.cpp" />
+    <ClCompile Include="drivables\ParachutePresentation.cpp" />
+    <ClCompile Include="drivables\ParachuteLivery.cpp" />
+    <ClCompile Include="drivables\CompanionParachutes.cpp" />
+    <ClCompile Include="drivables\VehicleDamageVisuals.cpp" />
+    <ClCompile Include="drivables\VehicleFlames.cpp" />
+    <ClCompile Include="drivables\FlameProjectileHooks.cpp" />
+    <ClCompile Include="drivables\DrivingSeat.cpp" />
+    <ClCompile Include="drivables\RideTravelWatch.cpp" />
+    <ClCompile Include="drivables\CycleRiderPresentation.cpp" />
+    <ClCompile Include="camera\DeckCameraDiagnostics.cpp" />
+    <ClCompile Include="drivables\ProjectileImpactHooks.cpp" />
+    <ClCompile Include="drivables\ExplosionDamage.cpp" />
+    <ClCompile Include="drivables\HoodDamageRuntime.cpp" />
+    <ClCompile Include="drivables\EngineDemand.cpp" />
+    <ClCompile Include="drivables\GlassDamageRuntime.cpp" />
+    <ClCompile Include="drivables\CargoPiles.cpp" />
+    <ClCompile Include="drivables\VehiclePersistence.cpp" />
+    <ClCompile Include="drivables\RideEvents.cpp" />
+    <ClCompile Include="drivables\CapturedFuel.cpp" />
+    <ClCompile Include="drivables\FlightShadow.cpp" />
+    <ClCompile Include="drivables\HoverBikeClearance.cpp" />
+    <ClCompile Include="drivables\Rotorcraft.cpp" />
+    <ClCompile Include="drivables\HoverBikeFx.cpp" />
+    <ClCompile Include="drivables\Plane.cpp" />
+    <ClCompile Include="drivables\PlaneGearCollision.cpp" />
+    <ClCompile Include="drivables\PlaneDamage.cpp" />
+    <ClCompile Include="drivables\RotorWashActors.cpp" />
+    <ClCompile Include="drivables\Searchlight.cpp" />
+    <ClCompile Include="drivables\Siren.cpp" />
+    <ClCompile Include="drivables\Repulsor.cpp" />
+    <ClCompile Include="drivables\TractorBeam.cpp" />
+    <ClCompile Include="drivables\SaucerFx.cpp" />
+    <ClCompile Include="drivables\Balloon.cpp" />
+    <ClCompile Include="drivables\BalloonCanvas.cpp" />
+    <ClCompile Include="drivables\BalloonField.cpp" />
+    <ClCompile Include="drivables\BalloonIdle.cpp" />
+    <ClCompile Include="drivables\BoostFx.cpp" />
+    <ClCompile Include="drivables\FlatTyreFeel.cpp" />
+    <ClCompile Include="drivables\HullClearance.cpp" />
+    <ClCompile Include="drivables\LiveryParts.cpp" />
+    <ClCompile Include="drivables\GarageLiveries.cpp" />
+    <ClCompile Include="drivables\BeamStation.cpp" />
+    <ClCompile Include="drivables\ThermalView.cpp" />
+    <ClCompile Include="drivables\MissileFlightRuntime.cpp" />
+    <ClCompile Include="drivables\NuclearRack.cpp" />
+    <ClCompile Include="drivables\DrivingWeapons.cpp" />
+    <ClCompile Include="drivables\AiDriver.cpp" />
+    <ClCompile Include="drivables\AiRideEnd.cpp" />
+    <ClCompile Include="drivables\RideClaims.cpp" />
+    <ClCompile Include="drivables\DrivenBodyMonitor.cpp" />
+    <ClCompile Include="drivables\MountedPlayerController.cpp" />
+    <ClCompile Include="drivables\VehicleWarpGuards.cpp" />
+    <ClCompile Include="drivables\FlightBoundary.cpp" />
+    <ClCompile Include="drivables\RiderMelee.cpp" />
+    <ClCompile Include="drivables\ShipWeapons.cpp" />
+    <ClCompile Include="drivables\MissileCamera.cpp" />
+    <ClCompile Include="drivables\PostFx.cpp">
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+    <ClCompile Include="drivables\GrassShield.cpp" />
+    <ClCompile Include="drivables\CreosoteCrush.cpp" />
+    <ClCompile Include="drivables\CarCrush.cpp" />
+    <ClCompile Include="drivables\CarCrushContact.cpp" />
+    <ClCompile Include="drivables\CarCrushCollision.cpp" />
+    <ClCompile Include="drivables\CarCrushCollisionMesh.cpp" />
+    <ClCompile Include="drivables\CarCrushClimb.cpp" />
+    <ClCompile Include="drivables\BeachedAssist.cpp" />
+    <ClCompile Include="drivables\VehicleDirt.cpp" />
+    <ClCompile Include="drivables\BodyDeformation.cpp" />
+    <ClCompile Include="drivables\OneBody.cpp" />
+    <ClCompile Include="drivables\WreckPhysics.cpp" />
+    <ClCompile Include="drivables\BonnetDebris.cpp" />
+    <ClCompile Include="drivables\Bumpers.cpp" />
+    <ClCompile Include="drivables\BumperContacts.cpp" />
+    <ClCompile Include="drivables\TyreContactPartners.cpp" />
+    <ClCompile Include="drivables\RoadsideFx.cpp" />
+    <ClCompile Include="drivables\RoadsideRemains.cpp" />
+    <ClCompile Include="drivables\RoadsideSigns.cpp" />
+    <ClCompile Include="drivables\RoadsideMailbox.cpp" />
+    <ClCompile Include="internal\form_components.cpp" />
+    <ClCompile Include="drivables\Boots.cpp" />
+    <ClCompile Include="drivables\RearLights.cpp" />
+    <ClCompile Include="drivables\Boarding.cpp" />
+    <ClCompile Include="drivables\OccupantSway.cpp" />
+    <ClCompile Include="internal\havok_math.cpp" />
+    <ClCompile Include="drivables\SpawnSafety.cpp" />
+    <ClCompile Include="drivables\SpawnPoints.cpp" />
+    <ClCompile Include="drivables\SpawnRoads.cpp" />
+    <ClCompile Include="drivables\RideDestinations.cpp" />
+    <ClCompile Include="drivables\PlacementCensus.cpp" />
+    <ClCompile Include="drivables\CensusKinds.cpp" />
+    <ClCompile Include="drivables\FormSpec.cpp" />
+    <ClCompile Include="drivables\WorldProfiles.cpp" />
+    <ClCompile Include="drivables\HuntSquads.cpp" />
+    <ClCompile Include="drivables\WorldSites.cpp" />
+    <ClCompile Include="drivables\CensusRiders.cpp" />
+    <ClCompile Include="drivables\RiderOrders.cpp" />
+    <ClCompile Include="drivables\Traffic.cpp" />
+    <ClCompile Include="drivables\TrafficNotices.cpp" />
+    <ClCompile Include="drivables\TrafficGates.cpp" />
+    <ClCompile Include="drivables\TrafficEvents.cpp" />
+    <ClCompile Include="drivables\RideAssault.cpp" />
+    <ClCompile Include="drivables\TrafficLeftovers.cpp" />
+    <ClCompile Include="drivables\PopulationRules.cpp" />
+    <ClCompile Include="drivables\RideShares.cpp" />
+    <ClCompile Include="drivables\TrafficOwnership.cpp" />
+    <ClCompile Include="drivables\Racing.cpp" />
+    <ClCompile Include="drivables\RaceRewards.cpp" />
+    <ClCompile Include="drivables\ArenaVehicleAccess.cpp" />
+    <ClCompile Include="drivables\ArenaLoans.cpp" />
+    <ClCompile Include="drivables\Horde.cpp" />
+    <ClCompile Include="drivables\HordeCorpses.cpp" />
+    <ClCompile Include="drivables\HordeDiagnostics.cpp" />
+    <ClCompile Include="drivables\HordeView.cpp" />
+    <ClCompile Include="drivables\HordeWorkBudget.cpp" />
+    <ClCompile Include="drivables\HordePerformance.cpp" />
+    <ClCompile Include="drivables\HordePerformanceHooks.cpp" />
+    <ClCompile Include="drivables\HordeChallenge.cpp" />
+    <ClCompile Include="drivables\HordePickups.cpp" />
+    <ClCompile Include="drivables\HordeBoundary.cpp" />
+    <ClCompile Include="drivables\HordeBuggy.cpp" />
+    <ClCompile Include="drivables\HordeRecords.cpp" />
+    <ClCompile Include="drivables\HordeExperience.cpp" />
+    <ClCompile Include="drivables\HordeChallengePage.cpp" />
+    <ClCompile Include="drivables\HordeImpostors.cpp" />
+    <ClCompile Include="drivables\SpriteBatch.cpp" />
+    <ClCompile Include="drivables\SpriteBatchGeometry.cpp" />
+    <ClCompile Include="drivables\RaceActorPreload.cpp" />
+    <ClCompile Include="drivables\RaceCrowd.cpp" />
+    <ClCompile Include="drivables\OrganicHits.cpp" />
+    <ClCompile Include="drivables\RunOverPush.cpp" />
+    <ClCompile Include="drivables\CrowdFigures.cpp" />
+    <ClCompile Include="drivables\CrowdBehaviour.cpp" />
+    <ClCompile Include="drivables\CrowdSprites.cpp" />
+    <ClCompile Include="drivables\CrowdActors.cpp" />
+    <ClCompile Include="drivables\RaceAudio.cpp" />
+    <ClCompile Include="drivables\RaceDynamite.cpp" />
+    <ClCompile Include="drivables\RaceCorridor.cpp" />
+    <ClCompile Include="drivables\RaceTravel.cpp" />
+    <ClCompile Include="drivables\RaceConditions.cpp" />
+    <ClCompile Include="drivables\RoadWetness.cpp" />
+    <ClCompile Include="drivables\WheelSpray.cpp" />
+    <ClCompile Include="drivables\WetRoads.cpp" />
+    <ClCompile Include="drivables\RaceFloodlights.cpp" />
+    <ClCompile Include="drivables\GlassRain.cpp" />
+    <ClCompile Include="drivables\CompanionHold.cpp" />
+    <ClCompile Include="drivables\Thunderdome.cpp" />
+    <ClCompile Include="drivables\JumpAssist.cpp" />
+    <ClCompile Include="drivables\DeckAir.cpp" />
+    <ClCompile Include="drivables\DeckSlopeRuntime.cpp" />
+    <ClCompile Include="drivables\DeckSpinRuntime.cpp" />
+    <ClCompile Include="drivables\DeckGrabRuntime.cpp" />
+    <ClCompile Include="drivables\DeckGrindRuntime.cpp" />
+    <ClCompile Include="drivables\SteadyFrame.cpp" />
+    <ClCompile Include="drivables\RockBack.cpp" />
+    <ClCompile Include="drivables\TravelStop.cpp" />
+    <ClCompile Include="drivables\SupportRide.cpp" />
+    <ClCompile Include="drivables\LooseBodies.cpp" />
+    <ClCompile Include="drivables\SupportContactDiagnostics.cpp" />
+    <ClCompile Include="drivables\SupportMeshWelding.cpp" />
+    <ClCompile Include="drivables\SupportDiagnostics.cpp" />
+    <ClCompile Include="drivables\SupportEnergyDiagnostics.cpp" />
+    <ClCompile Include="drivables\SupportImpulseDiagnostics.cpp" />
+    <ClCompile Include="drivables\SupportHullFriction.cpp" />
+    <ClCompile Include="drivables\LoopCamera.cpp" />
+    <ClCompile Include="drivables\SightView.cpp" />
+    <ClCompile Include="drivables\ViewAudit.cpp" />
+    <ClCompile Include="drivables\Encounters.cpp" />
+    <ClCompile Include="drivables\EncounterRefusals.cpp" />
+    <ClCompile Include="drivables\QuestVars.cpp" />
+    <ClCompile Include="drivables\DriveState.cpp" />
+    <ClCompile Include="drivables\GroundGunnery.cpp" />
+    <ClCompile Include="drivables\RiderBrain.cpp" />
+    <ClCompile Include="drivables\RiderPackageRefs.cpp" />
+    <ClCompile Include="drivables\TravellerEligibility.cpp" />
+    <ClCompile Include="drivables\TravellerSettings.cpp" />
+    <ClCompile Include="drivables\TravellerPage.cpp" />
+    <ClCompile Include="drivables\WorldPage.cpp" />
+    <ClCompile Include="drivables\JourneyContent.cpp" />
+    <ClCompile Include="drivables\JourneyDetour.cpp" />
+    <ClCompile Include="drivables\JourneyPilot.cpp" />
+    <ClCompile Include="drivables\RideDetour.cpp" />
+    <ClCompile Include="drivables\PatrolDetour.cpp" />
+    <ClCompile Include="drivables\ArcPilot.cpp" />
+    <ClCompile Include="drivables\TrafficDraw.cpp" />
+    <ClCompile Include="drivables\JourneyLedger.cpp" />
+    <ClCompile Include="drivables\JourneyNavigation.cpp" />
+    <ClCompile Include="drivables\JourneyPackages.cpp" />
+    <ClCompile Include="drivables\JourneyPair.cpp" />
+    <ClCompile Include="drivables\JourneyStops.cpp" />
+    <ClCompile Include="drivables\RiderJourneys.cpp" />
+    <ClCompile Include="drivables\MineHazards.cpp" />
+    <ClCompile Include="drivables\TravellerLedger.cpp" />
+    <ClCompile Include="drivables\TravellerSources.cpp" />
+    <ClCompile Include="drivables\TravellerHorseSpawn.cpp" />
+    <ClCompile Include="drivables\MountedTravellers.cpp" />
+    <ClCompile Include="drivables\DriveBy.cpp" />
+    <ClCompile Include="drivables\InsaneMode.cpp" />
+    <ClCompile Include="drivables\RideMischief.cpp" />
+    <ClCompile Include="drivables\SeatFire.cpp" />
+    <ClCompile Include="drivables\SeatSight.cpp" />
+    <ClCompile Include="drivables\SeatedCorpse.cpp" />
+    <ClCompile Include="drivables\WeaponFire.cpp" />
+    <ClCompile Include="commands\DrvCommands.cpp" />
+    <ClCompile Include="nvse\nvse\SafeWrite.cpp" />
+    <ClCompile Include="audio\VehicleAudioProfile.cpp" />
+    <ClCompile Include="audio\VehicleAudioMixer.cpp" />
+    <ClCompile Include="audio\VehicleAudioRouter.cpp" />
+    <ClCompile Include="audio\FnvAudioBackend.cpp" />
+    <ClCompile Include="src\NpcEngineAudio.cpp" />
+    <ClCompile Include="audio\StartupTrace.cpp" />
+    <ClCompile Include="audio\SessionAudio.cpp" />
+    <ClCompile Include="audio\SoundPlayback.cpp" />
+    <ClCompile Include="audio\CreatureSounds.cpp" />
+    <ClCompile Include="audio\HorseHoofAudio.cpp" />
+	<ClCompile Include="audio\FlightAudio.cpp" />
+    <ClCompile Include="audio\BankLoopRuntime.cpp" />
+    <ClCompile Include="audio\VehicleAudioFrame.cpp" />
+    <ClCompile Include="audio\VehicleHorn.cpp" />
+    <ClCompile Include="audio\DeliveryCue.cpp" />
+    <ClCompile Include="audio\VehicleImpactProfile.cpp" />
+    <ClCompile Include="audio\VehicleImpactMixer.cpp" />
+    <ClCompile Include="audio\FnvImpactBackend.cpp" />
+    <ClCompile Include="third_party\imgui\imgui.cpp" />
+    <ClCompile Include="third_party\imgui\imgui_draw.cpp" />
+    <ClCompile Include="third_party\imgui\imgui_tables.cpp" />
+    <ClCompile Include="third_party\imgui\imgui_widgets.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="drivables\WorldVehicleRecovery.h" />
+    <ClInclude Include="drivables\LooseBodies.h" />
+    <ClInclude Include="dynamics\LooseBody.h" />
+    <ClInclude Include="drivables\BuriedHighwayman.h" />
+    <ClInclude Include="drivables\IndustrialDiscovery.h" />
+    <ClInclude Include="drivables\IndustrialControls.h" />
+    <ClInclude Include="drivables\BucketLoader.h" />
+    <ClInclude Include="drivables\BucketLoaderCollision.h" />
+    <ClInclude Include="drivables\BucketLoaderLoads.h" />
+    <ClInclude Include="internal\BucketLoaderHavok.h" />
+    <ClInclude Include="drivables\BucketLoaderProbe.h" />
+    <ClInclude Include="drivables\BucketLoaderPolicy.h" />
+    <ClInclude Include="drivables\StreetCleaner.h" />
+    <ClInclude Include="drivables\SweeperCollection.h" />
+    <ClInclude Include="drivables\CoveredVehicle.h" />
+    <ClInclude Include="drivables\PrimmDeathCar.h" />
+    <ClInclude Include="drivables\AlienRecovery.h" />
+    <ClInclude Include="drivables\DashboardRuntime.h" />
+    <ClInclude Include="drivables\DashboardAccess.h" />
+    <ClInclude Include="drivables\DrivingMap.h" />
+    <ClInclude Include="drivables\DrivingHUD.h" />
+    <ClInclude Include="drivables\DrivingHeadingStrip.h" />
+    <ClInclude Include="drivables\HeadingStripPolicy.h" />
+    <ClInclude Include="drivables\DrivingHudAccess.h" />
+    <ClInclude Include="drivables\ContactSampling.h" />
+    <ClInclude Include="drivables\SteeringRuntime.h" />
+    <ClInclude Include="drivables\PlayerDriveInput.h" />
+    <ClInclude Include="drivables\WheelClearanceQueries.h" />
+    <ClInclude Include="drivables\WheelPose.h" />
+    <ClInclude Include="drivables\MountSuspension.h" />
+    <ClInclude Include="drivables\SuspensionSprings.h" />
+    <ClInclude Include="drivables\WheelSurfaceRuntime.h" />
+    <ClInclude Include="drivables\RoadSupportRuntime.h" />
+    <ClInclude Include="drivables\RideDatumSettle.h" />
+    <ClInclude Include="drivables\SuspensionAudioApi.h" />
+    <ClInclude Include="drivables\SuspensionSpringState.h" />
+    <ClInclude Include="drivables\WheelClearance.h" />
+    <ClInclude Include="drivables\ControllerSupport.h" />
+    <ClInclude Include="drivables\HopperRuntime.h" />
+    <ClInclude Include="drivables\HopperContactSound.h" />
+    <ClInclude Include="drivables\HopperGateTransit.h" />
+    <ClInclude Include="drivables\HopperGateWorld.h" />
+    <ClInclude Include="drivables\HopperArrivalQuery.h" />
+    <ClInclude Include="drivables\NativeTravellerFollow.h" />
+    <ClInclude Include="drivables\TravellerCrowd.h" />
+    <ClInclude Include="drivables\HopperGateTransitAccess.h" />
+    <ClInclude Include="drivables\WallResponse.h" />
+    <ClInclude Include="drivables\BumperProbe.h" />
+    <ClInclude Include="drivables\LandingRuntime.h" />
+    <ClInclude Include="drivables\HoverGlideRuntime.h" />
+    <ClInclude Include="drivables\ChassisAttitude.h" />
+    <ClInclude Include="drivables\JumpSlowMotion.h" />
+    <ClInclude Include="drivables\BodyHeaveRuntime.h" />
+    <ClInclude Include="drivables\MountSeat.h" />
+    <ClInclude Include="drivables\MountGaitInput.h" />
+    <ClInclude Include="drivables\MountSolo.h" />
+    <ClInclude Include="drivables\MountJump.h" />
+    <ClInclude Include="drivables\SessionLimits.h" />
+    <ClInclude Include="drivables\MountAnimation.h" />
+    <ClInclude Include="drivables\MountTemperament.h" />
+    <ClInclude Include="drivables\MountMotion.h" />
+    <ClInclude Include="drivables\VehicleProfilesAccess.h" />
+    <ClInclude Include="drivables\VehiclePackLoader.h" />
+    <ClInclude Include="drivables\VehicleAddonProfiles.h" />
+    <ClInclude Include="drivables\VehicleFeatureDefinitions.h" />
+    <ClInclude Include="drivables\VehicleAddonRegistry.h" />
+    <ClInclude Include="drivables\VehiclePartRefs.h" />
+    <ClInclude Include="drivables\VehicleAddonRigPolicy.h" />
+    <ClInclude Include="drivables\VehicleAddonRig.h" />
+    <ClInclude Include="drivables\UserConfigFile.h" />
+    <ClInclude Include="drivables\UserSettings.h" />
+    <ClInclude Include="drivables\UserSettingsDocument.h" />
+    <ClInclude Include="drivables\ConfigClosePrompt.h" />
+    <ClInclude Include="drivables\ConfigResetPrompt.h" />
+    <ClInclude Include="drivables\ResetPromptPolicy.h" />
+    <ClInclude Include="drivables\RiderOutfit.h" />
+    <ClInclude Include="drivables\ClosePromptPolicy.h" />
+    <ClInclude Include="drivables\VehicleSettingsIdentity.h" />
+    <ClInclude Include="drivables\CarAnimAssetStore.h" />
+    <ClInclude Include="drivables\VehicleAddonPolicy.h" />
+    <ClInclude Include="drivables\CarAnimAddonAssets.h" />
+    <ClInclude Include="drivables\VehicleAddonParts.h" />
+    <ClInclude Include="drivables\VehicleAddonAudio.h" />
+    <ClInclude Include="drivables\VehicleProfiles.h" />
+    <ClInclude Include="drivables\VehicleHooks.h" />
+    <ClInclude Include="drivables\RideNavigation.h" />
+    <ClInclude Include="drivables\HuntRouting.h" />
+    <ClInclude Include="drivables\WanderPeople.h" />
+    <ClInclude Include="drivables\Hostility.h" />
+	<ClInclude Include="drivables\DriverSeatApi.h" />
+	<ClInclude Include="drivables\RideReadiness.h" />
+	<ClInclude Include="drivables\RideRequests.h" />
+	<ClInclude Include="drivables\RideRequestsAccess.h" />
+	<ClInclude Include="drivables\RideTransition.h" />
+	<ClInclude Include="drivables\RideTransitionAccess.h" />
+	<ClInclude Include="drivables\RideTransitionInternal.h" />
+	<ClInclude Include="drivables\CameraTransitionApi.h" />
+	<ClInclude Include="drivables\DriverTransitionApi.h" />
+	<ClInclude Include="drivables\ActorPlacementApi.h" />
+    <ClInclude Include="drivables\RideNavigationAccess.h" />
+    <ClInclude Include="drivables\RideBraking.h" />
+    <ClInclude Include="drivables\RideIntent.h" />
+    <ClInclude Include="drivables\RideStop.h" />
+    <ClInclude Include="drivables\RideStopRuntime.h" />
+    <ClInclude Include="drivables\RideExit.h" />
+    <ClInclude Include="drivables\PassengerDoors.h" />
+    <ClInclude Include="drivables\RobbedRider.h" />
+    <ClInclude Include="drivables\RobbedRiderPolicy.h" />
+    <ClInclude Include="drivables\MountSwimming.h" />
+    <ClInclude Include="drivables\HorseTravel.h" />
+    <ClInclude Include="drivables\HorseObstacle.h" />
+    <ClInclude Include="drivables\HorseObstacleRuntime.h" />
+    <ClInclude Include="drivables\HorseImpactAudio.h" />
+    <ClInclude Include="drivables\MountedMelee.h" />
+    <ClInclude Include="drivables\HorseTravelPolicy.h" />
+    <ClInclude Include="drivables\HorseImpactPolicy.h" />
+    <ClInclude Include="drivables\HorseImpactLaunchQueue.h" />
+    <ClInclude Include="drivables\MountSwimPolicy.h" />
+    <ClInclude Include="drivables\HorseRearJump.h" />
+    <ClInclude Include="drivables\HorseRearJumpAssets.h" />
+    <ClInclude Include="drivables\MountedMeleeState.h" />
+    <ClInclude Include="drivables\WheelSurfacePresentation.h" />
+    <ClInclude Include="drivables\ChassisPresentation.h" />
+    <ClInclude Include="drivables\RolloverPose.h" />
+    <ClInclude Include="drivables\RolloverPoseAccess.h" />
+    <ClInclude Include="drivables\VehiclePoseDiagnostics.h" />
+    <ClInclude Include="drivables\PlanarMotionRuntime.h" />
+    <ClInclude Include="drivables\DrivetrainRuntime.h" />
+    <ClInclude Include="drivables\DriveSceneDiagnostics.h" />
+    <ClInclude Include="drivables\CameraShakeApi.h" />
+    <ClInclude Include="drivables\DeckRideRuntime.h" />
+    <ClInclude Include="drivables\DeckTricksRuntime.h" />
+    <ClInclude Include="Drivables.h" />
+	<ClInclude Include="drivables\RaceAssets.h" />
+	<ClInclude Include="drivables\RaceActorCollision.h" />
+	<ClInclude Include="drivables\RaceParkedVehicles.h" />
+	<ClInclude Include="drivables\RaceGrid.h" />
+	<ClInclude Include="drivables\RaceGridRevs.h" />
+	<ClInclude Include="dynamics\RaceRoadSurface.h" />
+	<ClInclude Include="dynamics\RaceContactPolicy.h" />
+    <ClInclude Include="drivables\Config.h" />
+    <ClInclude Include="drivables\OwbHoverBike.h" />
+    <ClInclude Include="drivables\CrashSite.h" />
+    <ClInclude Include="drivables\ExhaustFx.h" />
+    <ClInclude Include="drivables\DashboardPolicy.h" />
+    <ClInclude Include="drivables\PlaneHUDPolicy.h" />
+    <ClInclude Include="drivables\PlaneGearCollision.h" />
+    <ClInclude Include="drivables\AircraftHUDPolicy.h" />
+    <ClInclude Include="drivables\VertibirdHUDPolicy.h" />
+    <ClInclude Include="drivables\CamTrim.h" />
+    <ClInclude Include="drivables\ConfigKeys.h" />
+    <ClInclude Include="drivables\ConfigMenu.h" />
+    <ClInclude Include="drivables\RaceSettings.h" />
+    <ClInclude Include="drivables\RepconnArenaRace.h" />
+    <ClInclude Include="drivables\ConfigMenuRenderer.h" />
+    <ClInclude Include="drivables\EngineUI.h" />
+    <ClInclude Include="drivables\RenderDevice.h" />
+    <ClInclude Include="drivables\VehicleBailout.h" />
+    <ClInclude Include="drivables\VehicleRadio.h" />
+    <ClInclude Include="drivables\ParkedVehicles.h" />
+    <ClInclude Include="drivables\ParkedDiscovery.h" />
+    <ClInclude Include="drivables\BoatRuntime.h" />
+    <ClInclude Include="drivables\BoatRuntimeAccess.h" />
+    <ClInclude Include="drivables\BoatSpray.h" />
+    <ClInclude Include="drivables\HavokMotionApi.h" />
+    <ClInclude Include="drivables\ParkedDiscoveryAccess.h" />
+    <ClInclude Include="drivables\ParkedVehicleApi.h" />
+    <ClInclude Include="drivables\VehicleRootPose.h" />
+    <ClInclude Include="drivables\HavokPhysics.h" />
+    <ClInclude Include="drivables\BicycleStability.h" />
+    <ClInclude Include="src\BicycleMass.h" />
+    <ClInclude Include="drivables\BicycleGroundFit.h" />
+    <ClInclude Include="drivables\BicycleGroundDiagnostics.h" />
+    <ClInclude Include="drivables\BicycleRenderDiagnostics.h" />
+    <ClInclude Include="drivables\BicycleRenderLayout.h" />
+    <ClInclude Include="drivables\BicycleGroundSurface.h" />
+    <ClInclude Include="drivables\BicycleRoads.h" />
+    <ClInclude Include="drivables\BicycleRoadPatch.h" />
+    <ClInclude Include="drivables\WheelchairGround.h" />
+    <ClInclude Include="drivables\WheelchairRider.h" />
+    <ClInclude Include="dynamics\WheelchairPose.h" />
+    <ClInclude Include="dynamics\BicycleGroundFit.h" />
+    <ClInclude Include="dynamics\BarPostureCore.h" />
+    <ClInclude Include="drivables\BarPosture.h" />
+    <ClInclude Include="dynamics\BicyclePitch.h" />
+    <ClInclude Include="dynamics\RoadHandling.h" />
+    <ClInclude Include="dynamics\SupportSuspension.h" />
+	<ClInclude Include="dynamics\RollingWheelContact.h" />
+    <ClInclude Include="dynamics\CompliantTravelStop.h" />
+    <ClInclude Include="dynamics\MotorcycleRoadRecovery.h" />
+    <ClInclude Include="drivables\CarAnim.h" />
+    <ClInclude Include="drivables\IdleCleanup.h" />
+    <ClInclude Include="drivables\CycleAnim.h" />
+    <ClInclude Include="drivables\CycleMountPose.h" />
+    <ClInclude Include="drivables\CycleMountEntry.h" />
+    <ClInclude Include="drivables\CycleBoarding.h" />
+    <ClInclude Include="dynamics\CycleTransition.h" />
+    <ClInclude Include="dynamics\CycleTransitionFit.h" />
+    <ClInclude Include="drivables\CycleClock.h" />
+    <ClInclude Include="dynamics\CycleCadence.h" />
+    <ClInclude Include="dynamics\CycleContact.h" />
+    <ClInclude Include="drivables\DeckAnim.h" />
+	<ClInclude Include="drivables\HorseMount.h" />
+	<ClInclude Include="drivables\HorseAnimClock.h" />
+	<ClInclude Include="drivables\HorseMotion.h" />
+	<ClInclude Include="drivables\HorseFootwork.h" />
+	<ClInclude Include="drivables\HorseHoofContact.h" />
+	<ClInclude Include="drivables\HorseHoofTraceContact.h" />
+	<ClInclude Include="drivables\TempParticle.h" />
+	<ClInclude Include="drivables\HorseHoofProfiles.h" />
+	<ClInclude Include="drivables\HorseHoofPolicy.h" />
+    <ClInclude Include="drivables\HorseHoofEffort.h" />
+	<ClInclude Include="drivables\HorseHoofSurface.h" />
+	<ClInclude Include="drivables\HorsePivotNative.h" />
+	<ClInclude Include="drivables\HorsePivotTrace.h" />
+    <ClInclude Include="drivables\HorseLantern.h" />
+    <ClInclude Include="drivables\HorseLanternPolicy.h" />
+    <ClInclude Include="drivables\HorseLife.h" />
+	<ClInclude Include="src\HorseAnimationPreparation.h" />
+    <ClInclude Include="drivables\HorseInertia.h" />
+    <ClInclude Include="drivables\HorseRiderTrace.h" />
+    <ClInclude Include="drivables\HorseInertiaPolicy.h" />
+    <ClInclude Include="drivables\HorseLifePolicy.h" />
+    <ClInclude Include="drivables\HorseReins.h" />
+    <ClInclude Include="drivables\HorseReinHold.h" />
+    <ClInclude Include="drivables\HorseSaddleGun.h" />
+    <ClInclude Include="drivables\HorseSaddleGunPolicy.h" />
+    <ClInclude Include="dynamics\ReinHold.h" />
+	<ClInclude Include="drivables\HorseMotionPolicy.h" />
+	<ClInclude Include="drivables\HorseHoofTrace.h" />
+	<ClInclude Include="drivables\MountProxyPair.h" />
+	<ClInclude Include="drivables\HorseWalkingCollision.h" />
+	<ClInclude Include="drivables\WalkerPush.h" />
+	<ClInclude Include="drivables\WalkerPushPolicy.h" />
+	<ClInclude Include="drivables\MountPairRegistry.h" />
+	<ClInclude Include="drivables\HorseAnimTrace.h" />
+	<ClInclude Include="drivables\HorseMovementTrace.h" />
+	<ClInclude Include="drivables\HorseFalls.h" />
+    <ClInclude Include="drivables\PipBoyRide.h" />
+    <ClInclude Include="drivables\PipBoyRideAccess.h" />
+	<ClInclude Include="drivables\HorseFall.h" />
+	<ClInclude Include="drivables\ActorVelocity.h" />
+	<ClInclude Include="drivables\HorseSlope.h" />
+	<ClInclude Include="drivables\HorsePresence.h" />
+	<ClInclude Include="drivables\HorseSocial.h" />
+	<ClInclude Include="drivables\HorseCamp.h" />
+	<ClInclude Include="drivables\HorseStandingGround.h" />
+	<ClInclude Include="drivables\HorseCampPolicy.h" />
+	<ClInclude Include="drivables\HorsePersonality.h" />
+	<ClInclude Include="drivables\HorseJourney.h" />
+	<ClInclude Include="drivables\HorseJourneyPolicy.h" />
+	<ClInclude Include="drivables\HorseCompanionDisplay.h" />
+	<ClInclude Include="drivables\HorseSocialPolicy.h" />
+	<ClInclude Include="drivables\CrashMarker.h" />
+	<ClInclude Include="drivables\HorseGreetingPolicy.h" />
+	<ClInclude Include="drivables\HorseReactionAnimation.h" />
+	<ClInclude Include="drivables\HorseHitLayer.h" />
+	<ClInclude Include="drivables\HorseReciprocalCare.h" />
+	<ClInclude Include="drivables\HorseReactionClips.h" />
+	<ClInclude Include="drivables\HorseReactions.h" />
+	<ClInclude Include="drivables\HorseMovingCare.h" />
+	<ClInclude Include="drivables\HorseReactionPolicy.h" />
+	<ClInclude Include="audio\ContextActionAudio.h" />
+	<ClInclude Include="drivables\HorseVoice.h" />
+	<ClInclude Include="drivables\HorseDroppings.h" />
+	<ClInclude Include="drivables\HorseDroppingsPolicy.h" />
+	<ClInclude Include="drivables\HorseCrap.h" />
+	<ClInclude Include="drivables\HorseStimpak.h" />
+	<ClInclude Include="drivables\RiderFitness.h" />
+	<ClInclude Include="dynamics\RiderFitnessPolicy.h" />
+	<ClInclude Include="drivables\HorseGunPose.h" />
+	<ClInclude Include="drivables\HorseGunPosePolicy.h" />
+	<ClInclude Include="drivables\HorseAppearance.h" />
+	<ClInclude Include="drivables\HorseCoat.h" />
+	<ClInclude Include="drivables\HorseCoatPolicy.h" />
+	<ClInclude Include="drivables\HorseCoatWeather.h" />
+	<ClInclude Include="drivables\HorseSweatEffort.h" />
+	<ClInclude Include="drivables\HorseCoatMaterial.h" />
+	<ClInclude Include="drivables\HorseCoatBuild.h" />
+	<ClInclude Include="drivables\HorseCoatBuildPolicy.h" />
+	<ClInclude Include="drivables\HorseCoatCache.h" />
+	<ClInclude Include="third_party\stb\stb_dxt.h" />
+	<ClInclude Include="drivables\HorseTackPolicy.h" />
+	<ClInclude Include="drivables\HorseOwnership.h" />
+    <ClInclude Include="drivables\HorseTakeover.h" />
+	<ClInclude Include="drivables\WildHorses.h" />
+	<ClInclude Include="drivables\WildHorsePolicy.h" />
+	<ClInclude Include="drivables\WildHorseSites.h" />
+	<ClInclude Include="drivables\WildHorseSave.h" />
+	<ClInclude Include="drivables\HorseOwnershipPolicy.h" />
+	<ClInclude Include="drivables\HorseAffinity.h" />
+	<ClInclude Include="drivables\HorseAffinityFeedback.h" />
+	<ClInclude Include="drivables\HorseAffinityFeedbackPolicy.h" />
+	<ClInclude Include="drivables\HorseAffinityDisplay.h" />
+	<ClInclude Include="drivables\HorseAffinityPolicy.h" />
+	<ClInclude Include="drivables\HorseAffinitySave.h" />
+	<ClInclude Include="drivables\HorseAffinityTravel.h" />
+	<ClInclude Include="drivables\HorseExperiencePolicy.h" />
+	<ClInclude Include="drivables\HorsePetApproach.h" />
+	<ClInclude Include="drivables\HorseGunfire.h" />
+	<ClInclude Include="drivables\MountLineOfSight.h" />
+	<ClInclude Include="drivables\FollowStandoff.h" />
+	<ClInclude Include="drivables\MountCombat.h" />
+	<ClInclude Include="drivables\CombatTargetWatch.h" />
+	<ClInclude Include="drivables\MountDialogue.h" />
+	<ClInclude Include="drivables\MountInput.h" />
+	<ClInclude Include="drivables\RideControls.h" />
+    <ClInclude Include="drivables\RideViewPolicy.h" />
+    <ClInclude Include="drivables\RideCameraInput.h" />
+	<ClInclude Include="drivables\PadOwnership.h" />
+	<ClInclude Include="drivables\RideControlsPolicy.h" />
+	<ClInclude Include="drivables\InputDevicePolicy.h" />
+	<ClInclude Include="drivables\Hints.h" />
+	<ClInclude Include="drivables\Showtime.h" />
+	<ClInclude Include="drivables\Records.h" />
+	<ClInclude Include="drivables\Showroom.h" />
+	<ClInclude Include="drivables\ShowroomLoading.h" />
+	<ClInclude Include="drivables\ShowroomLoadState.h" />
+	<ClInclude Include="drivables\MenuDraw.h" />
+	<ClInclude Include="drivables\MenuNavPolicy.h" />
+	<ClInclude Include="drivables\GameFiles.h" />
+	<ClInclude Include="drivables\GameFonts.h" />
+	<ClInclude Include="drivables\GameTextures.h" />
+	<ClInclude Include="drivables\NativeUI.h" />
+	<ClInclude Include="drivables\GaragePage.h" />
+	<ClInclude Include="drivables\RaceCardPage.h" />
+	<ClInclude Include="drivables\RacePodium.h" />
+	<ClInclude Include="drivables\RacePodiumDraw.h" />
+	<ClInclude Include="drivables\RacePodiumPolicy.h" />
+	<ClInclude Include="drivables\RacePodiumTexture.h" />
+    <ClInclude Include="drivables\HordeChallenge.h" />
+    <ClInclude Include="drivables\HordeCorpses.h" />
+    <ClInclude Include="drivables\HordeDiagnostics.h" />
+    <ClInclude Include="drivables\HordeView.h" />
+    <ClInclude Include="drivables\HordeWorkBudget.h" />
+    <ClInclude Include="drivables\HordePerformance.h" />
+    <ClInclude Include="drivables\SpriteBatchGeometry.h" />
+    <ClInclude Include="drivables\HordePickups.h" />
+    <ClInclude Include="drivables\HordeBoundary.h" />
+    <ClInclude Include="drivables\HordeBoundaryPolicy.h" />
+    <ClInclude Include="drivables\HordePickupPolicy.h" />
+    <ClInclude Include="drivables\HordeBuggy.h" />
+    <ClInclude Include="drivables\HordeRecords.h" />
+    <ClInclude Include="drivables\HordeExperience.h" />
+    <ClInclude Include="drivables\HordeChallengePolicy.h" />
+    <ClInclude Include="drivables\HordeChallengePage.h" />
+	<ClInclude Include="drivables\RacePause.h" />
+	<ClInclude Include="drivables\RaceStandings.h" />
+	<ClInclude Include="drivables\FormName.h" />
+	<ClInclude Include="drivables\EventReference.h" />
+	<ClInclude Include="drivables\MenuCapture.h" />
+	<ClInclude Include="drivables\Overlays.h" />
+	<ClInclude Include="drivables\RecordsView.h" />
+	<ClInclude Include="drivables\ShowroomPage.h" />
+	<ClInclude Include="drivables\PresentationFeed.h" />
+	<ClInclude Include="drivables\RacePresentation.h" />
+	<ClInclude Include="drivables\RaceLapRecords.h" />
+	<ClInclude Include="drivables\RaceAnnouncer.h" />
+	<ClInclude Include="dynamics\RaceAnnouncerCore.h" />
+	<ClInclude Include="dynamics\RaceAnnouncerLines.h" />
+	<ClInclude Include="drivables\LoadingCapture.h" />
+	<ClInclude Include="drivables\LoadingScreenPairing.h" />
+	<ClInclude Include="drivables\LoadingOptions.h" />
+	<ClInclude Include="drivables\RacePreparation.h" />
+	<ClInclude Include="drivables\RecordsPolicy.h" />
+	<ClInclude Include="drivables\RaceFlybyPolicy.h" />
+	<ClInclude Include="drivables\HintsPolicy.h" />
+	<ClInclude Include="drivables\HorseFriendlyFire.h" />
+	<ClInclude Include="drivables\SealedCab.h" />
+	<ClInclude Include="drivables\SeatBodyRelease.h" />
+	<ClInclude Include="drivables\HullShots.h" />
+	<ClInclude Include="drivables\TravellingShots.h" />
+	<ClInclude Include="drivables\MountShots.h" />
+	<ClInclude Include="drivables\TravellingShotPolicy.h" />
+	<ClInclude Include="drivables\SealedCabPolicy.h" />
+	<ClInclude Include="drivables\HorseCommandMenu.h" />
+	<ClInclude Include="drivables\RiderArmIK.h" />
+    <ClInclude Include="drivables\RiderAnim.h" />
+    <ClInclude Include="drivables\RiderVisualDiag.h" />
+    <ClInclude Include="drivables\RiderKnockdown.h" />
+    <ClInclude Include="drivables\ExitClearance.h" />
+    <ClInclude Include="drivables\ExitClearancePolicy.h" />
+    <ClInclude Include="drivables\SeatedRootPose.h" />
+    <ClInclude Include="drivables\RideContinuation.h" />
+    <ClInclude Include="drivables\VehicleCombat.h" />
+    <ClInclude Include="drivables\VehicleRecovery.h" />
+    <ClInclude Include="drivables\StuckRecovery.h" />
+    <ClInclude Include="drivables\StuckRecoveryPolicy.h" />
+    <ClInclude Include="drivables\PlayerRidePersistence.h" />
+    <ClInclude Include="drivables\DrivingPauseAccess.h" />
+    <ClInclude Include="drivables\DrivingPause.h" />
+    <ClInclude Include="drivables\WorldClock.h" />
+    <ClInclude Include="drivables\WorldClockPolicy.h" />
+    <ClInclude Include="drivables\HullPersistence.h" />
+    <ClInclude Include="drivables\Tyres.h" />
+    <ClInclude Include="drivables\PuncturedTyre.h" />
+    <ClInclude Include="drivables\MotorcycleMudguard.h" />
+    <ClInclude Include="drivables\MotorcycleContact.h" />
+    <ClInclude Include="drivables\MotorcycleDrama.h" />
+    <ClInclude Include="drivables\MotorcycleDramaFx.h" />
+    <ClInclude Include="drivables\MaterialApi.h" />
+    <ClInclude Include="dynamics\MotorcycleDrama.h" />
+    <ClInclude Include="dynamics\TyreDeformation.h" />
+    <ClInclude Include="camera\DrivingFov.h" />
+    <ClInclude Include="camera\FovProbe.h" />
+    <ClInclude Include="camera\DrivingCameraMotion.h" />
+    <ClInclude Include="camera\CameraLookDiagnostics.h" />
+    <ClInclude Include="camera\DrivingCameraClearance.h" />
+    <ClInclude Include="camera\DrivingCameraHandoff.h" />
+    <ClInclude Include="camera\CameraRotation.h" />
+    <ClInclude Include="camera\ChaseOrbit.h" />
+    <ClInclude Include="camera\ChaseAim.h" />
+    <ClInclude Include="camera\RideViews.h" />
+    <ClInclude Include="camera\DrivingCameraClearancePolicy.h" />
+    <ClInclude Include="camera\CameraObstructionPolicy.h" />
+    <ClInclude Include="drivables\VehicleRefApi.h" />
+    <ClInclude Include="drivables\DriveCamera.h" />
+    <ClInclude Include="camera\RiderFirstPerson.h" />
+    <ClInclude Include="drivables\CompanionPassenger.h" />
+    <ClInclude Include="drivables\SeatOccupancy.h" />
+    <ClInclude Include="drivables\SeatClone.h" />
+    <ClInclude Include="drivables\TandemStoker.h" />
+    <ClInclude Include="drivables\SeatedBody.h" />
+    <ClInclude Include="drivables\SeatedBodyPolicy.h" />
+    <ClInclude Include="drivables\SeatArmedPose.h" />
+    <ClInclude Include="drivables\SeatAim.h" />
+    <ClInclude Include="drivables\SeatAimPolicy.h" />
+    <ClInclude Include="drivables\SeatSights.h" />
+    <ClInclude Include="drivables\ArmSequenceTrace.h" />
+    <ClInclude Include="drivables\NpcPassengers.h" />
+    <ClInclude Include="drivables\PilotAim.h" />
+    <ClInclude Include="drivables\SeatBoarding.h" />
+    <ClInclude Include="drivables\PlayerSeat.h" />
+    <ClInclude Include="drivables\GroundWatch.h" />
+    <ClInclude Include="drivables\SeatGauge.h" />
+    <ClInclude Include="drivables\SpentRide.h" />
+    <ClInclude Include="drivables\RouteRecorder.h" />
+    <ClInclude Include="drivables\RideCrews.h" />
+    <ClInclude Include="drivables\RideCrewsPolicy.h" />
+    <ClInclude Include="drivables\CompanionMountPolicy.h" />
+    <ClInclude Include="drivables\CompanionMounts.h" />
+    <ClInclude Include="drivables\PlayerSide.h" />
+    <ClInclude Include="drivables\CompanionMountCatchup.h" />
+    <ClInclude Include="drivables\CompanionCatchupAccess.h" />
+    <ClInclude Include="drivables\ReferenceMoveApi.h" />
+    <ClInclude Include="drivables\CoreState.h" />
+    <ClInclude Include="drivables\SceneApi.h" />
+    <ClInclude Include="drivables\PoseShadow.h" />
+    <ClInclude Include="drivables\ParkedPose.h" />
+    <ClInclude Include="dynamics\CanonicalPose.h" />
+    <ClInclude Include="dynamics\FlightShellTypes.h" />
+    <ClInclude Include="dynamics\HavokUnits.h" />
+    <ClInclude Include="dynamics\FlightPlanner.h" />
+    <ClInclude Include="dynamics\FlightPlannerRoute.h" />
+    <ClInclude Include="dynamics\HoverBikeSweepBounds.h" />
+    <ClInclude Include="dynamics\HoverBikeHandling.h" />
+    <ClInclude Include="dynamics\HoverBikeContact.h" />
+    <ClInclude Include="dynamics\HoverBikeClearanceBounds.h" />
+    <ClInclude Include="drivables\HoverBikeClearance.h" />
+    <ClInclude Include="dynamics\RotorDynamics.h" />
+    <ClInclude Include="dynamics\NacelleDynamics.h" />
+    <ClInclude Include="dynamics\RotorWash.h" />
+    <ClInclude Include="drivables\Rotorcraft.h" />
+    <ClInclude Include="drivables\RotorWashActors.h" />
+    <ClInclude Include="drivables\Searchlight.h" />
+    <ClInclude Include="drivables\Siren.h" />
+    <ClInclude Include="drivables\Repulsor.h" />
+    <ClInclude Include="drivables\TractorBeam.h" />
+    <ClInclude Include="drivables\SaucerFx.h" />
+    <ClInclude Include="drivables\Balloon.h" />
+    <ClInclude Include="dynamics\BalloonDynamics.h" />
+    <ClInclude Include="drivables\BalloonCanvas.h" />
+    <ClInclude Include="dynamics\BalloonSwing.h" />
+    <ClInclude Include="drivables\BalloonField.h" />
+    <ClInclude Include="drivables\BalloonIdle.h" />
+    <ClInclude Include="dynamics\BalloonCourse.h" />
+    <ClInclude Include="drivables\BoostFx.h" />
+    <ClInclude Include="drivables\FlatTyreFeel.h" />
+    <ClInclude Include="drivables\HullClearance.h" />
+    <ClInclude Include="dynamics\FlatTyre.h" />
+    <ClInclude Include="drivables\LiveryParts.h" />
+    <ClInclude Include="drivables\ParachuteLivery.h" />
+    <ClInclude Include="drivables\ParachuteLiveryPolicy.h" />
+    <ClInclude Include="drivables\GarageLiveries.h" />
+    <ClInclude Include="drivables\BeamStation.h" />
+    <ClInclude Include="dynamics\RotorWashActors.h" />
+    <ClInclude Include="dynamics\Searchlight.h" />
+    <ClInclude Include="dynamics\SirenPolicy.h" />
+    <ClInclude Include="dynamics\RepulsorPolicy.h" />
+    <ClInclude Include="drivables\FlightQuery.h" />
+    <ClInclude Include="drivables\SceneQueries.h" />
+    <ClInclude Include="drivables\VehicleWaterRuntime.h" />
+    <ClInclude Include="drivables\HornReactions.h" />
+    <ClInclude Include="drivables\HorseTethers.h" />
+    <ClInclude Include="drivables\HorseGateTransit.h" />
+    <ClInclude Include="drivables\HorseArrival.h" />
+    <ClInclude Include="drivables\HorseFastTravel.h" />
+    <ClInclude Include="drivables\HorseGateTransitAccess.h" />
+    <ClInclude Include="drivables\HorseGateTransitPolicy.h" />
+    <ClInclude Include="drivables\HitchingRails.h" />
+    <ClInclude Include="drivables\MapIcons.h" />
+    <ClInclude Include="drivables\WorldSupplies.h" />
+    <ClInclude Include="drivables\CoolantLoot.h" />
+    <ClInclude Include="drivables\CompanionPositionCompat.h" />
+    <ClInclude Include="drivables\HorseStaminaRuntime.h" />
+    <ClInclude Include="drivables\SupportContactDiagnostics.h" />
+    <ClInclude Include="drivables\SupportMeshWelding.h" />
+    <ClInclude Include="drivables\SupportDiagnostics.h" />
+    <ClInclude Include="drivables\SupportEnergyDiagnostics.h" />
+    <ClInclude Include="drivables\SupportImpulseDiagnostics.h" />
+    <ClInclude Include="drivables\SupportHullFriction.h" />
+    <ClInclude Include="internal\SupportFrictionLayout.h" />
+    <ClInclude Include="dynamics\SupportImpulseDiagnostic.h" />
+    <ClInclude Include="internal\SupportImpulseLayout.h" />
+    <ClInclude Include="dynamics\SupportEnergyDiagnostic.h" />
+    <ClInclude Include="internal\SupportMeshWeldingLayout.h" />
+    <ClInclude Include="dynamics\SupportContactDiagnostic.h" />
+    <ClInclude Include="drivables\HudApi.h" />
+    <ClInclude Include="drivables\VehicleDamageVisuals.h" />
+    <ClInclude Include="drivables\VehicleFlames.h" />
+    <ClInclude Include="drivables\FlameProjectileHooks.h" />
+    <ClInclude Include="drivables\DrivingSeat.h" />
+    <ClInclude Include="drivables\RideTravelWatch.h" />
+    <ClInclude Include="drivables\RiderPositionApi.h" />
+    <ClInclude Include="drivables\CycleRiderPresentation.h" />
+    <ClInclude Include="camera\DeckCameraDiagnostics.h" />
+    <ClInclude Include="drivables\ProjectileImpactHooks.h" />
+    <ClInclude Include="drivables\ExplosionDamage.h" />
+    <ClInclude Include="drivables\ExplosionDamageAccess.h" />
+    <ClInclude Include="drivables\HoodDamageRuntime.h" />
+    <ClInclude Include="drivables\EngineDemand.h" />
+    <ClInclude Include="drivables\EngineDemandAccess.h" />
+    <ClInclude Include="drivables\HoodDamageAccess.h" />
+    <ClInclude Include="drivables\GlassDamageRuntime.h" />
+    <ClInclude Include="drivables\CargoPiles.h" />
+    <ClInclude Include="drivables\VehiclePersistence.h" />
+    <ClInclude Include="drivables\GlassDamageAccess.h" />
+    <ClInclude Include="drivables\ProjectileImpactAccess.h" />
+    <ClInclude Include="drivables\HoodDamageApi.h" />
+    <ClInclude Include="drivables\RideEvents.h" />
+    <ClInclude Include="drivables\VehicleProjectileAccess.h" />
+    <ClInclude Include="drivables\VehicleFlameAccess.h" />
+    <ClInclude Include="drivables\FlightShadow.h" />
+    <ClInclude Include="drivables\FlightBoundary.h" />
+    <ClInclude Include="drivables\RiderMelee.h" />
+    <ClInclude Include="drivables\RiderMeleeAccess.h" />
+    <ClInclude Include="drivables\ThermalView.h" />
+    <ClInclude Include="drivables\MissileFlightRuntime.h" />
+    <ClInclude Include="drivables\NuclearRack.h" />
+    <ClInclude Include="drivables\DrivingWeapons.h" />
+    <ClInclude Include="drivables\WeaponCadence.h" />
+    <ClInclude Include="drivables\AiDriver.h" />
+    <ClInclude Include="drivables\AiRideEnd.h" />
+    <ClInclude Include="drivables\RideClaims.h" />
+    <ClInclude Include="drivables\ActorProtectionApi.h" />
+    <ClInclude Include="drivables\DrivenBodyMonitor.h" />
+    <ClInclude Include="drivables\MountedPlayerController.h" />
+    <ClInclude Include="drivables\VehicleWarpGuards.h" />
+    <ClInclude Include="drivables\FlightBoundaryAccess.h" />
+    <ClInclude Include="drivables\CameraPositionTraceApi.h" />
+    <ClInclude Include="drivables\DrivenBodyMonitorAccess.h" />
+    <ClInclude Include="drivables\DrivingWeaponsAccess.h" />
+    <ClInclude Include="drivables\MissileRideAccess.h" />
+    <ClInclude Include="drivables\ShipWeapons.h" />
+    <ClInclude Include="drivables\MissileCamera.h" />
+    <ClInclude Include="camera\MissileCameraPolicy.h" />
+    <ClInclude Include="dynamics\MissilePrediction.h" />
+    <ClInclude Include="dynamics\LandingFootprint.h" />
+    <ClInclude Include="dynamics\MissileSteering.h" />
+    <ClInclude Include="drivables\PostFx.h" />
+    <ClInclude Include="drivables\GrassShield.h" />
+    <ClInclude Include="drivables\FoliageClip.h" />
+    <ClInclude Include="drivables\CreosoteCrush.h" />
+    <ClInclude Include="drivables\CarCrush.h" />
+    <ClInclude Include="drivables\CarCrushPreparation.h" />
+    <ClInclude Include="drivables\CarCrushContact.h" />
+    <ClInclude Include="drivables\CarCrushCollision.h" />
+    <ClInclude Include="drivables\CarCrushCollisionMesh.h" />
+    <ClInclude Include="drivables\CarCrushClimb.h" />
+    <ClInclude Include="drivables\BeachedAssist.h" />
+    <ClInclude Include="dynamics\TrackClimb.h" />
+    <ClInclude Include="dynamics\TrackBelt.h" />
+    <ClInclude Include="dynamics\TrackBeltStops.h" />
+    <ClInclude Include="dynamics\CarCrushMount.h" />
+    <ClInclude Include="internal\CarCrushHavok.h" />
+    <ClInclude Include="dynamics\CarCrushSupport.h" />
+    <ClInclude Include="dynamics\CarCrushField.h" />
+    <ClInclude Include="dynamics\CarCrushSurface.h" />
+    <ClInclude Include="dynamics\CarCrushMesh.h" />
+    <ClInclude Include="drivables\CreosoteCrushProfiles.h" />
+    <ClInclude Include="dynamics\CreosoteCrushPose.h" />
+    <ClInclude Include="drivables\FoliageClipLayout.h" />
+    <ClInclude Include="drivables\FoliageClipDevice.h" />
+    <ClInclude Include="dynamics\FoliageClipMask.h" />
+    <ClInclude Include="dynamics\FoliageCabin.h" />
+    <ClInclude Include="drivables\VertexShaderLayout.h" />
+    <ClInclude Include="drivables\GrassShaderLayout.h" />
+    <ClInclude Include="drivables\GrassShieldProfiles.h" />
+    <ClInclude Include="dynamics\GrassMask.h" />
+    <ClInclude Include="drivables\OneBody.h" />
+	<ClInclude Include="drivables\VehicleServicePolicy.h" />
+	<ClInclude Include="drivables\VehicleRepairTools.h" />
+	<ClInclude Include="drivables\VehicleFuelPolicy.h" />
+	<ClInclude Include="drivables\VehicleServiceQuery.h" />
+    <ClInclude Include="drivables\VehicleServiceTransactions.h" />
+    <ClInclude Include="drivables\VehicleDelivery.h" />
+    <ClInclude Include="drivables\VehicleGarage.h" />
+    <ClInclude Include="drivables\VehicleAwards.h" />
+    <ClInclude Include="drivables\VehicleAwardPolicy.h" />
+    <ClInclude Include="drivables\AwardNotification.h" />
+    <ClInclude Include="drivables\GarageAccess.h" />
+    <ClInclude Include="dynamics\VehiclePresentation.h" />
+    <ClInclude Include="drivables\RaceRewards.h" />
+    <ClInclude Include="drivables\ArenaVehicleAccess.h" />
+    <ClInclude Include="drivables\ArenaLoans.h" />
+    <ClInclude Include="audio\DeliveryCue.h" />
+    <ClInclude Include="drivables\BombSight.h" />
+    <ClInclude Include="drivables\FlightPathMarker.h" />
+    <ClInclude Include="drivables\FixedWingGunSight.h" />
+    <ClInclude Include="drivables\CourseMarker.h" />
+    <ClInclude Include="drivables\StuntXP.h" />
+    <ClInclude Include="drivables\StuntXPPolicy.h" />
+    <ClInclude Include="drivables\CrushArena.h" />
+    <ClInclude Include="dynamics\CrushCourse.h" />
+    <ClInclude Include="drivables\StuntRims.h" />
+    <ClInclude Include="dynamics\HoopRim.h" />
+    <ClInclude Include="dynamics\BombBallistics.h" />
+    <ClInclude Include="drivables\VehicleServiceTransactionsAccess.h" />
+    <ClInclude Include="drivables\VehicleInteraction.h" />
+    <ClInclude Include="drivables\VehicleInteractionAccess.h" />
+	<ClInclude Include="drivables\VehicleInspection.h" />
+	<ClInclude Include="drivables\VehicleIntroduction.h" />
+	<ClInclude Include="drivables\VehicleInspectionSummary.h" />
+    <ClInclude Include="drivables\SpawnRetirement.h" />
+	<ClInclude Include="drivables\VehicleInspectionAccess.h" />
+    <ClInclude Include="drivables\ReferenceLifetimeApi.h" />
+    <ClInclude Include="drivables\VehicleServiceSnapshot.h" />
+    <ClInclude Include="drivables\SpawnSafety.h" />
+    <ClInclude Include="drivables\SpawnRings.h" />
+    <ClInclude Include="drivables\CapturedFuel.h" />
+    <ClInclude Include="drivables\SpawnPoints.h" />
+    <ClInclude Include="drivables\SpawnRoads.h" />
+    <ClInclude Include="drivables\RideDestinations.h" />
+    <ClInclude Include="drivables\UnderFire.h" />
+    <ClInclude Include="drivables\PlacementCensus.h" />
+    <ClInclude Include="drivables\CensusKinds.h" />
+    <ClInclude Include="drivables\FormSpec.h" />
+    <ClInclude Include="drivables\WorldProfiles.h" />
+    <ClInclude Include="drivables\HuntSquads.h" />
+    <ClInclude Include="drivables\WorldSites.h" />
+    <ClInclude Include="drivables\CensusRiders.h" />
+    <ClInclude Include="drivables\RiderOrders.h" />
+    <ClInclude Include="drivables\Traffic.h" />
+    <ClInclude Include="drivables\TrafficGates.h" />
+    <ClInclude Include="drivables\TrafficEvents.h" />
+    <ClInclude Include="drivables\RideAssault.h" />
+    <ClInclude Include="drivables\TrafficLeftovers.h" />
+    <ClInclude Include="drivables\PopulationRules.h" />
+    <ClInclude Include="drivables\RideShares.h" />
+    <ClInclude Include="drivables\TrafficOwnership.h" />
+    <ClInclude Include="drivables\Encounters.h" />
+    <ClInclude Include="drivables\EncounterRefusals.h" />
+    <ClInclude Include="drivables\SpawnTiming.h" />
+    <ClInclude Include="drivables\RiderBrain.h" />
+    <ClInclude Include="drivables\RiderPackageRefs.h" />
+    <ClInclude Include="drivables\TravellerEligibility.h" />
+    <ClInclude Include="drivables\TravellerSettings.h" />
+    <ClInclude Include="drivables\TravellerPage.h" />
+    <ClInclude Include="drivables\WorldPage.h" />
+    <ClInclude Include="drivables\WorldPresetPolicy.h" />
+    <ClInclude Include="drivables\JourneyContent.h" />
+    <ClInclude Include="drivables\JourneyDetour.h" />
+    <ClInclude Include="drivables\JourneyPilot.h" />
+    <ClInclude Include="drivables\RoadBinding.h" />
+    <ClInclude Include="drivables\RideDetour.h" />
+    <ClInclude Include="drivables\PatrolDetour.h" />
+    <ClInclude Include="drivables\ArcPilot.h" />
+    <ClInclude Include="drivables\TextStack.h" />
+    <ClInclude Include="drivables\TrafficDraw.h" />
+    <ClInclude Include="drivables\JourneyLedger.h" />
+    <ClInclude Include="drivables\JourneyNavigation.h" />
+    <ClInclude Include="drivables\JourneyPackages.h" />
+    <ClInclude Include="drivables\CompanionHold.h" />
+    <ClInclude Include="drivables\CompanionHoldPolicy.h" />
+    <ClInclude Include="drivables\JourneyPair.h" />
+    <ClInclude Include="drivables\RiderJourneys.h" />
+    <ClInclude Include="drivables\MineHazards.h" />
+    <ClInclude Include="drivables\JourneySchedule.h" />
+    <ClInclude Include="dynamics\RoadSectionFollow.h" />
+    <ClInclude Include="dynamics\DetourPlan.h" />
+    <ClInclude Include="dynamics\MineKeepOut.h" />
+    <ClInclude Include="drivables\TravellerLedger.h" />
+    <ClInclude Include="drivables\TravellerSources.h" />
+    <ClInclude Include="drivables\TravellerHorseSpawn.h" />
+    <ClInclude Include="drivables\MountedTravellers.h" />
+    <ClInclude Include="dynamics\LeaderMotion.h" />
+    <ClInclude Include="drivables\DriveBy.h" />
+    <ClInclude Include="drivables\InsaneMode.h" />
+    <ClInclude Include="drivables\RideMischief.h" />
+    <ClInclude Include="drivables\SeatFire.h" />
+    <ClInclude Include="drivables\SeatFirePolicy.h" />
+    <ClInclude Include="drivables\SeatSight.h" />
+    <ClInclude Include="drivables\SeatedCorpse.h" />
+    <ClInclude Include="drivables\WeaponFire.h" />
+	<ClInclude Include="drivables\RideApi.h" />
+	<ClInclude Include="drivables\LivingMount.h" />
+	<ClInclude Include="drivables\AiMountReins.h" />
+	<ClInclude Include="drivables\RideBoarding.h" />
+	<ClInclude Include="drivables\RideBoardingPolicy.h" />
+	<ClInclude Include="drivables\HorseStamina.h" />
+	<ClInclude Include="drivables\HorseAction.h" />
+	<ClInclude Include="drivables\HorseIdlePolicy.h" />
+    <ClInclude Include="commands\DrvCommands.h" />
+    <ClInclude Include="commands\DirtCommands.h" />
+    <ClInclude Include="commands\PassengerCommands.h" />
+    <ClInclude Include="commands\JourneyCommands.h" />
+    <ClInclude Include="commands\SeatCommands.h" />
+    <ClInclude Include="commands\TestDriveCommands.h" />
+    <ClInclude Include="dynamics\WanderSteer.h" />
+    <ClInclude Include="dynamics\DeckDynamics.h" />
+    <ClInclude Include="dynamics\DeckOllie.h" />
+    <ClInclude Include="dynamics\DeckAirCore.h" />
+    <ClInclude Include="dynamics\DeckSlope.h" />
+    <ClInclude Include="drivables\DeckSlopeRuntime.h" />
+    <ClInclude Include="dynamics\CarveLean.h" />
+    <ClInclude Include="dynamics\DeckFootPlant.h" />
+    <ClInclude Include="drivables\DeckAir.h" />
+    <ClInclude Include="dynamics\DeckGrind.h" />
+    <ClInclude Include="drivables\DeckGrindRuntime.h" />
+    <ClInclude Include="dynamics\SteadyFrameCore.h" />
+    <ClInclude Include="drivables\SteadyFrame.h" />
+    <ClInclude Include="dynamics\DeckTricks.h" />
+    <ClInclude Include="drivables\HeadlightPolicy.h" />
+    <ClInclude Include="drivables\RearLampPolicy.h" />
+    <ClInclude Include="drivables\DoorAnimation.h" />
+	<ClInclude Include="drivables\DoorDamage.h" />
+	<ClInclude Include="drivables\GeneratedDoorProfiles.h" />
+	<ClInclude Include="drivables\VehicleDamageFx.h" />
+    <ClInclude Include="drivables\ParkedKick.h" />
+    <ClInclude Include="drivables\Boarding.h" />
+    <ClInclude Include="dynamics\BoardingRock.h" />
+    <ClInclude Include="dynamics\MotorcyclePitch.h" />
+    <ClInclude Include="drivables\ObstacleDoorRace.h" />
+    <ClInclude Include="drivables\VehiclePathing.h" />
+    <ClInclude Include="drivables\VehiclePathingPolicy.h" />
+    <ClInclude Include="drivables\TyreSparks.h" />
+    <ClInclude Include="drivables\Tracks.h" />
+    <ClInclude Include="drivables\TrackLowerRun.h" />
+    <ClInclude Include="drivables\TrackBeltSupport.h" />
+    <ClInclude Include="drivables\Trailer.h" />
+    <ClInclude Include="drivables\TrailerHitching.h" />
+    <ClInclude Include="drivables\TowJoint.h" />
+    <ClInclude Include="drivables\TowPairs.h" />
+    <ClInclude Include="drivables\TowedRigs.h" />
+    <ClInclude Include="drivables\TankTurret.h" />
+    <ClInclude Include="drivables\TankTurretPolicy.h" />
+    <ClInclude Include="drivables\TankFlamer.h" />
+    <ClInclude Include="drivables\APCRearRamp.h" />
+    <ClInclude Include="drivables\TankFlamerPolicy.h" />
+    <ClInclude Include="drivables\TankFlameStream.h" />
+    <ClInclude Include="drivables\BrakeGlow.h" />
+    <ClInclude Include="drivables\HotPipe.h" />
+    <ClInclude Include="drivables\Kickstart.h" />
+    <ClInclude Include="drivables\Roost.h" />
+    <ClInclude Include="drivables\MotorcycleWhip.h" />
+    <ClInclude Include="drivables\AiAltitude.h" />
+    <ClInclude Include="drivables\AiGunnery.h" />
+    <ClInclude Include="drivables\QuestVars.h" />
+    <ClInclude Include="drivables\DriveState.h" />
+    <ClInclude Include="drivables\GroundGunnery.h" />
+    <ClInclude Include="drivables\AirCombat.h" />
+    <ClInclude Include="drivables\MissileWarning.h" />
+    <ClInclude Include="drivables\HeapWatch.h" />
+    <ClInclude Include="src\HeapAllocationHistory.h" />
+    <ClInclude Include="src\HeapAllocationRecords.h" />
+    <ClInclude Include="drivables\RefDeleteWatch.h" />
+    <ClInclude Include="drivables\SceneRootGuard.h" />
+    <ClInclude Include="drivables\RetiredReferences.h" />
+    <ClInclude Include="drivables\WatchMemory.h" />
+    <ClInclude Include="drivables\PackageLoadWatch.h" />
+    <ClInclude Include="drivables\AirChase.h" />
+    <ClInclude Include="drivables\AiUnstick.h" />
+    <ClInclude Include="drivables\LaneBlockers.h" />
+    <ClInclude Include="drivables\LaneRounds.h" />
+    <ClInclude Include="drivables\RoadsideGround.h" />
+    <ClInclude Include="drivables\LaneRuntime.h" />
+    <ClInclude Include="drivables\LaneSlices.h" />
+    <ClInclude Include="drivables\LaneSweep.h" />
+    <ClInclude Include="drivables\PatrolRoads.h" />
+    <ClInclude Include="drivables\PatrolHalts.h" />
+    <ClInclude Include="drivables\RoadObstacles.h" />
+    <ClInclude Include="drivables\RoadSurfaceModel.h" />
+    <ClInclude Include="drivables\RaceConditions.h" />
+    <ClInclude Include="drivables\RoadWetness.h" />
+    <ClInclude Include="drivables\WheelSpray.h" />
+    <ClInclude Include="drivables\WetRoads.h" />
+    <ClInclude Include="drivables\RaceFloodlights.h" />
+    <ClInclude Include="drivables\RaceFloodlightPolicy.h" />
+    <ClInclude Include="drivables\GlassRain.h" />
+    <ClInclude Include="drivables\GlassRainPolicy.h" />
+    <ClInclude Include="drivables\WheelGuardRange.h" />
+    <ClInclude Include="src\TrafficHorn.h" />
+    <ClInclude Include="src\RiderOnFootTrace.h" />
+    <ClInclude Include="src\RouteAccess.h" />
+    <ClInclude Include="drivables\InboundSlow.h" />
+    <ClInclude Include="drivables\OccupantSway.h" />
+    <ClInclude Include="dynamics\OccupantSway.h" />
+    <ClInclude Include="nvse\nvse\SafeWrite.h" />
+    <ClInclude Include="nvse\nvse\PluginAPI.h" />
+    <ClInclude Include="audio\VehicleAudioProfile.h" />
+    <ClInclude Include="audio\VehicleAudioMixer.h" />
+    <ClInclude Include="audio\VehicleAudioRouter.h" />
+    <ClInclude Include="audio\FnvAudioBackend.h" />
+    <ClInclude Include="src\NpcEngineAudio.h" />
+    <ClInclude Include="audio\SessionAudio.h" />
+    <ClInclude Include="audio\VehicleAudioFrame.h" />
+    <ClInclude Include="audio\AudioFrameState.h" />
+    <ClInclude Include="audio\SoundPlayback.h" />
+    <ClInclude Include="audio\CreatureSounds.h" />
+    <ClInclude Include="audio\HorseHoofAudio.h" />
+    <ClInclude Include="audio\HorseHoofAudioPolicy.h" />
+    <ClInclude Include="audio\HorseHoofAudioPaths.h" />
+	<ClInclude Include="audio\FlightAudio.h" />
+    <ClInclude Include="audio\CueApi.h" />
+	<ClInclude Include="audio\TyreAudioState.h" />
+    <ClInclude Include="audio\VehicleImpactProfile.h" />
+    <ClInclude Include="audio\VehicleImpactMixer.h" />
+    <ClInclude Include="audio\FnvImpactBackend.h" />
+    <ClInclude Include="audio\SoundSourcePolicy.h" />
+    <ClInclude Include="camera\CameraMotionPolicy.h" />
+    <ClInclude Include="camera\LookRecentrePolicy.h" />
+    <ClInclude Include="camera\HopperRideHeight.h" />
+    <ClInclude Include="camera\VehicleCameraState.h" />
+    <ClInclude Include="camera\CameraTransitionMotion.h" />
+    <ClInclude Include="dynamics\ContactFilter.h" />
+    <ClInclude Include="dynamics\PatchContactInput.h" />
+    <ClInclude Include="dynamics\PatchDynamicsStep.h" />
+    <ClInclude Include="dynamics\AllWheelDrive.inl" />
+    <ClInclude Include="dynamics\ParkingConstraint.inl" />
+    <ClInclude Include="dynamics\NativeTyreContact.h" />
+    <ClInclude Include="dynamics\CarAnimPolicy.h" />
+    <ClInclude Include="dynamics\CarTransitionProfile.h" />
+    <ClInclude Include="dynamics\CarDoorSamples.h" />
+	<ClInclude Include="dynamics\SkidMarks.h" />
+	<ClInclude Include="dynamics\WheelSurfaceFx.h" />
+	<ClInclude Include="dynamics\AiSteering.h" />
+	<ClInclude Include="dynamics\InsaneModePolicy.h" />
+	<ClInclude Include="dynamics\RideMischiefPolicy.h" />
+	<ClInclude Include="dynamics\RouteMarks.h" />
+	<ClInclude Include="dynamics\FormationFollow.h" />
+	<ClInclude Include="dynamics\FormationPeople.h" />
+	<ClInclude Include="dynamics\HopperDynamics.h" />
+	<ClInclude Include="dynamics\HoverDynamics.h" />
+	<ClInclude Include="dynamics\HoverBikeHop.h" />
+	<ClInclude Include="dynamics\HoverGlide.h" />
+	<ClInclude Include="third_party\imgui\imconfig.h" />
+	<ClInclude Include="third_party\imgui\imgui.h" />
+	<ClInclude Include="third_party\imgui\imgui_internal.h" />
+	<ClInclude Include="third_party\imgui\imstb_rectpack.h" />
+	<ClInclude Include="third_party\imgui\imstb_textedit.h" />
+	<ClInclude Include="third_party\imgui\imstb_truetype.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="exports.def" />
+    <None Include="third_party\imgui\LICENSE.txt" />
+    <None Include="third_party\stb\LICENSE.txt" />
+    <None Include="third_party\imgui\README.drivables.md" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="DrivablesNVSE.rc" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

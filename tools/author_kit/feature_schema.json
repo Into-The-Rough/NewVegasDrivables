@@ -1,0 +1,437 @@
+{
+  "source": "drivables/VehicleFeatureDefinitions.cpp",
+  "sha256": "efd41d73eec8db78dace14c3726a4559fc58605fea750a73123c0171a856d952",
+  "groups": [
+    "Idle",
+    "SteerLStart",
+    "SteerLLoop",
+    "SteerLEnd",
+    "SteerRStart",
+    "SteerRLoop",
+    "SteerREnd",
+    "ReverseStart",
+    "ReverseLoop",
+    "ReverseEnd",
+    "Brake",
+    "Ignition",
+    "Gear",
+    "Radio",
+    "Horn"
+  ],
+  "sections": {
+    "DriverPack": {
+      "sFolder": {
+        "method": "Resource",
+        "required": true
+      },
+      "sIdlePath": {
+        "method": "Resource",
+        "required": true
+      },
+      "fIdleSeconds": {
+        "method": "Positive",
+        "required": true
+      },
+      "sSteerLStartPath": {
+        "method": "Resource",
+        "required": false
+      },
+      "fSteerLStartSeconds": {
+        "method": "Positive",
+        "required": false
+      },
+      "sSteerLLoopPath": {
+        "method": "Resource",
+        "required": false
+      },
+      "fSteerLLoopSeconds": {
+        "method": "Positive",
+        "required": false
+      },
+      "sSteerLEndPath": {
+        "method": "Resource",
+        "required": false
+      },
+      "fSteerLEndSeconds": {
+        "method": "Positive",
+        "required": false
+      },
+      "sSteerRStartPath": {
+        "method": "Resource",
+        "required": false
+      },
+      "fSteerRStartSeconds": {
+        "method": "Positive",
+        "required": false
+      },
+      "sSteerRLoopPath": {
+        "method": "Resource",
+        "required": false
+      },
+      "fSteerRLoopSeconds": {
+        "method": "Positive",
+        "required": false
+      },
+      "sSteerREndPath": {
+        "method": "Resource",
+        "required": false
+      },
+      "fSteerREndSeconds": {
+        "method": "Positive",
+        "required": false
+      },
+      "sReverseStartPath": {
+        "method": "Resource",
+        "required": false
+      },
+      "fReverseStartSeconds": {
+        "method": "Positive",
+        "required": false
+      },
+      "sReverseLoopPath": {
+        "method": "Resource",
+        "required": false
+      },
+      "fReverseLoopSeconds": {
+        "method": "Positive",
+        "required": false
+      },
+      "sReverseEndPath": {
+        "method": "Resource",
+        "required": false
+      },
+      "fReverseEndSeconds": {
+        "method": "Positive",
+        "required": false
+      },
+      "sBrakePath": {
+        "method": "Resource",
+        "required": false
+      },
+      "fBrakeSeconds": {
+        "method": "Positive",
+        "required": false
+      },
+      "sIgnitionPath": {
+        "method": "Resource",
+        "required": false
+      },
+      "fIgnitionSeconds": {
+        "method": "Positive",
+        "required": false
+      },
+      "sGearPath": {
+        "method": "Resource",
+        "required": false
+      },
+      "fGearSeconds": {
+        "method": "Positive",
+        "required": false
+      },
+      "sRadioPath": {
+        "method": "Resource",
+        "required": false
+      },
+      "fRadioSeconds": {
+        "method": "Positive",
+        "required": false
+      },
+      "sHornPath": {
+        "method": "Resource",
+        "required": false
+      },
+      "fHornSeconds": {
+        "method": "Positive",
+        "required": false
+      }
+    },
+    "Transition": {
+      "fMountSeconds": {
+        "method": "Positive",
+        "required": true
+      },
+      "fDismountSeconds": {
+        "method": "Positive",
+        "required": true
+      },
+      "sMountSequence": {
+        "method": "Text",
+        "required": true
+      },
+      "sDismountSequence": {
+        "method": "Text",
+        "required": true
+      },
+      "vStanding": {
+        "method": "Values<3>",
+        "required": true,
+        "count": 3
+      },
+      "fMountSeatSeconds": {
+        "method": "Number",
+        "required": false
+      },
+      "fDismountSeatSeconds": {
+        "method": "Number",
+        "required": false
+      },
+      "iAuthoredDoors": {
+        "method": "Integer",
+        "required": true,
+        "maximum": 3
+      },
+      "bRequiresDriverDoor": {
+        "method": "Boolean",
+        "required": false
+      }
+    },
+    "Bonnet": {
+      "bContainerProp": {
+        "method": "Boolean",
+        "required": false
+      },
+      "sNode": {
+        "method": "Text",
+        "required": true
+      },
+      "sMarker": {
+        "method": "Text",
+        "required": true
+      },
+      "vCenterOffset": {
+        "method": "Values<3>",
+        "required": true,
+        "count": 3
+      },
+      "fContactMinimumX": {
+        "method": "Number",
+        "required": true
+      },
+      "fLiftScale": {
+        "method": "Positive",
+        "required": false
+      },
+      "iLatchGraceMs": {
+        "method": "Integer",
+        "required": false,
+        "maximum": 4294967295
+      },
+      "sProp": {
+        "method": "Prop",
+        "required": true
+      },
+      "sParts": {
+        "method": "Ref",
+        "required": true
+      }
+    },
+    "Boot": {
+      "sNode": {
+        "method": "Text",
+        "required": true
+      },
+      "sMarker": {
+        "method": "Text",
+        "required": true
+      },
+      "vCenterOffset": {
+        "method": "Values<3>",
+        "required": true,
+        "count": 3
+      },
+      "fFullDamageHalfWidth": {
+        "method": "Positive",
+        "required": true
+      },
+      "fContactFront": {
+        "method": "Number",
+        "required": true
+      },
+      "sProp": {
+        "method": "Prop",
+        "required": true
+      },
+      "sParts": {
+        "method": "Ref",
+        "required": true
+      }
+    },
+    "Door": {
+      "iSide": {
+        "method": "Integer",
+        "required": true,
+        "maximum": 1
+      },
+      "sNode": {
+        "method": "Text",
+        "required": true
+      },
+      "sMarker": {
+        "method": "Text",
+        "required": true
+      },
+      "vCenterOffset": {
+        "method": "Values<3>",
+        "required": true,
+        "count": 3
+      },
+      "vMinimum": {
+        "method": "Values<3>",
+        "count": 3,
+        "required": true
+      },
+      "vMaximum": {
+        "method": "Values<3>",
+        "count": 3,
+        "required": true
+      },
+      "sProp": {
+        "method": "Prop",
+        "required": true
+      },
+      "sParts": {
+        "method": "Ref",
+        "required": true
+      }
+    },
+    "Bumper": {
+      "iSlot": {
+        "method": "Integer",
+        "required": true,
+        "maximum": 1
+      },
+      "sNode": {
+        "method": "Text",
+        "required": true
+      },
+      "sMarker": {
+        "method": "Text",
+        "required": true
+      },
+      "vPivot": {
+        "method": "Values<3>",
+        "required": true,
+        "count": 3
+      },
+      "vCenterOffset": {
+        "method": "Values<3>",
+        "required": true,
+        "count": 3
+      },
+      "mLooseRotation": {
+        "method": "Values<9>",
+        "required": true,
+        "count": 9
+      },
+      "fHealth": {
+        "method": "Positive",
+        "required": true
+      },
+      "fContactInset": {
+        "method": "Number",
+        "required": false
+      },
+      "fDebrisScale": {
+        "method": "Positive",
+        "required": false
+      },
+      "bFixedTrim": {
+        "method": "Boolean",
+        "required": false
+      },
+      "vMinimum": {
+        "method": "Values<3>",
+        "count": 3,
+        "required": true
+      },
+      "vMaximum": {
+        "method": "Values<3>",
+        "count": 3,
+        "required": true
+      },
+      "sProp": {
+        "method": "Prop",
+        "required": true
+      },
+      "sParts": {
+        "method": "Ref",
+        "required": true
+      }
+    },
+    "Glass": {
+      "sShape": {
+        "method": "Text",
+        "required": true
+      },
+      "sGroup": {
+        "method": "Text",
+        "required": true
+      },
+      "bMeshPicking": {
+        "method": "Boolean",
+        "required": false
+      },
+      "sParts": {
+        "method": "Ref",
+        "required": true
+      }
+    },
+    "RearLamp": {
+      "iSlot": {
+        "method": "Integer",
+        "required": true,
+        "maximum": 1
+      },
+      "sBrakeGlow": {
+        "method": "Text",
+        "required": true
+      },
+      "sReverseGlow": {
+        "method": "Text",
+        "required": true
+      },
+      "sBrakeParent": {
+        "method": "Text",
+        "required": true
+      },
+      "sReverseParent": {
+        "method": "Text",
+        "required": true
+      },
+      "sDeadBrake": {
+        "method": "Text",
+        "required": true
+      },
+      "sDeadReverse": {
+        "method": "Text",
+        "required": true
+      },
+      "bIntactLayers": {
+        "method": "Boolean",
+        "required": false
+      },
+      "sIntactLens": {
+        "method": "Text",
+        "required": false
+      },
+      "sIntactGlow": {
+        "method": "Text",
+        "required": false
+      },
+      "vMinimum": {
+        "method": "Values<3>",
+        "count": 3,
+        "required": true
+      },
+      "vMaximum": {
+        "method": "Values<3>",
+        "count": 3,
+        "required": true
+      },
+      "sParts": {
+        "method": "Ref",
+        "required": true
+      }
+    }
+  }
+}

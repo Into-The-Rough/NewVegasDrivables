@@ -1,0 +1,42 @@
+{
+	"name": "15-soak-primm-group",
+	"title": "Soak on one world of goodsprings-primm, sloan-primm and goodsprings-sloan, which share tarmac, rides on all three",
+	"roads": [
+		"goodsprings-primm",
+		"sloan-primm",
+		"goodsprings-sloan"
+	],
+	"duration": 600,
+	"seed": 15,
+	"soak": {
+		"min": 6,
+		"max": 10
+	},
+	"expect": [
+		[
+			"collisionsVehicle",
+			"==",
+			0
+		],
+		[
+			"conflicts",
+			"==",
+			0
+		],
+		[
+			"wrongLeg",
+			"==",
+			0
+		],
+		[
+			"stillShare",
+			"<",
+			0.15
+		],
+		[
+			"giveups",
+			"==",
+			0
+		]
+	]
+}

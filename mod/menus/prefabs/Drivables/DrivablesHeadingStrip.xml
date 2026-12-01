@@ -1,0 +1,203 @@
+<rect name="vehHeadingStrip">
+  <visible>0</visible>
+  <locus>1</locus>
+  <width>320</width>
+  <height>48</height>
+  <depth>8</depth>
+  <x>48</x>
+  <y><copy src="screen()" trait="height"/><sub>76</sub></y>
+  <image name="hdgBase">
+    <visible>1</visible>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <depth>1</depth>
+    <x>0</x>
+    <y>34</y>
+    <width>320</width>
+    <height>2</height>
+    <alpha>150</alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+  <image name="hdgCentre">
+    <visible>1</visible>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <depth>3</depth>
+    <x>159</x>
+    <y>26</y>
+    <width>2</width>
+    <height>20</height>
+    <alpha>255</alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+  <image name="hdgTick0">
+    <visible>1</visible>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <depth>2</depth>
+    <_x>0</_x>
+    <_major>0</_major>
+    <width>2</width>
+    <height><copy>5</copy><add><copy src="me()" trait="_major"/><mul>5</mul></add></height>
+    <x><copy src="me()" trait="_x"/><sub>1</sub></x>
+    <y><copy>34</copy><sub src="me()" trait="height"/></y>
+    <alpha>0</alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+  <image name="hdgTick1">
+    <visible>1</visible>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <depth>2</depth>
+    <_x>0</_x>
+    <_major>0</_major>
+    <width>2</width>
+    <height><copy>5</copy><add><copy src="me()" trait="_major"/><mul>5</mul></add></height>
+    <x><copy src="me()" trait="_x"/><sub>1</sub></x>
+    <y><copy>34</copy><sub src="me()" trait="height"/></y>
+    <alpha>0</alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+  <image name="hdgTick2">
+    <visible>1</visible>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <depth>2</depth>
+    <_x>0</_x>
+    <_major>0</_major>
+    <width>2</width>
+    <height><copy>5</copy><add><copy src="me()" trait="_major"/><mul>5</mul></add></height>
+    <x><copy src="me()" trait="_x"/><sub>1</sub></x>
+    <y><copy>34</copy><sub src="me()" trait="height"/></y>
+    <alpha>0</alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+  <image name="hdgTick3">
+    <visible>1</visible>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <depth>2</depth>
+    <_x>0</_x>
+    <_major>0</_major>
+    <width>2</width>
+    <height><copy>5</copy><add><copy src="me()" trait="_major"/><mul>5</mul></add></height>
+    <x><copy src="me()" trait="_x"/><sub>1</sub></x>
+    <y><copy>34</copy><sub src="me()" trait="height"/></y>
+    <alpha>0</alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+  <image name="hdgTick4">
+    <visible>1</visible>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <depth>2</depth>
+    <_x>0</_x>
+    <_major>0</_major>
+    <width>2</width>
+    <height><copy>5</copy><add><copy src="me()" trait="_major"/><mul>5</mul></add></height>
+    <x><copy src="me()" trait="_x"/><sub>1</sub></x>
+    <y><copy>34</copy><sub src="me()" trait="height"/></y>
+    <alpha>0</alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+  <image name="hdgTick5">
+    <visible>1</visible>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <depth>2</depth>
+    <_x>0</_x>
+    <_major>0</_major>
+    <width>2</width>
+    <height><copy>5</copy><add><copy src="me()" trait="_major"/><mul>5</mul></add></height>
+    <x><copy src="me()" trait="_x"/><sub>1</sub></x>
+    <y><copy>34</copy><sub src="me()" trait="height"/></y>
+    <alpha>0</alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+  <image name="hdgTick6">
+    <visible>1</visible>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <depth>2</depth>
+    <_x>0</_x>
+    <_major>0</_major>
+    <width>2</width>
+    <height><copy>5</copy><add><copy src="me()" trait="_major"/><mul>5</mul></add></height>
+    <x><copy src="me()" trait="_x"/><sub>1</sub></x>
+    <y><copy>34</copy><sub src="me()" trait="height"/></y>
+    <alpha>0</alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+  <image name="hdgTick7">
+    <visible>1</visible>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <depth>2</depth>
+    <_x>0</_x>
+    <_major>0</_major>
+    <width>2</width>
+    <height><copy>5</copy><add><copy src="me()" trait="_major"/><mul>5</mul></add></height>
+    <x><copy src="me()" trait="_x"/><sub>1</sub></x>
+    <y><copy>34</copy><sub src="me()" trait="height"/></y>
+    <alpha>0</alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+  <image name="hdgTick8">
+    <visible>1</visible>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <depth>2</depth>
+    <_x>0</_x>
+    <_major>0</_major>
+    <width>2</width>
+    <height><copy>5</copy><add><copy src="me()" trait="_major"/><mul>5</mul></add></height>
+    <x><copy src="me()" trait="_x"/><sub>1</sub></x>
+    <y><copy>34</copy><sub src="me()" trait="height"/></y>
+    <alpha>0</alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+  <text name="hdgLabel0">
+    <visible>1</visible>
+    <depth>2</depth>
+    <font>3</font>
+    <justify>&center;</justify>
+    <x>0</x>
+    <y>0</y>
+    <alpha>0</alpha>
+    <string> </string>
+    <systemcolor>1</systemcolor>
+  </text>
+  <text name="hdgLabel1">
+    <visible>1</visible>
+    <depth>2</depth>
+    <font>3</font>
+    <justify>&center;</justify>
+    <x>0</x>
+    <y>0</y>
+    <alpha>0</alpha>
+    <string> </string>
+    <systemcolor>1</systemcolor>
+  </text>
+  <text name="hdgLabel2">
+    <visible>1</visible>
+    <depth>2</depth>
+    <font>3</font>
+    <justify>&center;</justify>
+    <x>0</x>
+    <y>0</y>
+    <alpha>0</alpha>
+    <string> </string>
+    <systemcolor>1</systemcolor>
+  </text>
+</rect>

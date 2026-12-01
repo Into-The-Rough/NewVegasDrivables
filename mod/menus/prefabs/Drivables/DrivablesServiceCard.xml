@@ -1,0 +1,129 @@
+<rect name="vehServiceCard">
+  <visible>0</visible>
+  <alpha>255</alpha>
+  <depth>50</depth>
+  <locus>1</locus>
+  <font>2</font>
+  <width>470</width>
+  <height>384</height>
+  <x><copy src="screen()" trait="width"/><sub src="me()" trait="width"/><div>2</div></x>
+  <y><copy src="screen()" trait="height"/><sub src="me()" trait="height"/><div>2</div></y>
+  <_panel_r>12</_panel_r>
+  <_panel_g>10</_panel_g>
+  <_panel_b>8</_panel_b>
+  <_accent_r>232</_accent_r>
+  <_accent_g>174</_accent_g>
+  <_accent_b>78</_accent_b>
+  <_text_r>255</_text_r>
+  <_text_g>240</_text_g>
+  <_text_b>205</_text_b>
+  <_muted_r>211</_muted_r>
+  <_muted_g>180</_muted_g>
+  <_muted_b>123</_muted_b>
+
+  <image name="vehServiceProof">
+    <filename>Interface\Shared\solid.dds</filename>
+    <depth>1</depth>
+    <width><copy src="parent()" trait="width"/></width>
+    <height><copy src="parent()" trait="height"/></height>
+    <red>0</red><green>0</green><blue>0</blue><alpha>0</alpha>
+    <systemcolor>&nosystemcolor;</systemcolor>
+  </image>
+
+  <image name="vehServiceAccent">
+    <filename>Interface\Shared\solid.dds</filename><depth>3</depth><x>0</x><y>0</y>
+    <width><copy src="parent()" trait="width"/></width><height>1</height>
+    <red><copy src="parent()" trait="_accent_r"/></red><green><copy src="parent()" trait="_accent_g"/></green><blue><copy src="parent()" trait="_accent_b"/></blue>
+    <alpha>190</alpha><systemcolor>&nosystemcolor;</systemcolor>
+  </image>
+
+  <image name="vehServiceStyleBakelite">
+    <filename>Interface\Shared\solid.dds</filename><depth>3</depth><x>0</x><y>2</y>
+    <width><copy src="parent()" trait="width"/></width><height>1</height>
+    <red><copy src="parent()" trait="_accent_r"/></red><green><copy src="parent()" trait="_accent_g"/></green><blue><copy src="parent()" trait="_accent_b"/></blue>
+    <alpha>42</alpha><systemcolor>&nosystemcolor;</systemcolor>
+  </image>
+
+  <image name="vehServiceStyleChrome">
+    <visible>0</visible><filename>Interface\Shared\solid.dds</filename><depth>3</depth><x>0</x><y>2</y>
+    <width><copy src="parent()" trait="width"/></width><height>1</height>
+    <red><copy src="parent()" trait="_accent_r"/></red><green><copy src="parent()" trait="_accent_g"/></green><blue><copy src="parent()" trait="_accent_b"/></blue>
+    <alpha>100</alpha><systemcolor>&nosystemcolor;</systemcolor>
+  </image>
+
+  <image name="vehServiceStyleUtility">
+    <visible>0</visible><filename>Interface\Shared\solid.dds</filename><depth>3</depth><x>0</x><y>0</y>
+    <width>3</width><height><copy src="parent()" trait="height"/></height>
+    <red><copy src="parent()" trait="_accent_r"/></red><green><copy src="parent()" trait="_accent_g"/></green><blue><copy src="parent()" trait="_accent_b"/></blue>
+    <alpha>90</alpha><systemcolor>&nosystemcolor;</systemcolor>
+  </image>
+
+  <image name="vehServiceStyleHolo">
+    <visible>0</visible><filename>Interface\Shared\solid.dds</filename><depth>3</depth><x>0</x><y>2</y>
+    <width><copy src="parent()" trait="width"/></width><height>1</height>
+    <red><copy src="parent()" trait="_accent_r"/></red><green><copy src="parent()" trait="_accent_g"/></green><blue><copy src="parent()" trait="_accent_b"/></blue>
+    <alpha>130</alpha><systemcolor>&nosystemcolor;</systemcolor>
+  </image>
+
+  <text name="vehServiceEyebrow">
+    <visible>0</visible><x>5</x><y>5</y><font>1</font><depth>4</depth><alpha>255</alpha><brightness>255</brightness><string>VEHICLE SERVICE</string>
+  </text>
+
+  <text name="vehServiceName">
+    <x>5</x><y>8</y><font>2</font><depth>4</depth><alpha>255</alpha><brightness>255</brightness>
+    <wrapwidth><copy src="parent()" trait="width"/><sub>165</sub></wrapwidth><string>VEHICLE</string>
+    <red><copy src="parent()" trait="_text_r"/></red><green><copy src="parent()" trait="_text_g"/></green><blue><copy src="parent()" trait="_text_b"/></blue><systemcolor>&nosystemcolor;</systemcolor>
+  </text>
+
+  <text name="vehServiceClass">
+    <x><copy src="parent()" trait="width"/><sub>5</sub></x><y>10</y><font>2</font><justify>&right;</justify><depth>4</depth><alpha>255</alpha><brightness>255</brightness><string>ROAD VEHICLE</string>
+    <red><copy src="parent()" trait="_muted_r"/></red><green><copy src="parent()" trait="_muted_g"/></green><blue><copy src="parent()" trait="_muted_b"/></blue><systemcolor>&nosystemcolor;</systemcolor>
+  </text>
+
+  <rect name="vehServiceRow0">
+    <include src="card_info.xml"/><visible>0</visible><x>0</x><y>52</y>
+    <width><copy src="parent()" trait="width"/></width><height>44</height><font>2</font><_Font>2</_Font><alpha>255</alpha><brightness>255</brightness>
+    <_line_alpha>150</_line_alpha><_VUI+NoLabel>0</_VUI+NoLabel><_VUI+NoBlink>1</_VUI+NoBlink><_VUI+NoWrap>1</_VUI+NoWrap><_title>CONDITION</_title><_value>--</_value>
+  </rect>
+  <rect name="vehServiceRow1">
+    <include src="card_info.xml"/><visible>0</visible><x>0</x><y>96</y>
+    <width><copy src="parent()" trait="width"/></width><height>44</height><font>2</font><_Font>2</_Font><alpha>255</alpha><brightness>255</brightness>
+    <_line_alpha>150</_line_alpha><_VUI+NoLabel>0</_VUI+NoLabel><_VUI+NoBlink>1</_VUI+NoBlink><_VUI+NoWrap>1</_VUI+NoWrap><_title>FUEL</_title><_value>--</_value>
+  </rect>
+  <rect name="vehServiceRow2">
+    <include src="card_info.xml"/><visible>0</visible><x>0</x><y>140</y>
+    <width><copy src="parent()" trait="width"/></width><height>44</height><font>2</font><_Font>2</_Font><alpha>255</alpha><brightness>255</brightness>
+    <_line_alpha>150</_line_alpha><_VUI+NoLabel>0</_VUI+NoLabel><_VUI+NoBlink>1</_VUI+NoBlink><_VUI+NoWrap>1</_VUI+NoWrap><_title>CARGO</_title><_value>--</_value>
+  </rect>
+  <rect name="vehServiceRow3">
+    <include src="card_info.xml"/><visible>0</visible><x>0</x><y>184</y>
+    <width><copy src="parent()" trait="width"/></width><height>44</height><font>2</font><_Font>2</_Font><alpha>255</alpha><brightness>255</brightness>
+    <_line_alpha>150</_line_alpha><_VUI+NoLabel>0</_VUI+NoLabel><_VUI+NoBlink>1</_VUI+NoBlink><_VUI+NoWrap>1</_VUI+NoWrap><_title>TYRES</_title><_value>--</_value>
+  </rect>
+  <rect name="vehServiceRow4">
+    <include src="card_info.xml"/><visible>0</visible><x>0</x><y>228</y>
+    <width><copy src="parent()" trait="width"/></width><height>44</height><font>2</font><_Font>2</_Font><alpha>255</alpha><brightness>255</brightness>
+    <_line_alpha>150</_line_alpha><_VUI+NoLabel>0</_VUI+NoLabel><_VUI+NoBlink>1</_VUI+NoBlink><_VUI+NoWrap>1</_VUI+NoWrap><_title>BODY</_title><_value>--</_value>
+  </rect>
+  <rect name="vehServiceRow5">
+    <include src="card_info.xml"/><visible>0</visible><x>0</x><y>272</y>
+    <width><copy src="parent()" trait="width"/></width><height>44</height><font>2</font><_Font>2</_Font><alpha>255</alpha><brightness>255</brightness>
+    <_line_alpha>150</_line_alpha><_VUI+NoLabel>0</_VUI+NoLabel><_VUI+NoBlink>1</_VUI+NoBlink><_VUI+NoWrap>1</_VUI+NoWrap><_title>EQUIPMENT</_title><_value>--</_value>
+  </rect>
+
+  <image name="vehServiceFooterPanel">
+    <filename>Interface\Shared\solid.dds</filename><depth>3</depth><x>0</x>
+    <y><copy src="parent()" trait="height"/><sub>68</sub></y><width><copy src="parent()" trait="width"/></width><height>1</height><alpha>150</alpha>
+  </image>
+
+  <text name="vehServiceFooter">
+    <x><copy src="parent()" trait="width"/><div>2</div></x><y><copy src="parent()" trait="height"/><sub>63</sub></y>
+    <font>2</font><justify>&center;</justify><depth>4</depth><alpha>255</alpha><brightness>255</brightness>
+    <wrapwidth><copy src="parent()" trait="width"/><sub>20</sub></wrapwidth><string>SERVICE STATUS</string>
+    <red><copy src="parent()" trait="_accent_r"/></red><green><copy src="parent()" trait="_accent_g"/></green><blue><copy src="parent()" trait="_accent_b"/></blue><systemcolor>&nosystemcolor;</systemcolor>
+  </text>
+
+  <text name="vehServiceStyleMark">
+    <visible>0</visible><x>0</x><y>0</y><font>1</font><depth>4</depth><alpha>0</alpha><brightness>255</brightness><string>BK-01</string>
+  </text>
+</rect>

@@ -1,0 +1,20 @@
+{
+	"name": "08-hidden-static",
+	"title": "A static the lanes do not know stands in a ride's lane: the sweep stops it and the stuck ladder resolves",
+	"road": {"pick": "wide"},
+	"duration": 150,
+	"anchors": {"w": {"kind": "wide"}},
+	"props": [{"anchor": "w", "at": 0, "lane": 0, "kind": "car", "hidden": true}],
+	"vehicles": [
+		{"id": 1, "class": "car", "direction": 0, "anchor": "w", "at": -2000, "goal": 1500},
+		{"id": 2, "class": "car", "direction": 0, "anchor": "w", "at": -3500, "goal": 1500}
+	],
+	"expect": [
+		["collisionsStatic", "==", 0],
+		["collisionsVehicle", "==", 0],
+		["ride:1:outcome", "in", ["goal", "gaveup"]],
+		["ride:1:resolve", "<=", 60],
+		["ride:1:reverses", "<=", 2],
+		["ride:2:outcome", "in", ["goal", "arrived"]]
+	]
+}

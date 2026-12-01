@@ -1,0 +1,61 @@
+<image name="vehDrivingMap">
+  <visible>0</visible>
+  <locus>1</locus>
+  <depth>30</depth>
+  <user0>0.5</user0>
+  <user1>0.5</user1>
+  <user2>0</user2>
+  <user3>1</user3>
+  <user4>1</user4>
+  <string></string>
+  <filename>interface\faders\black.dds</filename>
+  <width><copy src="screen()" trait="height"/><mul>0.62</mul><mul src="me()" trait="user3"/><min><copy src="screen()" trait="width"/><mul>0.8</mul></min></width>
+  <height><copy src="me()" trait="width"/><div src="me()" trait="user3"/></height>
+  <x><copy src="screen()" trait="width"/><sub src="me()" trait="width"/><div>2</div></x>
+  <y><copy src="screen()" trait="height"/><sub src="me()" trait="height"/><div>2</div></y>
+  <zoom>-1</zoom>
+  <alpha>127.5</alpha>
+  <systemcolor>1</systemcolor>
+
+  <image name="vehMapBacking">
+    <depth>-1</depth>
+    <filename>interface\faders\black.dds</filename>
+    <x>-16</x><y>-44</y>
+    <width><copy src="parent()" trait="width"/><add>32</add></width>
+    <height><copy src="parent()" trait="height"/><add>94</add></height>
+    <zoom>-1</zoom><alpha>30</alpha>
+    <systemcolor>&nosystemcolor;</systemcolor>
+  </image>
+  <text name="vehMapTitle">
+    <depth>2</depth><font>3</font>
+    <x>0</x><y>-34</y>
+    <string>NAVIGATION / NORTH UP</string>
+    <alpha>255</alpha><systemcolor>1</systemcolor>
+  </text>
+  <image name="vehMapPlayer">
+    <visible><copy src="parent()" trait="user4"/></visible>
+    <depth>3</depth>
+    <filename>Interface\Icons\Misc\glow_cursor.dds</filename>
+    <width>28</width><height>28</height>
+    <x><copy src="parent()" trait="user0"/><mul src="parent()" trait="width"/><sub>14</sub></x>
+    <y><copy src="parent()" trait="user1"/><mul src="parent()" trait="height"/><sub>14</sub></y>
+    <rotateaxisx>14</rotateaxisx><rotateaxisy>14</rotateaxisy>
+    <rotateangle><copy src="parent()" trait="user2"/></rotateangle>
+    <zoom>-1</zoom><alpha>255</alpha>
+    <systemcolor>&nosystemcolor;</systemcolor>
+    <red>255</red><green>255</green><blue>255</blue>
+  </image>
+  <text name="vehMapOutside">
+    <visible><copy src="parent()" trait="user4"/><eq>0</eq></visible>
+    <depth>3</depth><font>3</font>
+    <x>12</x><y>12</y>
+    <string>POSITION OUTSIDE CHART</string>
+    <alpha>255</alpha><systemcolor>1</systemcolor>
+  </text>
+  <text name="vehMapFooter">
+    <depth>2</depth><font>3</font>
+    <x>0</x><y><copy src="parent()" trait="height"/><add>10</add></y>
+    <string><copy src="parent()" trait="string"/></string>
+    <alpha>255</alpha><systemcolor>1</systemcolor>
+  </text>
+</image>

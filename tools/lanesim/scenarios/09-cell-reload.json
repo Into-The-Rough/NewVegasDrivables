@@ -1,0 +1,22 @@
+{
+	"name": "09-cell-reload",
+	"title": "Cells unload and reload while a ride is inside a section",
+	"road": {"pick": "narrowCount"},
+	"duration": 180,
+	"anchors": {"n": {"kind": "narrow", "pick": "longest"}},
+	"player": {"follow": 1},
+	"away": {"ride": 1, "seconds": 10, "shift": 60000},
+	"vehicles": [
+		{"id": 1, "class": "car", "direction": 0, "anchor": "n", "at": -1200, "goal": 1500},
+		{"id": 2, "class": "car", "direction": 1, "anchor": "n", "at": -3500, "goal": 1500},
+		{"id": 3, "class": "car", "direction": 0, "anchor": "n", "at": -2000, "goal": 1500}
+	],
+	"expect": [
+		["completed", "==", 3],
+		["collisionsVehicle", "==", 0],
+		["conflicts", "==", 0],
+		["giveups", "==", 0],
+		["wrongLeg", "==", 0],
+		["events.suspended", ">", 0]
+	]
+}

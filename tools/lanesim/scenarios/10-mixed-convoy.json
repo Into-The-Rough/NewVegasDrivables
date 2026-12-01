@@ -1,0 +1,19 @@
+{
+	"name": "10-mixed-convoy",
+	"title": "A horse, truck and motorcycle convoy meets a car at a narrow span",
+	"road": {"pick": "narrowCount"},
+	"duration": 240,
+	"anchors": {"n": {"kind": "narrow", "pick": "shortest"}},
+	"vehicles": [
+		{"id": 1, "class": "horse", "direction": 0, "anchor": "n", "at": -1500, "goal": 1500},
+		{"id": 2, "class": "truck", "direction": 0, "anchor": "n", "at": -2200, "goal": 1500},
+		{"id": 3, "class": "motorcycle", "direction": 0, "anchor": "n", "at": -2900, "goal": 1500},
+		{"id": 4, "class": "car", "direction": 1, "anchor": "n", "at": -1500, "goal": 1500}
+	],
+	"expect": [
+		["completed", "==", 4],
+		["collisionsVehicle", "==", 0],
+		["conflicts", "==", 0],
+		["giveups", "==", 0]
+	]
+}

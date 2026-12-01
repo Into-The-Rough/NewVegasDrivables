@@ -1,0 +1,38 @@
+<rect name="vehCourseMarker">
+  <visible>0</visible>
+  <locus>1</locus>
+  <depth>14</depth>
+  <x>0</x>
+  <y>0</y>
+  <width>40</width>
+  <height>40</height>
+  <image name="courseMarkerSymbol">
+    <visible>1</visible>
+    <x>0</x>
+    <y>0</y>
+    <depth>0</depth>
+    <width>40</width>
+    <height>40</height>
+    <red>255</red>
+    <green>214</green>
+    <blue>92</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\course_marker.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <text name="courseMarkerText">
+    <visible>1</visible>
+    <x>44</x>
+    <y>8</y>
+    <depth>12</depth>
+    <red>255</red>
+    <green>214</green>
+    <blue>92</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+</rect>

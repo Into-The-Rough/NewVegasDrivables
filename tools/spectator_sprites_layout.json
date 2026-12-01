@@ -1,0 +1,340 @@
+{
+  "texture": "textures\\drivables\\crowd\\spectator_sprites.dds",
+  "normal_texture": "textures\\drivables\\crowd\\spectator_sprites_n.dds",
+  "format": "DXT5",
+  "mip_count": 13,
+  "atlas_width": 4096,
+  "atlas_height": 4096,
+  "cell_width_px": 128,
+  "cell_height_px": 128,
+  "columns": 32,
+  "rows": 32,
+  "gutter_px": 4,
+  "mips_with_intact_gutter": 3,
+  "uv_origin": "top-left, v grows down",
+  "variants": 4,
+  "frames_per_variant": 28,
+  "angles": 9,
+  "cells_used": 1008,
+  "cells_empty_from": 1008,
+  "cell_index": "(variant * frames_per_variant + frame) * angles + angle",
+  "cell_column": "cell_index % columns",
+  "cell_row": "cell_index / columns (integer division), row 0 at the top",
+  "frame_phase": "frame / frames_per_variant of the variant's loop period, starting at loop_start_seconds of the clip",
+  "loops": [
+    {
+      "variant": 0,
+      "clip": "meshes\\characters\\_male\\idleanims\\cheeringbotharmsup.kf",
+      "clip_seconds": 4.6667,
+      "loop_start_seconds": 1.3667,
+      "loop_period_seconds": 2.6,
+      "authored_loop_keys": {
+        "startloop": 1.3667,
+        "endloop": 3.9667
+      },
+      "end_jump_units": 0.143,
+      "max_joint_excursion_units": 11.28
+    },
+    {
+      "variant": 1,
+      "clip": "meshes\\characters\\_male\\idleanims\\cheeringclapping.kf",
+      "clip_seconds": 10.0,
+      "loop_start_seconds": 1.7,
+      "loop_period_seconds": 1.2667,
+      "authored_loop_keys": {
+        "startloop": 0.8333,
+        "endloop": 9.1333
+      },
+      "end_jump_units": 0.687,
+      "max_joint_excursion_units": 23.34
+    },
+    {
+      "variant": 2,
+      "clip": "meshes\\characters\\_male\\idleanims\\cheeringonearmup.kf",
+      "clip_seconds": 4.6667,
+      "loop_start_seconds": 0.5667,
+      "loop_period_seconds": 2.9667,
+      "authored_loop_keys": {
+        "startloop": 0.5667,
+        "endloop": 3.5333
+      },
+      "end_jump_units": 0.861,
+      "max_joint_excursion_units": 12.58
+    },
+    {
+      "variant": 3,
+      "clip": "meshes\\characters\\_male\\idleanims\\bdayclapcheera.kf",
+      "clip_seconds": 10.0,
+      "loop_start_seconds": 3.0667,
+      "loop_period_seconds": 2.3667,
+      "authored_loop_keys": {},
+      "end_jump_units": 0.054,
+      "max_joint_excursion_units": 5.26
+    }
+  ],
+  "projection": "orthographic",
+  "camera_elevation_deg": 8.0,
+  "world_units_per_px": 1.29,
+  "cell_world_width": 165.12,
+  "cell_world_height": 165.12,
+  "pivot_u": 0.5,
+  "pivot_v": 0.0625,
+  "pivot_px_from_bottom": 8.0,
+  "pivot": "ground point under the actor reference position (skeleton origin, z = 0)",
+  "extents_units": {
+    "half_width": 36.03,
+    "above_pivot": 148.09,
+    "below_pivot": 3.66
+  },
+  "angle_step_deg": 22.5,
+  "angle_convention": "front half only. angle a shows the viewer at bearing (a - 4) * 22.5 deg from the figure's facing, clockwise seen from above (+z up, headings clockwise from +y like rotation.z). a = 4: straight in front, seeing the face. a = 8: viewer at the figure's right, face on the sprite right. a = 0: viewer at the figure's left, face on the sprite left.",
+  "angle_from_world": "bearing_deg = wrap_180(atan2(viewer.x - ref.x, viewer.y - ref.y) in degrees - heading_deg), a = clamp(round(bearing_deg / 22.5) + 4, 0, 8)",
+  "sprite_axes_creature_space": {
+    "right": "(-cos b, sin b, 0)",
+    "up": "(-sin e sin b, -sin e cos b, cos e)",
+    "toward_viewer": "(sin b cos e, cos b cos e, sin e)",
+    "b": "(a - 4) * angle_step_deg",
+    "e": "camera_elevation_deg"
+  },
+  "albedo": "unlit diffuse with facegen skin, body tint and hair tint applied, alpha = coverage, not premultiplied, rgb dilated by nearest fill across each cell",
+  "normal_encoding": "rgb = 0.5 * n + 0.5, x = sprite right, y = sprite up, z = toward the viewer",
+  "normal_alpha": "specular mask from each material's vanilla normal map alpha, averaged over covered samples, dilated like rgb",
+  "supersample": 4,
+  "figures": [
+    {
+      "variant": 0,
+      "sex": "male",
+      "clip": "cheeringbotharmsup.kf",
+      "npc": "0002a7e5",
+      "outfit": "meshes\\armor\\ncr_civillian\\ncr_civ_01_m.nif",
+      "hair": "meshes\\characters\\hair\\hairafricanamericanbase.nif",
+      "hat": null,
+      "hair_colour_rgb": [
+        28,
+        24,
+        22
+      ],
+      "facegen_head_modulation": "textures\\characters\\facemods\\falloutnv.esm\\0002a7e5_0.dds",
+      "body_tint": "textures\\characters\\bodymods\\falloutnv.esm\\0002a7e5modbodymale.dds",
+      "parts": {
+        "outfit": "meshes\\armor\\ncr_civillian\\ncr_civ_01_m.nif",
+        "head": "meshes\\characters\\head\\headhuman.nif",
+        "hands": [
+          "meshes\\characters\\_male\\lefthand.nif",
+          "meshes\\characters\\_male\\righthand.nif"
+        ],
+        "eyes": [
+          "meshes\\characters\\head\\eyelefthuman.nif",
+          "meshes\\characters\\head\\eyerighthuman.nif"
+        ],
+        "brow": "meshes\\characters\\hair\\eyebrowm.nif",
+        "hair": "meshes\\characters\\hair\\hairafricanamericanbase.nif",
+        "hat": null
+      },
+      "skeleton": "meshes\\characters\\_male\\skeleton.nif",
+      "shapes": [
+        "ncr_civ_01_m.nif:Arms:0",
+        "ncr_civ_01_m.nif:pants:0",
+        "ncr_civ_01_m.nif:arms:0",
+        "ncr_civ_01_m.nif:upperbody:0",
+        "ncr_civ_01_m.nif:upperbody1:0",
+        "ncr_civ_01_m.nif:NCR_Buckle_02:0",
+        "ncr_civ_01_m.nif:NCR_Buckle_01:0",
+        "ncr_civ_01_m.nif:upperbody3:0",
+        "ncr_civ_01_m.nif:NCR_Radio:0",
+        "ncr_civ_01_m.nif:NCR_Shoes:0",
+        "headhuman.nif:HeadMale",
+        "lefthand.nif:LeftHand:0",
+        "righthand.nif:RightHand:0",
+        "eyelefthuman.nif:EyeLeftHuman:0",
+        "eyerighthuman.nif:EyeRightHuman:0",
+        "eyebrowm.nif:EyebrowM:0",
+        "hairafricanamericanbase.nif:NoHat"
+      ],
+      "textures": [
+        "textures\\armor\\ncr_civillian\\ncr_civ01_d.dds",
+        "textures\\armor\\ncr_civillian\\ncr_civacces_d.dds",
+        "textures\\characters\\eyes\\eyedefault.dds",
+        "textures\\characters\\hair\\eyebrow.dds",
+        "textures\\characters\\hair\\hairafricanamericanbase.dds",
+        "textures\\characters\\male\\handmale.dds",
+        "textures\\characters\\male\\headhuman.dds",
+        "textures\\characters\\male\\upperbodymale.dds"
+      ]
+    },
+    {
+      "variant": 1,
+      "sex": "male",
+      "clip": "cheeringclapping.kf",
+      "npc": "00099d05",
+      "outfit": "meshes\\armor\\wastelandsettler02\\m\\outfit.nif",
+      "hair": "meshes\\characters\\hair\\hairbase.nif",
+      "hat": "meshes\\armor\\headgear\\cowboyhat\\cowboyhat.nif",
+      "hair_colour_rgb": [
+        150,
+        110,
+        60
+      ],
+      "facegen_head_modulation": "textures\\characters\\facemods\\falloutnv.esm\\00099d05_0.dds",
+      "body_tint": "textures\\characters\\bodymods\\falloutnv.esm\\00099d05modbodymale.dds",
+      "parts": {
+        "outfit": "meshes\\armor\\wastelandsettler02\\m\\outfit.nif",
+        "head": "meshes\\characters\\head\\headhuman.nif",
+        "hands": [
+          "meshes\\characters\\_male\\lefthand.nif",
+          "meshes\\characters\\_male\\righthand.nif"
+        ],
+        "eyes": [
+          "meshes\\characters\\head\\eyelefthuman.nif",
+          "meshes\\characters\\head\\eyerighthuman.nif"
+        ],
+        "brow": "meshes\\characters\\hair\\eyebrowm.nif",
+        "hair": "meshes\\characters\\hair\\hairbase.nif",
+        "hat": "meshes\\armor\\headgear\\cowboyhat\\cowboyhat.nif"
+      },
+      "skeleton": "meshes\\characters\\_male\\skeleton.nif",
+      "shapes": [
+        "outfit.nif:Arms01",
+        "outfit.nif:Arms02",
+        "outfit.nif:UpperBody",
+        "outfit.nif:PipBoyOff01",
+        "headhuman.nif:HeadMale",
+        "lefthand.nif:LeftHand:0",
+        "righthand.nif:RightHand:0",
+        "eyelefthuman.nif:EyeLeftHuman:0",
+        "eyerighthuman.nif:EyeRightHuman:0",
+        "eyebrowm.nif:EyebrowM:0",
+        "hairbase.nif:Hat",
+        "cowboyhat.nif:CowboyHat:0"
+      ],
+      "textures": [
+        "textures\\armor\\wastelandsettler02\\outfitm.dds",
+        "textures\\characters\\eyes\\eyedefault.dds",
+        "textures\\characters\\hair\\eyebrow.dds",
+        "textures\\characters\\hair\\hairbase.dds",
+        "textures\\characters\\male\\handmale.dds",
+        "textures\\characters\\male\\headhuman.dds",
+        "textures\\characters\\male\\upperbodymale.dds",
+        "textures\\creatures\\protectron\\cowboyhat_d.dds"
+      ]
+    },
+    {
+      "variant": 2,
+      "sex": "female",
+      "clip": "cheeringonearmup.kf",
+      "npc": "0015f92c",
+      "outfit": "meshes\\armor\\1950stylecasual01\\f\\outfit.nif",
+      "hair": "meshes\\characters\\hair\\hairwastelandf.nif",
+      "hat": null,
+      "hair_colour_rgb": [
+        95,
+        45,
+        25
+      ],
+      "facegen_head_modulation": "textures\\characters\\facemods\\falloutnv.esm\\0015f92c_0.dds",
+      "body_tint": "textures\\characters\\bodymods\\falloutnv.esm\\0015f92cmodbodyfemale.dds",
+      "parts": {
+        "outfit": "meshes\\armor\\1950stylecasual01\\f\\outfit.nif",
+        "head": "meshes\\characters\\head\\headfemale.nif",
+        "hands": [
+          "meshes\\characters\\_male\\femalelefthand.nif",
+          "meshes\\characters\\_male\\femalerighthand.nif"
+        ],
+        "eyes": [
+          "meshes\\characters\\head\\eyelefthumanfemale.nif",
+          "meshes\\characters\\head\\eyerighthumanfemale.nif"
+        ],
+        "brow": "meshes\\characters\\hair\\eyebrowf.nif",
+        "hair": "meshes\\characters\\hair\\hairwastelandf.nif",
+        "hat": null
+      },
+      "skeleton": "meshes\\characters\\_male\\skeleton.nif",
+      "shapes": [
+        "outfit.nif:Arms01",
+        "outfit.nif:arms:0",
+        "outfit.nif:arms",
+        "outfit.nif:pipboyoff",
+        "outfit.nif:UpperBody",
+        "headfemale.nif:FemaleHead",
+        "femalelefthand.nif:LeftHand:0",
+        "femalerighthand.nif:RightHand:0",
+        "eyelefthumanfemale.nif:EyeLeftHumanFemale:0",
+        "eyerighthumanfemale.nif:EyeRightHumanFemale:0",
+        "eyebrowf.nif:EyebrowF:0",
+        "hairwastelandf.nif:NoHat"
+      ],
+      "textures": [
+        "textures\\armor\\1950stylecasual01\\outfit01f.dds",
+        "textures\\characters\\eyes\\eyedefault.dds",
+        "textures\\characters\\female\\handfemale.dds",
+        "textures\\characters\\female\\upperbodyfemale.dds",
+        "textures\\characters\\hair\\eyebrow.dds",
+        "textures\\characters\\hair\\hairwastelandf.dds",
+        "textures\\characters\\male\\headhuman.dds"
+      ]
+    },
+    {
+      "variant": 3,
+      "sex": "male",
+      "clip": "bdayclapcheera.kf",
+      "npc": "0014e83c",
+      "outfit": "meshes\\armor\\ncr_civillian\\ncr_civ_02_m.nif",
+      "hair": "meshes\\characters\\hair\\hairmessy01.nif",
+      "hat": "meshes\\armor\\headgear\\ncr_civillian\\ncr_civ_h1.nif",
+      "hair_colour_rgb": [
+        60,
+        40,
+        25
+      ],
+      "facegen_head_modulation": "textures\\characters\\facemods\\falloutnv.esm\\0014e83c_0.dds",
+      "body_tint": "textures\\characters\\bodymods\\falloutnv.esm\\0014e83cmodbodymale.dds",
+      "parts": {
+        "outfit": "meshes\\armor\\ncr_civillian\\ncr_civ_02_m.nif",
+        "head": "meshes\\characters\\head\\headhuman.nif",
+        "hands": [
+          "meshes\\characters\\_male\\lefthand.nif",
+          "meshes\\characters\\_male\\righthand.nif"
+        ],
+        "eyes": [
+          "meshes\\characters\\head\\eyelefthuman.nif",
+          "meshes\\characters\\head\\eyerighthuman.nif"
+        ],
+        "brow": "meshes\\characters\\hair\\eyebrowm.nif",
+        "hair": "meshes\\characters\\hair\\hairmessy01.nif",
+        "hat": "meshes\\armor\\headgear\\ncr_civillian\\ncr_civ_h1.nif"
+      },
+      "skeleton": "meshes\\characters\\_male\\skeleton.nif",
+      "shapes": [
+        "ncr_civ_02_m.nif:Arms:0",
+        "ncr_civ_02_m.nif:pants:0",
+        "ncr_civ_02_m.nif:upperbody1:0",
+        "ncr_civ_02_m.nif:arms:0",
+        "ncr_civ_02_m.nif:upperbody:0",
+        "ncr_civ_02_m.nif:NCR_Buckle_02:0",
+        "ncr_civ_02_m.nif:NCR_Buckle_01:0",
+        "ncr_civ_02_m.nif:upperbody2:0",
+        "ncr_civ_02_m.nif:NCR_Shoes:0",
+        "ncr_civ_02_m.nif:NCR_Radio:0",
+        "headhuman.nif:HeadMale",
+        "lefthand.nif:LeftHand:0",
+        "righthand.nif:RightHand:0",
+        "eyelefthuman.nif:EyeLeftHuman:0",
+        "eyerighthuman.nif:EyeRightHuman:0",
+        "eyebrowm.nif:EyebrowM:0",
+        "hairmessy01.nif:Hat",
+        "ncr_civ_h1.nif:NCR_Civ_H1:0"
+      ],
+      "textures": [
+        "textures\\armor\\headgear\\ncr_hat_01.dds",
+        "textures\\armor\\ncr_civillian\\ncr_civ02_d.dds",
+        "textures\\armor\\ncr_civillian\\ncr_civacces_d.dds",
+        "textures\\characters\\eyes\\eyedefault.dds",
+        "textures\\characters\\hair\\eyebrow.dds",
+        "textures\\characters\\hair\\hairmessy01.dds",
+        "textures\\characters\\male\\handmale.dds",
+        "textures\\characters\\male\\headhuman.dds",
+        "textures\\characters\\male\\upperbodymale.dds"
+      ]
+    }
+  ]
+}

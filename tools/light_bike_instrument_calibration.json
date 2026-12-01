@@ -1,0 +1,111 @@
+{
+  "shuriken": [
+    {
+      "node": "Roadshuriken_Speed",
+      "reading": "Speed",
+      "maximum": 120,
+      "start": -135.0,
+      "sweep": 270.0,
+      "units": "kMph",
+      "centre": [
+        -1.6724436530441984,
+        0.0,
+        10.015506086655405
+      ],
+      "inward": [
+        0.619,
+        0.0,
+        -0.785
+      ],
+      "radius": 3.45,
+      "depth": 0.44,
+      "housed": false
+    },
+    {
+      "node": "Roadshuriken_Fuel",
+      "reading": "Fuel",
+      "maximum": 1,
+      "start": -135.0,
+      "sweep": 270.0,
+      "units": "kMph",
+      "centre": [
+        -3.9952922458108984,
+        -4.8,
+        8.008391620293304
+      ],
+      "inward": [
+        0.619,
+        0.0,
+        -0.785
+      ],
+      "radius": 2.0,
+      "depth": 0.38,
+      "housed": false
+    },
+    {
+      "node": "Roadshuriken_Condition",
+      "reading": "Condition",
+      "maximum": 1,
+      "start": -135.0,
+      "sweep": 270.0,
+      "units": "kMph",
+      "centre": [
+        -3.9952922458108984,
+        4.8,
+        8.008391620293304
+      ],
+      "inward": [
+        0.619,
+        0.0,
+        -0.785
+      ],
+      "radius": 2.0,
+      "depth": 0.38,
+      "housed": false
+    }
+  ],
+  "scrambler": [
+    {
+      "node": "Roadscrambler_Speed",
+      "reading": "Speed",
+      "maximum": 120,
+      "start": -135.0,
+      "sweep": 270.0,
+      "units": "kMph",
+      "centre": [
+        -5.5,
+        0.0,
+        13.0
+      ],
+      "inward": [
+        0.7,
+        0.0,
+        -0.7
+      ],
+      "radius": 3.2,
+      "depth": 4.5,
+      "housed": true
+    },
+    {
+      "node": "Roadscrambler_Fuel",
+      "reading": "Fuel",
+      "maximum": 1,
+      "start": -135.0,
+      "sweep": 270.0,
+      "units": "kMph",
+      "centre": [
+        -5.5,
+        7.6,
+        11.6
+      ],
+      "inward": [
+        0.7,
+        0.0,
+        -0.7
+      ],
+      "radius": 2.0,
+      "depth": 3.5,
+      "housed": true
+    }
+  ]
+}

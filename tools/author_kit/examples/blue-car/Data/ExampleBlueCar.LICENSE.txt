@@ -1,0 +1,1 @@
+Original Drivables author-kit example. Geometry, textures, generated ESP and source JSON: CC0-1.0. No donor assets.

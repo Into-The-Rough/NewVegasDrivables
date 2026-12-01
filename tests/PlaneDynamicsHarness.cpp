@@ -1,0 +1,83 @@
+#include "../dynamics/PlaneDynamics.h"
+#include <cassert>
+#include <cstdio>
+#include <limits>
+using namespace PlaneDynamics;
+static const Aircraft& kPlane=PlaneSpec::kSmallPlane;
+int main()
+{
+	State s; Input in;
+	auto out=Evaluate(kPlane,s,in);
+	assert(Dot(out.acceleration,out.acceleration)==0);
+	in.velocity={45,0,-4};
+	out=Evaluate(kPlane,s,in);
+	assert(out.acceleration.z>9.81f);
+	assert(Dot(out.acceleration,in.velocity)<0);
+	float normalLift=out.acceleration.z;
+	in.velocity={35,0,-25}; out=Evaluate(kPlane,s,in);
+	assert(out.stalled);
+	assert(LiftCoefficient(.55f,0)<LiftCoefficient(.25f,0));
+	in.velocity={45,0,-4}; in.pitch=1; in.roll=1; in.rudder=1;
+	out=Evaluate(kPlane,s,in);
+	assert(out.angularAcceleration.x>0&&out.angularAcceleration.y<0&&out.angularAcceleration.z<0);
+	in.pitch=in.roll=in.rudder=0; in.omega={1,-1,1};out=Evaluate(kPlane,s,in);
+	assert(Dot(in.omega,out.angularAcceleration)<0);
+	assert(WheelLoad(0,0,.24f)+2*WheelLoad(0,0,.38f)>9.80f);
+	assert(WheelLoad(20,-20,.38f)==0);
+	assert(WheelLoad(0,-2,.38f)>WheelLoad(0,2,.38f));
+	assert(!MayRetract(true,1000)&&!MayRetract(false,20)&&MayRetract(false,200));
+	State a,b;a.throttle=b.throttle=1;a.gearDown=b.gearDown=false;
+	for(int i=0;i<180;i++)Advance(kPlane,a,true,1.0f/60);
+	for(int i=0;i<360;i++)Advance(kPlane,b,true,1.0f/120);
+	assert(std::fabs(a.spool-b.spool)<.001f&&std::fabs(a.gear-b.gear)<.001f);
+	assert(a.gear<.001f&&a.spool>.95f);
+	in.velocity={45,0,-4};in.omega={};s.spool=1;in.powered=false;out=Evaluate(kPlane,s,in);
+	assert(std::fabs(out.acceleration.z-normalLift)<.001f);
+	in.powered=true;auto powered=Evaluate(kPlane,s,in);assert(powered.acceleration.x>out.acceleration.x+4);
+	in.velocity.x=std::numeric_limits<float>::quiet_NaN();out=Evaluate(kPlane,s,in);assert(out.acceleration.x==0);
+	float throttle=0;
+	for(int i=0;i<60;i++) throttle=Throttle(throttle,1,0,1.0f/60);
+	assert(std::fabs(throttle-.4f)<.001f&&Throttle(throttle,0,0,.1f)==throttle);
+	assert(GroundBrake(false,1)==0&&GroundBrake(true,1)==1);
+	State taxi;
+	Pushback(taxi,true,5);assert(!taxi.pushback);
+	taxi.throttle=.5f;Pushback(taxi,true,0);assert(!taxi.pushback);
+	taxi.throttle=0;taxi.spool=.5f;Pushback(taxi,true,0);assert(!taxi.pushback);
+	taxi.spool=.18f;Pushback(taxi,true,0);assert(taxi.pushback);
+	Pushback(taxi,true,-1.4f);assert(taxi.pushback);
+	Pushback(taxi,false,-1.4f);assert(!taxi.pushback);
+	Pushback(taxi,true,-1.4f);assert(!taxi.pushback);
+	Pushback(taxi,true,0);taxi.grounded=false;Pushback(taxi,true,0);assert(!taxi.pushback);
+	taxi.grounded=true;taxi.gearDown=false;Pushback(taxi,true,0);assert(!taxi.pushback);
+	taxi.gearDown=true;taxi.gear=.5f;Pushback(taxi,true,0);assert(!taxi.pushback);
+	taxi.gear=1;Pushback(taxi,true,0);assert(taxi.pushback);
+	taxi.throttle=.1f;Pushback(taxi,true,-1);assert(!taxi.pushback);
+	taxi.throttle=0;Pushback(taxi,true,0);Pushback(taxi,true,std::numeric_limits<float>::quiet_NaN());
+	assert(!taxi.pushback);
+	assert(WheelDrive(0,1,9.81f,1,true)<0);
+	assert(WheelDrive(-2,1,9.81f,1,true)>0);
+	assert(WheelDrive(0,1,0,1,true)==0);
+	assert(WheelDrive(-1,1,9.81f,0,false)>0);
+	assert(ImpactDamage(7.29f)==0 && ImpactDamage(8)==0);
+	assert(ImpactDamage(17.51f)>.2f && ImpactDamage(17.51f)<.25f);
+	assert(ImpactDamage(25)>.7f && ImpactDamage(28)==1);
+	assert(ImpactDamage(std::numeric_limits<float>::quiet_NaN())==0);
+	Pilot pilot;Mouse(pilot,.1f,.1f,false,1.0f/60);
+	assert(pilot.turn>0&&pilot.pitch>0);
+	float heldPitch=pilot.pitch;
+	for(int i=0;i<1200;i++)Mouse(pilot,0,0,false,1.0f/60);
+	assert(pilot.pitch==heldPitch&&pilot.turn<.001f);
+	Mouse(pilot,1,1,true,1.0f/60);
+	assert(pilot.turn==0&&pilot.pitch==heldPitch);
+	Mouse(pilot,0,-.1f,false,1.0f/60);assert(std::fabs(pilot.pitch)<.001f);
+	Mouse(pilot,0,10,false,1.0f/60);assert(pilot.pitch==1);
+	Mouse(pilot,0,-10,false,1.0f/60);assert(pilot.pitch==-1);
+	Mouse(pilot,0,std::numeric_limits<float>::quiet_NaN(),false,1.0f/60);
+	assert(pilot.pitch==-1);
+	in={};in.velocity={40,0,0};in.pitch=1;in.powered=true;in.ceiling=true;
+	assert(Evaluate(kPlane,s,in).angularAcceleration.y>0);
+	State flaps;flaps.airspeed=30;Advance(kPlane,flaps,true,.1f);assert(flaps.flapDown);
+	flaps.airspeed=40;Advance(kPlane,flaps,true,.1f);assert(flaps.flapDown);
+	flaps.airspeed=44;Advance(kPlane,flaps,true,.1f);assert(!flaps.flapDown);
+	std::puts("plane dynamics contracts passed");
+}

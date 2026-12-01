@@ -1,0 +1,25 @@
+{
+	"name": "03-narrow-queues",
+	"title": "Four each side queue at a narrow span: both directions progress, no starvation",
+	"road": {"pick": "narrowCount"},
+	"duration": 300,
+	"hz": [60, 30],
+	"anchors": {"n": {"kind": "narrow", "pick": "shortest"}},
+	"vehicles": [
+		{"id": 1, "class": "car", "direction": 0, "anchor": "n", "at": -1500, "goal": 1500},
+		{"id": 2, "class": "car", "direction": 0, "anchor": "n", "at": -2200, "goal": 1500},
+		{"id": 3, "class": "car", "direction": 0, "anchor": "n", "at": -2900, "goal": 1500},
+		{"id": 4, "class": "car", "direction": 0, "anchor": "n", "at": -3600, "goal": 1500},
+		{"id": 5, "class": "car", "direction": 1, "anchor": "n", "at": -1500, "goal": 1500},
+		{"id": 6, "class": "car", "direction": 1, "anchor": "n", "at": -2200, "goal": 1500},
+		{"id": 7, "class": "car", "direction": 1, "anchor": "n", "at": -2900, "goal": 1500},
+		{"id": 8, "class": "car", "direction": 1, "anchor": "n", "at": -3600, "goal": 1500}
+	],
+	"expect": [
+		["completed", "==", 8],
+		["collisionsVehicle", "==", 0],
+		["conflicts", "==", 0],
+		["giveups", "==", 0],
+		["longestStill", "<=", 120]
+	]
+}

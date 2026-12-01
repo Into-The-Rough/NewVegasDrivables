@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "id": "example.redcar",
+  "plugin": "ExampleRedCar.esp",
+  "name": "Red Example Car",
+  "mass": 950,
+  "bodyBounds": [
+    -105,
+    -44,
+    28,
+    125,
+    44,
+    65
+  ],
+  "frontAxle": 82,
+  "rearAxle": -72,
+  "halfTrack": 53,
+  "wheelRadius": 25,
+  "wheelHalfWidth": 8,
+  "driverAnchor": [
+    -12,
+    0,
+    65
+  ],
+  "bodyColour": [
+    145,
+    37,
+    29
+  ],
+  "engineTorque": 180,
+  "brakeTorque": 3500,
+  "gearRatios": [
+    3.7,
+    2.1,
+    1.4,
+    1.0
+  ]
+}

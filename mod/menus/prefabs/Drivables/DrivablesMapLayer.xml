@@ -1,0 +1,8 @@
+<rect name="DrvMapLayer">
+  <x>0</x><y>0</y>
+  <width><copy src="parent" trait="width"/></width>
+  <height><copy src="parent" trait="height"/></height>
+  <user0><copy src="parent" trait="user0"/></user0>
+  <depth>1</depth>
+  <target>0</target>
+</rect>

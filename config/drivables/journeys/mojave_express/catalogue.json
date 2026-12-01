@@ -1,0 +1,193 @@
+{
+  "world": "falloutnv.esm:0DA726",
+  "quest": "New Vegas Drivables.esm:47B484",
+  "trips": [
+    {
+      "number": 0,
+      "label": "Goodsprings to Primm",
+      "start": "falloutnv.esm:0CDF51",
+      "end": "falloutnv.esm:0CDF46",
+      "files": [
+        {
+          "name": "trip-000-0.txt",
+          "sha256": "cb69b3046dcdb23d721e9db8c12011d28035fa9eb574bbf0dd2bbe5878b39543",
+          "nodes": 567,
+          "length": 65889.65969660933
+        },
+        {
+          "name": "trip-000-1.txt",
+          "sha256": "0de8938c736600f27dfc7eed57e7c99706679e5d5b97f7ebae6e2df9d81b8fc9",
+          "nodes": 567,
+          "length": 65889.65969660933
+        }
+      ],
+      "parking": [
+        [
+          -70976.0,
+          2560.0,
+          8366.243219200638
+        ],
+        [
+          -59520.0,
+          -52480.0,
+          5289.120647193769
+        ]
+      ],
+      "activity": [
+        [
+          -69594.8,
+          3438.5,
+          8386.9
+        ],
+        [
+          -54016.3,
+          -53609.0,
+          5808.0
+        ]
+      ],
+      "waypoints": [
+        "falloutnv.esm:0CDF51",
+        "falloutnv.esm:152967",
+        "falloutnv.esm:0CDF46"
+      ],
+      "bounds": [
+        [
+          -70976.0,
+          -52480.0,
+          5289.120647193769
+        ],
+        [
+          -55452.11825107408,
+          2560.0,
+          8393.508329605818
+        ]
+      ]
+    },
+    {
+      "number": 1,
+      "label": "Primm to Novac",
+      "start": "falloutnv.esm:0CDF46",
+      "end": "falloutnv.esm:09289B",
+      "files": [
+        {
+          "name": "trip-001-0.txt",
+          "sha256": "9e8631cb99b0223f28c3086a9fe1b15e1f5ee30a51dac06eac0593e195fc9d4e",
+          "nodes": 2330,
+          "length": 246653.73807010846
+        },
+        {
+          "name": "trip-001-1.txt",
+          "sha256": "8e765ef580d67856992e99e18f005fdd47e016f7dfd7ef2e385c86c180cd670b",
+          "nodes": 2330,
+          "length": 246653.73807010846
+        }
+      ],
+      "parking": [
+        [
+          -59520.0,
+          -52480.0,
+          5289.120647193769
+        ],
+        [
+          22208.0,
+          -32608.0,
+          6975.201764974878
+        ]
+      ],
+      "activity": [
+        [
+          -54016.3,
+          -53609.0,
+          5808.0
+        ],
+        [
+          22851.8,
+          -31262.1,
+          7235.4
+        ]
+      ],
+      "waypoints": [
+        "falloutnv.esm:0CDF46",
+        "falloutnv.esm:152967",
+        "falloutnv.esm:0E62DF",
+        "falloutnv.esm:0E7795",
+        "falloutnv.esm:09289B"
+      ],
+      "bounds": [
+        [
+          -60004.56980334223,
+          -52480.0,
+          4258.882156951872
+        ],
+        [
+          38816.0,
+          41536.0,
+          6987.947926652651
+        ]
+      ]
+    },
+    {
+      "number": 2,
+      "label": "Novac to Freeside",
+      "start": "falloutnv.esm:09289B",
+      "end": "falloutnv.esm:15E8AC",
+      "files": [
+        {
+          "name": "trip-002-0.txt",
+          "sha256": "8ea7daac6b233531b9bc6a165d80c69ae03c2610aaf9d9a5c946eb5a92032bd8",
+          "nodes": 1856,
+          "length": 197588.326583759
+        },
+        {
+          "name": "trip-002-1.txt",
+          "sha256": "9a28df46636ed936ce2e02d8b9430347382d59bd320c3069a76ffa74f940f64d",
+          "nodes": 1856,
+          "length": 197588.326583759
+        }
+      ],
+      "parking": [
+        [
+          22208.0,
+          -32608.0,
+          6975.201764974878
+        ],
+        [
+          -9632.0,
+          102880.0,
+          4333.492270571479
+        ]
+      ],
+      "activity": [
+        [
+          22851.8,
+          -31262.1,
+          7235.4
+        ],
+        [
+          -9662.5,
+          102897.5,
+          4352.0
+        ]
+      ],
+      "waypoints": [
+        "falloutnv.esm:09289B",
+        "falloutnv.esm:0E7795",
+        "falloutnv.esm:0EEC30",
+        "falloutnv.esm:15E8AC"
+      ],
+      "bounds": [
+        [
+          -10944.0,
+          -33727.88461538462,
+          3827.5255330805694
+        ],
+        [
+          38816.0,
+          102880.0,
+          6988.380391863846
+        ]
+      ]
+    }
+  ],
+  "failed": []
+}

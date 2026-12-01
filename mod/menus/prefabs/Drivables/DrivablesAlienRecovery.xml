@@ -1,0 +1,11 @@
+<image name="vehAlienRecoverySCR">
+  <visible>1</visible>
+  <filename>interface\faders\black.dds</filename>
+  <depth>100</depth>
+  <width><copy src="screen()" trait="width"/><add>400</add></width>
+  <height><copy src="screen()" trait="height"/><add>400</add></height>
+  <x>-200</x>
+  <y>-200</y>
+  <alpha>0</alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>

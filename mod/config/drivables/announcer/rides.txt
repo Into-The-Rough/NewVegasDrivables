@@ -1,0 +1,60 @@
+the_hotrod	Hotrod
+the_highwayman	Highwayman
+the_highwayman	Supercharged Highwayman
+the_patrol_car	Patrol Car
+the_corvega	Corvega Atomic V8
+the_seven_three_six	Type 736 Buggy
+the_death_car	Death Car
+old_rusty	Old Rusty Car
+the_buggy	Buggy
+the_desoto	DeSoto
+the_formula_racer	Formula Racer
+the_interceptor	Ford Falcon Interceptor
+the_golf_cart	Golf Cart
+the_monster_truck	Hummer H1 Monster Truck
+the_nuka_cola_truck	Nuka-Cola Monster Truck
+the_sarsaparilla_truck	Sunset Sarsaparilla Monster Truck
+the_jeep	NCR Army Jeep
+the_jeep	NCR Army Jeep, Battered
+the_jeep	NCR Army Jeep, Stripped
+the_army_truck	Army Truck
+the_fire_engine	Fire Engine
+the_flatbed	Flatbed Truck
+the_street_cleaner	Street Cleaner
+the_bucket_loader	Bucket Loader
+the_tank	Commonwealth Tank
+the_tank	M26 Pershing
+the_apc	LVTP-8A Marine APC
+the_motor_chariot	Motor Chariot
+the_motorcycle	Motorcycle
+the_scrambler	Scrambler
+the_shuriken	Shuriken
+the_hopper	Hopper
+the_hover_bike	Hover Bike
+the_bicycle	Rusty Bicycle
+the_bmx	BMX Bike
+the_unicycle	Unicycle
+the_wheelchair	Wheelchair
+the_skateboard	Skateboard
+the_pogo_stick	Pogo Stick
+the_red_kart	Go-kart - Red
+the_blue_kart	Go-kart - Blue
+the_yellow_kart	Go-kart - Yellow
+the_green_kart	Go-kart - Green
+the_orange_kart	Go-kart - Orange
+the_purple_kart	Go-kart - Purple
+the_white_kart	Go-kart - White
+the_black_kart	Go-kart - Black
+the_bay	Bay Horse
+the_bay	Wild Bay Horse
+the_black_horse	Black Horse
+the_black_horse	Wild Black Horse
+the_grey	Grey Horse
+the_grey	Wild Grey Horse
+the_dapple_grey	Dapple Grey Horse
+the_dapple_grey	Wild Dapple Grey Horse
+the_palomino	Palomino Horse
+the_palomino	Wild Palomino Horse
+the_white_horse	White Horse
+the_white_horse	Wild White Horse
+the_ghoul_horse	Wild Ghoul Horse

@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Choose the wild horse herds · Mojave map</title><style>%%STYLE%%</style></head>
+<body><header><div><span class="eyebrow">DRIVABLES / WORLD PLANNING</span><h1>Where should the horses live?</h1><p>Click three places on the Mojave map, then copy your choices back into chat.</p></div><a href="WILD_HORSE_SCOUT.html">Scouting report ↗</a></header>
+<main><section class="chart" aria-label="Interactive Mojave map">
+<div class="toolbar"><label class="search-label">Find a location<input id="search" type="search" placeholder="Goodsprings, Novac, Wolfhorn…" autocomplete="off" aria-controls="results"></label><div class="zoom"><button id="zoomOut" aria-label="Zoom out">−</button><button id="fit">Fit map</button><button id="zoomIn" aria-label="Zoom in">+</button></div><label class="check"><input id="labels" type="checkbox" checked> Names</label></div>
+<div id="results" class="results" hidden></div>
+<div id="viewport"><canvas id="map" tabindex="0" aria-label="Mojave map. Click to place a herd. Drag to pan. Scroll to zoom. Use location search and Place here for a keyboard alternative."></canvas><div id="tooltip" hidden></div><div id="mapHint">Click to place Herd 1</div><span class="compass">N ↑</span></div>
+<div class="map-footer"><span>Click: place · Drag: pan · Wheel: zoom · 1 / 2 / 3: select herd</span><span id="coordinates">Mojave Wasteland</span></div></section>
+<aside><div class="sidebar-heading"><h2>Your three herds</h2><span id="count">0 / 3 placed</span></div><p class="muted small">Choose a herd, then click anywhere to place or move it.</p><div id="herds"></div>
+<div id="focused" class="focused" hidden><strong id="focusName"></strong><button id="placeHere">Place selected herd here</button></div>
+<label class="note-label">Anything about these spots?<textarea id="notes" rows="2" placeholder="e.g. below the ridge, away from the road…"></textarea></label>
+<button id="copy" class="primary">Copy choices for chat</button><div class="secondary-actions"><button id="download">Save choices</button><button id="undo" disabled>Undo</button><button id="clear">Clear pins</button></div>
+<p id="status" class="status" role="status">Pick any three areas. No locations are preselected.</p><details id="outputDetails"><summary>Show text to copy</summary><textarea id="output" readonly rows="10" aria-label="Selected herd locations"></textarea></details>
+<p class="muted small footnote">Pins choose areas for scouting. I’ll check ground height and safe horse positions afterwards. Your choices stay in this browser when storage is available.</p></aside></main>
+<img id="mapImage" alt="" hidden src="data:image/png;base64,%%MAP%%">
+<script id="mapData" type="application/json">%%DATA%%</script><script>%%SCRIPT%%</script></body></html>

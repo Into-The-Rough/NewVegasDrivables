@@ -1,0 +1,18 @@
+{
+	"name": "11-truck-climb",
+	"title": "A loaded truck cannot make the steepest climb: bounded recovery, no endless loop, the car behind gets by",
+	"road": {"pick": "grade"},
+	"duration": 240,
+	"anchors": {"c": {"kind": "climb"}},
+	"vehicles": [
+		{"id": 1, "class": "truck", "direction": "climb", "anchor": "c", "at": -1500, "goal": 1500, "accel": 1.0, "climb": 0.15},
+		{"id": 2, "class": "car", "direction": "climb", "anchor": "c", "at": -2600, "goal": 1500}
+	],
+	"expect": [
+		["ride:1:outcome", "in", ["goal", "gaveup"]],
+		["ride:1:reverses", "<=", 2],
+		["ride:1:resolve", "<=", 90],
+		["ride:2:outcome", "in", ["goal", "arrived"]],
+		["collisionsVehicle", "==", 0]
+	]
+}

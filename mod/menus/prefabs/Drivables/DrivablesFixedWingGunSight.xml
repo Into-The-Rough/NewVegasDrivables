@@ -1,0 +1,26 @@
+<rect name="vehFixedWingGunSight">
+  <visible>0</visible>
+  <locus>1</locus>
+  <depth>14</depth>
+  <_sx>0.5</_sx>
+  <_sy>0.5</_sy>
+  <x><copy src="me()" trait="_sx"/><mul src="screen()" trait="width"/><sub>16</sub></x>
+  <y><copy src="me()" trait="_sy"/><mul src="screen()" trait="height"/><sub>16</sub></y>
+  <width>32</width>
+  <height>32</height>
+  <image name="gunSightSymbol">
+    <visible>1</visible>
+    <x>0</x>
+    <y>0</y>
+    <depth>0</depth>
+    <width>32</width>
+    <height>32</height>
+    <red>137</red>
+    <green>211</green>
+    <blue>153</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\dashboard\holo_reticle.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+</rect>

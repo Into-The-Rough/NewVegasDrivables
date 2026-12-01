@@ -1,0 +1,39 @@
+{
+	"name": "20-soak-obnd",
+	"title": "Soak as 12 with statics as their bounds boxes instead of the collision slices, for comparison",
+	"road": "*",
+	"duration": 600,
+	"seed": 12,
+	"soak": {
+		"min": 8,
+		"max": 16
+	},
+	"expect": [
+		[
+			"collisionsVehicle",
+			"==",
+			0
+		],
+		[
+			"conflicts",
+			"==",
+			0
+		],
+		[
+			"wrongLeg",
+			"==",
+			0
+		],
+		[
+			"stillShare",
+			"<",
+			0.15
+		],
+		[
+			"giveups",
+			"==",
+			0
+		]
+	],
+	"staticsModel": "obnd"
+}

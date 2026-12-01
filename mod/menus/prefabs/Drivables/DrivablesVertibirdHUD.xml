@@ -1,0 +1,574 @@
+<rect name="vehVertibirdHUD">
+  <visible>0</visible>
+  <locus>1</locus>
+  <width>500</width>
+  <height>302</height>
+  <depth>15</depth>
+  <x>
+    <copy src="screen()" trait="width" />
+    <sub>524</sub>
+  </x>
+  <y>
+    <copy src="screen()" trait="height" />
+    <sub>326</sub>
+  </y>
+  <_driftX>0</_driftX>
+  <_driftY>0</_driftY>
+  <_rotor>0</_rotor>
+  <_fuel>0</_fuel>
+  <_hull>0</_hull>
+  <_hold>0</_hold>
+  <_gearDown>0</_gearDown>
+  <_gearMoving>0</_gearMoving>
+  <_cueR>190</_cueR>
+  <_cueG>181</_cueG>
+  <_cueB>157</_cueB>
+  <_valid>0</_valid>
+  <image name="birdPanel">
+    <visible>1</visible>
+    <x>0</x>
+    <y>0</y>
+    <depth>0</depth>
+    <width>500</width>
+    <height>302</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\vertibird\panel.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <text name="birdMode">
+    <visible>1</visible>
+    <x>18</x>
+    <y>10</y>
+    <depth>12</depth>
+    <red>245</red>
+    <green>193</green>
+    <blue>111</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <text name="birdTarget">
+    <visible>1</visible>
+    <x>18</x>
+    <y>34</y>
+    <depth>12</depth>
+    <red>175</red>
+    <green>166</green>
+    <blue>143</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <text name="birdStatus">
+    <visible>1</visible>
+    <x>348</x>
+    <y>10</y>
+    <depth>12</depth>
+    <red>
+      <copy src="parent()" trait="_hold" />
+      <mul>-53</mul>
+      <add>190</add>
+    </red>
+    <green>
+      <copy src="parent()" trait="_hold" />
+      <mul>30</mul>
+      <add>181</add>
+    </green>
+    <blue>
+      <copy src="parent()" trait="_hold" />
+      <mul>-4</mul>
+      <add>157</add>
+    </blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <image name="birdSpeed0">
+    <visible>1</visible>
+    <x>38</x>
+    <y>92</y>
+    <depth>12</depth>
+    <width>24</width>
+    <height>40</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\digit_dash.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="birdSpeed1">
+    <visible>1</visible>
+    <x>62</x>
+    <y>92</y>
+    <depth>12</depth>
+    <width>24</width>
+    <height>40</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\digit_dash.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="birdSpeed2">
+    <visible>1</visible>
+    <x>86</x>
+    <y>92</y>
+    <depth>12</depth>
+    <width>24</width>
+    <height>40</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\digit_dash.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="birdHeight0">
+    <visible>1</visible>
+    <x>368</x>
+    <y>92</y>
+    <depth>12</depth>
+    <width>24</width>
+    <height>40</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\digit_dash.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="birdHeight1">
+    <visible>1</visible>
+    <x>392</x>
+    <y>92</y>
+    <depth>12</depth>
+    <width>24</width>
+    <height>40</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\digit_dash.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="birdHeight2">
+    <visible>1</visible>
+    <x>416</x>
+    <y>92</y>
+    <depth>12</depth>
+    <width>24</width>
+    <height>40</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\digit_dash.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="birdHeight3">
+    <visible>1</visible>
+    <x>440</x>
+    <y>92</y>
+    <depth>12</depth>
+    <width>24</width>
+    <height>40</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\digit_dash.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <text name="birdUnits">
+    <visible>1</visible>
+    <x>54</x>
+    <y>138</y>
+    <depth>12</depth>
+    <red>175</red>
+    <green>166</green>
+    <blue>143</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string>KT</string>
+  </text>
+  <text name="birdClimb">
+    <visible>1</visible>
+    <x>359</x>
+    <y>138</y>
+    <depth>12</depth>
+    <red>175</red>
+    <green>166</green>
+    <blue>143</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string>---</string>
+  </text>
+  <image name="birdDrift">
+    <visible>
+      <copy src="parent()" trait="_valid" />
+    </visible>
+    <x>
+      <copy src="parent()" trait="_driftX" />
+      <add>241</add>
+    </x>
+    <y>
+      <copy src="parent()" trait="_driftY" />
+      <add>113</add>
+    </y>
+    <depth>12</depth>
+    <width>12</width>
+    <height>12</height>
+    <red>255</red>
+    <green>255</green>
+    <blue>255</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\vertibird\drift.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <text name="birdGearMode">
+    <visible>1</visible>
+    <x>18</x>
+    <y>194</y>
+    <depth>12</depth>
+    <red>175</red>
+    <green>166</green>
+    <blue>143</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <image name="birdGearLamp0">
+    <visible>1</visible>
+    <x>18</x>
+    <y>218</y>
+    <depth>12</depth>
+    <width>10</width>
+    <height>10</height>
+    <red>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>118</mul>
+      <add>137</add>
+    </red>
+    <green>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>-15</mul>
+      <add>211</add>
+    </green>
+    <blue>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>-57</mul>
+      <add>153</add>
+    </blue>
+    <systemcolor>0</systemcolor>
+    <alpha>
+      <copy src="parent()" trait="_gearDown" />
+      <add>
+        <copy src="parent()" trait="_gearMoving" />
+      </add>
+      <mul>195</mul>
+      <add>60</add>
+    </alpha>
+    <filename>drivables\interface\plane\lamp.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="birdGearLamp1">
+    <visible>1</visible>
+    <x>29</x>
+    <y>218</y>
+    <depth>12</depth>
+    <width>10</width>
+    <height>10</height>
+    <red>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>118</mul>
+      <add>137</add>
+    </red>
+    <green>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>-15</mul>
+      <add>211</add>
+    </green>
+    <blue>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>-57</mul>
+      <add>153</add>
+    </blue>
+    <systemcolor>0</systemcolor>
+    <alpha>
+      <copy src="parent()" trait="_gearDown" />
+      <add>
+        <copy src="parent()" trait="_gearMoving" />
+      </add>
+      <mul>195</mul>
+      <add>60</add>
+    </alpha>
+    <filename>drivables\interface\plane\lamp.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="birdGearLamp2">
+    <visible>1</visible>
+    <x>40</x>
+    <y>218</y>
+    <depth>12</depth>
+    <width>10</width>
+    <height>10</height>
+    <red>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>118</mul>
+      <add>137</add>
+    </red>
+    <green>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>-15</mul>
+      <add>211</add>
+    </green>
+    <blue>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>-57</mul>
+      <add>153</add>
+    </blue>
+    <systemcolor>0</systemcolor>
+    <alpha>
+      <copy src="parent()" trait="_gearDown" />
+      <add>
+        <copy src="parent()" trait="_gearMoving" />
+      </add>
+      <mul>195</mul>
+      <add>60</add>
+    </alpha>
+    <filename>drivables\interface\plane\lamp.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="birdGearLamp3">
+    <visible>1</visible>
+    <x>51</x>
+    <y>218</y>
+    <depth>12</depth>
+    <width>10</width>
+    <height>10</height>
+    <red>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>118</mul>
+      <add>137</add>
+    </red>
+    <green>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>-15</mul>
+      <add>211</add>
+    </green>
+    <blue>
+      <copy src="parent()" trait="_gearMoving" />
+      <mul>-57</mul>
+      <add>153</add>
+    </blue>
+    <systemcolor>0</systemcolor>
+    <alpha>
+      <copy src="parent()" trait="_gearDown" />
+      <add>
+        <copy src="parent()" trait="_gearMoving" />
+      </add>
+      <mul>195</mul>
+      <add>60</add>
+    </alpha>
+    <filename>drivables\interface\plane\lamp.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <text name="birdGear">
+    <visible>1</visible>
+    <x>65</x>
+    <y>213</y>
+    <depth>12</depth>
+    <red>245</red>
+    <green>193</green>
+    <blue>111</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <text name="birdRotor">
+    <visible>1</visible>
+    <x>137</x>
+    <y>213</y>
+    <depth>12</depth>
+    <red>245</red>
+    <green>193</green>
+    <blue>111</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <text name="birdFuel">
+    <visible>1</visible>
+    <x>261</x>
+    <y>213</y>
+    <depth>12</depth>
+    <red>245</red>
+    <green>193</green>
+    <blue>111</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <text name="birdHull">
+    <visible>1</visible>
+    <x>382</x>
+    <y>213</y>
+    <depth>12</depth>
+    <red>245</red>
+    <green>193</green>
+    <blue>111</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <image name="birdBarRotor">
+    <visible>1</visible>
+    <x>137</x>
+    <y>234</y>
+    <depth>12</depth>
+    <width>
+      <copy src="parent()" trait="_rotor" />
+      <mul>90</mul>
+    </width>
+    <height>3</height>
+    <red>245</red>
+    <green>193</green>
+    <blue>111</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="birdBarFuel">
+    <visible>1</visible>
+    <x>261</x>
+    <y>234</y>
+    <depth>12</depth>
+    <width>
+      <copy src="parent()" trait="_fuel" />
+      <mul>90</mul>
+    </width>
+    <height>3</height>
+    <red>137</red>
+    <green>211</green>
+    <blue>153</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <image name="birdBarHull">
+    <visible>1</visible>
+    <x>382</x>
+    <y>234</y>
+    <depth>12</depth>
+    <width>
+      <copy src="parent()" trait="_hull" />
+      <mul>90</mul>
+    </width>
+    <height>3</height>
+    <red>185</red>
+    <green>196</green>
+    <blue>179</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename>
+    <zoom>-1</zoom>
+  </image>
+  <text name="birdPayload">
+    <visible>1</visible>
+    <x>18</x>
+    <y>248</y>
+    <depth>12</depth>
+    <red>245</red>
+    <green>193</green>
+    <blue>111</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <text name="birdImpact">
+    <visible>1</visible>
+    <x>193</x>
+    <y>248</y>
+    <depth>12</depth>
+    <red>175</red>
+    <green>166</green>
+    <blue>143</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <text name="birdThermal">
+    <visible>1</visible>
+    <x>359</x>
+    <y>248</y>
+    <depth>12</depth>
+    <red>175</red>
+    <green>166</green>
+    <blue>143</blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+  <text name="birdCue">
+    <visible>1</visible>
+    <x>18</x>
+    <y>273</y>
+    <depth>12</depth>
+    <red>
+      <copy src="parent()" trait="_cueR" />
+    </red>
+    <green>
+      <copy src="parent()" trait="_cueG" />
+    </green>
+    <blue>
+      <copy src="parent()" trait="_cueB" />
+    </blue>
+    <alpha>255</alpha>
+    <systemcolor>0</systemcolor>
+    <font>3</font>
+    <justify>0</justify>
+    <string> </string>
+  </text>
+</rect>

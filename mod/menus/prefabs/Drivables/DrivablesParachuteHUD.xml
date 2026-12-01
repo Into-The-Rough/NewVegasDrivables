@@ -1,0 +1,68 @@
+<rect name="vehParachuteHUD">
+  <visible>0</visible>
+  <locus>1</locus>
+  <width>280</width>
+  <height>104</height>
+  <depth>15</depth>
+  <x><copy src="screen()" trait="width" /><sub>304</sub></x>
+  <y><copy src="screen()" trait="height" /><sub>244</sub></y>
+  <image name="chutePanel">
+    <visible>1</visible>
+    <x>0</x><y>0</y><depth>0</depth>
+    <width>280</width><height>104</height>
+    <red>19</red><green>25</green><blue>25</blue>
+    <alpha>204</alpha><systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename><zoom>-1</zoom>
+  </image>
+  <image name="chuteAccent">
+    <visible>1</visible>
+    <x>0</x><y>0</y><depth>1</depth>
+    <width>2</width><height>104</height>
+    <red>245</red><green>193</green><blue>111</blue>
+    <alpha>220</alpha><systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename><zoom>-1</zoom>
+  </image>
+  <text name="chuteMode">
+    <visible>1</visible>
+    <x>14</x><y>8</y><depth>2</depth>
+    <red>245</red><green>193</green><blue>111</blue>
+    <alpha>255</alpha><systemcolor>0</systemcolor>
+    <font>3</font><justify>0</justify><string> </string>
+  </text>
+  <image name="chuteDivider">
+    <visible>1</visible>
+    <x>14</x><y>34</y><depth>1</depth>
+    <width>252</width><height>1</height>
+    <red>112</red><green>103</green><blue>78</blue>
+    <alpha>220</alpha><systemcolor>0</systemcolor>
+    <filename>drivables\interface\plane\solid.dds</filename><zoom>-1</zoom>
+  </image>
+  <text name="chuteSpeedLabel">
+    <visible>1</visible>
+    <x>14</x><y>42</y><depth>2</depth>
+    <red>175</red><green>166</green><blue>143</blue>
+    <alpha>255</alpha><systemcolor>0</systemcolor>
+    <font>3</font><justify>0</justify><string>AIRSPEED</string>
+  </text>
+  <text name="chuteSpeed">
+    <visible>1</visible>
+    <x>148</x><y>42</y><depth>2</depth>
+    <red>245</red><green>193</green><blue>111</blue>
+    <alpha>255</alpha><systemcolor>0</systemcolor>
+    <font>3</font><justify>0</justify><string> </string>
+  </text>
+  <text name="chuteDescentLabel">
+    <visible>1</visible>
+    <x>14</x><y>72</y><depth>2</depth>
+    <red>175</red><green>166</green><blue>143</blue>
+    <alpha>255</alpha><systemcolor>0</systemcolor>
+    <font>3</font><justify>0</justify><string>DESCENT</string>
+  </text>
+  <text name="chuteDescent">
+    <visible>1</visible>
+    <x>148</x><y>72</y><depth>2</depth>
+    <red>245</red><green>193</green><blue>111</blue>
+    <alpha>255</alpha><systemcolor>0</systemcolor>
+    <font>3</font><justify>0</justify><string> </string>
+  </text>
+</rect>

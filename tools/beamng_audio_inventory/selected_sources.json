@@ -1,0 +1,2975 @@
+{
+  "schema_version": 1,
+  "assignment_sha256": "802c05907f82de01e8e3df1898def46eb03445608a6aeb3e7aa46fc261ccc260",
+  "engine_sets_sha256": "5e40b7ef394e58c3f3ef3c95449f4592e3c241e69bee11e4952b3c85c6457d0c",
+  "vehicles": [
+    {
+      "vehicle_profile": "Vehicle1",
+      "vehicle_name": "Apocalyptic Buggy",
+      "form": "New Vegas Drivables.esm|000ADB",
+      "decision": "selected",
+      "engine_set_id": "f4_2_0l_subaru_impreza_gc8_1996",
+      "source_vehicle_or_engine_name": "F4 2.0L SUBARU IMPREZA GC8 1996",
+      "reference_jbeam": "vehicles/autobello/autobuggy/F4 2.0L Subaru EJ20G/Autobuggy_F4_2.0L_EJ20G_Engine.jbeam",
+      "idle_rpm": 1185,
+      "start": null,
+      "shutdown": "art/sound/starter/F4 2.0L Subaru Impreza GC8 ENG SHUTOFF.ogg",
+      "second_best": "b4_2_0l_subaru_impreza_gd_wrx_2003",
+      "profiles": [
+        {
+          "sample_name": "F4 2.0L Subaru Impreza GC8 engine",
+          "layer": "engine",
+          "configuration": "art/sound/blends/F4 2.0L Subaru Impreza GC8 engine.sfxBlend2D.json",
+          "banks": [
+            {
+              "bank_index": 0,
+              "state": "off-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG IDLE.wav",
+                  "rpm": 1185
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 1400.wav",
+                  "rpm": 1465
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 1600.wav",
+                  "rpm": 1653
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 1900.wav",
+                  "rpm": 1951
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 2300.wav",
+                  "rpm": 2286
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 2600.wav",
+                  "rpm": 2643
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 2900.wav",
+                  "rpm": 2939
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 3200.wav",
+                  "rpm": 3234
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 3500.wav",
+                  "rpm": 3550
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 3800.wav",
+                  "rpm": 3825
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 4400.wav",
+                  "rpm": 4376
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 4600.wav",
+                  "rpm": 4617
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 4800.wav",
+                  "rpm": 4899
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 5100.wav",
+                  "rpm": 5089
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 5500.wav",
+                  "rpm": 5517
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 5700.wav",
+                  "rpm": 5748
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 5900.wav",
+                  "rpm": 5919
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 6000.wav",
+                  "rpm": 6087
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            },
+            {
+              "bank_index": 1,
+              "state": "on-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG IDLE.wav",
+                  "rpm": 1185
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 1400.wav",
+                  "rpm": 1465
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 1600.wav",
+                  "rpm": 1653
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 1900.wav",
+                  "rpm": 1951
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 2300.wav",
+                  "rpm": 2286
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 2600.wav",
+                  "rpm": 2643
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 2900.wav",
+                  "rpm": 2939
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 3200.wav",
+                  "rpm": 3234
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 3500.wav",
+                  "rpm": 3550
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 3800.wav",
+                  "rpm": 3825
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 4400.wav",
+                  "rpm": 4376
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 4600.wav",
+                  "rpm": 4617
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 4800.wav",
+                  "rpm": 4899
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 5100.wav",
+                  "rpm": 5089
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 5500.wav",
+                  "rpm": 5517
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 5700.wav",
+                  "rpm": 5748
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 5900.wav",
+                  "rpm": 5919
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 ENG OFF 6000.wav",
+                  "rpm": 6087
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            }
+          ]
+        },
+        {
+          "sample_name": "F4 2.0L Subaru Impreza GC8 exhaust",
+          "layer": "exhaust",
+          "configuration": "art/sound/blends/F4 2.0L Subaru Impreza GC8 exhaust.sfxBlend2D.json",
+          "banks": [
+            {
+              "bank_index": 0,
+              "state": "off-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH IDLE.wav",
+                  "rpm": 1185
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 1400.wav",
+                  "rpm": 1412
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 1500.wav",
+                  "rpm": 1543
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 2000.wav",
+                  "rpm": 2055
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 2300.wav",
+                  "rpm": 2354
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 2600.wav",
+                  "rpm": 2652
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 2900.wav",
+                  "rpm": 2929
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 3200.wav",
+                  "rpm": 3196
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 3500.wav",
+                  "rpm": 3469
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 3700.wav",
+                  "rpm": 3734
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 4000.wav",
+                  "rpm": 3962
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 4200.wav",
+                  "rpm": 4210
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 4400.wav",
+                  "rpm": 4447
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 4900.wav",
+                  "rpm": 4908
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 5300.wav",
+                  "rpm": 5290
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 5400.wav",
+                  "rpm": 5481
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 5600.wav",
+                  "rpm": 5647
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH OFF 5800.wav",
+                  "rpm": 5829
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            },
+            {
+              "bank_index": 1,
+              "state": "on-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH IDLE.wav",
+                  "rpm": 1185
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH ON 1600.wav",
+                  "rpm": 1610
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH ON 2000.wav",
+                  "rpm": 1990
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH ON 2300.wav",
+                  "rpm": 2345
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH ON 2700.wav",
+                  "rpm": 2677
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH ON 3000.wav",
+                  "rpm": 2993
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH ON 3300.wav",
+                  "rpm": 3314
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH ON 3600.wav",
+                  "rpm": 3617
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH ON 3900.wav",
+                  "rpm": 3911
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH ON 4200.wav",
+                  "rpm": 4210
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH ON 4500.wav",
+                  "rpm": 4467
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH ON 4700.wav",
+                  "rpm": 4711
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH ON 5100.wav",
+                  "rpm": 5143
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH ON 5300.wav",
+                  "rpm": 5343
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH ON 5600.wav",
+                  "rpm": 5663
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH ON 5900.wav",
+                  "rpm": 5955
+                },
+                {
+                  "path": "art/sound/engine/F4 2.0L SUBARU IMPREZA GC8 1996/F4 2.0L Subaru Impreza GC8 EXH ON 6100.wav",
+                  "rpm": 6100
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "vehicle_profile": "Vehicle2",
+      "vehicle_name": "Hotrod",
+      "form": "New Vegas Drivables.esm|000ADF",
+      "decision": "selected",
+      "engine_set_id": "v8_426_ci_dodge_challenger_1970",
+      "source_vehicle_or_engine_name": "V8 426 CI DODGE CHALLENGER 1970",
+      "reference_jbeam": "vehicles/barstow/V8 426CuI Hemi Dodge Challenger/V8_426CuI_Dodge_Engine.jbeam",
+      "idle_rpm": 850,
+      "start": "art/sound/starter/V8 426 CI DODGE ENG STARTUP.ogg",
+      "shutdown": "art/sound/starter/V8 426 CI DODGE ENG SHUTOFF.ogg",
+      "second_best": "v8_6_2l_chevrolet_camaro_z28_1971",
+      "profiles": [
+        {
+          "sample_name": "V8 426 CI CHALLENGER engine",
+          "layer": "engine",
+          "configuration": "art/sound/blends/V8 426 CI CHALLENGER engine.sfxBlend2D.json",
+          "banks": [
+            {
+              "bank_index": 0,
+              "state": "off-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG IDLE.wav",
+                  "rpm": 850
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 1500.wav",
+                  "rpm": 1500
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 1650.wav",
+                  "rpm": 1650
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 1750.wav",
+                  "rpm": 1750
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 1900.wav",
+                  "rpm": 1900
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 2000.wav",
+                  "rpm": 2000
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 2100.wav",
+                  "rpm": 2100
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 2300.wav",
+                  "rpm": 2300
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 2400.wav",
+                  "rpm": 2400
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 2600.wav",
+                  "rpm": 2600
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 2800.wav",
+                  "rpm": 2800
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 3300.wav",
+                  "rpm": 3300
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 3600.wav",
+                  "rpm": 3586.6
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 3800.wav",
+                  "rpm": 3819.6
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 4000.wav",
+                  "rpm": 4042.1
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 4400.wav",
+                  "rpm": 4397.1
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 4600.wav",
+                  "rpm": 4597.1
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 4800.wav",
+                  "rpm": 4780.3
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            },
+            {
+              "bank_index": 1,
+              "state": "on-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG IDLE.wav",
+                  "rpm": 850
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 1200.wav",
+                  "rpm": 1332.1
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 1600.wav",
+                  "rpm": 1618.9
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 2000.wav",
+                  "rpm": 1974.0
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 2200.wav",
+                  "rpm": 2250.0
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 2600.wav",
+                  "rpm": 2581.8
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 3000.wav",
+                  "rpm": 3006.2
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 3400.wav",
+                  "rpm": 3404.3
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 3600.wav",
+                  "rpm": 3643.4
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 3800.wav",
+                  "rpm": 3868.5
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 4100.wav",
+                  "rpm": 4141.0
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 4500.wav",
+                  "rpm": 4539.1
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            }
+          ]
+        },
+        {
+          "sample_name": "V8 426 CI CHALLENGER exhaust",
+          "layer": "exhaust",
+          "configuration": "art/sound/blends/V8 426 CI CHALLENGER exhaust.sfxBlend2D.json",
+          "banks": [
+            {
+              "bank_index": 0,
+              "state": "off-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH IDLE.wav",
+                  "rpm": 850
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 1500.wav",
+                  "rpm": 1500
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 1650.wav",
+                  "rpm": 1650
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 1750.wav",
+                  "rpm": 1750
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 1900.wav",
+                  "rpm": 1900
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 2000.wav",
+                  "rpm": 2000
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 2100.wav",
+                  "rpm": 2100
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 2300.wav",
+                  "rpm": 2300
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 2400.wav",
+                  "rpm": 2400
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 2600.wav",
+                  "rpm": 2600
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 2800.wav",
+                  "rpm": 2800
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 3300.wav",
+                  "rpm": 3300
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 3500.wav",
+                  "rpm": 3523.2
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 3700.wav",
+                  "rpm": 3680.8
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 3800.wav",
+                  "rpm": 3850.5
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 4000.wav",
+                  "rpm": 3991.9
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 4400.wav",
+                  "rpm": 4357.2
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 4600.wav",
+                  "rpm": 4671.7
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 4800.wav",
+                  "rpm": 4768.4
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            },
+            {
+              "bank_index": 1,
+              "state": "on-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH IDLE.wav",
+                  "rpm": 850
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 1200.wav",
+                  "rpm": 1200
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 1700.wav",
+                  "rpm": 1660
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 2000.wav",
+                  "rpm": 2058.5
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 2300.wav",
+                  "rpm": 2330.9
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 2600.wav",
+                  "rpm": 2609.9
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 3000.wav",
+                  "rpm": 3014.2
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 3400.wav",
+                  "rpm": 3396.3
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 3600.wav",
+                  "rpm": 3629.6
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 3800.wav",
+                  "rpm": 3807.1
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 4100.wav",
+                  "rpm": 4082.3
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 4500.wav",
+                  "rpm": 4517.8
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "vehicle_profile": "Vehicle3",
+      "vehicle_name": "Rusty Bicycle",
+      "form": "New Vegas Drivables.esm|000AE6",
+      "decision": "no engine donor required",
+      "engine_set_id": null,
+      "profiles": []
+    },
+    {
+      "vehicle_profile": "Vehicle4",
+      "vehicle_name": "Motorcycle",
+      "form": "New Vegas Drivables.esm|000AE9",
+      "decision": "selected for test: reuse the coherent Type 736 Buggy bank across the motorcycle RPM range",
+      "engine_set_id": "b4_2_0l_subaru_impreza_gd_wrx_2003",
+      "source_vehicle_or_engine_name": "B4 2.0L SUBARU IMPREZA GD WRX 2003",
+      "reference_jbeam": "vehicles/sbr/F4 2.0L EJ20H Subaru/F4_2.0L_EJ20H_Engine.jbeam",
+      "idle_rpm": 770,
+      "start": "art/sound/starter/RV SOUND B4 2.0L EJ20H SUBARU ENG STARTUP.ogg",
+      "shutdown": "art/sound/starter/RV SOUND B4 2.0L EJ20H SUBARU ENG SHUTOFF.ogg",
+      "second_best": "f4_2_0l_subaru_impreza_gc8_1996",
+      "profiles": [
+        {
+          "sample_name": "F4 2.0L Subaru Impreza GD WRX engine",
+          "layer": "engine",
+          "configuration": "art/sound/blends/F4 2.0L Subaru Impreza GD WRX engine.sfxBlend2D.json",
+          "banks": [
+            {
+              "bank_index": 0,
+              "state": "off-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG IDLE.ogg",
+                  "rpm": 770
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 1400.wav",
+                  "rpm": 1433
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 1800.wav",
+                  "rpm": 1811
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 2100.wav",
+                  "rpm": 2107
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 2400.wav",
+                  "rpm": 2387
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 2600.wav",
+                  "rpm": 2640
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 2900.wav",
+                  "rpm": 2865
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 3100.wav",
+                  "rpm": 3105
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 3300.wav",
+                  "rpm": 3321
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 3500.wav",
+                  "rpm": 3538
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 3700.wav",
+                  "rpm": 3736
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 3900.wav",
+                  "rpm": 3936
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 4100.wav",
+                  "rpm": 4128
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 4300.wav",
+                  "rpm": 4327
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 4500.wav",
+                  "rpm": 4539
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 4700.wav",
+                  "rpm": 4730
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 4900.wav",
+                  "rpm": 4908
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 5100.wav",
+                  "rpm": 5104
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 5300.wav",
+                  "rpm": 5292
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 5500.wav",
+                  "rpm": 5489
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 5700.wav",
+                  "rpm": 5679
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            },
+            {
+              "bank_index": 1,
+              "state": "on-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG IDLE.ogg",
+                  "rpm": 770
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 1500.wav",
+                  "rpm": 1519
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 1700.wav",
+                  "rpm": 1695
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 1900.wav",
+                  "rpm": 1878
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 2100.wav",
+                  "rpm": 2083
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 2250.wav",
+                  "rpm": 2249
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 2500.wav",
+                  "rpm": 2456
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 2700.wav",
+                  "rpm": 2620
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 2800.wav",
+                  "rpm": 2796
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 3100.wav",
+                  "rpm": 3047
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 3250.wav",
+                  "rpm": 3246
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 3550.wav",
+                  "rpm": 3517
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 3800.wav",
+                  "rpm": 3762
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 4000.wav",
+                  "rpm": 3989
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 4200.wav",
+                  "rpm": 4154
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 4300.wav",
+                  "rpm": 4310
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 4500.wav",
+                  "rpm": 4506
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 4650.wav",
+                  "rpm": 4648
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 4700.wav",
+                  "rpm": 4652
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 4800.wav",
+                  "rpm": 4820
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5000.wav",
+                  "rpm": 4975
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5050.wav",
+                  "rpm": 5045
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5150.wav",
+                  "rpm": 5131
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5200.wav",
+                  "rpm": 5168
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5300.wav",
+                  "rpm": 5297
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5400.wav",
+                  "rpm": 5402
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5500.wav",
+                  "rpm": 5511
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5600.wav",
+                  "rpm": 5624
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5700.wav",
+                  "rpm": 5736
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5800.wav",
+                  "rpm": 5800
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            }
+          ]
+        },
+        {
+          "sample_name": "F4 2.0L Subaru Impreza GD WRX exhaust",
+          "layer": "exhaust",
+          "configuration": "art/sound/blends/F4 2.0L Subaru Impreza GD WRX exhaust.sfxBlend2D.json",
+          "banks": [
+            {
+              "bank_index": 0,
+              "state": "off-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH IDLE.ogg",
+                  "rpm": 770
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 1500.wav",
+                  "rpm": 1461
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 1800.wav",
+                  "rpm": 1838
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 2100.wav",
+                  "rpm": 2152
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 2400.wav",
+                  "rpm": 2432
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 2700.wav",
+                  "rpm": 2687
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 2900.wav",
+                  "rpm": 2933
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 3200.wav",
+                  "rpm": 3166
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 3400.wav",
+                  "rpm": 3384
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 3600.wav",
+                  "rpm": 3598
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 3800.wav",
+                  "rpm": 3820
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 4000.wav",
+                  "rpm": 4018
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 4200.wav",
+                  "rpm": 4219
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 4400.wav",
+                  "rpm": 4417
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 4600.wav",
+                  "rpm": 4605
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 4800.wav",
+                  "rpm": 4814
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 5000.wav",
+                  "rpm": 5020
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 5200.wav",
+                  "rpm": 5197
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 5400.wav",
+                  "rpm": 5397
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 5600.wav",
+                  "rpm": 5591
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 5800.wav",
+                  "rpm": 5800
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            },
+            {
+              "bank_index": 1,
+              "state": "on-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH IDLE.ogg",
+                  "rpm": 770
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 1750.wav",
+                  "rpm": 1757
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 2000.wav",
+                  "rpm": 1960
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 2200.wav",
+                  "rpm": 2177
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 2400.wav",
+                  "rpm": 2362
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 2550.wav",
+                  "rpm": 2578
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 2800.wav",
+                  "rpm": 2783
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 3000.wav",
+                  "rpm": 3000
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 3300.wav",
+                  "rpm": 3331
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 3600.wav",
+                  "rpm": 3565
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 3800.wav",
+                  "rpm": 3804
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 4000.wav",
+                  "rpm": 4020
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 4250.wav",
+                  "rpm": 4240
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 4450.wav",
+                  "rpm": 4437
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 4800.wav",
+                  "rpm": 4805
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 4950.wav",
+                  "rpm": 4933
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 5150.wav",
+                  "rpm": 5131
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 5400.wav",
+                  "rpm": 5402
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 5600.wav",
+                  "rpm": 5624
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 5800.wav",
+                  "rpm": 5800
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "vehicle_profile": "Vehicle6",
+      "vehicle_name": "Skateboard",
+      "form": "New Vegas Drivables.esm|000AEF",
+      "decision": "no engine donor required",
+      "engine_set_id": null,
+      "profiles": []
+    },
+    {
+      "vehicle_profile": "Vehicle7",
+      "vehicle_name": "Old Rusty Car",
+      "form": "New Vegas Drivables.esm|000AF3",
+      "decision": "selected",
+      "engine_set_id": "v8_4_6l_ford_crown_victoria_2007",
+      "source_vehicle_or_engine_name": "V8 4.6L FORD CROWN VICTORIA 2007",
+      "reference_jbeam": "vehicles/burnside/V8 244CuI Ford Crown Victoria/V8_244CuI_Ford_Crown_Victoria_Engine.jbeam",
+      "idle_rpm": 760,
+      "start": "art/sound/starter/V8 4.6L Ford Crown Victoria ENG STARTUP.ogg",
+      "shutdown": "art/sound/starter/V8 4.6L Ford Crown Victoria ENG SHUTOFF.ogg",
+      "second_best": "v8_6_2l_chevrolet_camaro_z28_1971",
+      "profiles": [
+        {
+          "sample_name": "V8 4.6L Ford Crown Victoria engine",
+          "layer": "engine",
+          "configuration": "art/sound/blends/V8 4.6L Ford Crown Victoria engine.sfxBlend2D.json",
+          "banks": [
+            {
+              "bank_index": 0,
+              "state": "off-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/1.wav",
+                  "rpm": 500
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG IDLE.wav",
+                  "rpm": 760
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 1400.wav",
+                  "rpm": 1397
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 1700.wav",
+                  "rpm": 1688
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 2000.wav",
+                  "rpm": 1949
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 2200.wav",
+                  "rpm": 2190
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 2400.wav",
+                  "rpm": 2412
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 2600.wav",
+                  "rpm": 2625
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 2900.wav",
+                  "rpm": 2849
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 3100.wav",
+                  "rpm": 3052
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 3300.wav",
+                  "rpm": 3260
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 3500.wav",
+                  "rpm": 3481
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 3700.wav",
+                  "rpm": 3686
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 3900.wav",
+                  "rpm": 3874
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 4200.wav",
+                  "rpm": 4214
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 4400.wav",
+                  "rpm": 4379
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 4700.wav",
+                  "rpm": 4692
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 4900.wav",
+                  "rpm": 4831
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 5000.wav",
+                  "rpm": 4931
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG OFF 5100.wav",
+                  "rpm": 5031
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            },
+            {
+              "bank_index": 1,
+              "state": "on-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/1.wav",
+                  "rpm": 500
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG IDLE.wav",
+                  "rpm": 760
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 1400.wav",
+                  "rpm": 1188
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 2000.wav",
+                  "rpm": 1942
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 2100.wav",
+                  "rpm": 2102
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 2300.wav",
+                  "rpm": 2283
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 2500.wav",
+                  "rpm": 2429
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 2800.wav",
+                  "rpm": 2763
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 3000.wav",
+                  "rpm": 2955
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 3300.wav",
+                  "rpm": 3319
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 3500.wav",
+                  "rpm": 3491
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 3700.wav",
+                  "rpm": 3652
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 4000.wav",
+                  "rpm": 4003
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 4200.wav",
+                  "rpm": 4164
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 4500.wav",
+                  "rpm": 4495
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 4700.wav",
+                  "rpm": 4638
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 4800.wav",
+                  "rpm": 4786
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 5000.wav",
+                  "rpm": 4918
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria ENG ON 5100.wav",
+                  "rpm": 5000
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            }
+          ]
+        },
+        {
+          "sample_name": "V8 4.6L Ford Crown Victoria exhaust",
+          "layer": "exhaust",
+          "configuration": "art/sound/blends/V8 4.6L Ford Crown Victoria exhaust.sfxBlend2D.json",
+          "banks": [
+            {
+              "bank_index": 0,
+              "state": "off-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/1.wav",
+                  "rpm": 500
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH IDLE.wav",
+                  "rpm": 760
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 1300.wav",
+                  "rpm": 1283
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 1600.wav",
+                  "rpm": 1571
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 1800.wav",
+                  "rpm": 1796
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 2000.wav",
+                  "rpm": 1990
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 2200.wav",
+                  "rpm": 2174
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 2400.wav",
+                  "rpm": 2350
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 2500.wav",
+                  "rpm": 2517
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 2700.wav",
+                  "rpm": 2686
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 2900.wav",
+                  "rpm": 2848
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 3000.wav",
+                  "rpm": 2981
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 3100.wav",
+                  "rpm": 3132
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 3300.wav",
+                  "rpm": 3285
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 3500.wav",
+                  "rpm": 3435
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 3600.wav",
+                  "rpm": 3600
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 3800.wav",
+                  "rpm": 3762
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 3900.wav",
+                  "rpm": 3895
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 4000.wav",
+                  "rpm": 4027
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 4200.wav",
+                  "rpm": 4165
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 4300.wav",
+                  "rpm": 4299
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 4500.wav",
+                  "rpm": 4412
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH OFF 5000.wav",
+                  "rpm": 5101
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            },
+            {
+              "bank_index": 1,
+              "state": "on-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/1.wav",
+                  "rpm": 500
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH IDLE.wav",
+                  "rpm": 760
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH ON 1400.wav",
+                  "rpm": 1188
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH ON 1700.wav",
+                  "rpm": 1581
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH ON 1800.wav",
+                  "rpm": 1840
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH ON 2200.wav",
+                  "rpm": 2168
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH ON 2400.wav",
+                  "rpm": 2339
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH ON 2500.wav",
+                  "rpm": 2477
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH ON 2800.wav",
+                  "rpm": 2816
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH ON 3000.wav",
+                  "rpm": 2992
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH ON 3200.wav",
+                  "rpm": 3180
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH ON 3400.wav",
+                  "rpm": 3372
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH ON 3700.wav",
+                  "rpm": 3700
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH ON 3900.wav",
+                  "rpm": 3858
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH ON 4200.wav",
+                  "rpm": 4183
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH ON 4400.wav",
+                  "rpm": 4372
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH ON 4700.wav",
+                  "rpm": 4650
+                },
+                {
+                  "path": "art/sound/engine/V8 4.6L FORD CROWN VICTORIA 2007/V8 4.6L Ford Crown Victoria EXH ON 5000.wav",
+                  "rpm": 5000
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "vehicle_profile": "Vehicle8",
+      "vehicle_name": "Unicycle",
+      "form": "New Vegas Drivables.esm|000AF6",
+      "decision": "no engine donor required",
+      "engine_set_id": null,
+      "profiles": []
+    },
+    {
+      "vehicle_profile": "Vehicle9",
+      "vehicle_name": "Type 736 Buggy",
+      "form": "New Vegas Drivables.esm|000AF8",
+      "decision": "selected",
+      "engine_set_id": "b4_2_0l_subaru_impreza_gd_wrx_2003",
+      "source_vehicle_or_engine_name": "B4 2.0L SUBARU IMPREZA GD WRX 2003",
+      "reference_jbeam": "vehicles/sbr/F4 2.0L EJ20H Subaru/F4_2.0L_EJ20H_Engine.jbeam",
+      "idle_rpm": 770,
+      "start": "art/sound/starter/RV SOUND B4 2.0L EJ20H SUBARU ENG STARTUP.ogg",
+      "shutdown": "art/sound/starter/RV SOUND B4 2.0L EJ20H SUBARU ENG SHUTOFF.ogg",
+      "second_best": "f4_2_0l_subaru_impreza_gc8_1996",
+      "profiles": [
+        {
+          "sample_name": "F4 2.0L Subaru Impreza GD WRX engine",
+          "layer": "engine",
+          "configuration": "art/sound/blends/F4 2.0L Subaru Impreza GD WRX engine.sfxBlend2D.json",
+          "banks": [
+            {
+              "bank_index": 0,
+              "state": "off-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG IDLE.ogg",
+                  "rpm": 770
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 1400.wav",
+                  "rpm": 1433
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 1800.wav",
+                  "rpm": 1811
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 2100.wav",
+                  "rpm": 2107
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 2400.wav",
+                  "rpm": 2387
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 2600.wav",
+                  "rpm": 2640
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 2900.wav",
+                  "rpm": 2865
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 3100.wav",
+                  "rpm": 3105
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 3300.wav",
+                  "rpm": 3321
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 3500.wav",
+                  "rpm": 3538
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 3700.wav",
+                  "rpm": 3736
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 3900.wav",
+                  "rpm": 3936
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 4100.wav",
+                  "rpm": 4128
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 4300.wav",
+                  "rpm": 4327
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 4500.wav",
+                  "rpm": 4539
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 4700.wav",
+                  "rpm": 4730
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 4900.wav",
+                  "rpm": 4908
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 5100.wav",
+                  "rpm": 5104
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 5300.wav",
+                  "rpm": 5292
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 5500.wav",
+                  "rpm": 5489
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG OFF 5700.wav",
+                  "rpm": 5679
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            },
+            {
+              "bank_index": 1,
+              "state": "on-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG IDLE.ogg",
+                  "rpm": 770
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 1500.wav",
+                  "rpm": 1519
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 1700.wav",
+                  "rpm": 1695
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 1900.wav",
+                  "rpm": 1878
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 2100.wav",
+                  "rpm": 2083
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 2250.wav",
+                  "rpm": 2249
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 2500.wav",
+                  "rpm": 2456
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 2700.wav",
+                  "rpm": 2620
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 2800.wav",
+                  "rpm": 2796
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 3100.wav",
+                  "rpm": 3047
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 3250.wav",
+                  "rpm": 3246
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 3550.wav",
+                  "rpm": 3517
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 3800.wav",
+                  "rpm": 3762
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 4000.wav",
+                  "rpm": 3989
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 4200.wav",
+                  "rpm": 4154
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 4300.wav",
+                  "rpm": 4310
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 4500.wav",
+                  "rpm": 4506
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 4650.wav",
+                  "rpm": 4648
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 4700.wav",
+                  "rpm": 4652
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 4800.wav",
+                  "rpm": 4820
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5000.wav",
+                  "rpm": 4975
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5050.wav",
+                  "rpm": 5045
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5150.wav",
+                  "rpm": 5131
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5200.wav",
+                  "rpm": 5168
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5300.wav",
+                  "rpm": 5297
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5400.wav",
+                  "rpm": 5402
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5500.wav",
+                  "rpm": 5511
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5600.wav",
+                  "rpm": 5624
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5700.wav",
+                  "rpm": 5736
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU ENG ON 5800.wav",
+                  "rpm": 5800
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            }
+          ]
+        },
+        {
+          "sample_name": "F4 2.0L Subaru Impreza GD WRX exhaust",
+          "layer": "exhaust",
+          "configuration": "art/sound/blends/F4 2.0L Subaru Impreza GD WRX exhaust.sfxBlend2D.json",
+          "banks": [
+            {
+              "bank_index": 0,
+              "state": "off-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH IDLE.ogg",
+                  "rpm": 770
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 1500.wav",
+                  "rpm": 1461
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 1800.wav",
+                  "rpm": 1838
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 2100.wav",
+                  "rpm": 2152
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 2400.wav",
+                  "rpm": 2432
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 2700.wav",
+                  "rpm": 2687
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 2900.wav",
+                  "rpm": 2933
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 3200.wav",
+                  "rpm": 3166
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 3400.wav",
+                  "rpm": 3384
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 3600.wav",
+                  "rpm": 3598
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 3800.wav",
+                  "rpm": 3820
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 4000.wav",
+                  "rpm": 4018
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 4200.wav",
+                  "rpm": 4219
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 4400.wav",
+                  "rpm": 4417
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 4600.wav",
+                  "rpm": 4605
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 4800.wav",
+                  "rpm": 4814
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 5000.wav",
+                  "rpm": 5020
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 5200.wav",
+                  "rpm": 5197
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 5400.wav",
+                  "rpm": 5397
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 5600.wav",
+                  "rpm": 5591
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH OFF 5800.wav",
+                  "rpm": 5800
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            },
+            {
+              "bank_index": 1,
+              "state": "on-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH IDLE.ogg",
+                  "rpm": 770
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 1750.wav",
+                  "rpm": 1757
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 2000.wav",
+                  "rpm": 1960
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 2200.wav",
+                  "rpm": 2177
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 2400.wav",
+                  "rpm": 2362
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 2550.wav",
+                  "rpm": 2578
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 2800.wav",
+                  "rpm": 2783
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 3000.wav",
+                  "rpm": 3000
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 3300.wav",
+                  "rpm": 3331
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 3600.wav",
+                  "rpm": 3565
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 3800.wav",
+                  "rpm": 3804
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 4000.wav",
+                  "rpm": 4020
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 4250.wav",
+                  "rpm": 4240
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 4450.wav",
+                  "rpm": 4437
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 4800.wav",
+                  "rpm": 4805
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 4950.wav",
+                  "rpm": 4933
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 5150.wav",
+                  "rpm": 5131
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 5400.wav",
+                  "rpm": 5402
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 5600.wav",
+                  "rpm": 5624
+                },
+                {
+                  "path": "art/sound/engine/B4 2.0L SUBARU IMPREZA GD WRX 2003/RV SOUND B4 2.0L EJ20H SUBARU EXH ON 5800.wav",
+                  "rpm": 5800
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "vehicle_profile": "Vehicle10",
+      "vehicle_name": "Corvega Atomic V8",
+      "form": "New Vegas Drivables.esm|000AFB",
+      "decision": "selected",
+      "engine_set_id": "v8_5_4l_shelby_gt500_2007",
+      "source_vehicle_or_engine_name": "V8 5.4L SHELBY GT500 2007",
+      "reference_jbeam": "vehicles/wendover/V8 5.4L Ford Mustang GT500 2007/V8_5.4L_Condor_Engine.jbeam",
+      "idle_rpm": 1000,
+      "start": "art/sound/starter/V8 5.4L Shelby GT500 2007 ENG STARTUP.ogg",
+      "shutdown": "art/sound/starter/V8 5.4L Shelby GT500 2007 ENG SHUTOFF.ogg",
+      "second_best": "v8_6_2l_chevrolet_camaro_zl1_2014",
+      "profiles": [
+        {
+          "sample_name": "V8 5.4L Shelby GT500 2007 engine",
+          "layer": "engine",
+          "configuration": "art/sound/blends/V8 5.4L Shelby GT500 2007 engine.sfxBlend2D.json",
+          "banks": [
+            {
+              "bank_index": 0,
+              "state": "off-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG IDLE.wav",
+                  "rpm": 1000
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 1900.wav",
+                  "rpm": 1922
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 2200.wav",
+                  "rpm": 2225
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 2500.wav",
+                  "rpm": 2529
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 2700.wav",
+                  "rpm": 2732
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 3000.wav",
+                  "rpm": 3036
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 3200.wav",
+                  "rpm": 3239
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 3400.wav",
+                  "rpm": 3441
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 3600.wav",
+                  "rpm": 3643
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 3900.wav",
+                  "rpm": 3947
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 4100.wav",
+                  "rpm": 4150
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 4300.wav",
+                  "rpm": 4352
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 4500.wav",
+                  "rpm": 4555
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 4700.wav",
+                  "rpm": 4756
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 5000.wav",
+                  "rpm": 5059
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 5200.wav",
+                  "rpm": 5261
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 5400.wav",
+                  "rpm": 5464
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 5600.wav",
+                  "rpm": 5666
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 5800.wav",
+                  "rpm": 5870
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG OFF 6000.wav",
+                  "rpm": 6073
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            },
+            {
+              "bank_index": 1,
+              "state": "on-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG IDLE.wav",
+                  "rpm": 1000
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG ON 1200.wav",
+                  "rpm": 1214
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG ON 1700.wav",
+                  "rpm": 1720
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG ON 2100.wav",
+                  "rpm": 2125
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG ON 2500.wav",
+                  "rpm": 2530
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG ON 2800.wav",
+                  "rpm": 2833
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG ON 3200.wav",
+                  "rpm": 3237
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG ON 3700.wav",
+                  "rpm": 3743
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG ON 3900.wav",
+                  "rpm": 3946
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG ON 4300.wav",
+                  "rpm": 4351
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG ON 4700.wav",
+                  "rpm": 4756
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG ON 4900.wav",
+                  "rpm": 4958
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG ON 5200.wav",
+                  "rpm": 5261
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG ON 5400.wav",
+                  "rpm": 5463
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG ON 5700.wav",
+                  "rpm": 5766
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG ON 6100.wav",
+                  "rpm": 6170
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 ENG ON 6500.wav",
+                  "rpm": 6575
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            }
+          ]
+        },
+        {
+          "sample_name": "V8 5.4L Shelby GT500 2007 exhaust",
+          "layer": "exhaust",
+          "configuration": "art/sound/blends/V8 5.4L Shelby GT500 2007 exhaust.sfxBlend2D.json",
+          "banks": [
+            {
+              "bank_index": 0,
+              "state": "off-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH IDLE.wav",
+                  "rpm": 1000
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH OFF 2000.wav",
+                  "rpm": 1970
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH OFF 2200.wav",
+                  "rpm": 2066
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH OFF 2600.wav",
+                  "rpm": 2680
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH OFF 2800.wav",
+                  "rpm": 2818
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH OFF 3100.wav",
+                  "rpm": 3188
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH OFF 3300.wav",
+                  "rpm": 3306
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH OFF 3600.wav",
+                  "rpm": 3650
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH OFF 3800.wav",
+                  "rpm": 3814
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH OFF 4100.wav",
+                  "rpm": 4168
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH OFF 4400.wav",
+                  "rpm": 4488
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH OFF 4600.wav",
+                  "rpm": 4677
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH OFF 4900.wav",
+                  "rpm": 4874
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH OFF 5100.wav",
+                  "rpm": 5133
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH OFF 5400.wav",
+                  "rpm": 5432
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH OFF 5700.wav",
+                  "rpm": 5700
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            },
+            {
+              "bank_index": 1,
+              "state": "on-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH IDLE.wav",
+                  "rpm": 1000
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH ON 1000.wav",
+                  "rpm": 1007
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH ON 1400.wav",
+                  "rpm": 1419
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH ON 1800.wav",
+                  "rpm": 1797
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH ON 2100.wav",
+                  "rpm": 2147
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH ON 2400.wav",
+                  "rpm": 2453
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH ON 2700.wav",
+                  "rpm": 2743
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH ON 3000.wav",
+                  "rpm": 3024
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH ON 3200.wav",
+                  "rpm": 3272
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH ON 3500.wav",
+                  "rpm": 3510
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH ON 3700.wav",
+                  "rpm": 3751
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH ON 4100.wav",
+                  "rpm": 4165
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH ON 4300.wav",
+                  "rpm": 4337
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH ON 4600.wav",
+                  "rpm": 4677
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH ON 4900.wav",
+                  "rpm": 4945
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH ON 5200.wav",
+                  "rpm": 5308
+                },
+                {
+                  "path": "art/sound/engine/V8 5.4L SHELBY GT500 2007/V8 5.4L Shelby GT500 2007 EXH ON 5700.wav",
+                  "rpm": 5740
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "vehicle_profile": "Vehicle11",
+      "vehicle_name": "Flatbed Truck",
+      "form": "New Vegas Drivables.esm|000AFE",
+      "decision": "selected",
+      "engine_set_id": "i6_5_9l_dodge_ram_2500_cummins_1999",
+      "source_vehicle_or_engine_name": "I6 5.9L DODGE RAM 2500 CUMMINS 1999",
+      "reference_jbeam": "vehicles/md_series/I6 5.9L Cummins Dodge RAM/I6_5.9L_Cummins_Dodge_RAM_Engine.jbeam",
+      "idle_rpm": 741,
+      "start": "art/sound/starter/I6 5.9L Cummins Dodge RAM ENG STARTUP.ogg",
+      "shutdown": "art/sound/starter/I6 5.9L Cummins Dodge RAM ENG SHUTOFF.ogg",
+      "second_best": "i6_14_9l_peterbilt_359_1971",
+      "profiles": [
+        {
+          "sample_name": "I6 5.9L Cummins Dodge RAM engine",
+          "layer": "engine",
+          "configuration": "art/sound/blends/I6 5.9L Cummins Dodge RAM engine.sfxBlend2D.json",
+          "banks": [
+            {
+              "bank_index": 0,
+              "state": "off-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/1.wav",
+                  "rpm": 500
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG IDLE.wav",
+                  "rpm": 741
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG OFF 1000.wav",
+                  "rpm": 983
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG OFF 1250.wav",
+                  "rpm": 1251
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG OFF 1500.wav",
+                  "rpm": 1492
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG OFF 1600.wav",
+                  "rpm": 1624
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG OFF 1800.wav",
+                  "rpm": 1752
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG OFF 2000.wav",
+                  "rpm": 1953
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG OFF 2200.wav",
+                  "rpm": 2161
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG OFF 2400.wav",
+                  "rpm": 2380
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            },
+            {
+              "bank_index": 1,
+              "state": "on-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/1.wav",
+                  "rpm": 500
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG IDLE.wav",
+                  "rpm": 741
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG ON 1200.wav",
+                  "rpm": 1169
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG ON 1500.wav",
+                  "rpm": 1499
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG ON 1800.wav",
+                  "rpm": 1787
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG ON 2000.wav",
+                  "rpm": 1972
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG ON 2200.wav",
+                  "rpm": 2252
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG ON 2500.wav",
+                  "rpm": 2508
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM ENG ON 2800.wav",
+                  "rpm": 2813
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            }
+          ]
+        },
+        {
+          "sample_name": "I6 5.9L Cummins Dodge RAM exhaust",
+          "layer": "exhaust",
+          "configuration": "art/sound/blends/I6 5.9L Cummins Dodge RAM exhaust.sfxBlend2D.json",
+          "banks": [
+            {
+              "bank_index": 0,
+              "state": "off-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/1.wav",
+                  "rpm": 500
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH IDLE.wav",
+                  "rpm": 741
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH OFF 900.wav",
+                  "rpm": 904
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH OFF 1100.wav",
+                  "rpm": 1073
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH OFF 1200.wav",
+                  "rpm": 1206
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH OFF 1300.wav",
+                  "rpm": 1326
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH OFF 1400.wav",
+                  "rpm": 1420
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH OFF 1500.wav",
+                  "rpm": 1519
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH OFF 1600.wav",
+                  "rpm": 1593
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH OFF 1650.wav",
+                  "rpm": 1666
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH OFF 1750.wav",
+                  "rpm": 1745
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH OFF 1800.wav",
+                  "rpm": 1812
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH OFF 1850.wav",
+                  "rpm": 1864
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH OFF 1900.wav",
+                  "rpm": 1932
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH OFF 1950.wav",
+                  "rpm": 1979
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH OFF 2000.wav",
+                  "rpm": 2037
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH OFF 2100.wav",
+                  "rpm": 2094
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH OFF 2200.wav",
+                  "rpm": 2223
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            },
+            {
+              "bank_index": 1,
+              "state": "on-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/1.wav",
+                  "rpm": 500
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH IDLE.wav",
+                  "rpm": 741
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH ON 1000.wav",
+                  "rpm": 1047
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH ON 1200.wav",
+                  "rpm": 1178
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH ON 1600.wav",
+                  "rpm": 1608
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH ON 1700.wav",
+                  "rpm": 1673
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH ON 1800.wav",
+                  "rpm": 1754
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH ON 1900.wav",
+                  "rpm": 1874
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH ON 2000.wav",
+                  "rpm": 1963
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH ON 2100.wav",
+                  "rpm": 2081
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH ON 2200.wav",
+                  "rpm": 2184
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH ON 2300.wav",
+                  "rpm": 2303
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH ON 2400.wav",
+                  "rpm": 2418
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH ON 2600.wav",
+                  "rpm": 2564
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH ON 2700.wav",
+                  "rpm": 2718
+                },
+                {
+                  "path": "art/sound/engine/I6 5.9L DODGE RAM 2500 CUMMINS 1999/I6 5.9L Cummins Dodge RAM EXH ON 2800.wav",
+                  "rpm": 2808
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "vehicle_profile": "Vehicle12",
+      "vehicle_name": "Wheelchair",
+      "form": "New Vegas Drivables.esm|000B01",
+      "decision": "no engine donor required",
+      "engine_set_id": null,
+      "profiles": []
+    },
+    {
+      "vehicle_profile": "Vehicle13",
+      "vehicle_name": "Highwayman",
+      "form": "New Vegas Drivables.esm|000B03",
+      "decision": "selected",
+      "engine_set_id": "v8_426_ci_dodge_challenger_1970",
+      "source_vehicle_or_engine_name": "V8 426 CI DODGE CHALLENGER 1970",
+      "reference_jbeam": "vehicles/barstow/V8 426CuI Hemi Dodge Challenger/V8_426CuI_Dodge_Engine.jbeam",
+      "idle_rpm": 850,
+      "start": "art/sound/starter/V8 426 CI DODGE ENG STARTUP.ogg",
+      "shutdown": "art/sound/starter/V8 426 CI DODGE ENG SHUTOFF.ogg",
+      "second_best": "v8_6_2l_chevrolet_camaro_z28_1971",
+      "profiles": [
+        {
+          "sample_name": "V8 426 CI CHALLENGER engine",
+          "layer": "engine",
+          "configuration": "art/sound/blends/V8 426 CI CHALLENGER engine.sfxBlend2D.json",
+          "banks": [
+            {
+              "bank_index": 0,
+              "state": "off-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG IDLE.wav",
+                  "rpm": 850
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 1500.wav",
+                  "rpm": 1500
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 1650.wav",
+                  "rpm": 1650
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 1750.wav",
+                  "rpm": 1750
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 1900.wav",
+                  "rpm": 1900
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 2000.wav",
+                  "rpm": 2000
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 2100.wav",
+                  "rpm": 2100
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 2300.wav",
+                  "rpm": 2300
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 2400.wav",
+                  "rpm": 2400
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 2600.wav",
+                  "rpm": 2600
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 2800.wav",
+                  "rpm": 2800
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 3300.wav",
+                  "rpm": 3300
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 3600.wav",
+                  "rpm": 3586.6
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 3800.wav",
+                  "rpm": 3819.6
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 4000.wav",
+                  "rpm": 4042.1
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 4400.wav",
+                  "rpm": 4397.1
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 4600.wav",
+                  "rpm": 4597.1
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG OFF 4800.wav",
+                  "rpm": 4780.3
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            },
+            {
+              "bank_index": 1,
+              "state": "on-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG IDLE.wav",
+                  "rpm": 850
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 1200.wav",
+                  "rpm": 1332.1
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 1600.wav",
+                  "rpm": 1618.9
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 2000.wav",
+                  "rpm": 1974.0
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 2200.wav",
+                  "rpm": 2250.0
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 2600.wav",
+                  "rpm": 2581.8
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 3000.wav",
+                  "rpm": 3006.2
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 3400.wav",
+                  "rpm": 3404.3
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 3600.wav",
+                  "rpm": 3643.4
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 3800.wav",
+                  "rpm": 3868.5
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 4100.wav",
+                  "rpm": 4141.0
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE ENG ON 4500.wav",
+                  "rpm": 4539.1
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            }
+          ]
+        },
+        {
+          "sample_name": "V8 426 CI CHALLENGER exhaust",
+          "layer": "exhaust",
+          "configuration": "art/sound/blends/V8 426 CI CHALLENGER exhaust.sfxBlend2D.json",
+          "banks": [
+            {
+              "bank_index": 0,
+              "state": "off-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH IDLE.wav",
+                  "rpm": 850
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 1500.wav",
+                  "rpm": 1500
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 1650.wav",
+                  "rpm": 1650
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 1750.wav",
+                  "rpm": 1750
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 1900.wav",
+                  "rpm": 1900
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 2000.wav",
+                  "rpm": 2000
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 2100.wav",
+                  "rpm": 2100
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 2300.wav",
+                  "rpm": 2300
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 2400.wav",
+                  "rpm": 2400
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 2600.wav",
+                  "rpm": 2600
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 2800.wav",
+                  "rpm": 2800
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 3300.wav",
+                  "rpm": 3300
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 3500.wav",
+                  "rpm": 3523.2
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 3700.wav",
+                  "rpm": 3680.8
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 3800.wav",
+                  "rpm": 3850.5
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 4000.wav",
+                  "rpm": 3991.9
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 4400.wav",
+                  "rpm": 4357.2
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 4600.wav",
+                  "rpm": 4671.7
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH OFF 4800.wav",
+                  "rpm": 4768.4
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            },
+            {
+              "bank_index": 1,
+              "state": "on-load",
+              "nodes": [
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/1.wav",
+                  "rpm": 600
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH IDLE.wav",
+                  "rpm": 850
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 1200.wav",
+                  "rpm": 1200
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 1700.wav",
+                  "rpm": 1660
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 2000.wav",
+                  "rpm": 2058.5
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 2300.wav",
+                  "rpm": 2330.9
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 2600.wav",
+                  "rpm": 2609.9
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 3000.wav",
+                  "rpm": 3014.2
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 3400.wav",
+                  "rpm": 3396.3
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 3600.wav",
+                  "rpm": 3629.6
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 3800.wav",
+                  "rpm": 3807.1
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 4100.wav",
+                  "rpm": 4082.3
+                },
+                {
+                  "path": "art/sound/engine/V8 426 CI DODGE CHALLENGER 1970/V8 426 CI DODGE EXH ON 4500.wav",
+                  "rpm": 4517.8
+                }
+              ],
+              "strictly_increasing": true,
+              "duplicate_rpms": [],
+              "ordering_violations": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

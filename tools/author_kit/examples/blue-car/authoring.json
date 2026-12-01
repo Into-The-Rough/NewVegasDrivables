@@ -1,0 +1,11 @@
+{
+  "format": 1,
+  "installFiles": [
+    "ExampleBlueCar.esp",
+    "meshes/example.bluecar/coupe.nif",
+    "textures/example.bluecar/body.dds",
+    "textures/example.bluecar/tyre.dds",
+    "meshes/example.bluecar/bonnet.nif",
+    "ExampleBlueCar.LICENSE.txt"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "format": 1,
+  "id": "example.bluecar",
+  "plugin": "ExampleBlueCar.esp",
+  "name": "Blue Example Car",
+  "mass": 1300,
+  "bodyBounds": [
+    -120,
+    -48,
+    30,
+    145,
+    48,
+    70
+  ],
+  "frontAxle": 98,
+  "rearAxle": -85,
+  "halfTrack": 57,
+  "wheelRadius": 28,
+  "wheelHalfWidth": 9,
+  "driverAnchor": [
+    -20,
+    0,
+    70
+  ],
+  "bodyColour": [
+    34,
+    84,
+    120
+  ],
+  "engineTorque": 235,
+  "brakeTorque": 4200,
+  "gearRatios": [
+    3.9,
+    2.4,
+    1.6,
+    1.15
+  ],
+  "bonnet": true
+}

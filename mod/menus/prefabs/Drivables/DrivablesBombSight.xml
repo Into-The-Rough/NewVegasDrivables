@@ -1,0 +1,25 @@
+<rect name="vehBombSight">
+  <visible>0</visible>
+  <locus>1</locus>
+  <depth>14</depth>
+  <x>0</x><y>0</y>
+  <width>32</width><height>32</height>
+  <image name="bombPip">
+    <visible>1</visible>
+    <depth>0</depth>
+    <x>0</x><y>0</y>
+    <width>32</width><height>32</height>
+    <filename>Interface\Icons\Misc\glow_cursor.dds</filename>
+    <zoom>-1</zoom><alpha>235</alpha>
+    <systemcolor>0</systemcolor>
+    <red>255</red><green>112</green><blue>89</blue>
+  </image>
+  <text name="bombEta">
+    <visible>1</visible>
+    <depth>1</depth><font>3</font><justify>0</justify>
+    <x>36</x><y>4</y>
+    <string> </string>
+    <alpha>255</alpha><systemcolor>0</systemcolor>
+    <red>255</red><green>112</green><blue>89</blue>
+  </text>
+</rect>

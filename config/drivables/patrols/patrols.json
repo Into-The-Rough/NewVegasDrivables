@@ -1,0 +1,333 @@
+[
+  {
+    "name": "188-boulder",
+    "title": "The 188 to Boulder City",
+    "file": "falloutnv_esm-0DA726\\188-boulder.txt",
+    "start": "falloutnv.esm:0E7795",
+    "end": "falloutnv.esm:0CDF06",
+    "waypoints": [
+      "falloutnv.esm:0E7795",
+      "falloutnv.esm:0CDF06"
+    ],
+    "nodes": 276,
+    "length": 30259.625162889555,
+    "sha256": "b0ac2a33c309c88c424c6ee2d4a9edf4bbdb4744e97d1792404b2bae515b1e87"
+  },
+  {
+    "name": "188-novac",
+    "title": "The 188 to Novac",
+    "file": "falloutnv_esm-0DA726\\188-novac.txt",
+    "start": "falloutnv.esm:0E7795",
+    "end": "falloutnv.esm:09289B",
+    "waypoints": [
+      "falloutnv.esm:0E7795",
+      "falloutnv.esm:09289B"
+    ],
+    "nodes": 776,
+    "length": 78623.6513625677,
+    "sha256": "bfe452e5ca9df8fb1862fc67c612f1a7c374cb5622af2f45be1c844e8f3535f1"
+  },
+  {
+    "name": "188-sloan",
+    "title": "The 188 to Sloan",
+    "file": "falloutnv_esm-0DA726\\188-sloan.txt",
+    "start": "falloutnv.esm:0E7795",
+    "end": "falloutnv.esm:0E62DF",
+    "waypoints": [
+      "falloutnv.esm:0E7795",
+      "falloutnv.esm:0E62DF"
+    ],
+    "nodes": 970,
+    "length": 92052.22723915674,
+    "sha256": "45fa881ceb51d1d921066d4b4f223c45ad3d3f39fb0d42258d3d2f2454cafa04"
+  },
+  {
+    "name": "bonnie-westside",
+    "title": "Bonnie Springs to Westside",
+    "file": "falloutnv_esm-0DA726\\bonnie-westside.txt",
+    "start": "falloutnv.esm:13C6D5",
+    "end": "falloutnv.esm:15EC5A",
+    "waypoints": [
+      "falloutnv.esm:13C6D5",
+      "falloutnv.esm:15EC5A"
+    ],
+    "nodes": 924,
+    "length": 97848.25613814642,
+    "sha256": "ab71aa74337c7c55c71646201eecca9a2d6af335e6ac97f600043dd6208421fe"
+  },
+  {
+    "name": "cottonwood-searchlight",
+    "title": "Cottonwood Cove to Searchlight",
+    "file": "falloutnv_esm-0DA726\\cottonwood-searchlight.txt",
+    "start": "falloutnv.esm:12B3C7",
+    "end": "falloutnv.esm:0CDF02",
+    "waypoints": [
+      "falloutnv.esm:12B3C7",
+      "falloutnv.esm:0CDF02"
+    ],
+    "nodes": 508,
+    "length": 47294.07132140598,
+    "sha256": "2bde1f808546afdfe4ce100eecbb45c3af8672103fb10022cb60800fb393930d"
+  },
+  {
+    "name": "crimson-188",
+    "title": "Crimson Caravan to the 188",
+    "file": "falloutnv_esm-0DA726\\crimson-188.txt",
+    "start": "falloutnv.esm:0EEC30",
+    "end": "falloutnv.esm:0E7795",
+    "waypoints": [
+      "falloutnv.esm:0EEC30",
+      "falloutnv.esm:0E7795"
+    ],
+    "nodes": 1296,
+    "length": 123343.92934541202,
+    "sha256": "e3c663a5e19eaf06cfd2210f218cd352a9c8d562f0fac23d5b94f7b965021a06"
+  },
+  {
+    "name": "goodsprings-primm",
+    "title": "Goodsprings to Primm",
+    "file": "falloutnv_esm-0DA726\\goodsprings-primm.txt",
+    "start": "falloutnv.esm:0CDF51",
+    "end": "falloutnv.esm:0CDF46",
+    "waypoints": [
+      "falloutnv.esm:0CDF51",
+      "falloutnv.esm:152967",
+      "falloutnv.esm:0CDF46"
+    ],
+    "nodes": 645,
+    "length": 66031.13079178843,
+    "sha256": "9f4d4f7ff9e3c0008b48f3c5cb2d5cb380066c50c9c9331fcfe47d7be7f838bb"
+  },
+  {
+    "name": "goodsprings-sloan",
+    "title": "Goodsprings to Sloan",
+    "file": "falloutnv_esm-0DA726\\goodsprings-sloan.txt",
+    "start": "falloutnv.esm:0CDF51",
+    "end": "falloutnv.esm:0E62DF",
+    "waypoints": [
+      "falloutnv.esm:0CDF51",
+      "falloutnv.esm:152967",
+      "falloutnv.esm:0E62DF"
+    ],
+    "nodes": 671,
+    "length": 66702.28136372103,
+    "sha256": "b80343d229f125179e8f3014f73a27d4e5783e769699c48a5e10cbb937623edb"
+  },
+  {
+    "name": "primm-outpost",
+    "title": "Primm to Mojave Outpost",
+    "file": "falloutnv_esm-0DA726\\primm-outpost.txt",
+    "start": "falloutnv.esm:0CDF46",
+    "end": "falloutnv.esm:0CDF4F",
+    "waypoints": [
+      "falloutnv.esm:0CDF46",
+      "falloutnv.esm:0CDF4F"
+    ],
+    "nodes": 722,
+    "length": 67695.80164461635,
+    "sha256": "c2f6b5b828cb4f1a23df664376967923b801047591f693d1734ec8f6555f3198"
+  },
+  {
+    "name": "searchlight-vipers",
+    "title": "Searchlight to Viper's Encampment",
+    "file": "falloutnv_esm-0DA726\\searchlight-vipers.txt",
+    "start": "falloutnv.esm:0CDF02",
+    "end": "falloutnv.esm:155E0A",
+    "waypoints": [
+      "falloutnv.esm:0CDF02",
+      "falloutnv.esm:155E0A"
+    ],
+    "nodes": 672,
+    "length": 67345.81322464983,
+    "sha256": "40d58fa5d205064cb2ba20f42d6fd7854b84f18f37fcdbc9f3521ad9320245cd"
+  },
+  {
+    "name": "sloan-primm",
+    "title": "Sloan to Primm",
+    "file": "falloutnv_esm-0DA726\\sloan-primm.txt",
+    "start": "falloutnv.esm:0E62DF",
+    "end": "falloutnv.esm:0CDF46",
+    "waypoints": [
+      "falloutnv.esm:0E62DF",
+      "falloutnv.esm:152967",
+      "falloutnv.esm:0CDF46"
+    ],
+    "nodes": 809,
+    "length": 75947.7915541956,
+    "sha256": "029ae2bc3785f491a1c4755b9952e2bfcee879e38870ba39fd5d0ab731ca0a88"
+  },
+  {
+    "name": "sloan-crimson",
+    "title": "Sloan to Crimson Caravan",
+    "file": "falloutnv_esm-0DA726\\sloan-crimson.txt",
+    "start": "falloutnv.esm:0E62DF",
+    "end": "falloutnv.esm:0EEC30",
+    "waypoints": [
+      "falloutnv.esm:0E62DF",
+      "@-28768/67952",
+      "@-14384/79008",
+      "falloutnv.esm:0EEC30"
+    ],
+    "nodes": 1337,
+    "length": 141691.05289655988,
+    "sha256": "373094dc03322573b46af78bb8227ba9a73f1eba79841a986b5681207e4f858d"
+  },
+  {
+    "name": "westside-188",
+    "title": "Westside to the 188",
+    "file": "falloutnv_esm-0DA726\\westside-188.txt",
+    "start": "falloutnv.esm:15EC5A",
+    "end": "falloutnv.esm:0E7795",
+    "waypoints": [
+      "falloutnv.esm:15EC5A",
+      "falloutnv.esm:155A59",
+      "@-14384/79008",
+      "falloutnv.esm:0E7795"
+    ],
+    "nodes": 1695,
+    "length": 174427.89036844124,
+    "sha256": "ffc35e391ea61ca6c36d34d4645489c1c8cfc476f397d6276d8ad17f13826fd7"
+  },
+  {
+    "name": "novac-searchlight",
+    "title": "Novac to Searchlight",
+    "file": "falloutnv_esm-0DA726\\novac-searchlight.txt",
+    "start": "falloutnv.esm:09289B",
+    "end": "falloutnv.esm:0CDF02",
+    "waypoints": [
+      "falloutnv.esm:09289B",
+      "@18000/-44600",
+      "@27600/-52500",
+      "@37400/-61000",
+      "falloutnv.esm:0CDF02"
+    ],
+    "nodes": 811,
+    "length": 87242.78724030257,
+    "sha256": "838347f0a522b06f539460b3cd7d20a9ce525a91e56deaf1f759d7ae0ee11b9b"
+  },
+  {
+    "name": "boulder-novac",
+    "title": "Boulder City to Novac",
+    "file": "falloutnv_esm-0DA726\\boulder-novac.txt",
+    "start": "falloutnv.esm:0CDF06",
+    "end": "falloutnv.esm:09289B",
+    "waypoints": [
+      "falloutnv.esm:0CDF06",
+      "@43700/28000",
+      "@38800/-500",
+      "falloutnv.esm:09289B"
+    ],
+    "nodes": 902,
+    "length": 88737.57275233901,
+    "sha256": "3e0cd478a218c37eb64b9efbdc47fbf1a08accbf076099dca3a7da4562072437"
+  },
+  {
+    "name": "outpost-novac",
+    "title": "Mojave Outpost to Novac",
+    "file": "falloutnv_esm-0DA726\\outpost-novac.txt",
+    "start": "falloutnv.esm:0CDF4F",
+    "end": "falloutnv.esm:09289B",
+    "waypoints": [
+      "falloutnv.esm:0CDF4F",
+      "@-50900/-95400",
+      "@-30400/-95736",
+      "@-14000/-94672",
+      "@-3700/-80000",
+      "@-700/-66800",
+      "@9700/-45600",
+      "falloutnv.esm:09289B"
+    ],
+    "nodes": 1650,
+    "length": 171891.14403649088,
+    "sha256": "8148a33ee0e1bc2e13fa77cfee1457f1c563c870a4f6a0921b9ac3144bdf8895"
+  },
+  {
+    "name": "primm-novac",
+    "title": "Primm to Novac via Nipton",
+    "file": "falloutnv_esm-0DA726\\primm-novac.txt",
+    "start": "falloutnv.esm:0CDF46",
+    "end": "falloutnv.esm:09289B",
+    "waypoints": [
+      "falloutnv.esm:0CDF46",
+      "@-62900/-81700",
+      "@-50900/-95400",
+      "@-30400/-95736",
+      "@-14000/-94672",
+      "@-3700/-80000",
+      "@-700/-66800",
+      "@9700/-45600",
+      "falloutnv.esm:09289B"
+    ],
+    "nodes": 1692,
+    "length": 184710.80077215296,
+    "sha256": "ebcc32bde3c62e278ee9e9a1883c018f2959da03b6b6a7894c10cf1ce4a0dda4"
+  },
+  {
+    "name": "outpost-nipton",
+    "title": "Mojave Outpost to Nipton",
+    "file": "falloutnv_esm-0DA726\\outpost-nipton.txt",
+    "start": "falloutnv.esm:0CDF4F",
+    "end": "falloutnv.esm:0CDF13",
+    "waypoints": [
+      "falloutnv.esm:0CDF4F",
+      "@-50900/-95400",
+      "falloutnv.esm:0CDF13"
+    ],
+    "nodes": 605,
+    "length": 59581.447279905056,
+    "sha256": "092d78f35f0ca1cc138196299a0f7cd507bbd4915d8e1fe2f61c52f56b68496a"
+  },
+  {
+    "name": "nipton-novac",
+    "title": "Nipton to Novac",
+    "file": "falloutnv_esm-0DA726\\nipton-novac.txt",
+    "start": "falloutnv.esm:0CDF13",
+    "end": "falloutnv.esm:09289B",
+    "waypoints": [
+      "falloutnv.esm:0CDF13",
+      "@-14000/-94672",
+      "@-3700/-80000",
+      "@-700/-66800",
+      "@9700/-45600",
+      "falloutnv.esm:09289B"
+    ],
+    "nodes": 1062,
+    "length": 112580.33276916444,
+    "sha256": "a38a12d78e6af6292bab17159552753b5a8ca8d5fff5198bfff1bed4a7429586"
+  },
+  {
+    "name": "188-golf",
+    "title": "The 188 to Camp Golf",
+    "file": "falloutnv_esm-0DA726\\188-golf.txt",
+    "start": "falloutnv.esm:0E7795",
+    "end": "falloutnv.esm:0CDF05",
+    "waypoints": [
+      "falloutnv.esm:0E7795",
+      "@15500/42300",
+      "@22848/48219",
+      "@23256/48686",
+      "@23646/49151",
+      "@28000/53200",
+      "falloutnv.esm:0CDF05"
+    ],
+    "nodes": 640,
+    "length": 66156.60930706287,
+    "sha256": "36e1b761fa74b826426915f0e6962bf070fdfc88afa8619439f0730f13befa9c"
+  },
+  {
+    "name": "crimson-bitter",
+    "title": "Crimson Caravan to Bitter Springs",
+    "file": "falloutnv_esm-0DA726\\crimson-bitter.txt",
+    "start": "falloutnv.esm:0EEC30",
+    "end": "falloutnv.esm:0CDF0A",
+    "waypoints": [
+      "falloutnv.esm:0EEC30",
+      "@38186.2/92003.6/4407.5",
+      "@65991.5/75676.2/3555.2",
+      "falloutnv.esm:0CDF0A"
+    ],
+    "nodes": 1230,
+    "length": 126586.35462279538,
+    "sha256": "fbe3e8437bf0dbf8e50965563a0ef152b4db3bcb7afc68ee6d6a2afb1dafa574"
+  }
+]

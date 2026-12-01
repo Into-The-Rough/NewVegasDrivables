@@ -1,0 +1,936 @@
+<image name="vehCluster">
+  <_fuelAvailable>1</_fuelAvailable>
+  <_speedometer>1</_speedometer>
+  <_baseWidth>300</_baseWidth>
+  <visible>0</visible>
+  <_scale>1</_scale>
+  <_bootAlpha>255</_bootAlpha>
+  <filename>drivables\interface\dashboard\cluster_bakelite.dds</filename>
+  <depth>8</depth>
+  <width><copy src="me()" trait="_baseWidth"/><mul src="me()" trait="_scale"/></width>
+  <height><copy>178</copy><mul src="me()" trait="_scale"/></height>
+  <x><copy src="screen()" trait="width"/><sub src="me()" trait="width"/><sub>20</sub></x>
+  <y><copy src="screen()" trait="height"/><sub src="me()" trait="height"/><sub>14</sub></y>
+  <zoom>-1</zoom>
+  <alpha><copy src="me()" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehSpeedNeedle">
+  <visible><copy src="sibling(vehCluster)" trait="visible"/><and src="sibling(vehCluster)" trait="_speedometer"/></visible>
+  <filename>drivables\interface\dashboard\needle_speed_bakelite.dds</filename>
+  <depth>11</depth>
+  <width><copy>8</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>72</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehCluster)" trait="x"/><add><copy>208</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></x>
+  <y><copy src="sibling(vehCluster)" trait="y"/><add><copy>29</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <_ang>0</_ang>
+  <rotateaxisx><copy>4</copy><mul src="sibling(vehCluster)" trait="_scale"/></rotateaxisx>
+  <rotateaxisy><copy>60</copy><mul src="sibling(vehCluster)" trait="_scale"/></rotateaxisy>
+  <rotateangle><copy>360</copy><sub src="me()" trait="_ang"/><mul>3.141592654</mul><div>180</div></rotateangle>
+  <zoom>-1</zoom>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehRpmPointer">
+  <visible><copy src="sibling(vehCluster)" trait="visible"/><and src="sibling(vehCluster)" trait="_speedometer"/></visible>
+  <filename>drivables\interface\dashboard\pointer_rpm_bakelite.dds</filename>
+  <depth>11</depth>
+  <width><copy>12</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>77</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehCluster)" trait="x"/><add><copy>206</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></x>
+  <y><copy src="sibling(vehCluster)" trait="y"/><add><copy>12</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <_ang>0</_ang>
+  <rotateaxisx><copy>6</copy><mul src="sibling(vehCluster)" trait="_scale"/></rotateaxisx>
+  <rotateaxisy><copy>77</copy><mul src="sibling(vehCluster)" trait="_scale"/></rotateaxisy>
+  <rotateangle><copy>360</copy><sub src="me()" trait="_ang"/><mul>3.141592654</mul><div>180</div></rotateangle>
+  <zoom>-1</zoom>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehFuelNeedle">
+  <visible><copy src="sibling(vehCluster)" trait="visible"/><and src="sibling(vehCluster)" trait="_fuelAvailable"/></visible>
+  <filename>drivables\interface\dashboard\needle_fuel_bakelite.dds</filename>
+  <depth>11</depth>
+  <width><copy>5</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>39</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehCluster)" trait="x"/><add><copy>49.5</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></x>
+  <y><copy src="sibling(vehCluster)" trait="y"/><add><copy>25</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <_ang>0</_ang>
+  <rotateaxisx><copy>2.5</copy><mul src="sibling(vehCluster)" trait="_scale"/></rotateaxisx>
+  <rotateaxisy><copy>33</copy><mul src="sibling(vehCluster)" trait="_scale"/></rotateaxisy>
+  <rotateangle><copy>360</copy><sub src="me()" trait="_ang"/><mul>3.141592654</mul><div>180</div></rotateangle>
+  <zoom>-1</zoom>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehCondNeedle">
+  <visible><copy src="sibling(vehCluster)" trait="visible"/></visible>
+  <filename>drivables\interface\dashboard\needle_cond_bakelite.dds</filename>
+  <depth>11</depth>
+  <width><copy>5</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>39</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehCluster)" trait="x"/><add><copy>49.5</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></x>
+  <y><copy src="sibling(vehCluster)" trait="y"/><add><copy>25</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <_ang>0</_ang>
+  <rotateaxisx><copy>2.5</copy><mul src="sibling(vehCluster)" trait="_scale"/></rotateaxisx>
+  <rotateaxisy><copy>33</copy><mul src="sibling(vehCluster)" trait="_scale"/></rotateaxisy>
+  <rotateangle><copy>360</copy><sub src="me()" trait="_ang"/><mul>3.141592654</mul><div>180</div></rotateangle>
+  <zoom>-1</zoom>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehLampFuel">
+  <visible>0</visible>
+  <filename>drivables\interface\dashboard\lamp_fuel.dds</filename>
+  <depth>11</depth>
+  <width><copy>26</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>26</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehCluster)" trait="x"/><add><copy>7</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></x>
+  <y><copy src="sibling(vehCluster)" trait="y"/><add><copy>131</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <zoom>-1</zoom>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehLampEng">
+  <visible>0</visible>
+  <filename>drivables\interface\dashboard\lamp_eng.dds</filename>
+  <depth>11</depth>
+  <width><copy>26</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>26</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehCluster)" trait="x"/><add><copy>39</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></x>
+  <y><copy src="sibling(vehCluster)" trait="y"/><add><copy>131</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <zoom>-1</zoom>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehLampBoost">
+  <visible>0</visible>
+  <filename>drivables\interface\dashboard\lamp_boost.dds</filename>
+  <depth>11</depth>
+  <width><copy>26</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>26</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehCluster)" trait="x"/><add><copy>71</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></x>
+  <y><copy src="sibling(vehCluster)" trait="y"/><add><copy>131</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <zoom>-1</zoom>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehLampBoostSpent">
+  <visible>0</visible>
+  <filename>drivables\interface\dashboard\lamp_boost_spent.dds</filename>
+  <depth>11</depth>
+  <width><copy>26</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>26</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehCluster)" trait="x"/><add><copy>71</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></x>
+  <y><copy src="sibling(vehCluster)" trait="y"/><add><copy>131</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <zoom>-1</zoom>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehSpeedD0">
+  <visible><copy src="sibling(vehCluster)" trait="visible"/><and src="sibling(vehCluster)" trait="_speedometer"/></visible>
+  <filename>drivables\interface\dashboard\glyph_blank.dds</filename>
+  <depth>12</depth>
+  <width><copy>13</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>20</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehCluster)" trait="x"/><add><copy>192.5</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></x>
+  <y><copy src="sibling(vehCluster)" trait="y"/><add><copy>120</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <zoom>-1</zoom>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehSpeedD1">
+  <visible><copy src="sibling(vehCluster)" trait="visible"/><and src="sibling(vehCluster)" trait="_speedometer"/></visible>
+  <filename>drivables\interface\dashboard\glyph_blank.dds</filename>
+  <depth>12</depth>
+  <width><copy>13</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>20</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehCluster)" trait="x"/><add><copy>205.5</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></x>
+  <y><copy src="sibling(vehCluster)" trait="y"/><add><copy>120</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <zoom>-1</zoom>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehSpeedD2">
+  <visible><copy src="sibling(vehCluster)" trait="visible"/><and src="sibling(vehCluster)" trait="_speedometer"/></visible>
+  <filename>drivables\interface\dashboard\glyph_blank.dds</filename>
+  <depth>12</depth>
+  <width><copy>13</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>20</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehCluster)" trait="x"/><add><copy>218.5</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></x>
+  <y><copy src="sibling(vehCluster)" trait="y"/><add><copy>120</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <zoom>-1</zoom>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehGearGlyph">
+  <visible><copy src="sibling(vehCluster)" trait="visible"/><and src="sibling(vehCluster)" trait="_speedometer"/></visible>
+  <filename>drivables\interface\dashboard\glyph_blank.dds</filename>
+  <depth>12</depth>
+  <width><copy>13</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>20</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehCluster)" trait="x"/><add><copy>205.5</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></x>
+  <y><copy src="sibling(vehCluster)" trait="y"/><add><copy>56</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <zoom>-1</zoom>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehTankRose">
+  <visible>0</visible>
+  <filename>drivables\interface\dashboard\rose_hull.dds</filename>
+  <depth>11</depth>
+  <width><copy>36</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>60</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehCluster)" trait="x"/><sub><copy>62</copy><mul src="sibling(vehCluster)" trait="_scale"/></sub></x>
+  <y><copy src="sibling(vehCluster)" trait="y"/><add><copy>78</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <zoom>-1</zoom>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehTankTurret">
+  <visible><copy src="sibling(vehTankRose)" trait="visible"/></visible>
+  <filename>drivables\interface\dashboard\rose_turret.dds</filename>
+  <depth>12</depth>
+  <width><copy>28</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>28</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehTankRose)" trait="x"/><add><copy>4</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></x>
+  <y><copy src="sibling(vehTankRose)" trait="y"/><add><copy>12</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <_ang>0</_ang>
+  <rotateaxisx><copy>14</copy><mul src="sibling(vehCluster)" trait="_scale"/></rotateaxisx>
+  <rotateaxisy><copy>14</copy><mul src="sibling(vehCluster)" trait="_scale"/></rotateaxisy>
+  <rotateangle><copy>360</copy><sub src="me()" trait="_ang"/><mul>3.141592654</mul><div>180</div></rotateangle>
+  <zoom>-1</zoom>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehTankReloadBack">
+  <visible><copy src="sibling(vehTankRose)" trait="visible"/></visible>
+  <filename>Interface\Shared\solid.dds</filename>
+  <texatlas>Interface\InterfaceShared.tai</texatlas>
+  <tile>1</tile>
+  <clips>1</clips>
+  <depth>11</depth>
+  <width><copy>44</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>4</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehTankRose)" trait="x"/><sub><copy>4</copy><mul src="sibling(vehCluster)" trait="_scale"/></sub></x>
+  <y><copy src="sibling(vehTankRose)" trait="y"/><add><copy>66</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/><mul>0.25</mul></alpha>
+  <systemcolor>1</systemcolor>
+</image>
+
+<image name="vehTankReloadFill">
+  <visible><copy src="sibling(vehTankRose)" trait="visible"/></visible>
+  <filename>Interface\Shared\solid.dds</filename>
+  <texatlas>Interface\InterfaceShared.tai</texatlas>
+  <tile>1</tile>
+  <clips>1</clips>
+  <depth>12</depth>
+  <_fill>1</_fill>
+  <width><copy>44</copy><mul src="me()" trait="_fill"/><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>4</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehTankReloadBack)" trait="x"/></x>
+  <y><copy src="sibling(vehTankReloadBack)" trait="y"/></y>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>1</systemcolor>
+</image>
+
+<image name="vehTankMslLamp">
+  <visible>0</visible>
+  <filename>drivables\interface\dashboard\lamp_msl.dds</filename>
+  <depth>12</depth>
+  <width><copy>26</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>26</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehTankRose)" trait="x"/><add><copy>5</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></x>
+  <y><copy src="sibling(vehTankRose)" trait="y"/><add><copy>74</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <zoom>-1</zoom>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehTankMslSpent">
+  <visible>0</visible>
+  <filename>drivables\interface\dashboard\lamp_msl_spent.dds</filename>
+  <depth>12</depth>
+  <width><copy>26</copy><mul src="sibling(vehCluster)" trait="_scale"/></width>
+  <height><copy>26</copy><mul src="sibling(vehCluster)" trait="_scale"/></height>
+  <x><copy src="sibling(vehTankMslLamp)" trait="x"/></x>
+  <y><copy src="sibling(vehTankMslLamp)" trait="y"/></y>
+  <zoom>-1</zoom>
+  <alpha><copy src="sibling(vehCluster)" trait="_bootAlpha"/></alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<text name="vehTankFlame">
+  <visible>0</visible>
+  <depth>12</depth>
+  <font>3</font>
+  <x><copy src="sibling(vehTankRose)" trait="x"/><sub>10</sub></x>
+  <y><copy src="sibling(vehTankRose)" trait="y"/><add><copy>74</copy><mul src="sibling(vehCluster)" trait="_scale"/></add></y>
+  <alpha>255</alpha>
+  <string>FLAME</string>
+  <systemcolor>1</systemcolor>
+</text>
+
+<image name="vehTankFlameBack">
+  <visible><copy src="sibling(vehTankFlame)" trait="visible"/></visible>
+  <filename>Interface\Shared\solid.dds</filename>
+  <texatlas>Interface\InterfaceShared.tai</texatlas>
+  <tile>1</tile>
+  <depth>12</depth>
+  <x><copy src="sibling(vehTankFlame)" trait="x"/></x>
+  <y><copy src="sibling(vehTankFlame)" trait="y"/><add>24</add></y>
+  <width>64</width><height>5</height>
+  <alpha>100</alpha><systemcolor>1</systemcolor>
+</image>
+
+<image name="vehTankFlameFill">
+  <visible><copy src="sibling(vehTankFlame)" trait="visible"/></visible>
+  <filename>Interface\Shared\solid.dds</filename>
+  <texatlas>Interface\InterfaceShared.tai</texatlas>
+  <tile>1</tile>
+  <depth>13</depth>
+  <_heat>0</_heat>
+  <x><copy src="sibling(vehTankFlameBack)" trait="x"/></x>
+  <y><copy src="sibling(vehTankFlameBack)" trait="y"/></y>
+  <width><copy>64</copy><mul src="me()" trait="_heat"/></width><height>5</height>
+  <alpha>255</alpha><systemcolor>1</systemcolor>
+</image>
+
+<text name="vehAmmo">
+  <visible>0</visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&right;</justify>
+  <x><copy src="sibling(vehCluster)" trait="x"/><add src="sibling(vehCluster)" trait="width"/><sub>8</sub></x>
+  <y><copy src="sibling(vehCluster)" trait="y"/><sub>26</sub></y>
+  <alpha>255</alpha>
+  <string> </string>
+  <systemcolor>1</systemcolor>
+</text>
+
+<image name="vehHoloFrame">
+  <visible>0</visible>
+  <filename>drivables\interface\dashboard\holo_frame.dds</filename>
+  <depth>8</depth>
+  <width>340</width>
+  <height>26</height>
+  <x><copy src="screen()" trait="width"/><sub>364</sub></x>
+  <y><copy src="screen()" trait="height"/><sub>96</sub></y>
+  <alpha>255</alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehHoloFill">
+  <visible><copy src="sibling(vehHoloFrame)" trait="visible"/></visible>
+  <filename>drivables\interface\dashboard\holo_fill.dds</filename>
+  <depth>10</depth>
+  <width>4</width>
+  <height>16</height>
+  <x><copy src="sibling(vehHoloFrame)" trait="x"/><add>6</add></x>
+  <y><copy src="sibling(vehHoloFrame)" trait="y"/><add>5</add></y>
+  <alpha>255</alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehHoloBoost">
+  <visible>0</visible>
+  <filename>drivables\interface\dashboard\holo_glow.dds</filename>
+  <depth>11</depth>
+  <width>34</width>
+  <height>34</height>
+  <x><copy src="sibling(vehHoloFrame)" trait="x"/><add>318</add></x>
+  <y><copy src="sibling(vehHoloFrame)" trait="y"/><sub>4</sub></y>
+  <alpha>255</alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehHoloFlight">
+  <visible>0</visible>
+  <_rotorcraft>0</_rotorcraft>
+  <_column><copy src="me()" trait="_rotorcraft"/><mul>-26</mul><add>110</add></_column>
+  <filename>drivables\interface\dashboard\holo_flight.dds</filename>
+  <depth>8</depth>
+  <width><copy src="me()" trait="_rotorcraft"/><mul>30</mul><add>400</add></width>
+  <height>58</height>
+  <x><copy src="sibling(vehHoloFrame)" trait="x"/><sub>60</sub></x>
+  <y><copy src="sibling(vehHoloFrame)" trait="y"/><sub>58</sub></y>
+  <alpha>255</alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+<image name="vehFlightAssist">
+  <visible><copy src="sibling(vehHoloFlight)" trait="visible"/><mul src="sibling(vehHoloFlight)" trait="_rotorcraft"/></visible>
+  <filename>drivables\interface\dashboard\holo_flight.dds</filename>
+  <depth>8</depth>
+  <width><copy src="sibling(vehHoloFlight)" trait="width"/></width>
+  <height>58</height>
+  <x><copy src="sibling(vehHoloFlight)" trait="x"/></x>
+  <y><copy src="sibling(vehHoloFlight)" trait="y"/><sub>62</sub></y>
+  <alpha>255</alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+<text name="vehFlightGearLbl">
+  <visible><copy src="sibling(vehFlightAssist)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehFlightAssist)" trait="x"/><add>14</add></x>
+  <y><copy src="sibling(vehFlightAssist)" trait="y"/><add>6</add></y>
+  <alpha>170</alpha>
+  <string>GEAR</string>
+  <systemcolor>1</systemcolor>
+</text>
+<text name="vehFlightGearVal">
+  <visible><copy src="sibling(vehFlightAssist)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehFlightAssist)" trait="x"/><add>14</add></x>
+  <y><copy src="sibling(vehFlightAssist)" trait="y"/><add>28</add></y>
+  <alpha>255</alpha>
+  <string>---</string>
+  <systemcolor>1</systemcolor>
+</text>
+<text name="vehFlightModeLbl">
+  <visible><copy src="sibling(vehFlightAssist)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehFlightAssist)" trait="x"/><add>124</add></x>
+  <y><copy src="sibling(vehFlightAssist)" trait="y"/><add>6</add></y>
+  <alpha>170</alpha>
+  <string>CTRL</string>
+  <systemcolor>1</systemcolor>
+</text>
+<text name="vehFlightModeVal">
+  <visible><copy src="sibling(vehFlightAssist)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehFlightAssist)" trait="x"/><add>124</add></x>
+  <y><copy src="sibling(vehFlightAssist)" trait="y"/><add>28</add></y>
+  <alpha>255</alpha>
+  <string>---</string>
+  <systemcolor>1</systemcolor>
+</text>
+<text name="vehFlightVsLbl">
+  <visible><copy src="sibling(vehFlightAssist)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehFlightAssist)" trait="x"/><add>234</add></x>
+  <y><copy src="sibling(vehFlightAssist)" trait="y"/><add>6</add></y>
+  <alpha>170</alpha>
+  <string>V/S m/s</string>
+  <systemcolor>1</systemcolor>
+</text>
+<text name="vehFlightVsVal">
+  <visible><copy src="sibling(vehFlightAssist)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehFlightAssist)" trait="x"/><add>234</add></x>
+  <y><copy src="sibling(vehFlightAssist)" trait="y"/><add>28</add></y>
+  <alpha>255</alpha>
+  <string>---</string>
+  <systemcolor>1</systemcolor>
+</text>
+<text name="vehFlightTtiLbl">
+  <visible><copy src="sibling(vehFlightAssist)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehFlightAssist)" trait="x"/><add>344</add></x>
+  <y><copy src="sibling(vehFlightAssist)" trait="y"/><add>6</add></y>
+  <alpha>170</alpha>
+  <string>TTI</string>
+  <systemcolor>1</systemcolor>
+</text>
+<text name="vehFlightTtiVal">
+  <visible><copy src="sibling(vehFlightAssist)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehFlightAssist)" trait="x"/><add>344</add></x>
+  <y><copy src="sibling(vehFlightAssist)" trait="y"/><add>28</add></y>
+  <alpha>255</alpha>
+  <string>---</string>
+  <systemcolor>1</systemcolor>
+</text>
+<text name="vehFlightWarning">
+  <visible><copy src="sibling(vehFlightAssist)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehFlightAssist)" trait="x"/><add>14</add></x>
+  <y><copy src="sibling(vehFlightAssist)" trait="y"/><sub>24</sub></y>
+  <alpha>255</alpha>
+  <string></string>
+  <systemcolor>1</systemcolor>
+</text>
+
+<image name="vehLockBox">
+  <visible>0</visible>
+  <filename>drivables\interface\dashboard\lock_box.dds</filename>
+  <depth>13</depth>
+  <width>64</width>
+  <height>64</height>
+  <x>0</x>
+  <y>0</y>
+  <alpha>230</alpha>
+  <red>255</red><green>255</green><blue>255</blue>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+<image name="vehLockPip">
+  <visible>0</visible>
+  <filename>drivables\interface\dashboard\lock_pip.dds</filename>
+  <depth>13</depth>
+  <width>32</width>
+  <height>32</height>
+  <x>0</x>
+  <y>0</y>
+  <alpha>230</alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+<text name="vehLockMsg">
+  <visible>0</visible>
+  <depth>13</depth>
+  <font>3</font>
+  <justify>&center;</justify>
+  <x>0</x>
+  <y>0</y>
+  <alpha>240</alpha>
+  <string>TARGET NEUTRALIZED</string>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</text>
+<text name="vehLockRng">
+  <visible>0</visible>
+  <depth>13</depth>
+  <font>3</font>
+  <justify>&center;</justify>
+  <x>0</x>
+  <y>0</y>
+  <alpha>230</alpha>
+  <string>0</string>
+  <red>255</red><green>255</green><blue>255</blue>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</text>
+<text name="vehLockName">
+  <visible>0</visible>
+  <depth>13</depth>
+  <font>3</font>
+  <justify>&center;</justify>
+  <x>0</x>
+  <y>0</y>
+  <alpha>230</alpha>
+  <string> </string>
+  <red>255</red><green>255</green><blue>255</blue>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</text>
+<text name="vehAltLbl">
+  <visible><copy src="sibling(vehHoloFlight)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehHoloFlight)" trait="_column"/><mul>0</mul><add>14</add><add src="sibling(vehHoloFlight)" trait="x"/></x>
+  <y><copy src="sibling(vehHoloFlight)" trait="y"/><add>6</add></y>
+  <alpha>170</alpha>
+  <string>ALT</string>
+  <systemcolor>1</systemcolor>
+</text>
+<text name="vehSpdLbl">
+  <visible><copy src="sibling(vehHoloFlight)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehHoloFlight)" trait="_column"/><mul>1</mul><add>14</add><add src="sibling(vehHoloFlight)" trait="x"/></x>
+  <y><copy src="sibling(vehHoloFlight)" trait="y"/><add>6</add></y>
+  <alpha>170</alpha>
+  <string>SPD</string>
+  <systemcolor>1</systemcolor>
+</text>
+<text name="vehHdgLbl">
+  <visible><copy src="sibling(vehHoloFlight)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehHoloFlight)" trait="_column"/><mul>2</mul><add>14</add><add src="sibling(vehHoloFlight)" trait="x"/></x>
+  <y><copy src="sibling(vehHoloFlight)" trait="y"/><add>6</add></y>
+  <alpha>170</alpha>
+  <string>HDG</string>
+  <systemcolor>1</systemcolor>
+</text>
+<text name="vehMslLbl">
+  <visible><copy src="sibling(vehHoloFlight)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehHoloFlight)" trait="_column"/><mul>3</mul><add>14</add><add src="sibling(vehHoloFlight)" trait="x"/></x>
+  <y><copy src="sibling(vehHoloFlight)" trait="y"/><add>6</add></y>
+  <alpha>170</alpha>
+  <string>MSL</string>
+  <systemcolor>1</systemcolor>
+</text>
+<text name="vehAltVal">
+  <visible><copy src="sibling(vehHoloFlight)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehHoloFlight)" trait="_column"/><mul>0</mul><add>14</add><add src="sibling(vehHoloFlight)" trait="x"/></x>
+  <y><copy src="sibling(vehHoloFlight)" trait="y"/><add>28</add></y>
+  <alpha>255</alpha>
+  <string>0</string>
+  <systemcolor>1</systemcolor>
+</text>
+<text name="vehSpdVal">
+  <visible><copy src="sibling(vehHoloFlight)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehHoloFlight)" trait="_column"/><mul>1</mul><add>14</add><add src="sibling(vehHoloFlight)" trait="x"/></x>
+  <y><copy src="sibling(vehHoloFlight)" trait="y"/><add>28</add></y>
+  <alpha>255</alpha>
+  <string>0</string>
+  <systemcolor>1</systemcolor>
+</text>
+<text name="vehHdgVal">
+  <visible><copy src="sibling(vehHoloFlight)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehHoloFlight)" trait="_column"/><mul>2</mul><add>14</add><add src="sibling(vehHoloFlight)" trait="x"/></x>
+  <y><copy src="sibling(vehHoloFlight)" trait="y"/><add>28</add></y>
+  <alpha>255</alpha>
+  <string>0</string>
+  <systemcolor>1</systemcolor>
+</text>
+<text name="vehMslVal">
+  <visible><copy src="sibling(vehHoloFlight)" trait="visible"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehHoloFlight)" trait="_column"/><mul>3</mul><add>14</add><add src="sibling(vehHoloFlight)" trait="x"/></x>
+  <y><copy src="sibling(vehHoloFlight)" trait="y"/><add>28</add></y>
+  <alpha>255</alpha>
+  <string>-</string>
+  <systemcolor>1</systemcolor>
+</text>
+
+<text name="vehThermalLbl">
+  <visible><copy src="sibling(vehHoloFlight)" trait="visible"/><mul src="sibling(vehHoloFlight)" trait="_rotorcraft"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehHoloFlight)" trait="x"/><add>350</add></x>
+  <y><copy src="sibling(vehHoloFlight)" trait="y"/><add>6</add></y>
+  <alpha>170</alpha>
+  <string>VIEW</string>
+  <systemcolor>1</systemcolor>
+</text>
+<text name="vehThermalMode">
+  <visible><copy src="sibling(vehHoloFlight)" trait="visible"/><mul src="sibling(vehHoloFlight)" trait="_rotorcraft"/></visible>
+  <depth>12</depth>
+  <font>3</font>
+  <justify>&left;</justify>
+  <x><copy src="sibling(vehHoloFlight)" trait="x"/><add>350</add></x>
+  <y><copy src="sibling(vehHoloFlight)" trait="y"/><add>28</add></y>
+  <alpha>255</alpha>
+  <string>IR OFF</string>
+  <systemcolor>1</systemcolor>
+</text>
+
+<image name="vehMountSCR">
+  <visible>1</visible>
+  <filename>interface\faders\black.dds</filename>
+  <depth>99</depth>
+  <width><copy src="screen()" trait="width"/><add>400</add></width>
+  <height><copy src="screen()" trait="height"/><add>400</add></height>
+  <x><copy src="screen()" trait="width"/><div>2</div><sub><copy src="me()" trait="width"/><div>2</div></sub></x>
+  <y><copy src="screen()" trait="height"/><div>2</div><sub><copy src="me()" trait="height"/><div>2</div></sub></y>
+  <alpha>0</alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<image name="vehReticle">
+  <visible>0</visible>
+  <filename>drivables\interface\dashboard\holo_reticle.dds</filename>
+  <depth>12</depth>
+  <width>32</width>
+  <height>32</height>
+  <x><copy src="screen()" trait="width"/><div>2</div><sub>16</sub></x>
+  <y><copy src="screen()" trait="height"/><div>2</div><sub>16</sub></y>
+  <alpha>255</alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+</image>
+
+<rect name="vehHorseStamina">
+  <visible>0</visible>
+  <locus>1</locus>
+  <depth>14</depth>
+  <width>112</width>
+  <height>10</height>
+  <x><copy src="screen()" trait="width"/><div>2</div><sub>56</sub></x>
+  <y><copy src="screen()" trait="height"/><sub>36</sub></y>
+  <alpha>0</alpha>
+  <user1>0.18</user1>
+  <user2>2</user2>
+  <systemcolor>1</systemcolor>
+
+  <image name="vehHorseStaminaBack">
+    <x>0</x>
+    <y>2</y>
+    <width>112</width>
+    <height>4</height>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <clips>1</clips>
+    <alpha><copy src="parent()" trait="alpha"/><mult src="parent()" trait="user1"/></alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+
+  <image name="vehHorseStaminaFill">
+    <x>0</x>
+    <y>2</y>
+    <width>112</width>
+    <height>4</height>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <clips>1</clips>
+    <alpha><copy src="parent()" trait="alpha"/></alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+
+  <image name="vehHorseGait0">
+    <x>0</x>
+    <y>8</y>
+    <width>25</width>
+    <height>2</height>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <clips>1</clips>
+    <alpha><copy src="parent()" trait="user2"/><gte>0</gte><mul>0.35</mul><add>0.3</add><mul src="parent()" trait="alpha"/></alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+
+  <image name="vehHorseGait1">
+    <x>29</x>
+    <y>8</y>
+    <width>25</width>
+    <height>2</height>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <clips>1</clips>
+    <alpha><copy src="parent()" trait="user2"/><gte>1</gte><mul>0.35</mul><add>0.3</add><mul src="parent()" trait="alpha"/></alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+
+  <image name="vehHorseGait2">
+    <x>58</x>
+    <y>8</y>
+    <width>25</width>
+    <height>2</height>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <clips>1</clips>
+    <alpha><copy src="parent()" trait="user2"/><gte>2</gte><mul>0.35</mul><add>0.3</add><mul src="parent()" trait="alpha"/></alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+
+  <image name="vehHorseGait3">
+    <x>87</x>
+    <y>8</y>
+    <width>25</width>
+    <height>2</height>
+    <filename>Interface\Shared\solid.dds</filename>
+    <texatlas>Interface\InterfaceShared.tai</texatlas>
+    <tile>1</tile>
+    <clips>1</clips>
+    <alpha><copy src="parent()" trait="user2"/><gte>3</gte><mul>0.35</mul><add>0.3</add><mul src="parent()" trait="alpha"/></alpha>
+    <systemcolor>1</systemcolor>
+  </image>
+</rect>
+
+<text name="drvRaceStatus">
+  <visible>0</visible>
+  <x>32</x><y>40</y><depth>25</depth>
+  <font>3</font><wrapwidth>900</wrapwidth>
+  <red>255</red><green>193</green><blue>70</blue><alpha>255</alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+  <string>IVANPAH RACEWAY</string>
+</text>
+<text name="drvRaceDetail">
+  <visible><copy src="sibling(drvRaceStatus)" trait="visible"/></visible>
+  <x>32</x><y>72</y><depth>25</depth>
+  <font>2</font><wrapwidth>900</wrapwidth>
+  <red>240</red><green>230</green><blue>210</blue><alpha>255</alpha>
+  <systemcolor>&nosystemcolor;</systemcolor>
+  <string></string>
+</text>
+
+<rect name="drvRaceNames">
+  <visible>1</visible><locus>&true;</locus>
+  <x>0</x><y>0</y><depth>50</depth>
+
+  <text name="drvRaceHover1">
+    <visible>0</visible>
+    <_raceX>0.5</_raceX><_raceY>0.5</_raceY>
+    <x><copy src="me()" trait="_raceX"/><mul src="screen()" trait="width"/></x>
+    <y><copy src="me()" trait="_raceY"/><mul src="screen()" trait="height"/><sub src="me()" trait="height"/></y>
+    <depth>51</depth><font>3</font><zoom>85</zoom><justify>&center;</justify><wrapwidth>400</wrapwidth>
+    <red>255</red><green>193</green><blue>70</blue><alpha>255</alpha>
+    <systemcolor>&nosystemcolor;</systemcolor><string></string>
+  </text>
+
+  <text name="drvRaceHover2">
+    <visible>0</visible>
+    <_raceX>0.5</_raceX><_raceY>0.5</_raceY>
+    <x><copy src="me()" trait="_raceX"/><mul src="screen()" trait="width"/></x>
+    <y><copy src="me()" trait="_raceY"/><mul src="screen()" trait="height"/><sub src="me()" trait="height"/></y>
+    <depth>51</depth><font>3</font><zoom>85</zoom><justify>&center;</justify><wrapwidth>400</wrapwidth>
+    <red>255</red><green>193</green><blue>70</blue><alpha>255</alpha>
+    <systemcolor>&nosystemcolor;</systemcolor><string></string>
+  </text>
+
+  <text name="drvRaceHover3">
+    <visible>0</visible>
+    <_raceX>0.5</_raceX><_raceY>0.5</_raceY>
+    <x><copy src="me()" trait="_raceX"/><mul src="screen()" trait="width"/></x>
+    <y><copy src="me()" trait="_raceY"/><mul src="screen()" trait="height"/><sub src="me()" trait="height"/></y>
+    <depth>51</depth><font>3</font><zoom>85</zoom><justify>&center;</justify><wrapwidth>400</wrapwidth>
+    <red>255</red><green>193</green><blue>70</blue><alpha>255</alpha>
+    <systemcolor>&nosystemcolor;</systemcolor><string></string>
+  </text>
+
+  <text name="drvRaceHover4">
+    <visible>0</visible>
+    <_raceX>0.5</_raceX><_raceY>0.5</_raceY>
+    <x><copy src="me()" trait="_raceX"/><mul src="screen()" trait="width"/></x>
+    <y><copy src="me()" trait="_raceY"/><mul src="screen()" trait="height"/><sub src="me()" trait="height"/></y>
+    <depth>51</depth><font>3</font><zoom>85</zoom><justify>&center;</justify><wrapwidth>400</wrapwidth>
+    <red>255</red><green>193</green><blue>70</blue><alpha>255</alpha>
+    <systemcolor>&nosystemcolor;</systemcolor><string></string>
+  </text>
+
+  <text name="drvRaceHover5">
+    <visible>0</visible>
+    <_raceX>0.5</_raceX><_raceY>0.5</_raceY>
+    <x><copy src="me()" trait="_raceX"/><mul src="screen()" trait="width"/></x>
+    <y><copy src="me()" trait="_raceY"/><mul src="screen()" trait="height"/><sub src="me()" trait="height"/></y>
+    <depth>51</depth><font>3</font><zoom>85</zoom><justify>&center;</justify><wrapwidth>400</wrapwidth>
+    <red>255</red><green>193</green><blue>70</blue><alpha>255</alpha>
+    <systemcolor>&nosystemcolor;</systemcolor><string></string>
+  </text>
+
+  <text name="drvRaceHover6">
+    <visible>0</visible>
+    <_raceX>0.5</_raceX><_raceY>0.5</_raceY>
+    <x><copy src="me()" trait="_raceX"/><mul src="screen()" trait="width"/></x>
+    <y><copy src="me()" trait="_raceY"/><mul src="screen()" trait="height"/><sub src="me()" trait="height"/></y>
+    <depth>51</depth><font>3</font><zoom>85</zoom><justify>&center;</justify><wrapwidth>400</wrapwidth>
+    <red>255</red><green>193</green><blue>70</blue><alpha>255</alpha>
+    <systemcolor>&nosystemcolor;</systemcolor><string></string>
+  </text>
+
+  <text name="drvRaceHover7">
+    <visible>0</visible>
+    <_raceX>0.5</_raceX><_raceY>0.5</_raceY>
+    <x><copy src="me()" trait="_raceX"/><mul src="screen()" trait="width"/></x>
+    <y><copy src="me()" trait="_raceY"/><mul src="screen()" trait="height"/><sub src="me()" trait="height"/></y>
+    <depth>51</depth><font>3</font><zoom>85</zoom><justify>&center;</justify><wrapwidth>400</wrapwidth>
+    <red>255</red><green>193</green><blue>70</blue><alpha>255</alpha>
+    <systemcolor>&nosystemcolor;</systemcolor><string></string>
+  </text>
+</rect>
+
+<rect name="drvRaceDraft">
+  <visible>0</visible><locus>&true;</locus><depth>50</depth>
+  <x><copy src="screen()" trait="width"/><div>2</div><sub>118</sub></x>
+  <y><copy src="screen()" trait="height"/><mul>0.82</mul></y>
+  <width>236</width><height>54</height><alpha>0</alpha><_draft>0</_draft>
+  <image name="drvRaceDraftPanel">
+    <x>0</x><y>0</y><width>236</width><height>54</height><depth>0</depth>
+    <filename>Interface\Shared\solid.dds</filename><zoom>-1</zoom>
+    <red>16</red><green>19</green><blue>18</blue><systemcolor>&nosystemcolor;</systemcolor>
+    <alpha><copy src="parent()" trait="alpha"/><mul>0.72</mul></alpha>
+  </image>
+  <image name="drvRaceDraftEdge">
+    <x>0</x><y>0</y><width>236</width><height>1</height><depth>1</depth>
+    <filename>Interface\Shared\solid.dds</filename><zoom>-1</zoom>
+    <red>255</red><green>193</green><blue>70</blue><systemcolor>&nosystemcolor;</systemcolor>
+    <alpha><copy src="parent()" trait="alpha"/><mul>0.45</mul></alpha>
+  </image>
+  <text name="drvRaceDraftText">
+    <x>16</x><y>8</y><depth>2</depth><font>3</font><zoom>75</zoom><justify>&left;</justify>
+    <red>240</red><green>230</green><blue>210</blue>
+    <alpha><copy src="parent()" trait="alpha"/></alpha>
+    <systemcolor>&nosystemcolor;</systemcolor><string>SLIPSTREAM</string>
+  </text>
+  <image name="drvRaceDraftFlow1">
+    <x>180</x><y>12</y><width>8</width><height>16</height><depth>2</depth><zoom>-1</zoom>
+    <filename>Interface\Main\main_arrow_right.dds</filename>
+    <red>255</red><green>193</green><blue>70</blue><systemcolor>&nosystemcolor;</systemcolor>
+    <alpha><copy src="parent()" trait="_draft"/><mul>3</mul><min>1</min><mul>0.8</mul><add>0.2</add><mul src="parent()" trait="alpha"/></alpha>
+  </image>
+  <image name="drvRaceDraftFlow2">
+    <x>195</x><y>12</y><width>8</width><height>16</height><depth>2</depth><zoom>-1</zoom>
+    <filename>Interface\Main\main_arrow_right.dds</filename>
+    <red>255</red><green>193</green><blue>70</blue><systemcolor>&nosystemcolor;</systemcolor>
+    <alpha><copy src="parent()" trait="_draft"/><mul>3</mul><sub>1</sub><max>0</max><min>1</min><mul>0.8</mul><add>0.2</add><mul src="parent()" trait="alpha"/></alpha>
+  </image>
+  <image name="drvRaceDraftFlow3">
+    <x>210</x><y>12</y><width>8</width><height>16</height><depth>2</depth><zoom>-1</zoom>
+    <filename>Interface\Main\main_arrow_right.dds</filename>
+    <red>255</red><green>193</green><blue>70</blue><systemcolor>&nosystemcolor;</systemcolor>
+    <alpha><copy src="parent()" trait="_draft"/><mul>3</mul><sub>2</sub><max>0</max><min>1</min><mul>0.8</mul><add>0.2</add><mul src="parent()" trait="alpha"/></alpha>
+  </image>
+  <image name="drvRaceDraftBack">
+    <x>16</x><y>38</y><width>204</width><height>5</height><depth>1</depth>
+    <filename>Interface\Shared\solid.dds</filename><zoom>-1</zoom>
+    <red>240</red><green>230</green><blue>210</blue><systemcolor>&nosystemcolor;</systemcolor>
+    <alpha><copy src="parent()" trait="alpha"/><mul>0.16</mul></alpha>
+  </image>
+  <image name="drvRaceDraftFill">
+    <x>16</x><y>38</y><height>5</height><depth>2</depth>
+    <width><copy src="parent()" trait="_draft"/><mul>204</mul></width>
+    <filename>Interface\Shared\solid.dds</filename><zoom>-1</zoom>
+    <red>255</red><green>193</green><blue>70</blue><systemcolor>&nosystemcolor;</systemcolor>
+    <alpha><copy src="parent()" trait="alpha"/></alpha>
+  </image>
+  <image name="drvRaceDraftNotch1">
+    <x>65</x><y>38</y><width>3</width><height>5</height><depth>3</depth>
+    <filename>Interface\Shared\solid.dds</filename><zoom>-1</zoom>
+    <red>16</red><green>19</green><blue>18</blue><systemcolor>&nosystemcolor;</systemcolor>
+    <alpha><copy src="parent()" trait="alpha"/></alpha>
+  </image>
+  <image name="drvRaceDraftNotch2">
+    <x>116</x><y>38</y><width>3</width><height>5</height><depth>3</depth>
+    <filename>Interface\Shared\solid.dds</filename><zoom>-1</zoom>
+    <red>16</red><green>19</green><blue>18</blue><systemcolor>&nosystemcolor;</systemcolor>
+    <alpha><copy src="parent()" trait="alpha"/></alpha>
+  </image>
+  <image name="drvRaceDraftNotch3">
+    <x>167</x><y>38</y><width>3</width><height>5</height><depth>3</depth>
+    <filename>Interface\Shared\solid.dds</filename><zoom>-1</zoom>
+    <red>16</red><green>19</green><blue>18</blue><systemcolor>&nosystemcolor;</systemcolor>
+    <alpha><copy src="parent()" trait="alpha"/></alpha>
+  </image>
+</rect>

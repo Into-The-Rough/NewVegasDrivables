@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>lanesim replay</title>
+<style>
+body { margin: 0; font: 12px sans-serif; display: flex; height: 100vh; overflow: hidden; }
+#view { flex: 1; position: relative; background: #f4f2ec; }
+canvas { display: block; width: 100%; height: 100%; }
+#side { width: 430px; overflow-y: auto; border-left: 1px solid #ccc; padding: 6px; box-sizing: border-box; }
+table { border-collapse: collapse; width: 100%; }
+td, th { border-bottom: 1px solid #ddd; padding: 1px 3px; text-align: left; white-space: nowrap; }
+tr.sel { background: #ffe9a8; }
+#events div { cursor: pointer; }
+#events div:hover { background: #eee; }
+.key span { display: inline-block; width: 10px; height: 10px; margin: 0 2px 0 8px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<div id="view"><canvas id="c"></canvas></div>
+<div id="side">
+	<div id="title"></div>
+	<div>
+		<button id="play">play</button>
+		<select id="rate"><option>1</option><option selected>2</option><option>4</option><option>8</option><option>16</option></select>x
+		<button id="fit">fit road</button>
+		<button id="action">fit rides</button>
+		follow <select id="follow"><option value="0">none</option></select>
+	</div>
+	<div><input id="slider" type="range" min="0" value="0" style="width:100%"><span id="time"></span></div>
+	<div class="key" id="key"></div>
+	<h4>rides</h4>
+	<table id="rides"></table>
+	<h4>sections</h4>
+	<table id="sections"></table>
+	<h4>events</h4>
+	<div id="events"></div>
+</div>
+<script>
+const TRACE = /*TRACE*/null;
+const WAITS = ["none", "leader", "oncoming", "exit", "closed", "merge", "arrived"];
+const WAIT_COLOURS = ["#3a9d3a", "#e0c020", "#f08020", "#c040c0", "#d02020", "#20b0c0", "#888888"];
+const RECOVERY = ["", "reverse", "give up"];
+const HELD = ["#2e8b57", "#3060d0", "#999999"];
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+const frames = TRACE.frames;
+const roads = TRACE.roads;
+let frame = 0, playing = false, follow = 0, scale = 0.05, cx = 0, cy = 0, last = 0;
+const pairs = a => { const out = []; for (let i = 0; i + 1 < a.length; i += 2) out.push([a[i], a[i + 1]]); return out; };
+for (const r of roads) { r.c = pairs(r.centre); r.l = pairs(r.left); r.rt = pairs(r.right); r.l0 = pairs(r.lane0); r.l1 = pairs(r.lane1); }
+const allCentre = [].concat(...roads.map(r => r.c));
+
+document.getElementById("title").innerHTML = `<b>${TRACE.meta.name}</b> ${TRACE.meta.road} (${TRACE.meta.set}, ${TRACE.meta.hz} Hz, traffic half width ${TRACE.meta.trafficHalfWidth}, sweep ${TRACE.meta.sweep}, statics ${TRACE.meta.statics}, roads ${roads.map((r, i) => i + " " + r.name).join(", ")})<br>${TRACE.meta.title}`;
+document.getElementById("key").innerHTML = WAITS.map((w, i) => `<span style="background:${WAIT_COLOURS[i]}"></span>${w}`).join("") +
+	`<br>sections held: <span style="background:${HELD[0]}"></span>way 0 <span style="background:${HELD[1]}"></span>way 1 <span style="background:${HELD[2]}"></span>free, red edge conflict. purple outline reversing, dashed suspended`;
+const slider = document.getElementById("slider");
+slider.max = frames.length - 1;
+const followBox = document.getElementById("follow");
+for (const id of Object.keys(TRACE.classes)) { const o = document.createElement("option"); o.value = id; o.textContent = `${id} ${TRACE.classes[id][0]}`; followBox.appendChild(o); }
+
+function at(ri, along) {
+	const road = roads[ri], a = road.along, centre = road.c;
+	let lo = 0, hi = a.length - 1;
+	if (along <= a[0]) return { p: centre[0], i: 0 };
+	if (along >= a[hi]) return { p: centre[hi], i: hi - 1 };
+	while (hi - lo > 1) { const m = (lo + hi) >> 1; if (a[m] <= along) lo = m; else hi = m; }
+	const t = (along - a[lo]) / Math.max(1, a[hi] - a[lo]);
+	return { p: [centre[lo][0] + (centre[hi][0] - centre[lo][0]) * t, centre[lo][1] + (centre[hi][1] - centre[lo][1]) * t], i: lo };
+}
+function span(ri, begin, end) {
+	const road = roads[ri];
+	const pts = [at(ri, begin).p];
+	for (let i = 0; i < road.along.length; i++) if (road.along[i] > begin && road.along[i] < end) pts.push(road.c[i]);
+	pts.push(at(ri, end).p);
+	return pts;
+}
+const sx = x => canvas.width / 2 + (x - cx) * scale, sy = y => canvas.height / 2 - (y - cy) * scale;
+function line(pts, colour, width, dash) {
+	if (pts.length < 2) return;
+	ctx.beginPath(); ctx.strokeStyle = colour; ctx.lineWidth = width; ctx.setLineDash(dash || []);
+	ctx.moveTo(sx(pts[0][0]), sy(pts[0][1]));
+	for (let i = 1; i < pts.length; i++) ctx.lineTo(sx(pts[i][0]), sy(pts[i][1]));
+	ctx.stroke(); ctx.setLineDash([]);
+}
+function poly(pts, fill, stroke, dash) {
+	ctx.beginPath(); ctx.moveTo(sx(pts[0][0]), sy(pts[0][1]));
+	for (let i = 1; i < pts.length; i++) ctx.lineTo(sx(pts[i][0]), sy(pts[i][1]));
+	ctx.closePath();
+	if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+	if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]); }
+}
+function fitPoints(pts) {
+	let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+	for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+	cx = (x0 + x1) / 2; cy = (y0 + y1) / 2;
+	scale = Math.min(canvas.width / Math.max(200, x1 - x0), canvas.height / Math.max(200, y1 - y0)) * 0.9;
+}
+function fitRides() {
+	const pts = [];
+	for (const r of frames[frame].r) pts.push([r[1] - 1500, r[2] - 1500], [r[1] + 1500, r[2] + 1500]);
+	if (pts.length) fitPoints(pts);
+}
+function blockersAt(t) {
+	let list = [];
+	for (const b of TRACE.blockers) if (b.t <= t + 1e-3) list = b.list;
+	return list;
+}
+function draw() {
+	canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight;
+	const f = frames[frame];
+	if (follow) for (const r of f.r) if (r[0] == follow) { cx = r[1]; cy = r[2]; }
+	ctx.fillStyle = "#f4f2ec"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+	for (const s of TRACE.statics) {
+		const pts = pairs(s.c);
+		poly(pts, s.h ? "rgba(220,40,40,.15)" : s.s ? "rgba(240,140,30,.6)" : "rgba(120,100,80,.35)", s.h ? "#d02020" : "#6a5a4a", s.h ? [4, 3] : null);
+	}
+	roads.forEach((road, ri) => {
+		line(road.l, "#555", 1.5); line(road.rt, "#555", 1.5);
+		for (const n of road.narrow) line(span(ri, n[0], n[1]), "rgba(150,60,200,.25)", Math.max(4, 120 * scale));
+		line(road.c, "#999", 1, [6, 6]);
+		line(road.l0, "rgba(46,139,87,.6)", 1); line(road.l1, "rgba(48,96,208,.6)", 1);
+	});
+	for (const b of blockersAt(f.t)) poly(pairs(b.p), b.k == 2 ? "rgba(255,150,0,.35)" : "rgba(220,30,30,.25)", b.k == 2 ? "#e07000" : "#c02020");
+	for (const s of f.s) {
+		const pts = span(s[8], s[1], s[2]);
+		line(pts, HELD[s[3]] + "99", Math.max(6, 60 * scale));
+		if (s[5]) line(pts, "#ff0000", 2);
+		const m = at(s[8], (s[1] + s[2]) / 2).p;
+		ctx.fillStyle = "#333"; ctx.font = "11px sans-serif"; ctx.fillText(`S${s[0]}`, sx(m[0]) + 6, sy(m[1]) - 6);
+	}
+	const p = f.p; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(sx(p[0]), sy(p[1]), 4, 0, 7); ctx.fill();
+	for (const r of f.r) {
+		const cls = TRACE.classes[r[0]];
+		const h = r[3], fx = Math.sin(h), fy = Math.cos(h), rx = fy, ry = -fx;
+		const front = cls[1], rear = cls[2], hw = cls[3];
+		const pts = [[r[1] + fx * front + rx * hw, r[2] + fy * front + ry * hw], [r[1] + fx * front - rx * hw, r[2] + fy * front - ry * hw],
+			[r[1] - fx * rear - rx * hw, r[2] - fy * rear - ry * hw], [r[1] - fx * rear + rx * hw, r[2] - fy * rear + ry * hw]];
+		const wait = r[5] < 0 ? 0 : r[5];
+		const controlled = r[9] & 16;
+		poly(pts, controlled ? WAIT_COLOURS[wait] : "#444", r[9] & 1 ? "#8000ff" : "#000", r[9] & 4 ? [3, 3] : null);
+		if (r[9] & 1) { ctx.lineWidth = 3; ctx.strokeStyle = "#8000ff"; ctx.stroke(); }
+		line([[r[1] + fx * front * .6, r[2] + fy * front * .6], [r[1] + fx * front, r[2] + fy * front]], "#fff", 2);
+		ctx.fillStyle = "#000"; ctx.font = "bold 12px sans-serif"; ctx.fillText(r[0], sx(r[1]) + 8, sy(r[2]) + 4);
+	}
+	document.getElementById("time").textContent = ` t = ${f.t.toFixed(1)} s`;
+	slider.value = frame;
+	panel(f);
+}
+function panel(f) {
+	let html = "<tr><th>id</th><th>cls</th><th>road</th><th>d</th><th>wait</th><th>v</th><th>plan</th><th>stop</th><th>blk</th><th>sec</th><th>rec</th><th>stuck</th><th>reason</th></tr>";
+	for (const r of f.r) {
+		const cls = TRACE.classes[r[0]];
+		const flags = (r[9] & 1 ? "R" : "") + (r[9] & 2 ? "B" : "") + (r[9] & 4 ? "S" : "") + (r[9] & 8 ? "" : "off") + (r[9] & 32 ? "" : "?");
+		html += `<tr class="${r[0] == follow ? "sel" : ""}"><td>${r[0]}</td><td>${cls[0]}</td><td>${r[16]}</td><td>${cls[4]}</td><td>${r[5] < 0 ? "-" : WAITS[r[5]]}</td><td>${r[4].toFixed(1)}</td><td>${r[10].toFixed(1)}</td>` +
+			`<td>${r[15] > 99000 ? "far" : r[15].toFixed(0)}${r[17] < 99000 ? " sw" + r[17].toFixed(0) : ""}</td><td>${r[6] || ""}</td><td>${r[7] || ""}</td><td>${RECOVERY[r[8]]}</td><td>${r[13].toFixed(1)}</td><td>${TRACE.reasons[r[14]] || ""} ${flags}</td></tr>`;
+	}
+	document.getElementById("rides").innerHTML = html;
+	let sec = "<tr><th>id</th><th>road</th><th>begin</th><th>end</th><th>held</th><th>grantee</th><th>baked</th><th>priority</th></tr>";
+	for (const s of f.s) sec += `<tr><td>${s[0]}${s[5] ? " conflict" : ""}</td><td>${s[8]}</td><td>${s[1]}</td><td>${s[2]}</td><td>${s[3] == 2 ? "free" : s[3]}</td><td>${s[4] || ""}</td><td>${s[6] ? "yes" : ""}</td><td>${s[7]}</td></tr>`;
+	document.getElementById("sections").innerHTML = sec;
+}
+function jump(t) {
+	let i = 0;
+	while (i + 1 < frames.length && frames[i + 1].t <= t) i++;
+	frame = i; draw();
+}
+document.getElementById("events").innerHTML = TRACE.events.map(e => `<div data-t="${e.t}">${e.t.toFixed(1)} ${e.type} ${e.a}${e.b ? " / " + e.b : ""} ${e.note}</div>`).join("") || "none";
+document.getElementById("events").addEventListener("click", e => { const t = e.target.dataset.t; if (t !== undefined) jump(parseFloat(t) - 1); });
+slider.oninput = () => { frame = +slider.value; draw(); };
+document.getElementById("play").onclick = () => { playing = !playing; document.getElementById("play").textContent = playing ? "pause" : "play"; last = performance.now(); if (playing) requestAnimationFrame(tick); };
+document.getElementById("fit").onclick = () => { fitPoints(allCentre); draw(); };
+document.getElementById("action").onclick = () => { fitRides(); draw(); };
+followBox.onchange = () => { follow = +followBox.value; draw(); };
+let accum = 0;
+function tick(now) {
+	if (!playing) return;
+	accum += (now - last) / 1000 * +document.getElementById("rate").value;
+	last = now;
+	const step = frames.length > 1 ? frames[1].t - frames[0].t : 0.1;
+	while (accum >= step && frame + 1 < frames.length) { accum -= step; frame++; }
+	if (frame + 1 >= frames.length) playing = false;
+	draw();
+	requestAnimationFrame(tick);
+}
+let drag = null;
+canvas.onmousedown = e => { drag = [e.clientX, e.clientY]; };
+window.onmouseup = () => { drag = null; };
+canvas.onmousemove = e => { if (!drag) return; cx -= (e.clientX - drag[0]) / scale; cy += (e.clientY - drag[1]) / scale; drag = [e.clientX, e.clientY]; draw(); };
+canvas.onwheel = e => {
+	e.preventDefault();
+	const r = canvas.getBoundingClientRect();
+	const wx = cx + (e.clientX - r.left - canvas.width / 2) / scale, wy = cy - (e.clientY - r.top - canvas.height / 2) / scale;
+	scale *= e.deltaY < 0 ? 1.25 : 0.8;
+	cx = wx - (e.clientX - r.left - canvas.width / 2) / scale; cy = wy + (e.clientY - r.top - canvas.height / 2) / scale;
+	draw();
+};
+window.onresize = draw;
+canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight;
+fitRides();
+draw();
+</script>
+</body>
+</html>

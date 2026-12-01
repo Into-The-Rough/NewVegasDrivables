@@ -1,0 +1,367 @@
+{
+ "atlas_width": 4096,
+ "atlas_height": 4096,
+ "cell_width_px": 96,
+ "cell_height_px": 96,
+ "columns": 42,
+ "cells_per_sheet": 1764,
+ "sheets": 5,
+ "angles": 16,
+ "angle_convention": "angle a shows the viewer at bearing a * 22.5 deg clockwise from the figure's facing, 0 = front",
+ "world_units_per_px": 1.84,
+ "cell_world": 176.64000000000001,
+ "pivot_px_from_bottom": 9.0,
+ "pivot_v": 0.09375,
+ "runs": [
+  {
+   "figure": 0,
+   "role": "idle",
+   "clip": "meshes\\characters\\_male\\idleanims\\lookingaround.kf",
+   "frames": 16,
+   "base": 0,
+   "loop": true
+  },
+  {
+   "figure": 0,
+   "role": "cheer",
+   "clip": "meshes\\characters\\_male\\idleanims\\cheeringbotharmsup.kf",
+   "frames": 16,
+   "base": 256,
+   "loop": true
+  },
+  {
+   "figure": 1,
+   "role": "idle",
+   "clip": "meshes\\characters\\_male\\idleanims\\dialogarmscrossedlistena.kf",
+   "frames": 16,
+   "base": 512,
+   "loop": true
+  },
+  {
+   "figure": 1,
+   "role": "cheer",
+   "clip": "meshes\\characters\\_male\\idleanims\\cheeringclapping.kf",
+   "frames": 16,
+   "base": 768,
+   "loop": true
+  },
+  {
+   "figure": 1,
+   "role": "sit",
+   "clip": "meshes\\characters\\_male\\idleanims\\sitchairrelaxa.kf",
+   "frames": 16,
+   "base": 1024,
+   "loop": true
+  },
+  {
+   "figure": 1,
+   "role": "rise",
+   "clip": "meshes\\characters\\_male\\idleanims\\chair_forwardexit.kf",
+   "frames": 8,
+   "base": 1280,
+   "loop": false
+  },
+  {
+   "figure": 2,
+   "role": "idle",
+   "clip": "meshes\\characters\\_male\\idleanims\\drinkingstandinga.kf",
+   "frames": 16,
+   "base": 1408,
+   "loop": true
+  },
+  {
+   "figure": 2,
+   "role": "cheer",
+   "clip": "meshes\\characters\\_male\\idleanims\\cheeringonearmup.kf",
+   "frames": 16,
+   "base": 1664,
+   "loop": true
+  },
+  {
+   "figure": 2,
+   "role": "sit",
+   "clip": "meshes\\characters\\_male\\idleanims\\chairfemalesittinga.kf",
+   "frames": 16,
+   "base": 1920,
+   "loop": true
+  },
+  {
+   "figure": 2,
+   "role": "rise",
+   "clip": "meshes\\characters\\_male\\idleanims\\chair_forwardexit.kf",
+   "frames": 8,
+   "base": 2176,
+   "loop": false
+  },
+  {
+   "figure": 3,
+   "role": "idle",
+   "clip": "meshes\\characters\\_male\\idleanims\\smokingstanding.kf",
+   "frames": 16,
+   "base": 2304,
+   "loop": true
+  },
+  {
+   "figure": 3,
+   "role": "cheer",
+   "clip": "meshes\\characters\\_male\\idleanims\\bdayclapcheera.kf",
+   "frames": 16,
+   "base": 2560,
+   "loop": true
+  },
+  {
+   "figure": 4,
+   "role": "idle",
+   "clip": "meshes\\characters\\_male\\idleanims\\ttphappyarmsloosetalka.kf",
+   "frames": 16,
+   "base": 2816,
+   "loop": true
+  },
+  {
+   "figure": 4,
+   "role": "cheer",
+   "clip": "meshes\\characters\\_male\\idleanims\\cheeringclapping.kf",
+   "frames": 16,
+   "base": 3072,
+   "loop": true
+  },
+  {
+   "figure": 4,
+   "role": "sit",
+   "clip": "meshes\\characters\\_male\\idleanims\\chairfemaletalka.kf",
+   "frames": 16,
+   "base": 3328,
+   "loop": true
+  },
+  {
+   "figure": 4,
+   "role": "rise",
+   "clip": "meshes\\characters\\_male\\idleanims\\chair_forwardexit.kf",
+   "frames": 8,
+   "base": 3584,
+   "loop": false
+  },
+  {
+   "figure": 5,
+   "role": "idle",
+   "clip": "meshes\\characters\\_male\\idleanims\\lookingaround.kf",
+   "frames": 16,
+   "base": 3712,
+   "loop": true
+  },
+  {
+   "figure": 5,
+   "role": "cheer",
+   "clip": "meshes\\characters\\_male\\idleanims\\bdaycheera.kf",
+   "frames": 16,
+   "base": 3968,
+   "loop": true
+  },
+  {
+   "figure": 6,
+   "role": "idle",
+   "clip": "meshes\\characters\\_male\\idleanims\\dialogarmscrossedlistena.kf",
+   "frames": 16,
+   "base": 4224,
+   "loop": true
+  },
+  {
+   "figure": 6,
+   "role": "cheer",
+   "clip": "meshes\\characters\\_male\\idleanims\\bdayclapcheerb.kf",
+   "frames": 16,
+   "base": 4480,
+   "loop": true
+  },
+  {
+   "figure": 7,
+   "role": "idle",
+   "clip": "meshes\\characters\\_male\\idleanims\\talk_relaxed.kf",
+   "frames": 16,
+   "base": 4736,
+   "loop": true
+  },
+  {
+   "figure": 7,
+   "role": "cheer",
+   "clip": "meshes\\characters\\_male\\idleanims\\cheeringclappingnorarmsup.kf",
+   "frames": 16,
+   "base": 4992,
+   "loop": true
+  },
+  {
+   "figure": 7,
+   "role": "sit",
+   "clip": "meshes\\characters\\_male\\idleanims\\sitchairtalka.kf",
+   "frames": 16,
+   "base": 5248,
+   "loop": true
+  },
+  {
+   "figure": 7,
+   "role": "rise",
+   "clip": "meshes\\characters\\_male\\idleanims\\chair_forwardexit.kf",
+   "frames": 8,
+   "base": 5504,
+   "loop": false
+  },
+  {
+   "figure": 8,
+   "role": "idle",
+   "clip": "meshes\\characters\\_male\\idleanims\\lookingaround.kf",
+   "frames": 16,
+   "base": 5632,
+   "loop": true
+  },
+  {
+   "figure": 8,
+   "role": "cheer",
+   "clip": "meshes\\characters\\_male\\idleanims\\cheeringbotharmsup.kf",
+   "frames": 16,
+   "base": 5888,
+   "loop": true
+  },
+  {
+   "figure": 9,
+   "role": "idle",
+   "clip": "meshes\\characters\\_male\\idleanims\\drinkingstandinga.kf",
+   "frames": 16,
+   "base": 6144,
+   "loop": true
+  },
+  {
+   "figure": 9,
+   "role": "cheer",
+   "clip": "meshes\\characters\\_male\\idleanims\\cheeringonearmup.kf",
+   "frames": 16,
+   "base": 6400,
+   "loop": true
+  },
+  {
+   "figure": 10,
+   "role": "idle",
+   "clip": "meshes\\characters\\_male\\idleanims\\ttphappyarmsloosetalka.kf",
+   "frames": 16,
+   "base": 6656,
+   "loop": true
+  },
+  {
+   "figure": 10,
+   "role": "cheer",
+   "clip": "meshes\\characters\\_male\\idleanims\\bdayclapcheerc.kf",
+   "frames": 16,
+   "base": 6912,
+   "loop": true
+  },
+  {
+   "figure": 11,
+   "role": "idle",
+   "clip": "meshes\\characters\\_male\\idleanims\\smokingstanding.kf",
+   "frames": 16,
+   "base": 7168,
+   "loop": true
+  },
+  {
+   "figure": 11,
+   "role": "cheer",
+   "clip": "meshes\\characters\\_male\\idleanims\\bdayclapcheerd.kf",
+   "frames": 16,
+   "base": 7424,
+   "loop": true
+  }
+ ],
+ "periods": {
+  "meshes\\characters\\_male\\idleanims\\lookingaround.kf|True": 1.0333,
+  "meshes\\characters\\_male\\idleanims\\cheeringbotharmsup.kf|True": 2.6,
+  "meshes\\characters\\_male\\idleanims\\dialogarmscrossedlistena.kf|True": 3.0,
+  "meshes\\characters\\_male\\idleanims\\cheeringclapping.kf|True": 1.2667,
+  "meshes\\characters\\_male\\idleanims\\sitchairrelaxa.kf|True": 1.0,
+  "meshes\\characters\\_male\\idleanims\\chair_forwardexit.kf|False": 1.5333,
+  "meshes\\characters\\_male\\idleanims\\drinkingstandinga.kf|True": 1.0333,
+  "meshes\\characters\\_male\\idleanims\\cheeringonearmup.kf|True": 2.9667,
+  "meshes\\characters\\_male\\idleanims\\chairfemalesittinga.kf|True": 1.5333,
+  "meshes\\characters\\_male\\idleanims\\smokingstanding.kf|True": 1.0,
+  "meshes\\characters\\_male\\idleanims\\bdayclapcheera.kf|True": 2.3667,
+  "meshes\\characters\\_male\\idleanims\\ttphappyarmsloosetalka.kf|True": 1.0,
+  "meshes\\characters\\_male\\idleanims\\chairfemaletalka.kf|True": 1.2333,
+  "meshes\\characters\\_male\\idleanims\\bdaycheera.kf|True": 2.9333,
+  "meshes\\characters\\_male\\idleanims\\bdayclapcheerb.kf|True": 1.6333,
+  "meshes\\characters\\_male\\idleanims\\talk_relaxed.kf|True": 3.0,
+  "meshes\\characters\\_male\\idleanims\\cheeringclappingnorarmsup.kf|True": 1.2667,
+  "meshes\\characters\\_male\\idleanims\\sitchairtalka.kf|True": 2.7333,
+  "meshes\\characters\\_male\\idleanims\\bdayclapcheerc.kf|True": 1.8,
+  "meshes\\characters\\_male\\idleanims\\bdayclapcheerd.kf|True": 1.9
+ },
+ "checks": {
+  "crowd_sheet_0.dds": {
+   "fourcc": "DXT5",
+   "width": 4096,
+   "height": 4096,
+   "mip_count": 13,
+   "bytes": 22369776
+  },
+  "crowd_sheet_0_n.dds": {
+   "fourcc": "DXT5",
+   "width": 4096,
+   "height": 4096,
+   "mip_count": 13,
+   "bytes": 22369776
+  },
+  "crowd_sheet_1.dds": {
+   "fourcc": "DXT5",
+   "width": 4096,
+   "height": 4096,
+   "mip_count": 13,
+   "bytes": 22369776
+  },
+  "crowd_sheet_1_n.dds": {
+   "fourcc": "DXT5",
+   "width": 4096,
+   "height": 4096,
+   "mip_count": 13,
+   "bytes": 22369776
+  },
+  "crowd_sheet_2.dds": {
+   "fourcc": "DXT5",
+   "width": 4096,
+   "height": 4096,
+   "mip_count": 13,
+   "bytes": 22369776
+  },
+  "crowd_sheet_2_n.dds": {
+   "fourcc": "DXT5",
+   "width": 4096,
+   "height": 4096,
+   "mip_count": 13,
+   "bytes": 22369776
+  },
+  "crowd_sheet_3.dds": {
+   "fourcc": "DXT5",
+   "width": 4096,
+   "height": 4096,
+   "mip_count": 13,
+   "bytes": 22369776
+  },
+  "crowd_sheet_3_n.dds": {
+   "fourcc": "DXT5",
+   "width": 4096,
+   "height": 4096,
+   "mip_count": 13,
+   "bytes": 22369776
+  },
+  "crowd_sheet_4.dds": {
+   "fourcc": "DXT5",
+   "width": 4096,
+   "height": 4096,
+   "mip_count": 13,
+   "bytes": 22369776
+  },
+  "crowd_sheet_4_n.dds": {
+   "fourcc": "DXT5",
+   "width": 4096,
+   "height": 4096,
+   "mip_count": 13,
+   "bytes": 22369776
+  }
+ }
+}

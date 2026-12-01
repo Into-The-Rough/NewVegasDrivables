@@ -1,0 +1,407 @@
+<menu name="DrivablesHorseCommandMenu">
+  <class> &DrivablesHorseCommandMenu; </class>
+  <stackingtype> &no_click_past; </stackingtype>
+
+  <rect name="NOGLOW_BRANCH">
+    <id> &noglow_branch; </id>
+    <systemcolor> &hudmain; </systemcolor>
+
+    <image name="CWM_Matte">
+      <x>
+        <copy src="sibling(CWM_MainRect)" trait="x"/>
+        <sub> 15 </sub>
+      </x>
+      <y>
+        <copy src="sibling(CWM_MainRect)" trait="y"/>
+        <sub> 15 </sub>
+      </y>
+      <width>
+        <copy src="sibling(CWM_MainRect)" trait="width"/>
+        <add> 30 </add>
+      </width>
+      <height>
+        <copy src="sibling(CWM_MainRect)" trait="height"/>
+        <add> 30 </add>
+      </height>
+      <filename> Interface\companion_wheel\hud_comp_bkg.dds </filename>
+      <zoom> &scale; </zoom>
+      <brightness> 128 </brightness>
+      <alpha>
+        <copy src="globals()" trait="_background_fill_alpha"/>
+      </alpha>
+      <depth> 1 </depth>
+    </image>
+
+    <image name="CWM_Background">
+      <x><copy src="sibling(CWM_MainRect)" trait="x"/></x>
+      <y><copy src="sibling(CWM_MainRect)" trait="y"/></y>
+      <width><copy src="sibling(CWM_MainRect)" trait="width"/></width>
+      <height><copy src="sibling(CWM_MainRect)" trait="height"/></height>
+      <filename> Interface\companion_wheel\hud_comp_pie.dds </filename>
+      <zoom> &scale; </zoom>
+      <alpha> 255 </alpha>
+      <depth> 2 </depth>
+    </image>
+
+    <rect name="CWM_InspectionPanel">
+      <id> 27 </id><visible> 0 </visible><locus> &true; </locus><target> &false; </target><clips> 0 </clips>
+      <x><copy src="sibling(CWM_MainRect)" trait="x"/><sub> 410 </sub></x>
+      <y><copy src="screen()" trait="height"/><sub src="me()" trait="height"/><div> 2 </div></y>
+      <width> 380 </width>
+      <height>
+        <copy src="child(CWM_Inspection3)" trait="height"/><mul src="child(CWM_Inspection3)" trait="visible"/>
+        <add src="child(CWM_Inspection3)" trait="y"/><add> 24 </add>
+      </height>
+      <depth> 6 </depth>
+      <image name="CWM_HintBlack">
+        <x> 0 </x><y> 0 </y><width> <copy src="parent()" trait="width"/> </width><height> <copy src="parent()" trait="height"/> </height>
+        <filename> solid.dds </filename><texatlas> Interface\InterfaceShared.tai </texatlas><alpha> 235 </alpha><red> 0 </red><green> 0 </green><blue> 0 </blue><systemcolor> &nosystemcolor; </systemcolor><depth> 0 </depth>
+      </image>
+      <image name="CWM_HintBack">
+        <x> 0 </x><y> 0 </y><width> <copy src="parent()" trait="width"/> </width><height> <copy src="parent()" trait="height"/> </height>
+        <filename> Interface\Shared\background\large.dds </filename><alpha> 245 </alpha><red> 255 </red><green> 255 </green><blue> 255 </blue><systemcolor> &nosystemcolor; </systemcolor><depth> 1 </depth>
+      </image>
+      <image name="CWM_HintUL">
+        <x> -13 </x><y> -11.5 </y><width> 32 </width><height> 32 </height>
+        <filename> Interface\Shared\line\glow_corner_up_left.dds </filename><alpha> 235 </alpha><systemcolor> &hudmain; </systemcolor><depth> 2 </depth>
+      </image>
+      <image name="CWM_HintUR">
+        <x> <copy src="parent()" trait="width"/><sub> 20.5 </sub> </x><y> -13 </y><width> 32 </width><height> 32 </height>
+        <filename> Interface\Shared\line\glow_corner_up_right.dds </filename><alpha> 235 </alpha><systemcolor> &hudmain; </systemcolor><depth> 2 </depth>
+      </image>
+      <image name="CWM_HintDL">
+        <x> -11.5 </x><y> <copy src="parent()" trait="height"/><sub> 19 </sub> </y><width> 32 </width><height> 32 </height>
+        <filename> Interface\Shared\line\glow_corner_down_left.dds </filename><alpha> 235 </alpha><systemcolor> &hudmain; </systemcolor><depth> 2 </depth>
+      </image>
+      <image name="CWM_HintDR">
+        <x> <copy src="parent()" trait="width"/><sub> 19 </sub> </x><y> <copy src="parent()" trait="height"/><sub> 20.5 </sub> </y><width> 32 </width><height> 32 </height>
+        <filename> Interface\Shared\line\glow_corner_down_right.dds </filename><alpha> 235 </alpha><systemcolor> &hudmain; </systemcolor><depth> 2 </depth>
+      </image>
+      <image name="CWM_HintTop">
+        <x> 19 </x><y> -14.5 </y><width> <copy src="parent()" trait="width"/><sub> 39.5 </sub> </width><height> 32 </height>
+        <filename> Interface\Shared\line\glow_line_horizontal.dds </filename><alpha> 235 </alpha><systemcolor> &hudmain; </systemcolor><depth> 2 </depth>
+      </image>
+      <image name="CWM_HintBottom">
+        <x> 20.5 </x><y> <copy src="parent()" trait="height"/><sub> 14.5 </sub> </y><width> <copy src="parent()" trait="width"/><sub> 39.5 </sub> </width><height> 32 </height>
+        <filename> Interface\Shared\line\glow_line_horizontal.dds </filename><alpha> 235 </alpha><systemcolor> &hudmain; </systemcolor><depth> 2 </depth>
+      </image>
+      <image name="CWM_HintLeft">
+        <x> -14.5 </x><y> 20.5 </y><width> 32 </width><height> <copy src="parent()" trait="height"/><sub> 39.5 </sub> </height>
+        <filename> Interface\Shared\line\glow_line_vertical.dds </filename><alpha> 235 </alpha><systemcolor> &hudmain; </systemcolor><depth> 2 </depth>
+      </image>
+      <image name="CWM_HintRight">
+        <x> <copy src="parent()" trait="width"/><sub> 14.5 </sub> </x><y> 19 </y><width> 32 </width><height> <copy src="parent()" trait="height"/><sub> 39.5 </sub> </height>
+        <filename> Interface\Shared\line\glow_line_vertical.dds </filename><alpha> 235 </alpha><systemcolor> &hudmain; </systemcolor><depth> 2 </depth>
+      </image>
+      <text name="CWM_HintTitle">
+        <x> 24 </x><y> 20 </y>
+        <font> 8 </font><zoom> 65 </zoom><wrapwidth> 332 </wrapwidth>
+        <justify> &left; </justify><alpha> 255 </alpha><depth> 3 </depth><string> DRIVABLES </string>
+      </text>
+      <text name="CWM_HintStatus">
+        <id> 28 </id><x> 24 </x><y> <copy src="sibling(CWM_HintTitle)" trait="y"/><add src="sibling(CWM_HintTitle)" trait="height"/><add> 14 </add> </y>
+        <font> 1 </font><zoom> 75 </zoom><wrapwidth> 332 </wrapwidth>
+        <justify> &left; </justify><alpha> 255 </alpha><depth> 3 </depth><string>  </string>
+      </text>
+      <text name="CWM_Inspection0">
+        <id> 22 </id><visible> 0 </visible><x> 24 </x><y> <copy src="sibling(CWM_HintStatus)" trait="y"/><add src="sibling(CWM_HintStatus)" trait="height"/><add> 8 </add> </y>
+        <font> 2 </font><zoom> 65 </zoom><wrapwidth> 332 </wrapwidth>
+        <justify> &left; </justify><alpha> 230 </alpha><depth> 3 </depth><string>  </string>
+      </text>
+      <text name="CWM_Inspection1">
+        <id> 23 </id><visible> 0 </visible><x> 24 </x><y> <copy src="sibling(CWM_Inspection0)" trait="y"/><add src="sibling(CWM_Inspection0)" trait="height"/><add> 20 </add> </y>
+        <font> 2 </font><zoom> 65 </zoom><wrapwidth> 332 </wrapwidth>
+        <justify> &left; </justify><alpha> 230 </alpha><depth> 3 </depth><string>  </string>
+      </text>
+      <text name="CWM_Inspection2">
+        <id> 24 </id><visible> 0 </visible><x> 24 </x><y> <copy src="sibling(CWM_Inspection1)" trait="y"/><add src="sibling(CWM_Inspection1)" trait="height"/><add> 14 </add> </y>
+        <font> 2 </font><zoom> 65 </zoom><wrapwidth> 332 </wrapwidth>
+        <justify> &left; </justify><alpha> 230 </alpha><depth> 3 </depth><string>  </string>
+      </text>
+      <text name="CWM_Inspection3">
+        <id> 25 </id><visible> 0 </visible><x> 24 </x><y> <copy> 24 </copy><mul src="me()" trait="visible"/><add src="sibling(CWM_Inspection2)" trait="y"/><add src="sibling(CWM_Inspection2)" trait="height"/> </y>
+        <font> 2 </font><zoom> 60 </zoom><wrapwidth> 332 </wrapwidth>
+        <justify> &left; </justify><alpha> 180 </alpha><depth> 3 </depth><string> Use Restore to get the engine working, Refuel to fill the tank, and Repair to mend damage. </string>
+      </text>
+    </rect>
+
+    <hotrect name="CWM_MainRect">
+      <locus> &true; </locus>
+      <id> 26 </id>
+      <user0> 0 </user0>
+      <target> &true; </target>
+      <depth> 3 </depth>
+      <x>
+        <copy src="screen()" trait="width"/>
+        <sub src="me()" trait="width"/>
+        <div> 2 </div>
+        <add src="me()" trait="user0"/>
+      </x>
+      <y>
+        <copy src="screen()" trait="height"/>
+        <sub src="me()" trait="height"/>
+        <div> 2 </div>
+        <sub> 55 </sub>
+      </y>
+      <width> 760 </width>
+      <height> 760 </height>
+
+      <text name="CWM_RadialLabel">
+        <id> 8 </id>
+        <x><copy src="parent()" trait="width"/><div> 2 </div></x>
+        <y><copy> 110 </copy><sub src="parent()" trait="y"/></y>
+        <string> Horse Commands </string>
+        <font> 3 </font>
+        <zoom> 75 </zoom>
+        <depth> 4 </depth>
+        <justify> &center; </justify>
+        <wrapwidth> 260 </wrapwidth>
+      </text>
+
+      <text name="CWM_ButtonPreviewText">
+        <id> 9 </id>
+        <x><copy src="parent()" trait="width"/><div> 2 </div></x>
+        <y><copy> 205 </copy><sub src="parent()" trait="y"/></y>
+        <font> 3 </font>
+        <zoom> 70 </zoom>
+        <justify> &center; </justify>
+        <wrapwidth> 210 </wrapwidth>
+        <string> Ride </string>
+        <depth> 4 </depth>
+      </text>
+
+      <text name="CWM_ButtonContextText">
+        <id> 10 </id>
+        <x><copy src="parent()" trait="width"/><div> 2 </div></x>
+        <y><copy> 620 </copy><sub src="parent()" trait="y"/></y>
+        <font> 3 </font>
+        <zoom> 60 </zoom>
+        <justify> &center; </justify>
+        <wrapwidth> 190 </wrapwidth>
+        <string> Mount this horse. </string>
+        <depth> 4 </depth>
+      </text>
+
+      <text name="CWM_HealthText">
+        <id> 13 </id>
+        <x><copy src="parent()" trait="width"/><div> 2 </div></x>
+        <y><copy> 255 </copy><sub src="parent()" trait="y"/></y>
+        <font> 3 </font>
+        <zoom> 65 </zoom>
+        <justify> &center; </justify>
+        <string> HEALTH  --- </string>
+        <depth> 4 </depth>
+      </text>
+
+      <rect name="CWM_HealthBack">
+        <id> 14 </id>
+        <x><copy src="parent()" trait="width"/><div> 2 </div><sub> 85 </sub></x>
+        <y><copy> 282 </copy><sub src="parent()" trait="y"/></y>
+        <width> 170 </width>
+        <height> 5 </height>
+        <red> 24 </red><green> 24 </green><blue> 24 </blue>
+        <alpha> 190 </alpha><systemcolor> &nosystemcolor; </systemcolor>
+        <depth> 4 </depth>
+        <rect name="CWM_HealthFill">
+          <id> 15 </id>
+          <x> 0 </x><y> 0 </y><width> 0 </width><height> 5 </height>
+          <red> 64 </red><green> 255 </green><blue> 96 </blue>
+          <alpha> 255 </alpha><systemcolor> &nosystemcolor; </systemcolor>
+          <depth> 5 </depth>
+        </rect>
+      </rect>
+
+      <text name="CWM_StaminaText">
+        <id> 16 </id>
+        <x><copy src="parent()" trait="width"/><div> 2 </div></x>
+        <y><copy> 310 </copy><sub src="parent()" trait="y"/></y>
+        <font> 3 </font>
+        <zoom> 65 </zoom>
+        <justify> &center; </justify>
+        <string> STAMINA  --- </string>
+        <depth> 4 </depth>
+      </text>
+
+      <rect name="CWM_StaminaBack">
+        <id> 17 </id>
+        <x><copy src="parent()" trait="width"/><div> 2 </div><sub> 85 </sub></x>
+        <y><copy> 337 </copy><sub src="parent()" trait="y"/></y>
+        <width> 170 </width>
+        <height> 5 </height>
+        <red> 24 </red><green> 24 </green><blue> 24 </blue>
+        <alpha> 190 </alpha><systemcolor> &nosystemcolor; </systemcolor>
+        <depth> 4 </depth>
+        <rect name="CWM_StaminaFill">
+          <id> 18 </id>
+          <x> 0 </x><y> 0 </y><width> 0 </width><height> 5 </height>
+          <red> 96 </red><green> 190 </green><blue> 255 </blue>
+          <alpha> 255 </alpha><systemcolor> &nosystemcolor; </systemcolor>
+          <depth> 5 </depth>
+        </rect>
+      </rect>
+
+      <text name="CWM_Affinity">
+        <id> 19 </id>
+        <x><copy src="parent()" trait="width"/><div> 2 </div></x>
+        <y><copy> 365 </copy><sub src="parent()" trait="y"/></y>
+        <font> 3 </font>
+        <zoom> 60 </zoom>
+        <justify> &center; </justify>
+        <wrapwidth> 300 </wrapwidth>
+        <string> </string>
+        <depth> 4 </depth>
+      </text>
+
+      <text name="CWM_Personality">
+        <id> 20 </id>
+        <x><copy src="parent()" trait="width"/><div> 2 </div></x>
+        <y><copy> 480 </copy><sub src="parent()" trait="y"/></y>
+        <font> 3 </font><zoom> 55 </zoom>
+        <justify> &center; </justify><wrapwidth> 230 </wrapwidth>
+        <string> </string><depth> 4 </depth>
+      </text>
+
+      <text name="CWM_Coat">
+        <id> 21 </id>
+        <x><copy src="parent()" trait="width"/><div> 2 </div></x>
+        <y><copy> 510 </copy><sub src="parent()" trait="y"/></y>
+        <font> 3 </font><zoom> 55 </zoom>
+        <justify> &center; </justify><wrapwidth> 230 </wrapwidth>
+        <string> </string><depth> 4 </depth>
+      </text>
+
+      <hotrect name="CWM_Button_Exit">
+        <include src="text_box.xml"/>
+        <id> 11 </id>
+        <justify> &center; </justify>
+        <string> &-sExit; </string>
+        <x><copy> 770 </copy><sub src="me()" trait="width"/><div> 2 </div></x>
+        <y>
+          <copy> 850 </copy>
+          <sub src="me()" trait="height"/>
+          <div> 2 </div>
+          <sub src="parent()" trait="y"/>
+        </y>
+        <depth> 4 </depth>
+      </hotrect>
+
+      <text name="CWM_Subtitle">
+        <id> 12 </id>
+        <justify> &center; </justify>
+        <string> </string>
+        <x><copy src="parent()" trait="width"/><div> 2 </div></x>
+        <y><copy> 150 </copy><sub src="parent()" trait="y"/></y>
+        <font> 3 </font>
+        <zoom> 60 </zoom>
+        <wrapwidth> 300 </wrapwidth>
+        <depth> 4 </depth>
+      </text>
+
+      <radial name="CWM_Button_Active">
+        <id> 0 </id>
+        <filename> Interface\companion_wheel\hud_comp_slice1.dds </filename>
+        <include src="button_companion_wheel.xml"/>
+        <user2> 0.523598 </user2>
+        <user3> 1.047196 </user3>
+        <user6> 501 </user6>
+        <user7> 194 </user7>
+        <user8> Interface\Drivables\HorseWheel\active_off.dds </user8>
+        <user9> Interface\Drivables\HorseWheel\active_on.dds </user9>
+        <include src="horse_icon_wheel.xml"/>
+      </radial>
+
+      <radial name="CWM_Button_Feed">
+        <id> 1 </id>
+        <filename> Interface\companion_wheel\hud_comp_slice2.dds </filename>
+        <include src="button_companion_wheel.xml"/>
+        <user2> 1.047196 </user2>
+        <user3> 1.5707943 </user3>
+        <user6> 566 </user6>
+        <user7> 309 </user7>
+        <user8> Interface\Drivables\HorseWheel\feed_on.dds </user8>
+        <user9> Interface\Drivables\HorseWheel\feed_on.dds </user9>
+        <include src="horse_icon_wheel.xml"/>
+      </radial>
+
+      <radial name="CWM_Button_FollowWait">
+        <id> 2 </id>
+        <filename> Interface\companion_wheel\hud_comp_slice3.dds </filename>
+        <include src="button_companion_wheel.xml"/>
+        <user2> 1.5707943 </user2>
+        <user3> 2.094329 </user3>
+        <user6> 566 </user6>
+        <user7> 438 </user7>
+        <user8> Interface\Drivables\HorseWheel\follow_on.dds </user8>
+        <user9> Interface\Drivables\HorseWheel\follow_on.dds </user9>
+        <user12> Interface\Drivables\HorseWheel\wait_off.dds </user12>
+        <user13> Interface\Drivables\HorseWheel\wait_on.dds </user13>
+        <include src="horse_icon_wheel.xml"/>
+      </radial>
+
+      <radial name="CWM_Button_Ride">
+        <id> 3 </id>
+        <filename> Interface\companion_wheel\hud_comp_slice4.dds </filename>
+        <include src="button_companion_wheel.xml"/>
+        <user2> 2.094329 </user2>
+        <user3> 2.61799 </user3>
+        <user6> 501 </user6>
+        <user7> 544 </user7>
+        <user8> Interface\Drivables\HorseWheel\ride_off.dds </user8>
+        <user9> Interface\Drivables\HorseWheel\ride_on.dds </user9>
+        <include src="horse_icon_wheel.xml"/>
+      </radial>
+
+      <radial name="CWM_Button_Untether">
+        <id> 4 </id>
+        <filename> Interface\companion_wheel\hud_comp_slice5.dds </filename>
+        <include src="button_companion_wheel.xml"/>
+        <user2> 3.665186 </user2>
+        <user3> 4.188784 </user3>
+        <user6> 147 </user6>
+        <user7> 544 </user7>
+        <user8> Interface\Drivables\HorseWheel\untether_off.dds </user8>
+        <user9> Interface\Drivables\HorseWheel\untether_on.dds </user9>
+        <include src="horse_icon_wheel.xml"/>
+      </radial>
+
+      <radial name="CWM_Button_Pet">
+        <id> 5 </id>
+        <filename> Interface\companion_wheel\hud_comp_slice6.dds </filename>
+        <include src="button_companion_wheel.xml"/>
+        <user2> 4.188784 </user2>
+        <user3> 4.7123823 </user3>
+        <user6> 82 </user6>
+        <user7> 438 </user7>
+        <user8> Interface\Drivables\HorseWheel\pet_on.dds </user8>
+        <user9> Interface\Drivables\HorseWheel\pet_on.dds </user9>
+        <include src="horse_icon_wheel.xml"/>
+      </radial>
+
+      <radial name="CWM_Button_Saddlebags">
+        <id> 6 </id>
+        <filename> Interface\companion_wheel\hud_comp_slice7.dds </filename>
+        <include src="button_companion_wheel.xml"/>
+        <user2> 4.7123823 </user2>
+        <user3> 5.235980 </user3>
+        <user6> 82 </user6>
+        <user7> 309 </user7>
+        <user8> Interface\Drivables\HorseWheel\saddlebags_off.dds </user8>
+        <user9> Interface\Drivables\HorseWheel\saddlebags_on.dds </user9>
+        <include src="horse_icon_wheel.xml"/>
+      </radial>
+
+      <radial name="CWM_Button_Stimpak">
+        <id> 7 </id>
+        <filename> Interface\companion_wheel\hud_comp_slice8.dds </filename>
+        <include src="button_companion_wheel.xml"/>
+        <user2> 5.235980 </user2>
+        <user3> 5.759578 </user3>
+        <user6> 147 </user6>
+        <user7> 194 </user7>
+        <user8> Interface\Drivables\HorseWheel\stimpak_off.dds </user8>
+        <user9> Interface\Drivables\HorseWheel\stimpak_on.dds </user9>
+        <include src="horse_icon_wheel.xml"/>
+      </radial>
+    </hotrect>
+  </rect>
+</menu>

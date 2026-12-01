@@ -1,0 +1,9 @@
+DRV_BALLOON 1
+world New Vegas Drivables.esm 030801
+name Key grab
+# the cross lies on the south floor east of the arrival, lift off within 20 m of its middle
+cross 40500 15500 0 1400
+# the prize crate hangs off the pole's arm 170 east of the post, 18.7 m up
+key 28170 14500 1312 170
+place New Vegas Drivables.esm 000DC6 40500 15500 0 0
+place New Vegas Drivables.esm 000DC5 28000 14500 0 0

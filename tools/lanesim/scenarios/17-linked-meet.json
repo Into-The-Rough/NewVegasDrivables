@@ -1,0 +1,59 @@
+{
+	"name": "17-linked-meet",
+	"title": "Two rides on two linked roads meet head-on at a one wide span on their shared tarmac",
+	"roads": [
+		"goodsprings-primm",
+		"sloan-primm"
+	],
+	"duration": 150,
+	"anchors": {
+		"n": {
+			"kind": "shared-narrow",
+			"roadA": "goodsprings-primm",
+			"roadB": "sloan-primm"
+		}
+	},
+	"vehicles": [
+		{
+			"id": 1,
+			"class": "car",
+			"road": "goodsprings-primm",
+			"direction": 0,
+			"anchor": "n",
+			"at": -1500,
+			"goal": 1500
+		},
+		{
+			"id": 2,
+			"class": "car",
+			"road": "sloan-primm",
+			"direction": 1,
+			"anchor": "n",
+			"at": -1500,
+			"goal": 1500
+		}
+	],
+	"expect": [
+		[
+			"completed",
+			"==",
+			2
+		],
+		[
+			"collisionsVehicle",
+			"==",
+			0
+		],
+		[
+			"conflicts",
+			"==",
+			0
+		],
+		[
+			"giveups",
+			"==",
+			0
+		]
+	],
+	"trafficHalfWidth": 122.6
+}

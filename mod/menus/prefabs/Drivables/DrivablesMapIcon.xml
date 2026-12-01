@@ -1,0 +1,26 @@
+<image name="DrvMapIcon">
+  <filename>Interface\Drivables\Map\hitching_post.dds</filename>
+  <_x>0</_x>
+  <_y>0</_y>
+  <width>
+    <copy src="parent" trait="user0"/>
+    <min>60</min>
+    <mul>0.85</mul>
+  </width>
+  <height><copy src="me" trait="width"/></height>
+  <zoom><copy src="me" trait="width"/><div>1.28</div></zoom>
+  <x>
+    <copy src="me" trait="_x"/>
+    <mul src="parent" trait="width"/>
+    <sub><copy src="me" trait="width"/><div>2</div></sub>
+  </x>
+  <y>
+    <copy src="me" trait="_y"/>
+    <mul src="parent" trait="height"/>
+    <sub><copy src="me" trait="height"/><div>2</div></sub>
+  </y>
+  <alpha>255</alpha>
+  <depth>1</depth>
+  <clips>1</clips>
+  <target>0</target>
+</image>

@@ -1,0 +1,46 @@
+//v26 has 34 rows; initialize every later find without resetting an existing vehicle
+W::OnWorldReset(false);
+makeRefs();
+fuel.clear();
+faults.clear();
+config = Config();
+NVSESerializationInterface v26;
+v26.WriteRecord32(kCommonwealthCount);
+for (unsigned i = 0; i < kCommonwealthCount; ++i) {
+	v26.WriteRecord32(loadPrefix | kVehicleIDs[i]);
+	v26.WriteRecord8(kInitialized | kClaimed);
+}
+	fuel[desoto]=43; refs[desoto].position={101,202,303};
+	W::OnWorldReset(true); W::PrepareLoad(); W::Load(&v26,26,v26.data.size()); W::OnPostLoad(true);
+	UInt32 apc=loadPrefix|kVehicleIDs[kMarineAPC], apcParent=loadPrefix|kParentIDs[kMarineAPC];
+	UInt32 apcCover=loadPrefix|CoverParent(kMarineAPC);
+	UInt32 chariot=loadPrefix|kVehicleIDs[kMotorChariot], chariotParent=loadPrefix|kParentIDs[kMotorChariot];
+	priorWrites=writes; W::Update(config);
+	assert(writes == priorWrites + (kSeeded - kCommonwealthCount) && fuel[desoto] == 43 && refs[desoto].position.x == 101);
+	assert(fuel[apc]==0 && fuel[chariot]==0 && refs[apcParent].disabled && !refs[apcCover].disabled && !refs[chariotParent].disabled);
+	assert(requirements[apc]==100 && W::RestorationCount(apc,parts[apc])==2);
+	assert(requirements[chariot]==50 && W::RestorationCount(chariot,parts[chariot])==1);
+	config.worldMarineAPC=false; W::Update(config);
+	assert(refs[apcCover].disabled && !W::CoveredRepairAvailable(apc) && !refs[chariotParent].disabled);
+	config.worldMotorChariot=false; config.worldMarineAPC=true; W::Update(config);
+	assert(refs[chariotParent].disabled && !refs[apcCover].disabled && W::CoveredRepairAvailable(apc));
+	assert(W::FinishCoveredRepair(apc)); W::Update(config);
+	assert(!refs[apcParent].disabled && refs[apcCover].disabled && !W::FinishCoveredRepair(apc));
+	config.worldMotorChariot=true; W::Update(config); W::Claim(chariot); faults[chariot].clear();
+	fuel[apc]=40; fuel[chariot]=12; refs[apc].position={401,502,603};
+	NVSESerializationInterface quarryCove; W::Save(&quarryCove);
+	assert(quarryCove.version == kSaveVersion && quarryCove.data.size() == 4 + 5 * kCount && quarryCove.data[8 + 5 * kMarineAPC] == 7);
+	config.worldPlacements=false; config.worldMarineAPC=false; config.worldMotorChariot=false;
+	W::OnWorldReset(true);
+	W::PrepareLoad();
+	W::Load(&quarryCove, quarryCove.version, quarryCove.data.size());
+	W::OnPostLoad(true);
+	W::Update(config);
+	assert(!refs[apcParent].disabled && !refs[chariotParent].disabled && refs[apcCover].disabled);
+	assert(fuel[apc]==40 && fuel[chariot]==12 && refs[apc].position.x==401);
+	priorLookups=lookups; priorQueued=queued;
+	for (unsigned i=0;i<10000;++i) W::Update(config);
+	assert(lookups==priorLookups && queued==priorQueued);
+	W::OnWorldReset(true); W::PrepareLoad(); W::OnPostLoad(false); W::Update(config);
+	assert(!refs[apcParent].disabled && refs[apcCover].disabled && fuel[apc]==40);
+	puts("Quarry/Cove: v26 migration, separate switches, restoration costs, persistent reveal, save retention and idle cost passed");

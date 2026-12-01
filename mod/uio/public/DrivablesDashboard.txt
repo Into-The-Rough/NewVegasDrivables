@@ -1,0 +1,2 @@
+Drivables\DrivablesDashboard.xml::hudmainmenu
+true

@@ -1,0 +1,379 @@
+{
+	"format": "DrivablesNVSE ESP manifest v1",
+	"record_count": 10,
+	"header": {
+		"signature": "TES4",
+		"form_id": "00000000",
+		"flags": "00000000",
+		"revision": "00000000",
+		"version": 15,
+		"unknown": 0,
+		"subrecords": [
+			{
+				"type": "HEDR",
+				"hex": "1f85ab3f0a000000ec780000"
+			},
+			{
+				"type": "CNAM",
+				"hex": "496e746f2054686520526f75676800"
+			},
+			{
+				"type": "MAST",
+				"hex": "46616c6c6f75744e562e65736d00"
+			},
+			{
+				"type": "DATA",
+				"hex": "0000000000000000"
+			},
+			{
+				"type": "MAST",
+				"hex": "4c6f6e67313552656c6f616465642e65736d00"
+			},
+			{
+				"type": "DATA",
+				"hex": "0000000000000000"
+			},
+			{
+				"type": "MAST",
+				"hex": "4e6577205665676173204472697661626c65732e65736d00"
+			},
+			{
+				"type": "DATA",
+				"hex": "0000000000000000"
+			}
+		]
+	},
+	"groups": [
+		{
+			"signature": "WRLD",
+			"header_hex": "57524c44000000000000000000000000",
+			"records": [
+				{
+					"signature": "WRLD",
+					"form_id": "01000BF8",
+					"flags": "00000000",
+					"revision": "00000000",
+					"version": 15,
+					"unknown": 0,
+					"subrecords": [
+						{
+							"type": "EDID",
+							"hex": "414c4c6f6e67313500"
+						},
+						{
+							"type": "FULL",
+							"hex": "4c6f6e6720313500"
+						},
+						{
+							"type": "CNAM",
+							"hex": "9b800800"
+						},
+						{
+							"type": "NAM2",
+							"hex": "ca091000"
+						},
+						{
+							"type": "NAM3",
+							"hex": "09000300"
+						},
+						{
+							"type": "NAM4",
+							"hex": "00000000"
+						},
+						{
+							"type": "DNAM",
+							"hex": "00007a4400007ac5"
+						},
+						{
+							"type": "ICON",
+							"hex": "696e746572666163655c576f726c644d61705c4c6f6e673135526d61702e64647300"
+						},
+						{
+							"type": "MNAM",
+							"hex": "0004000000040000fbff06000c00f4ff"
+						},
+						{
+							"type": "ONAM",
+							"hex": "713d8a3f0000fa4300007ac4"
+						},
+						{
+							"type": "INAM",
+							"hex": "9d800800"
+						},
+						{
+							"type": "DATA",
+							"hex": "41"
+						},
+						{
+							"type": "NAM0",
+							"hex": "000080c7000088c7"
+						},
+						{
+							"type": "NAM9",
+							"hex": "0000c0470000a047"
+						},
+						{
+							"type": "NNAM",
+							"hex": "00"
+						},
+						{
+							"type": "XNAM",
+							"hex": "00"
+						}
+					],
+					"children": [
+						{
+							"header_hex": "f80b0001010000000000000000000000",
+							"records": [
+								{
+									"signature": "CELL",
+									"form_id": "01001308",
+									"flags": "00000400",
+									"revision": "00000000",
+									"version": 15,
+									"unknown": 0,
+									"subrecords": [
+										{
+											"type": "DATA",
+											"hex": "02"
+										},
+										{
+											"type": "XCLC",
+											"hex": "000000000000000000000000"
+										},
+										{
+											"type": "LTMP",
+											"hex": "00000000"
+										},
+										{
+											"type": "LNAM",
+											"hex": "9f000000"
+										},
+										{
+											"type": "XCLW",
+											"hex": "ffff7f7f"
+										},
+										{
+											"type": "XNAM",
+											"hex": "00"
+										}
+									],
+									"children": [
+										{
+											"header_hex": "08130001060000000000000000000000",
+											"records": [],
+											"groups": [
+												{
+													"header_hex": "08130001080000000000000000000000",
+													"records": [
+														{
+															"signature": "REFR",
+															"form_id": "03000801",
+															"editor_id": "DrvLong15ConstructionLoaderEnable",
+															"flags": "00000C00",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvLong15ConstructionLoaderEnable\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "34000000"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "84b68e46276ed8c5d7698b440f7d2fbe1d4b8f3dabcc843f"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "03000800",
+															"editor_id": "DrvLong15ConstructionLoaderREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvLong15ConstructionLoaderREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "420d0002"
+																},
+																{
+																	"type": "XESP",
+																	"hex": "0108000300000000"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "84b68e46276ed8c5d7698b440f7d2fbe1d4b8f3dabcc843f"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01002A50",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "DATA",
+																	"hex": "76e98e460467d8c5415c93440f7d2fbe1d4b8f3d18bb8540"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "490d0002"
+																},
+																{
+																	"type": "XESP",
+																	"hex": "0108000301000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01002A51",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "NAME",
+																	"hex": "be670e00"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "c2ac8e461ecdd8c597fc9344e87c2fbe5f4b8f3d79a6c240"
+																},
+																{
+																	"type": "XESP",
+																	"hex": "0108000301000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "03000803",
+															"editor_id": "DrvLong15JunkyardLoaderEnable",
+															"flags": "00000C00",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvLong15JunkyardLoaderEnable\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "34000000"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "445457c61a9a9fc68e63f644e935fabd000000807d6c39c0"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "03000802",
+															"editor_id": "DrvLong15JunkyardLoaderREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvLong15JunkyardLoaderREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "420d0002"
+																},
+																{
+																	"type": "XESP",
+																	"hex": "0308000300000000"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "445457c61a9a9fc68e63f644e935fabd000000807d6c39c0"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "010078EB",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "XSCL",
+																	"hex": "9a99193f"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "856e57c683ae9fc6439ffe440327c54000000000dd357a3e"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "490d0002"
+																},
+																{
+																	"type": "XESP",
+																	"hex": "0308000301000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "010078EA",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "NAME",
+																	"hex": "be670e00"
+																},
+																{
+																	"type": "XSCL",
+																	"hex": "9a99193f"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "445457c61cab9fc6c10bff442e78b8bd0547df3d5579b83d"
+																},
+																{
+																	"type": "XESP",
+																	"hex": "0308000301000000"
+																}
+															]
+														}
+													]
+												}
+											]
+										}
+									]
+								}
+							]
+						}
+					]
+				}
+			]
+		}
+	],
+	"expected_sha256": "5587e99b27aea8d363504eca38d33ae689117f32397f0374c28cb9760f64756c"
+}

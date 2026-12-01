@@ -1,0 +1,8 @@
+{
+  "row_angles_degrees": [-4, -3, -1],
+  "base_height_scale": 0.16,
+  "layer_height": 0.24,
+  "minimum_leaf_height": 1.0,
+  "directions": 8,
+  "steps": 3
+}

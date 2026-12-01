@@ -1,0 +1,25 @@
+<rect name="vehCrashMarker">
+  <visible>0</visible>
+  <locus>1</locus>
+  <depth>14</depth>
+  <x>0</x><y>0</y>
+  <width>28</width><height>28</height>
+  <image name="crashIcon">
+    <visible>1</visible>
+    <depth>0</depth>
+    <x>0</x><y>0</y>
+    <width>28</width><height>28</height>
+    <filename>Interface\Icons\Misc\glow_cursor.dds</filename>
+    <zoom>-1</zoom><alpha>230</alpha>
+    <systemcolor>0</systemcolor>
+    <red>245</red><green>193</green><blue>111</blue>
+  </image>
+  <text name="crashRange">
+    <visible>1</visible>
+    <depth>1</depth><font>3</font><justify>0</justify>
+    <x>32</x><y>2</y>
+    <string> </string>
+    <alpha>255</alpha><systemcolor>0</systemcolor>
+    <red>245</red><green>193</green><blue>111</blue>
+  </text>
+</rect>

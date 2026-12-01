@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "assignments": [
+    {
+      "vehicle_profile": "Vehicle42",
+      "vehicle_name": "Marine APC",
+      "form": "New Vegas Drivables.esm|000C72",
+      "engine_set_id": "i6_14_9l_peterbilt_359_1971",
+      "engine_profile": "I6 14.9L CATERPILLAR engine",
+      "exhaust_profile": "I6 14.9L CATERPILLAR exhaust",
+      "reference_jbeam": "vehicles/us_semi/I6 14.9L 3506B/I6_14.9L_3506B_Engine.jbeam",
+      "idle_rpm": 590,
+      "decision": "approved Peterbilt 359, 2026-10-07",
+      "start": "art/sound/starter/I6 14.9L CATERPILLAR ENG STARTUP.ogg",
+      "shutdown": "art/sound/starter/I6 14.9L CATERPILLAR ENG SHUTOFF.ogg"
+    }
+  ]
+}

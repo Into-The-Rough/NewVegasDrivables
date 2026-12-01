@@ -1,0 +1,10 @@
+{
+  "format": 1,
+  "installFiles": [
+    "ExampleRedCar.esp",
+    "meshes/example.redcar/coupe.nif",
+    "textures/example.redcar/body.dds",
+    "textures/example.redcar/tyre.dds",
+    "ExampleRedCar.LICENSE.txt"
+  ]
+}

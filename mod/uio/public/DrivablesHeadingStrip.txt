@@ -1,0 +1,2 @@
+Drivables\DrivablesHeadingStrip.xml::hudmainmenu
+true

@@ -1,0 +1,59 @@
+{
+	"name": "19-linked-meet-reversed",
+	"title": "Two rides meet head-on at a one wide span shared by 188-sloan and crimson-188, whose link runs the other way",
+	"roads": [
+		"188-sloan",
+		"crimson-188"
+	],
+	"duration": 150,
+	"anchors": {
+		"n": {
+			"kind": "shared-narrow",
+			"roadA": "188-sloan",
+			"roadB": "crimson-188"
+		}
+	},
+	"vehicles": [
+		{
+			"id": 1,
+			"class": "car",
+			"road": "188-sloan",
+			"direction": 0,
+			"anchor": "n",
+			"at": -1500,
+			"goal": 1500
+		},
+		{
+			"id": 2,
+			"class": "car",
+			"road": "crimson-188",
+			"direction": 0,
+			"anchor": "n",
+			"at": -1500,
+			"goal": 1500
+		}
+	],
+	"expect": [
+		[
+			"completed",
+			"==",
+			2
+		],
+		[
+			"collisionsVehicle",
+			"==",
+			0
+		],
+		[
+			"conflicts",
+			"==",
+			0
+		],
+		[
+			"giveups",
+			"==",
+			0
+		]
+	],
+	"trafficHalfWidth": 122.6
+}

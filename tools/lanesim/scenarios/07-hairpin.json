@@ -1,0 +1,61 @@
+{
+	"name": "07-hairpin",
+	"title": "Hairpin: two legs of a real road close on the ground, no ride located on the wrong leg, cars only since no truck road has one",
+	"road": {
+		"pick": "legGap"
+	},
+	"duration": 180,
+	"anchors": {
+		"h": {
+			"kind": "legs"
+		}
+	},
+	"vehicles": [
+		{
+			"id": 1,
+			"class": "car",
+			"direction": 0,
+			"anchor": "h",
+			"at": -1500,
+			"goal": 1500
+		},
+		{
+			"id": 2,
+			"class": "car",
+			"direction": 0,
+			"anchor": "h",
+			"at": -2400,
+			"goal": 1500
+		},
+		{
+			"id": 3,
+			"class": "car",
+			"direction": 1,
+			"anchor": "h",
+			"at": -1500,
+			"goal": 1500
+		}
+	],
+	"expect": [
+		[
+			"wrongLeg",
+			"==",
+			0
+		],
+		[
+			"completed",
+			"==",
+			3
+		],
+		[
+			"collisionsVehicle",
+			"==",
+			0
+		],
+		[
+			"giveups",
+			"==",
+			0
+		]
+	]
+}
