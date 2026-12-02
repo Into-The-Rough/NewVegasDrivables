@@ -49,16 +49,7 @@ struct Actor : TESObjectREFR {
 struct PlayerCharacter : Actor {
 	static PlayerCharacter* GetSingleton() {static PlayerCharacter player;return &player;}
 };
-struct ModInfo {
-	const char* name = "New Vegas Drivables.esm";
-	unsigned modIndex = 1;
-};
-struct DataHandler {
-	ModInfo mod;
-	struct {unsigned loadedModCount=1;ModInfo* loadedMods[1];} modList;
-	DataHandler() {modList.loadedMods[0]=&mod;}
-	static DataHandler* GetSingleton() {static DataHandler d;return &d;}
-};
+#include "PluginFilesFixture.h"
 struct InterfaceManager {
 	unsigned currentMode=1; bool pipBoyMode=false;
 	static InterfaceManager* GetSingleton() {static InterfaceManager x;return &x;}

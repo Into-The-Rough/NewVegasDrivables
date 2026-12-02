@@ -47,13 +47,7 @@ struct TESObjectREFR : TESForm {
 };
 std::map<unsigned,std::unique_ptr<TESForm>> forms;
 TESForm* LookupForm(unsigned id) {++lookups;auto it=forms.find(id);return it==forms.end()?nullptr:it->second.get();}
-struct DataHandler {
-    std::vector<std::string> names;
-    static DataHandler* GetSingleton();
-    unsigned GetActiveModCount(){return names.size();}
-    const char* GetNthModName(unsigned i){return names.at(i).c_str();}
-} handler;
-DataHandler* DataHandler::GetSingleton(){return &handler;}
+#include "PluginFilesFixture.h"
 struct ModelLoader {
     static ModelLoader* GetSingleton();
     void QueueReference(TESObjectREFR* ref) {
@@ -78,7 +72,7 @@ TESObjectSTAT* add(unsigned id,const char* path) {
 TESObjectREFR* finish() {return static_cast<TESObjectREFR*>(forms.at(0x01241FC3).get());}
 void fixture() {
 	forms.clear();
-	handler.names = {"FalloutNV.esm", "New Vegas Drivables.esm", "IvanpahRaceway.esm", "IvanpahRace.esm", "MojaveCycleCircuit.esm", "MojaveOval.esm"};
+	pluginFilesFixture.mods = {"FalloutNV.esm", "New Vegas Drivables.esm", "IvanpahRaceway.esm", "IvanpahRace.esm", "MojaveCycleCircuit.esm", "MojaveOval.esm"};
 	s_finishRef=s_finishBase=s_generation=0;s_frames=kPollFrames;s_busy=s_initialized=false;
     enabled=true;missing.clear();fileChecks=lookups=detaches=queues=0;onDetach=onQueue=nullptr;cell.refID=100;
     editors.clear();unsigned next=0x01001000;
@@ -106,9 +100,16 @@ int main() {
     assert(static_cast<TESObjectSTAT*>(FormByEditorID("IVCopyRaceAmber"))->model.path=="drivables\\ivanpah_buggy\\amber.nif");
     fixture();enabled=false;Init();Update();assert(!fileChecks&&!detaches);
     fixture();forms.erase(0x01000C69);Init();Update();assert(!detaches);
-    fixture();handler.names[1]="unrelated.esm";Init();Update();assert(!s_finishRef&&!detaches);
-    fixture();static_cast<TESObjectSTAT*>(FormByEditorID("IVCopyRaceAmber"))->model.path="custom.nif";Init();assert(static_cast<TESObjectSTAT*>(FormByEditorID("IVCopyRaceAmber"))->model.path=="custom.nif");
-    fixture();Static(0x00171F02)->model.path="custom.nif";Init();Update();assert(!detaches);
+	fixture();
+	pluginFilesFixture.mods[1] = "unrelated.esm";
+	Init();
+	Update();
+	assert(!s_finishRef && !detaches);
+	fixture();
+	static_cast<TESObjectSTAT*>(FormByEditorID("IVCopyRaceAmber"))->model.path = "custom.nif";
+	Init();
+	assert(static_cast<TESObjectSTAT*>(FormByEditorID("IVCopyRaceAmber"))->model.path == "custom.nif");
+	fixture();Static(0x00171F02)->model.path="custom.nif";Init();Update();assert(!detaches);
     fixture();Init();finish()->root=nullptr;Update();assert(!detaches);finish()->root=(void*)1;Reset();Update();assert(queues==1);
     fixture();Init();finish()->disabled=true;Update();assert(!detaches);
     fixture();Init();finish()->deleted=true;Update();assert(!detaches);

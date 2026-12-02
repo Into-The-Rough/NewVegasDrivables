@@ -8,6 +8,7 @@
 #include "nvse/GameForms.h"
 #include "nvse/GameObjects.h"
 #include "nvse/GameData.h"
+#include "PluginFiles.h"
 #include "nvse/GameProcess.h"
 #include "nvse/GameOSDepend.h"
 #include "nvse/GameUI.h"
@@ -294,17 +295,7 @@ namespace Drivables::Racing {
 	}
 	static UInt32 Resolve(const char* mod, unsigned low)
 	{
-		DataHandler* data = DataHandler::GetSingleton();
-		UInt8 index = 0xff;
-		//the sdk lookup depends on JIP string hashing, which this plugin does not link.
-		if (data)
-			for (UInt32 i = 0; i < data->modList.loadedModCount; ++i) {
-				ModInfo* file = data->modList.loadedMods[i];
-				if (file && !_stricmp(file->name, mod)) {
-					index = file->modIndex;
-					break;
-				}
-			}
+		const auto index = PluginFiles::FullIndex(mod);
 		return index == 0xff || low > 0xffffff ? 0 : (UInt32(index) << 24) | low;
 	}
 	static UInt32 LoanCarBase()

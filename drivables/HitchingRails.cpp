@@ -38,7 +38,7 @@ namespace Drivables::HitchingRails
 	{
 		if (s_railsResolved) return;
 		s_railsResolved = true;
-		TESForm* list = ((TESForm*(__cdecl*)(const char*))0x483A00)("DrvHorseHitchingRails");
+		TESForm* list = ((TESForm * (__cdecl*)(const char*))0x483A00)("DrvHorseHitchingRails");
 		if (list && list->typeID == kFormType_BGSListForm)
 			for (auto it = ((BGSListForm*)list)->list.Begin(); (bool)it; ++it) {
 				TESForm* form = it.Get();

@@ -1,0 +1,41 @@
+<x>
+  <copy src="parent()" trait="width"/>
+  <sub src="me()" trait="width"/>
+  <div> 2 </div>
+</x>
+<y>
+  <copy src="parent()" trait="height"/>
+  <sub src="me()" trait="height"/>
+  <div> 2 </div>
+</y>
+<width>
+  <copy src="parent()" trait="width"/>
+</width>
+<height>
+  <copy src="parent()" trait="height"/>
+</height>
+<target>
+  <copy src="me()" trait="_enabled"/>
+</target>
+
+<!-- the engine hit-tests a radial against user0/user1 in screen units, not against where it is drawn -->
+<user0>
+  <copy src="parent()" trait="width"/>
+  <div> 2 </div>
+  <add src="parent()" trait="x"/>
+</user0>
+<user1>
+  <copy src="parent()" trait="height"/>
+  <div> 2 </div>
+  <add src="parent()" trait="y"/>
+</user1>
+<user4> 66.0 </user4>
+<user5> 320.0 </user5>
+
+<alpha>
+  <copy src="me()" trait="user10"/>
+  <mult src="globals()" trait="_background_fill_alpha"/>
+</alpha>
+<_enabled> &true; </_enabled>
+<zoom> &scale; </zoom>
+<depth> 4 </depth>

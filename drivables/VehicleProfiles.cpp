@@ -2,6 +2,7 @@
 #include "nvse/GameAPI.h"
 #include "nvse/GameObjects.h"
 #include "nvse/GameData.h"
+#include "PluginFiles.h"
 #include "VehicleProfiles.h"
 #include "VehicleProfilesAccess.h"
 #include "VehicleAddonRegistry.h"
@@ -195,24 +196,19 @@ namespace Drivables
 			s_configSource.Hash(), document.schemaPresent ? document.schemaVersion : 0, selected.dynamicsTrace,
 			selected.dynamicsTraceHz);
 
-		DataHandler* dh = DataHandler::GetSingleton();
-		//sdk lookup uses jip name hashes; keep exact case-insensitive name comparison
-		auto resolveMod = [dh](const std::string& name) -> UInt8 {
-			if (!dh) return 0xFF;
-			for (UInt32 i = 0; i < dh->GetActiveModCount(); i++)
-				if (!_stricmp(dh->GetNthModName(i), name.c_str())) return static_cast<UInt8>(i);
-			return 0xFF;
+		auto resolveMod = [](const std::string& name) {
+			return PluginFiles::FullIndex(name.c_str());
 		};
 		const UInt8 builtin = resolveMod("New Vegas Drivables.esm");
 		s_builtinModLoaded = builtin != 0xFF;
 		s_builtinModBits = static_cast<UInt32>(builtin) << 24;
-		WorldDistribution::Bind(resolveMod("New Vegas Drivables.esm"));
+		WorldDistribution::Bind(builtin);
 		IndustrialDiscovery::Bind(builtin, resolveMod("Long15Reloaded.esm"), resolveMod("New Vegas Drivables - Long15.esp"));
 		WildHorses::Bind(builtin);
 		VehicleAwards::Bind(builtin);
-		bindHoofSound(resolveMod("New Vegas Drivables.esm"));
-		RoadsideSigns::Bind(resolveMod("New Vegas Drivables.esm"));
-		RoadsideMailbox::Bind(resolveMod("New Vegas Drivables.esm"));
+		bindHoofSound(builtin);
+		RoadsideSigns::Bind(builtin);
+		RoadsideMailbox::Bind(builtin);
 		for (auto& rawVehicle : document.rawVehicles) {
 			std::string mod;
 			UInt32 lowID = 0;

@@ -3,6 +3,7 @@
 #include "nvse/GameForms.h"
 #include "nvse/GameObjects.h"
 #include "nvse/GameData.h"
+#include "PluginFiles.h"
 #include "Log.h"
 #include "RideShares.h"
 #include "TravellerEligibility.h"
@@ -26,16 +27,6 @@ namespace Drivables::TravellerSources
 	static UInt32 s_factionCount = 0;
 	static std::vector<UInt32> s_horses;
 
-	static UInt32 ModIndex(DataHandler* data, const std::string& name)
-	{
-		if (data) {
-			//the sdk name lookup uses jip hashes; the loaded-name accessor also works without them
-			for (UInt32 i = 0; i < data->GetActiveModCount() && i < kCreatedModIndex; i++)
-				if (!_stricmp(data->GetNthModName(i), name.c_str())) return i;
-		}
-		return kCreatedModIndex;
-	}
-
 	static bool HexID(const std::string& text, UInt32& out)
 	{
 		std::string number = RideShares::Trim(text);
@@ -56,14 +47,14 @@ namespace Drivables::TravellerSources
 		return value != 0;
 	}
 
-	static UInt32 FactionID(DataHandler* data, const std::string& spec)
+	static UInt32 FactionID(const std::string& spec)
 	{
 		size_t separator = spec.find('|');
 		UInt32 id = 0;
 		if (separator == std::string::npos) {
 			if (!HexID(spec, id)) return 0;
 		} else {
-			UInt32 index = ModIndex(data, RideShares::Trim(spec.substr(0, separator)));
+			UInt32 index = PluginFiles::FullIndex(RideShares::Trim(spec.substr(0, separator)).c_str());
 			if (index == kCreatedModIndex || !HexID(spec.substr(separator + 1), id)
 				|| id > 0x00FFFFFF)
 				return 0;
@@ -86,7 +77,7 @@ namespace Drivables::TravellerSources
 		s_factionFilter = !factions.empty();
 		UInt32 pluginCount = 0;
 		for (const std::string& name : plugins) {
-			UInt32 index = ModIndex(data, name);
+			UInt32 index = PluginFiles::FullIndex(name.c_str());
 			if (index == kCreatedModIndex) {
 				Log("travellers: source plugin not loaded: %s", name.c_str());
 				continue;
@@ -95,7 +86,7 @@ namespace Drivables::TravellerSources
 			s_plugins[index] = true;
 		}
 		for (const std::string& spec : factions) {
-			UInt32 id = FactionID(data, spec);
+			UInt32 id = FactionID(spec);
 			if (!id || s_factionCount == kMaxFactions) {
 				Log("travellers: faction filter skipped: %s", spec.c_str());
 				continue;
@@ -115,7 +106,7 @@ namespace Drivables::TravellerSources
 				if (id == entry.formID) duplicate = true;
 			if (!duplicate) s_horses.push_back(entry.formID);
 		}
-		TravellerPage::SetStatus(ModIndex(data, "TLD_Travelers.esm") != kCreatedModIndex, s_sourcesReady);
+		TravellerPage::SetStatus(PluginFiles::FullIndex("TLD_Travelers.esm") != kCreatedModIndex, s_sourcesReady);
 		Log("travellers: sources %s, %u plugins%s, %u factions, %u horse coats, horse share %s",
 			s_sourcesReady ? "ready" : "unavailable", pluginCount, s_anyPlugin ? " (any)" : "",
 			s_factionCount, static_cast<UInt32>(s_horses.size()),
@@ -144,9 +135,7 @@ namespace Drivables::TravellerSources
 
 	const char* Origin(UInt32 refID)
 	{
-		DataHandler* data = DataHandler::GetSingleton();
-		return refID >> 24 >= kCreatedModIndex ? "the game at run time" : data ? data->GetNthModName(refID >> 24)
-																			   : "";
+		return refID >> 24 == kCreatedModIndex ? "the game at run time" : PluginFiles::NameForForm(refID);
 	}
 
 	bool HorseAllowed(UInt32 base)

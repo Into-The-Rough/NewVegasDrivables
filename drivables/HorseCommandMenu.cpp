@@ -24,9 +24,8 @@ namespace Drivables::HorseCommandMenu
 	constexpr UInt32 kGameControllerCurrent = 0x11F35A8;
 	constexpr UInt32 kGameControllerPrevious = 0x11F35B8;
 	constexpr UInt32 kInvalidTrait = 0x80000000;
-	constexpr UInt32 kScanCodeEscape = 1;
+	constexpr UInt32 kMenuStackPop = 0x714FD0;
 	constexpr int kCharacterTab = 9;
-	constexpr int kCharacterEscape = 27;
 	constexpr float kStickDeadzone = 7849.0f;
 	constexpr float kStatusBarWidth = 170.0f;
 	constexpr float kInspectionWheelOffset = 205.0f;
@@ -113,6 +112,7 @@ namespace Drivables::HorseCommandMenu
 		bool controllerArmed;
 		bool mouseArmed;
 		bool closing;
+		bool covered;
 	};
 
 	static HorseCommandWheel* s_menu = nullptr;
@@ -558,9 +558,13 @@ namespace Drivables::HorseCommandMenu
 			s_pendingRefID = view.refID;
 		}
 		if (s_menu == this) s_menu = nullptr;
+		//0xA1D910 does nothing for a menu whose tile is hidden
+		if (covered) TileFloat(tile, kTileValue_visible, 1.0f);
 		ThisCall<void>(0xA1D910, this);
 		InterfaceManager* manager = InterfaceManager::GetSingleton();
-		if (manager) ThisCall<int>(0x714FD0, manager, (int)kMenuID, (char)0);
+		//the unforced pop returns -2 and leaves the id under a menu stacked above it
+		if (manager && ThisCall<int>(kMenuStackPop, manager, (int)kMenuID, (char)0) == -2)
+			ThisCall<int>(kMenuStackPop, manager, (int)kMenuID, (char)1);
 		NativeUI::Play(sound);
 	}
 
@@ -586,11 +590,18 @@ namespace Drivables::HorseCommandMenu
 
 	void HorseCommandWheel::DoIdle()
 	{
-		OSInputGlobals* input = OSInputGlobals::GetSingleton();
-		if (input && input->currKeyStates[kScanCodeEscape]) {
-			CloseWith(kActionNone);
-			return;
+		if (closing) return;
+		//idle runs for every open menu, 0x714F00 names the one on top of the stack
+		InterfaceManager* manager = InterfaceManager::GetSingleton();
+		UInt32 top = manager ? ThisCall<UInt32>(0x714F00, manager) : 0;
+		//a full menu above draws its backdrop under the wheel, the console and message box ids sit below that range
+		bool under = top > kMenuType_Message && top != kMenuID;
+		if (under != covered) {
+			covered = under;
+			TileFloat(tile, kTileValue_visible, covered ? 0.0f : 1.0f);
 		}
+		if (top != kMenuID) return;
+		OSInputGlobals* input = OSInputGlobals::GetSingleton();
 		if (input) {
 			bool mouseDown = false;
 			for (UInt32 i = 0; i < 8; i++)
@@ -620,7 +631,7 @@ namespace Drivables::HorseCommandMenu
 
 	bool HorseCommandWheel::DoKey(int inputChar)
 	{
-		if (inputChar == kCharacterTab || inputChar == kCharacterEscape) {
+		if (inputChar == kCharacterTab) {
 			CloseWith(kActionNone);
 			return true;
 		}

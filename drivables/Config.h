@@ -182,7 +182,7 @@ namespace Drivables
 		UInt32 stuntXP = 1;
 		bool deckTrickBanners = false; //a banner for every skateboard trick, landing and lost combo
 		UInt32 vehicleDust = 1;
-		UInt32 seatedPipBoyInstant = 1;
+		UInt32 seatedPipBoyInstant = 0;
 		UInt32 drivingHeadingStrip = 1;
 		float stingerVolume = 0.8f;
 		UInt32 raceFlyby = 1;

@@ -167,9 +167,9 @@ int main()
 	Check(ApplyKey(dust, "bVehicleDust", "0", false) && !dust.vehicleDust, "vehicle dust can be switched off globally");
 	Check(!ApplyKey(dust, "bVehicleDust", "1", true) && !dust.vehicleDust, "vehicle profile cannot switch dust back on");
 	Config pipBoy;
-	Check(pipBoy.seatedPipBoyInstant, "seated pip-boy skip defaults on");
-	Check(ApplyKey(pipBoy, "bSeatedPipBoyInstant", "0", false) && !pipBoy.seatedPipBoyInstant, "seated pip-boy skip can be switched off globally");
-	Check(!ApplyKey(pipBoy, "bSeatedPipBoyInstant", "1", true) && !pipBoy.seatedPipBoyInstant, "vehicle profile cannot switch the pip-boy skip");
+	Check(!pipBoy.seatedPipBoyInstant, "seated pip-boy skip defaults off");
+	Check(ApplyKey(pipBoy, "bSeatedPipBoyInstant", "1", false) && pipBoy.seatedPipBoyInstant, "seated pip-boy skip can be switched on globally");
+	Check(!ApplyKey(pipBoy, "bSeatedPipBoyInstant", "0", true) && pipBoy.seatedPipBoyInstant, "vehicle profile cannot switch the pip-boy skip");
 	Config strip;
 	Check(strip.drivingHeadingStrip, "heading strip defaults on");
 	Check(ApplyKey(strip, "bDrivingHeadingStrip", "0", false) && !strip.drivingHeadingStrip, "heading strip can be switched off globally");

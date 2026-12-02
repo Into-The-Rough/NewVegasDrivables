@@ -47,12 +47,7 @@ const char* FormFullName(TESForm* form){return form ? form->GetName() : "";}
 static std::map<UInt32,TESForm> forms;
 TESForm* LookupForm(UInt32 id){auto found=forms.find(id);return found==forms.end()?nullptr:&found->second;}
 enum {kFormType_TESObjectCONT=1,kFormType_TESIdleForm,kFormType_TESObjectWEAP,kFormType_TESKey,kFormType_BGSMovableStatic,kFormType_TESObjectSTAT};
-struct DataHandler {
- std::vector<std::string> mods={"FalloutNV.esm","New Vegas Drivables.esm","Other.esp"};
- static DataHandler* GetSingleton(){static DataHandler instance;return &instance;}
- UInt32 GetActiveModCount(){return static_cast<UInt32>(mods.size());}
- const char* GetNthModName(UInt32 i){return mods[i].c_str();}
-};
+#include "tests/PluginFilesFixture.h"
 namespace VehicleAudio {
  bool ParseProfileFile(const char*,ParseResult&){return true;}
  void SetLogger(void(*)(const char*)){}

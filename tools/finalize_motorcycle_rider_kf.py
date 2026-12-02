@@ -11,8 +11,7 @@ ARMS_SEQUENCE = b"SpecialIdle_DrvMotorcycleArms"
 NON_ACCUM = b"Bip01 NonAccum"
 ROOT = b"Bip01"
 CAMERA = b"Camera3rd"
-IDLE_DURATION = 2.0
-ARMS_DURATION = 600.0
+IDLE_DURATION = 600.0
 #pelvis height above the actor pivot, solved pelvis anchor is vehicle scene
 #(11, 0, 74.2) so the pivot belongs at scene (11, 0, 0) relative to the vehicle
 RIDER_ROOT_HEIGHT = 74.2
@@ -53,6 +52,13 @@ def copy_link(destination, source):
 def clear_keys(group):
 	group.num_keys = 0
 	group.keys.update_size()
+
+
+def set_idle_timing(sequence):
+	end_key, = (key for key in sequence.text_keys.text_keys if key.value == b"end")
+	sequence.start_time = 0.0
+	sequence.stop_time = IDLE_DURATION
+	end_key.time = sequence.stop_time
 
 
 def copy_rotation(source, destination, duration):
@@ -116,9 +122,7 @@ def main():
 	for slot, link in zip(sequence.controlled_blocks, kept):
 		copy_link(slot, link)
 	sequence.name = SEQUENCE
-	sequence.start_time = 0.0
-	#a special idle ends with its sequence, the proven riders hold for 600s
-	sequence.stop_time = 600.0
+	set_idle_timing(sequence)
 	sequence.cycle_type = NifFormat.CycleType.CYCLELOOP
 	for link in sequence.controlled_blocks:
 		name = link.get_node_name()
@@ -129,8 +133,8 @@ def main():
 		data = interpolator.data
 		if not data or data.num_rotation_keys != 2:
 			raise RuntimeError(f"raw rider control lacks two rotation keys for {name!r}")
-		for key, time in zip(data.quaternion_keys, (0.0, IDLE_DURATION)):
-			key.time = time
+		data.quaternion_keys[0].time = sequence.start_time
+		data.quaternion_keys[1].time = sequence.stop_time
 		if name == NON_ACCUM:
 			#seat height rides the interpolator constant, keys on the accum root reset the idle
 			clear_keys(data.translations)
@@ -158,14 +162,13 @@ def main():
 	arms_sequence = arms.roots[0]
 	body_links = {link.get_node_name(): link for link in sequence.controlled_blocks}
 	arms_sequence.name = ARMS_SEQUENCE
-	arms_sequence.start_time = 0.0
-	arms_sequence.stop_time = ARMS_DURATION
+	set_idle_timing(arms_sequence)
 	for link in arms_sequence.controlled_blocks:
 		name = link.get_node_name()
 		if name not in ARM_CONTROLS or name not in body_links:
 			raise RuntimeError(f"unexpected first-person control {name!r}")
 		link.priority = 90
-		copy_rotation(body_links[name].interpolator, link.interpolator, ARMS_DURATION)
+		copy_rotation(body_links[name].interpolator, link.interpolator, arms_sequence.stop_time)
 	write(arms, args.arms_output)
 	print(f"wrote {args.arms_output} with {len(arms_sequence.controlled_blocks)} controls")
 

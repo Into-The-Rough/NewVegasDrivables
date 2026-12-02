@@ -2,6 +2,7 @@
 #include "nvse/GameForms.h"
 #include "nvse/GameObjects.h"
 #include "nvse/GameData.h"
+#include "PluginFiles.h"
 #include "nvse/GameExtraData.h"
 #include "PlacementCensus.h"
 #include "CensusKinds.h"
@@ -79,8 +80,7 @@ namespace Drivables::PlacementCensus {
 	static const char* Plugin(UInt32 formID)
 	{
 		if ((formID & kCreatedFormMask) == kCreatedFormMask) return "created";
-		DataHandler* data = DataHandler::GetSingleton();
-		const char* name = data ? data->GetNthModName(formID >> 24) : nullptr;
+		const char* name = PluginFiles::NameForForm(formID);
 		return name && *name ? name : "?";
 	}
 

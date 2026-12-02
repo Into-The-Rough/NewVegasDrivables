@@ -128,6 +128,7 @@
 #include "drivables/Showroom.h"
 #include "drivables/PadOwnership.h"
 #include "drivables/PipBoyRide.h"
+#include "drivables/PipBoyPoseTrace.h"
 #include "drivables/PipBoyRideAccess.h"
 #include "drivables/MountDialogue.h"
 #include "drivables/HorseFriendlyFire.h"
@@ -208,6 +209,7 @@
 #include "camera/CameraMotionPolicy.h"
 #include "camera/VehicleCameraState.h"
 #include "drivables/ConfigKeys.h"
+#include "drivables/RideKeyBindings.h"
 #include "drivables/ThermalView.h"
 #include "drivables/MissileCamera.h"
 #include "drivables/ShipWeapons.h"
@@ -12279,6 +12281,7 @@ namespace Drivables {
 		constexpr SInt16 kActionSpecialIdle = 13, kActionNone = -1;
 		InterfaceManager* ui = InterfaceManager::GetSingleton();
 		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
+		PipBoyPoseTrace::Frame(s_playerSession.driving && ui ? ui->pipBoyMode : 0, s_playerSession.vehRefID);
 		if (!s_playerSession.driving || s_aiDriving || !ui || ui->pipBoyMode != kPipBoyRequested
 			|| !pc || !pc->baseProcess || pc->baseProcess->GetCurrentAction() != kActionSpecialIdle) return;
 		pc->baseProcess->SetCurrentActionAndSequence(kActionNone, nullptr);
@@ -13464,12 +13467,14 @@ namespace Drivables {
 		if (deferMountedProfile) {
 			s_cfg = mounted;
 			Config* profile = ProfileForVehicle(ApiResolveVehicle(GetPlayerVehicle()));
-			ApplyLivePresentationConfig(s_cfg, profile ? *profile : s_cfgGlobal);
+			const Config& loaded = profile ? *profile : s_cfgGlobal;
+			RideKeyBindings::Apply(s_cfg, loaded);
+			ApplyLivePresentationConfig(s_cfg, loaded);
 			if (profile) ApplyLiveDamageConfig(s_cfg, *profile);
 		}
-		Log("config reloaded%s; camera %u dashboard %u units %u",
-			deferMountedProfile ? "; mounted handling deferred, presentation applied live" : "",
-			s_cfg.cameraMotion, s_cfg.roadDashboardMode, s_cfg.speedUnits);
+		Log("config reloaded%s; camera %u dashboard %u units %u horn scan %u",
+			deferMountedProfile ? "; mounted handling deferred, keys and presentation applied live" : "",
+			s_cfg.cameraMotion, s_cfg.roadDashboardMode, s_cfg.speedUnits, s_cfg.keyHorn);
 	}
 
 	void OnSaveGame()

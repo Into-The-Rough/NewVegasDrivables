@@ -6,7 +6,7 @@ root = Path(__file__).resolve().parents[1]
 source = (root / 'drivables/RideControls.cpp').read_text()
 
 
-def block(marker):
+def block(marker, source=source):
     start = source.index(marker)
     end = source.index('{', start) + 1
     depth = 1
@@ -21,13 +21,16 @@ functions = '\n'.join(block(marker) for marker in [
     'static bool KeyDown(', 'static bool MouseDown(', 'static bool KeySideHeld(', 'static UInt8 KeySideKey(',
     'static bool PadSideHeld(', 'static bool ViewControlOwned()\n', 'static void Evaluate(bool edges)\n',
     'void CancelCameraInput()', 'void SetContext(', 'bool KeyboardHeld(', 'bool PadHeldAction(', 'bool Held('])
+core = (root / 'Drivables.cpp').read_text()
+reload_mounted = block('if (deferMountedProfile)', block('void OnReloadConfig()', core))
+
 code = r'''
 #include <cassert>
 #include <cstdio>
 #include <cstring>
 #include <vector>
 #include "drivables/ConfigKeys.h"
-#include "drivables/RideControlsPolicy.h"
+#include "drivables/RideKeyBindings.h"
 #include "drivables/RideViewPolicy.h"
 constexpr unsigned MAX_CONTROL_BIND=28;
 struct XINPUT_GAMEPAD_EX {};
@@ -43,7 +46,85 @@ Layout BuildLayout(Ride ride,Mode mode){return DefaultLayout(ride,mode);}
 ''' + snapshot + functions + r'''
 }
 using namespace Drivables::RideControls;
+Config* registeredBike;
+int GetPlayerVehicle(){return 1;}
+int ApiResolveVehicle(int id){return id;}
+Config* ProfileForVehicle(int){return registeredBike;}
+void ReloadMounted(Config& s_cfg, const Config& s_cfgGlobal){
+ const bool deferMountedProfile=true;
+ const Config mounted=s_cfg;
+ s_cfg=s_cfgGlobal;
+ ''' + reload_mounted + r'''
+}
+void TestMountedHorn(){
+ Config bike,profile,global;
+ bike.topSpeed=301;profile.topSpeed=749;
+ registeredBike=&profile;
+ s_now={};
+ auto horn=[&](unsigned scan){
+  SetContext(Ride::Motorbike,Mode::Riding,bike,global);
+  s_now.keys[scan]=0x80;Evaluate(true);
+  bool held=Held(Action::Horn);
+  s_now.keys[scan]=0;Evaluate(true);
+  return held;
+ };
+ assert(horn(19));
+ assert(ApplyKey(global,"iKeyHorn","75",false));
+ profile.keyHorn=global.keyHorn;
+ ReloadMounted(bike,global);
+ assert(!horn(19) && horn(75) && bike.topSpeed==301);
+ assert(ApplyKey(profile,"iKeyHorn","65",true));
+ ReloadMounted(bike,global);
+ assert(!horn(75) && horn(65));
+ registeredBike=nullptr;
+ ReloadMounted(bike,global);
+ assert(!horn(65) && horn(75));
+ assert(ApplyKey(global,"iKeyHorn","0",false));
+ ReloadMounted(bike,global);
+ assert(!horn(19) && !horn(75) && bike.topSpeed==301);
+ puts("mounted motorbike: R to NumPad 4, vehicle override, global fallback, unbind and deferred handling PASS");
+}
+void TestEveryEditableRideKey(){
+ Config defaults,global,mounted;
+ registeredBike=nullptr;
+ unsigned cases=0;
+ for(const auto& key:RideKeyBindings::kKeyActions){
+  unsigned oldScan=defaults.*key.member;
+  unsigned newScan=oldScan==60 ? 61 : 60;
+  unsigned supported=0;
+  for(unsigned ride=0;ride<kRideCount;++ride){
+   for(Mode mode:{Mode::Riding,Mode::WeaponDrawn}){
+    Ride vehicle=static_cast<Ride>(ride);
+    if(!DefaultLayout(vehicle,mode).present[(unsigned)key.action]) continue;
+    ++supported;
+    global=defaults;
+    mounted=defaults;
+    s_now={};
+    auto held=[&](unsigned scan){
+     SetContext(vehicle,mode,mounted,global);
+     s_now.keys[scan]=0x80;Evaluate(true);
+     bool active=KeyboardHeld(key.action);
+     s_now.keys[scan]=0;Evaluate(true);
+     return active;
+    };
+    assert(held(oldScan));
+    global.*key.member=newScan;
+    ReloadMounted(mounted,global);
+    assert(!held(oldScan) && held(newScan));
+    global.*key.member=0;
+    ReloadMounted(mounted,global);
+    assert(!held(oldScan) && !held(newScan));
+   }
+  }
+  assert(supported>0);
+  cases+=supported;
+ }
+ printf("keyboard reload: %zu editable ride actions across %u supported ride/mode cases, old key, new key and unbind PASS\n",
+        sizeof(RideKeyBindings::kKeyActions)/sizeof(RideKeyBindings::kKeyActions[0]),cases);
+}
 int main(){
+ TestMountedHorn();
+ TestEveryEditableRideKey();
  Config bike,global;
  assert(ApplyKey(bike,"iKeyBoost","42",false));
  memset(s_now.keyBinds,0xFF,sizeof(s_now.keyBinds));

@@ -45,7 +45,8 @@ static PlayerCharacter* player=nullptr;
 static InterfaceManager* uiInstance=nullptr;
 PlayerCharacter* PlayerCharacter::GetSingleton(){return player;}
 InterfaceManager* InterfaceManager::GetSingleton(){return uiInstance;}
-static struct {bool driving=false;} s_playerSession;
+static struct {bool driving=false; unsigned vehRefID=0;} s_playerSession;
+namespace PipBoyPoseTrace { bool Camera(unsigned,unsigned){return false;} void Sample(const char*,unsigned){} }
 static bool s_aiDriving=false,s_menuPaused=false;
 static Vec s_menuPlayerPos;
 static UInt32 s_menuPlayerCellID=0;

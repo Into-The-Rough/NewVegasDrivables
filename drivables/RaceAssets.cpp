@@ -1,6 +1,7 @@
 #ifndef RACE_ASSETS_TEST
 #include "nvse/GameAPI.h"
 #include "nvse/GameData.h"
+#include "PluginFiles.h"
 #include "nvse/GameForms.h"
 #include "nvse/GameObjects.h"
 #include "nvse/GameTasks.h"
@@ -44,11 +45,8 @@ namespace Drivables::RaceAssets
 
 	static unsigned Resolve(const char* name, unsigned low)
 	{
-		auto data = DataHandler::GetSingleton();
-		//lookupmodbyname needs jip's unlinked string hash; use the sdk's bounded loaded-mod accessors.
-		if (data) for (unsigned i=0; i<data->GetActiveModCount(); ++i)
-			if (!_stricmp(data->GetNthModName(i), name)) return (i<<24)|low;
-		return 0;
+		const auto index = PluginFiles::FullIndex(name);
+		return index == 0xFF ? 0 : (unsigned(index) << 24) | low;
 	}
 
 	static TESObjectSTAT* Static(unsigned id)

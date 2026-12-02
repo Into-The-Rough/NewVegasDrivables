@@ -80,6 +80,7 @@
 #include "drivables/Hints.h"
 #include "drivables/EngineUI.h"
 #include "drivables/SeatedPoseTrace.h"
+#include "drivables/PipBoyPoseTrace.h"
 #include "drivables/LoopCamera.h"
 #include "drivables/RideExit.h"
 
@@ -1043,6 +1044,7 @@ namespace Drivables
 		CameraLookDiagnostics::Camera(CameraLookDiagnostics::Stage::CameraBefore, (NiAVObject*)cameraNode);
 		SeatNodeEpoch::Begin();
 		InterfaceManager* ui = InterfaceManager::GetSingleton();
+		bool tracePip = PipBoyPoseTrace::Camera(s_playerSession.driving && ui ? ui->pipBoyMode : 0, s_playerSession.vehRefID);
 		if (s_playerSession.driving && ui && ui->pipBoyMode) {
 			RiderFirstPerson::Reset();
 			DrivingCameraClearance::Reset();
@@ -1063,7 +1065,9 @@ namespace Drivables
 				}
 			}
 			int result = s_originalCameraUpdate(cameraNode, updateData);
+			if (tracePip) PipBoyPoseTrace::Sample("native-camera", s_playerSession.vehRefID);
 			if (eyeCamera) HoldFirstPersonArms(pc, (NiAVObject*)cameraNode);
+			if (tracePip) PipBoyPoseTrace::Sample("held-arms", s_playerSession.vehRefID);
 			return result;
 		}
 		s_pipBoyCameraLogged = false;

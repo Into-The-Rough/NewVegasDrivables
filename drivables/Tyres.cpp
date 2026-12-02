@@ -3,6 +3,7 @@
 #include "nvse/GameForms.h"
 #include "nvse/GameObjects.h"
 #include "nvse/GameData.h"
+#include "PluginFiles.h"
 #include "nvse/GameProcess.h"
 #include "nvse/GameOSDepend.h"
 #include "nvse/GameUI.h"
@@ -155,17 +156,7 @@ namespace Drivables
 	{
 		s_skidTextureSet = nullptr;
 		s_churnTextureSet = nullptr;
-		DataHandler* data = DataHandler::GetSingleton();
-		UInt8 modIndex = 0xFF;
-		//xnvse keeps this method body in GameData.cpp, which this plugin does not link
-		if (data)
-			for (UInt32 i = 0; i < data->modList.loadedModCount; i++) {
-				ModInfo* mod = data->modList.loadedMods[i];
-				if (mod && !_stricmp(mod->name, "New Vegas Drivables.esm")) {
-					modIndex = mod->modIndex;
-					break;
-				}
-			}
+		const auto modIndex = PluginFiles::FullIndex("New Vegas Drivables.esm");
 		TESForm* skidForm = modIndex == 0xFF ? nullptr
 			: LookupForm(((UInt32)modIndex << 24) | kFormID_TyreSkidTextureSetLow);
 		TESForm* churnForm = modIndex == 0xFF ? nullptr

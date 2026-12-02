@@ -38,6 +38,10 @@ assert "docs/licenses/Skateboard.txt" in staged
 #one archive holds everything
 assert not hasattr(package, "layer") and hasattr(package, "write_archive")
 assert "meshes/drivables/bicycle/skeleton.nif" in staged and "menus/Drivables/HorseCommandWheel.xml" in staged
+#the wheel hit-tests through its own radial prefab, the shared one moves its centre per ui mod
+wheel_xml = (ROOT / "mod/menus/Drivables/HorseCommandWheel.xml").read_text()
+assert "menus/prefabs/horse_button_wheel.xml" in staged and "button_companion_wheel.xml" not in wheel_xml
+assert wheel_xml.count('<include src="horse_button_wheel.xml"/>') == 8
 assert "meshes/characters/_male/idleanims/drivables/skateboard_pack/Idles/SpecialIdle_DrvSk_Stand_Idle.kf" in staged
 
 #a local path in a note stops the release

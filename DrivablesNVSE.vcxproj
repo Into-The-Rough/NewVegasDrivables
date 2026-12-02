@@ -308,6 +308,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClCompile Include="drivables\CarAnimAddonAssets.cpp" />
     <ClCompile Include="drivables\VehicleAddonParts.cpp" />
     <ClCompile Include="drivables\VehicleAddonAudio.cpp" />
+    <ClCompile Include="drivables\PluginFiles.cpp" />
     <ClCompile Include="drivables\VehicleProfiles.cpp" />
     <ClCompile Include="drivables\VehicleHooks.cpp" />
     <ClCompile Include="drivables\VehicleNodes.cpp" />
@@ -411,6 +412,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
 	<ClCompile Include="drivables\RiderWalks.cpp" />
 	<ClCompile Include="drivables\ConversationGuard.cpp" />
     <ClCompile Include="drivables\PipBoyRide.cpp" />
+    <ClCompile Include="drivables\PipBoyPoseTrace.cpp" />
 	<ClCompile Include="drivables\HorsePresence.cpp" />
 	<ClCompile Include="drivables\HorseSocial.cpp" />
 	<ClCompile Include="drivables\HorseCamp.cpp" />
@@ -989,6 +991,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClInclude Include="drivables\CarAnimAddonAssets.h" />
     <ClInclude Include="drivables\VehicleAddonParts.h" />
     <ClInclude Include="drivables\VehicleAddonAudio.h" />
+    <ClInclude Include="drivables\PluginFiles.h" />
     <ClInclude Include="drivables\VehicleProfiles.h" />
     <ClInclude Include="drivables\VehicleHooks.h" />
     <ClInclude Include="drivables\RideNavigation.h" />
@@ -1146,6 +1149,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
 	<ClInclude Include="drivables\HorseFalls.h" />
     <ClInclude Include="drivables\PipBoyRide.h" />
     <ClInclude Include="drivables\PipBoyRideAccess.h" />
+    <ClInclude Include="drivables\PipBoyRidePolicy.h" />
 	<ClInclude Include="drivables\HorseFall.h" />
 	<ClInclude Include="drivables\ActorVelocity.h" />
 	<ClInclude Include="drivables\HorseSlope.h" />

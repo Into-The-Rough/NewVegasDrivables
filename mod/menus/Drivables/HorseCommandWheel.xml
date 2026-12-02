@@ -300,7 +300,7 @@
       <radial name="CWM_Button_Active">
         <id> 0 </id>
         <filename> Interface\companion_wheel\hud_comp_slice1.dds </filename>
-        <include src="button_companion_wheel.xml"/>
+        <include src="horse_button_wheel.xml"/>
         <user2> 0.523598 </user2>
         <user3> 1.047196 </user3>
         <user6> 501 </user6>
@@ -313,7 +313,7 @@
       <radial name="CWM_Button_Feed">
         <id> 1 </id>
         <filename> Interface\companion_wheel\hud_comp_slice2.dds </filename>
-        <include src="button_companion_wheel.xml"/>
+        <include src="horse_button_wheel.xml"/>
         <user2> 1.047196 </user2>
         <user3> 1.5707943 </user3>
         <user6> 566 </user6>
@@ -326,7 +326,7 @@
       <radial name="CWM_Button_FollowWait">
         <id> 2 </id>
         <filename> Interface\companion_wheel\hud_comp_slice3.dds </filename>
-        <include src="button_companion_wheel.xml"/>
+        <include src="horse_button_wheel.xml"/>
         <user2> 1.5707943 </user2>
         <user3> 2.094329 </user3>
         <user6> 566 </user6>
@@ -341,7 +341,7 @@
       <radial name="CWM_Button_Ride">
         <id> 3 </id>
         <filename> Interface\companion_wheel\hud_comp_slice4.dds </filename>
-        <include src="button_companion_wheel.xml"/>
+        <include src="horse_button_wheel.xml"/>
         <user2> 2.094329 </user2>
         <user3> 2.61799 </user3>
         <user6> 501 </user6>
@@ -354,7 +354,7 @@
       <radial name="CWM_Button_Untether">
         <id> 4 </id>
         <filename> Interface\companion_wheel\hud_comp_slice5.dds </filename>
-        <include src="button_companion_wheel.xml"/>
+        <include src="horse_button_wheel.xml"/>
         <user2> 3.665186 </user2>
         <user3> 4.188784 </user3>
         <user6> 147 </user6>
@@ -367,7 +367,7 @@
       <radial name="CWM_Button_Pet">
         <id> 5 </id>
         <filename> Interface\companion_wheel\hud_comp_slice6.dds </filename>
-        <include src="button_companion_wheel.xml"/>
+        <include src="horse_button_wheel.xml"/>
         <user2> 4.188784 </user2>
         <user3> 4.7123823 </user3>
         <user6> 82 </user6>
@@ -380,7 +380,7 @@
       <radial name="CWM_Button_Saddlebags">
         <id> 6 </id>
         <filename> Interface\companion_wheel\hud_comp_slice7.dds </filename>
-        <include src="button_companion_wheel.xml"/>
+        <include src="horse_button_wheel.xml"/>
         <user2> 4.7123823 </user2>
         <user3> 5.235980 </user3>
         <user6> 82 </user6>
@@ -393,7 +393,7 @@
       <radial name="CWM_Button_Stimpak">
         <id> 7 </id>
         <filename> Interface\companion_wheel\hud_comp_slice8.dds </filename>
-        <include src="button_companion_wheel.xml"/>
+        <include src="horse_button_wheel.xml"/>
         <user2> 5.235980 </user2>
         <user3> 5.759578 </user3>
         <user6> 147 </user6>

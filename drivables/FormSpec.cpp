@@ -1,6 +1,7 @@
 #include "nvse/GameAPI.h"
 #include "nvse/GameForms.h"
 #include "nvse/GameData.h"
+#include "PluginFiles.h"
 #include "FormSpec.h"
 #include "RideShares.h"
 #include "SceneApi.h"
@@ -10,17 +11,6 @@ namespace Drivables::FormSpec {
 	constexpr UInt32 kCreatedModIndex = 0xFF;
 	//0x483A00 = console editor-id lookup
 	constexpr UInt32 kEditorIDLookup = 0x483A00;
-
-	static UInt32 ModIndex(const std::string& name)
-	{
-		DataHandler* data = DataHandler::GetSingleton();
-		if (data) {
-			//the sdk name lookup uses jip hashes, the loaded-name accessor also works without them
-			for (UInt32 i = 0; i < data->GetActiveModCount() && i < kCreatedModIndex; i++)
-				if (!_stricmp(data->GetNthModName(i), name.c_str())) return i;
-		}
-		return kCreatedModIndex;
-	}
 
 	static bool HexID(const std::string& text, UInt32& out)
 	{
@@ -47,7 +37,7 @@ namespace Drivables::FormSpec {
 		UInt32 id = 0;
 		size_t bar = spec.find('|');
 		if (bar != std::string::npos) {
-			UInt32 index = ModIndex(RideShares::Trim(spec.substr(0, bar)));
+			UInt32 index = PluginFiles::FullIndex(RideShares::Trim(spec.substr(0, bar)).c_str());
 			if (index == kCreatedModIndex || !HexID(RideShares::Trim(spec.substr(bar + 1)), id) || !id || id > 0x00FFFFFF) return nullptr;
 			return LookupForm((index << 24) | id);
 		}

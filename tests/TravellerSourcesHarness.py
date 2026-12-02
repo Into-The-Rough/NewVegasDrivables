@@ -23,14 +23,7 @@ struct TESFaction : TESForm { TESFaction() { typeID = kFormType_TESFaction; } };
 struct Actor : TESForm { bool actor = true; std::set<UInt32> factions; bool IsActor() { return actor; } };
 std::map<UInt32, TESForm*> forms;
 TESForm* LookupForm(UInt32 id) { auto found = forms.find(id); return found == forms.end() ? nullptr : found->second; }
-struct DataHandler {
-    std::vector<std::string> mods;
-    static DataHandler* current;
-    static DataHandler* GetSingleton() { return current; }
-    UInt32 GetActiveModCount() { return static_cast<UInt32>(mods.size()); }
-    const char* GetNthModName(UInt32 i) { return mods[i].c_str(); }
-};
-DataHandler* DataHandler::current = nullptr;
+#include "tests/PluginFilesFixture.h"
 template <class... Args> void Log(const char*, Args...) {}
 namespace Drivables {
     namespace TravellerSettings {

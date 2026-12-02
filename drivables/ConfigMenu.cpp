@@ -2,6 +2,7 @@
 #include "VehicleSettingsIdentity.h"
 #include "UserConfigFile.h"
 #include "ConfigMenu.h"
+#include "ControlsKeysPage.h"
 #include "WorldPage.h"
 #include "InsaneMode.h"
 #include "MountedTravellers.h"
@@ -67,6 +68,7 @@
 #include "../third_party/imgui/imgui.h"
 
 #include <algorithm>
+#include <array>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
@@ -98,6 +100,7 @@ namespace Drivables::ConfigMenu
 		//the SETTINGS tab lists the first of these, the WORLD tab draws the rest
 		constexpr UInt32 kGlobalMenuCategories = 8;
 		constexpr UInt32 kGlobalRows = 46;
+		constexpr UInt32 kKeysCategory = 6;
 		enum WorldCategory : UInt32 {
 			kWorldSwitches = kGlobalMenuCategories,
 			kWorldFinds,
@@ -407,6 +410,14 @@ namespace Drivables::ConfigMenu
 				UIntSetting({ "Payload", "PAYLOAD", "", "Fires missiles and rockets or drops aircraft mini-nukes. On the Fighter Jet, press while parked to reload its 12-round rack from carried mini-nukes.", 0, 255, 0 }, kGlobalKey, &Config::keyPayload, "Keys", "iKeyPayload"),
 				UIntSetting({ "Radio power", "RADIO POWER", "", "Turns an available vehicle radio on or off.", 0, 255, 0 }, kGlobalKey, &Config::keyRadioToggle, "Keys", "iKeyRadioToggle"),
 				UIntSetting({ "Recover vehicle", "RECOVER", "", "Recover a stuck or overturned vehicle when safe. Pad: hold Back for 0.7 seconds. Tap Back changes camera. Also in F10 Garage.", 0, 255, 0 }, kGlobalKey, &Config::keyReset, "Keys", "iKeyFlip"),
+				UIntSetting({ "Flares", "FLARES", "", "Deploys aircraft countermeasures.", 0, 255, 0 }, kGlobalKey, &Config::keyFlare, "Keys", "iKeyFlare"),
+				UIntSetting({ "Thermal vision", "THERMAL", "", "Toggles thermal vision.", 0, 255, 0 }, kGlobalKey, &Config::keyThermal, "Keys", "iKeyThermal"),
+				UIntSetting({ "Camera trim mode", "TRIM MODE", "", "Toggles camera trim while riding.", 0, 255, 0 }, kGlobalKey, &Config::keyTrimToggle, "Keys", "iKeyTrimToggle"),
+				UIntSetting({ "Raise ride camera", "TRIM UP", "", "Raises the camera in trim mode.", 0, 255, 0 }, kGlobalKey, &Config::keyTrimUp, "Keys", "iKeyTrimUp"),
+				UIntSetting({ "Lower ride camera", "TRIM DOWN", "", "Lowers the camera in trim mode.", 0, 255, 0 }, kGlobalKey, &Config::keyTrimDown, "Keys", "iKeyTrimDown"),
+				UIntSetting({ "Move ride camera closer", "TRIM IN", "", "Moves the camera closer in trim mode.", 0, 255, 0 }, kGlobalKey, &Config::keyTrimIn, "Keys", "iKeyTrimIn"),
+				UIntSetting({ "Move ride camera back", "TRIM OUT", "", "Moves the camera farther away in trim mode.", 0, 255, 0 }, kGlobalKey, &Config::keyTrimOut, "Keys", "iKeyTrimOut"),
+				UIntSetting({ "Reset camera trim", "TRIM RESET", "", "Restores the default camera trim.", 0, 255, 0 }, kGlobalKey, &Config::keyTrimReset, "Keys", "iKeyTrimReset"),
 				UIntSetting({ "Weapon draw", "WEAPON", "", "Draws or holsters an allowed weapon while riding. Reload stays on the game's Ready Weapon control.", 0, 255, 0 }, kGlobalKey, &Config::keyWeaponToggle, "Keys", "iKeyWeaponToggle")
 			},
 			{
@@ -736,7 +747,7 @@ namespace Drivables::ConfigMenu
 		SInt32 s_padCapture = -1;
 		bool s_padCaptureArmed = false;
 		DWORD s_padCaptureStart = 0;
-		constexpr UInt32 kPadRowCapacity = 40;
+		constexpr UInt32 kPadRowCapacity = RideControls::kActionCount;
 		constexpr UInt32 kVisiblePadRows = 15;
 		constexpr DWORD kPadCaptureTimeoutMs = 8000;
 		UInt32 s_horseNameRefID = 0;
@@ -1871,7 +1882,7 @@ namespace Drivables::ConfigMenu
 
 		UInt32 CurrentPadRows(RideControls::PadRow* rows)
 		{
-			return RideControls::PadRows((RideControls::Ride)s_padRide, rows, kPadRowCapacity);
+			return ControlsKeysPage::Rows((RideControls::Ride)s_padRide, rows, kPadRowCapacity);
 		}
 
 		void BeginPadCapture(UInt32 row)
@@ -2321,47 +2332,12 @@ namespace Drivables::ConfigMenu
 			return PadGlyphs() ? binding.padName : binding.keyName;
 		}
 
-		struct KeyAction
-		{
-			UInt32 Config::*member;
-			RideControls::Action action;
-		};
-
-		//the ride action each keyboard key setting drives, as RideControls::SetContext reads them
-		const KeyAction kKeyActions[] = {
-			{ &Config::keyHandbrake, RideControls::Action::Handbrake },
-			{ &Config::keyBoost, RideControls::Action::Boost },
-			{ &Config::keyHorn, RideControls::Action::Horn },
-			{ &Config::keyLights, RideControls::Action::Lights },
-			{ &Config::keyRadioToggle, RideControls::Action::RadioPower },
-			{ &Config::keyRadioNext, RideControls::Action::RadioNext },
-			{ &Config::keyLookBack, RideControls::Action::LookBack },
-			{ &Config::keyIgnition, RideControls::Action::Ignition },
-			{ &Config::keyReset, RideControls::Action::Recover },
-			{ &Config::keyWeaponToggle, RideControls::Action::WeaponToggle },
-			{ &Config::keyLandingGear, RideControls::Action::LandingGear },
-			{ &Config::keyCruise, RideControls::Action::Cruise },
-			{ &Config::keyFlare, RideControls::Action::Flare },
-			{ &Config::keyHorseWhistle, RideControls::Action::HorseCare },
-			{ &Config::keyWork, RideControls::Action::Work },
-			{ &Config::keyThermal, RideControls::Action::Thermal },
-			{ &Config::keyPayload, RideControls::Action::Payload },
-			{ &Config::keyTrimToggle, RideControls::Action::TrimToggle },
-			{ &Config::keyTrimUp, RideControls::Action::TrimUp },
-			{ &Config::keyTrimDown, RideControls::Action::TrimDown },
-			{ &Config::keyTrimIn, RideControls::Action::TrimIn },
-			{ &Config::keyTrimOut, RideControls::Action::TrimOut },
-			{ &Config::keyTrimReset, RideControls::Action::TrimReset },
-		};
-
 		//the Controls page row that binds the same action on the pad, the ride in use first
 		bool PadRowFor(const GlobalSettingDef& def, UInt32& ride, UInt32& row)
 		{
 			if (def.kind != kGlobalKey || !def.uintMember) return false;
-			const KeyAction* found = nullptr;
-			for (const KeyAction& entry : kKeyActions)
-				if (entry.member == def.uintMember) found = &entry;
-			if (!found) return false;
+			auto action = ControlsKeysPage::ActionFor(def.uintMember);
+			if (action == RideControls::Action::Count || RideControls::IsTrim(action)) return false;
 			UInt32 order[RideControls::kRideCount + 2];
 			UInt32 candidates = 0;
 			RideControls::Ride riding = RideControls::CurrentRide();
@@ -2372,7 +2348,7 @@ namespace Drivables::ConfigMenu
 			for (UInt32 i = 0; i < candidates; i++) {
 				UInt32 count = RideControls::PadRows((RideControls::Ride)order[i], rows, kPadRowCapacity);
 				for (UInt32 r = 0; r < count; r++)
-					if (rows[r].action == found->action) {
+					if (rows[r].action == action) {
 						ride = order[i];
 						row = r;
 						return true;
@@ -2537,6 +2513,17 @@ namespace Drivables::ConfigMenu
 			if (vehicle.global) GlobalValuesToConfig(s_globalPreview, config);
 			else ValuesToConfig(s_preview, config);
 			return config;
+		}
+
+		void UnbindSetting(UInt32 index)
+		{
+			const GlobalSettingDef& def = kGlobalSettings[s_selectedCategory][index];
+			if (def.setting.minimum > 0) strncpy_s(s_status, "THE MENU KEY CAN'T BE UNBOUND", _TRUNCATE);
+			else {
+				s_globalPreview[s_selectedCategory][index] = 0;
+				strncpy_s(s_status, "KEY UNBOUND, APPLY TO SAVE", _TRUNCATE);
+			}
+			s_keyCaptureSetting = -1;
 		}
 
 		void BeginKeyCapture(UInt32 index)
@@ -3221,6 +3208,48 @@ namespace Drivables::ConfigMenu
 			}
 		}
 
+		SInt32 RideKeyRow(RideControls::Action action)
+		{
+			static const auto rows = [] {
+				std::array<SInt32, RideControls::kActionCount> result;
+				result.fill(-1);
+				for (UInt32 row = 0; row < kGlobalSettingCounts[kKeysCategory]; ++row) {
+					const auto& def = kGlobalSettings[kKeysCategory][row];
+					if (def.kind != kGlobalKey) continue;
+					auto action = ControlsKeysPage::ActionFor(def.uintMember);
+					if (action != RideControls::Action::Count) result[(UInt32)action] = row;
+				}
+				return result;
+			}();
+			return action < RideControls::Action::Count ? rows[(UInt32)action] : -1;
+		}
+
+		void EditRideBinding(RideControls::Action action, bool pad, bool unbind)
+		{
+			if (Busy()) return;
+			if (pad) {
+				if (!ControlsKeysPage::HasPadCell(action)) {
+					strcpy_s(s_status, "THIS ACTION HAS NO EDITABLE PAD BUTTON");
+					return;
+				}
+				BeginPadCapture(s_padRow);
+				if (unbind) BindPadRow(RideControls::kPadNone);
+				return;
+			}
+			SInt32 row = RideKeyRow(action);
+			if (row < 0) {
+				strcpy_s(s_status, RideControls::DefaultKey(action).source == RideControls::Source::Control ? "CHANGE THIS BINDING IN THE GAME'S CONTROLS MENU" : "THIS ACTION HAS NO EDITABLE KEY");
+				return;
+			}
+			EnterSection(kSectionSettings);
+			if (s_section != kSectionSettings || !GlobalSelected()) return;
+			s_selectedCategory = kKeysCategory;
+			s_activeSetting = (UInt32)row;
+			s_zone = MenuNav::Zone::Rows;
+			if (unbind) UnbindSetting(s_activeSetting);
+			else BeginKeyCapture(s_activeSetting);
+		}
+
 		UInt32 ControlsPromptCount() { return s_padView == 2 ? 1 : s_padView == 1 ? 3 : 4; }
 
 		void ControlsPrompt(UInt32 index, Via via)
@@ -3240,11 +3269,8 @@ namespace Drivables::ConfigMenu
 			if (s_padView != 0 || s_padCapture >= 0) return;
 			RideControls::PadRow rows[kPadRowCapacity];
 			UInt32 count = CurrentPadRows(rows);
-			if (index == 0 && s_padRow < count) BeginPadCapture(s_padRow);
-			else if (index == 1 && s_padRow < count) {
-				s_padCapture = (SInt32)s_padRow;
-				BindPadRow(RideControls::kPadNone);
-			}
+			if (index <= 1 && s_padRow < count)
+				EditRideBinding(rows[s_padRow].action, via == Via::Pad || (via == Via::Mouse && PadGlyphs()), index == 1);
 			else if (index == 2) {
 				RideControls::ClearUserPadOverrides((RideControls::Ride)s_padRide);
 				RideControls::SaveUserPadOverrides();
@@ -3257,8 +3283,8 @@ namespace Drivables::ConfigMenu
 			int view = Tabs(draw, canvas, kLarge, kLeft + 16, kSubTabY, 23, 700, kPadViews, 3, s_padView, s_zone == MenuNav::Zone::Tabs);
 			if (view >= 0 && s_padCapture < 0) { s_padView = (UInt32)view; s_padRow = s_padScroll = 0; s_status[0] = 0; s_zone = MenuNav::Zone::Tabs; }
 			const char* note = s_padView == 2 ? "YOUR BEST FOR EACH RIDE, SAVED WITH THIS CHARACTER"
-				: s_padView == 1 ? "A TICK MEANS YOU'VE DONE IT, THAT TIP WON'T SHOW AGAIN"
-				: "PAD: TAP BACK CAMERA, HOLD BACK RECOVERY. REBIND BELOW";
+				: s_padView == 1              ? "A TICK MEANS YOU'VE DONE IT, THAT TIP WON'T SHOW AGAIN"
+											  : "KEYBOARD BINDS ACROSS RIDES. PAD BUTTONS APPLY TO THIS RIDE.";
 			TextFit(draw, canvas, kLarge, kRight - 10, kSubTabY + 2, 20, 700, Hud(0.5f), note, Align::Right);
 			Rule(draw, canvas, kLeft, kRuleY, kRight - kLeft);
 			Rect rideArea = canvas.Box(kLeft, kRideListTop - 6, 260, kRideStep * kVisibleRides);
@@ -3337,35 +3363,40 @@ namespace Drivables::ConfigMenu
 				SInt32 maximum = (SInt32)count - (SInt32)kVisiblePadRows;
 				s_padScroll = (UInt32)(next < 0 ? 0 : next > maximum ? maximum : next);
 			}
+			Text(draw, canvas, kLarge, x + 352, kRuleY - 22, 17, Hud(0.65f), "KEYBOARD");
+			Text(draw, canvas, kLarge, right - 318, kRuleY - 22, 17, Hud(0.65f), "CONTROLLER");
 			for (UInt32 slot = 0; slot < kVisiblePadRows; slot++) {
 				UInt32 index = s_padScroll + slot;
 				if (index >= count) break;
 				const RideControls::PadRow& entry = rows[index];
 				float y = 214 + slot * 37.0f;
-				Rect row = canvas.Box(x, y - 6, right - x, 34);
-				bool chosen = index == s_padRow;
-				bool capturing = (SInt32)index == s_padCapture;
-				if (chosen) Highlight(draw, canvas, x, y - 6, right - x, 34, s_zone == MenuNav::Zone::Rows);
-				else if (Hovered(row)) MenuDraw::Filled(draw, row, Hud(0.05f));
-				if (s_padCapture < 0 && Clicked(row)) { s_padRow = index; s_zone = MenuNav::Zone::Rows; BeginPadCapture(index); }
-				TextFit(draw, canvas, kLarge, x + 12, y, 22, 330, Hud(chosen ? 1.0f : 0.7f), RideControls::ActionLabel(ride, entry.action));
-				char binding[128], key[48];
-				Hints::KeyLabel(entry.action, key);
-				if (capturing) strcpy_s(binding, "PRESS A PAD BUTTON");
-				else if (entry.binding.source == RideControls::Source::Control)
-					sprintf_s(binding, "%s    %s / %s", key, RideControls::PadButtonLabel(entry.code),
-						RideControls::ControlLabel(entry.binding.code));
-				else sprintf_s(binding, "%s    %s", key, RideControls::PadButtonLabel(entry.code));
-				TextFit(draw, canvas, kLarge, right - 12, y, 22, right - x - 380,
-					Hud(capturing || entry.custom ? 1.0f : entry.code ? 0.8f : 0.4f), binding, Align::Right);
+				char keyboard[96], key[48];
+				SInt32 setting = RideKeyRow(entry.action);
+				if (setting >= 0) {
+					FormatKey(key, sizeof(key), (UInt32)s_globalAuthored[kKeysCategory][setting]);
+					strcpy_s(keyboard, key);
+				} else {
+					Hints::KeyLabel(entry.action, key);
+					sprintf_s(keyboard, RideControls::DefaultKey(entry.action).source == RideControls::Source::Control ? "%s  /  GAME CONTROLS" : "%s  /  FIXED", key);
+				}
+				auto cell = ControlsKeysPage::DrawRow(draw, canvas, x, y, right, ride, entry, keyboard,
+					index == s_padRow, s_zone == MenuNav::Zone::Rows, (SInt32)index == s_padCapture);
+				if (s_padCapture < 0 && cell != ControlsKeysPage::Cell::None) {
+					s_padRow = index;
+					s_zone = MenuNav::Zone::Rows;
+					if (cell != ControlsKeysPage::Cell::Action) {
+						EditRideBinding(entry.action, cell == ControlsKeysPage::Cell::Pad, false);
+						if (s_section != kSectionControls) return;
+					}
+				}
 			}
 			Scrollbar(draw, canvas, right + 8, 210, 37.0f * kVisiblePadRows, s_padScroll, kVisiblePadRows, count);
-			DrawStatus(draw, canvas, "PICK A ROW, THEN PRESS THE NEW PAD BUTTON", s_padCapture >= 0);
+			DrawStatus(draw, canvas, "SELECT A KEY OR PAD BUTTON TO REBIND", s_padCapture >= 0);
 			char resetLabel[40];
-			sprintf_s(resetLabel, "RESET %s", RideControls::kRideLabels[s_padRide]);
+			sprintf_s(resetLabel, "RESET %s PAD", RideControls::kRideLabels[s_padRide]);
 			Prompt prompts[4] = {
-				NavPrompt(MenuNav::Action::Accept, "REBIND", s_padCapture < 0 && s_padRow < count),
-				{"x", "DEL", "UNBIND", s_padCapture < 0 && s_padRow < count},
+				NavPrompt(MenuNav::Action::Accept, PadGlyphs() ? "REBIND PAD" : "REBIND KEY", s_padCapture < 0 && s_padRow < count),
+				{"x", "DEL", PadGlyphs() ? "UNBIND PAD" : "UNBIND KEY", s_padCapture < 0 && s_padRow < count},
 				{"y", "R", resetLabel, s_padCapture < 0},
 				NavPrompt(MenuNav::Action::Back, "CLOSE")};
 			int clicked = Prompts(draw, canvas, 1496, kPromptY, prompts, 4, s_zone == MenuNav::Zone::Prompts ? (int)s_promptFocus : -1);
@@ -3997,7 +4028,7 @@ namespace Drivables::ConfigMenu
 			}
 			else {
 				RideControls::PadRow rows[kPadRowCapacity];
-				return RideControls::PadRows(which, rows, kPadRowCapacity);
+				return ControlsKeysPage::Rows(which, rows, kPadRowCapacity);
 			}
 			return lines > kVisiblePadRows ? lines - kVisiblePadRows + 1 : 1;
 		}
@@ -4045,7 +4076,8 @@ namespace Drivables::ConfigMenu
 				else if (KeyPressed(kKeyR) || PadButtonPressed(kXboxMask_BUTTON_Y)) ControlsPrompt(1, Via::Keyboard);
 			}
 			else if (s_padView == 0) {
-				if (KeyPressed(kKeyDelete) || PadButtonPressed(kXboxMask_BUTTON_X)) ControlsPrompt(1, Via::Keyboard);
+				if (KeyPressed(kKeyDelete)) ControlsPrompt(1, Via::Keyboard);
+				else if (PadButtonPressed(kXboxMask_BUTTON_X)) ControlsPrompt(1, Via::Pad);
 				else if (KeyPressed(kKeyR) || PadButtonPressed(kXboxMask_BUTTON_Y)) ControlsPrompt(2, Via::Keyboard);
 			}
 		}
@@ -4116,13 +4148,7 @@ namespace Drivables::ConfigMenu
 				return;
 			}
 			if (KeyPressed(kKeyBackspace)) {
-				const GlobalSettingDef& def = kGlobalSettings[s_selectedCategory][s_keyCaptureSetting];
-				if (def.setting.minimum > 0) strncpy_s(s_status, "THE MENU KEY CAN'T BE UNBOUND", _TRUNCATE);
-				else {
-					s_globalPreview[s_selectedCategory][s_keyCaptureSetting] = 0;
-					strncpy_s(s_status, "KEY UNBOUND, APPLY TO SAVE", _TRUNCATE);
-				}
-				s_keyCaptureSetting = -1;
+				UnbindSetting(s_keyCaptureSetting);
 				return;
 			}
 			for (UInt32 scanCode = 1; scanCode < 256; scanCode++)

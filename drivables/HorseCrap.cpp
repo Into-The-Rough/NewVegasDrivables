@@ -2,6 +2,7 @@
 #include "nvse/GameAPI.h"
 #include "nvse/PluginAPI.h"
 #include "nvse/GameData.h"
+#include "PluginFiles.h"
 #include "nvse/GameForms.h"
 #include "nvse/GameObjects.h"
 #include "nvse/GameProcess.h"
@@ -64,15 +65,8 @@ namespace Drivables::HorseCrap
 
 	void Init()
 	{
-		auto data = DataHandler::GetSingleton();
-		//the sdk mod-name lookup requires JIP's string hash implementation, which is not linked here
-		if (data) for (UInt32 i = 0; i < data->modList.loadedModCount; ++i) {
-			ModInfo* mod = data->modList.loadedMods[i];
-			if (mod && !_stricmp(mod->name, "New Vegas Drivables.esm")) {
-				s_base = (UInt32(mod->modIndex) << 24) | kManureBase;
-				break;
-			}
-		}
+		const auto index = PluginFiles::FullIndex("New Vegas Drivables.esm");
+		s_base = index == 0xFF ? 0 : (UInt32(index) << 24) | kManureBase;
 		TESForm* base = s_base ? LookupForm(s_base) : nullptr;
 		if (!base || base->typeID != kFormType_BGSMovableStatic) s_base = 0;
 		Log("horse crap: manure base %08X; save cleanup %s", s_base, s_saveReady ? "ready" : "unavailable");

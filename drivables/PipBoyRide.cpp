@@ -5,6 +5,7 @@
 #include <cmath>
 #include "PipBoyRide.h"
 #include "PipBoyRideAccess.h"
+#include "PipBoyRidePolicy.h"
 #include "Log.h"
 
 namespace Drivables::PipBoyRide
@@ -26,13 +27,20 @@ namespace Drivables::PipBoyRide
 	static SequenceStateFn s_originalState = nullptr;
 	static PopMenuFn s_originalPop = nullptr;
 
-	static bool HoldsPipBoyArm(const AnimData* arms)
+	static const BSAnimGroupSequence* PipBoyArm(const AnimData* arms)
 	{
-		if (!arms) return false;
+		if (!arms) return nullptr;
 		const BSAnimGroupSequence* sequence = arms->animSequence[AnimData::kSequence_LeftArm];
-		if (!sequence || !sequence->animGroup) return false;
+		if (!sequence || !sequence->animGroup) return nullptr;
 		UInt8 group = sequence->animGroup->groupIndex & 0xFF;
-		return group == kGroupPipBoy || group == kGroupPipBoyChild;
+		return group == kGroupPipBoy || group == kGroupPipBoyChild ? sequence : nullptr;
+	}
+
+	//a clip another plugin put on the arm plays in full, raise and lower
+	static bool HoldsOwnPipBoyArm(const AnimData* arms)
+	{
+		const BSAnimGroupSequence* arm = PipBoyArm(arms);
+		return arm && PipBoyRidePolicy::OwnArmClip(arm->sequenceName);
 	}
 
 	//the hit pose sets the clock to hit time minus offset, so end the blend as Update 0xA34BA0 does first
@@ -60,18 +68,19 @@ namespace Drivables::PipBoyRide
 	}
 
 	//the first-person root is placed at the camera only on world frames, the menu freezes it where it stands
-	static float ArmCameraDistance(PlayerCharacter* player)
+	static bool ArmCameraReady(PlayerCharacter* player, float& distance)
 	{
 		NiNode* root = player ? player->node1stPerson : nullptr;
 		SceneGraph* scene = *(SceneGraph**)kSceneGraph;
 		NiCamera* camera = scene ? scene->camera : nullptr;
-		if (!root || !camera || (root->m_flags & 1)) return -1.0f;
+		if (!root || !camera || (root->m_flags & 1)) return false;
 		static NiFixedString markerName = NiFixedString::Intern("Camera1st");
 		NiAVObject* marker = root->GetObjectByName(&markerName);
-		if (!marker) return -1.0f;
+		if (!marker) return false;
 		NiVector3& a = marker->m_transformWorld.translate;
 		NiVector3& b = camera->m_transformWorld.translate;
-		return std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z));
+		distance = std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z));
+		return distance <= kArmInViewDistance && PipBoyRidePolicy::CameraAligned(camera->m_transformWorld.rotate.cr, marker->m_transformWorld.rotate.cr);
 	}
 
 	static bool Seated()
@@ -84,14 +93,16 @@ namespace Drivables::PipBoyRide
 	{
 		SInt32 state = s_originalState(arms, sequence);
 		static UInt32 waited = 0;
-		if (state == kSequenceStateHit || !Seated() || !HoldsPipBoyArm(arms)) {
-			if (waited) Log("pipboy: seated open, raise played after %u frames, arm never in view", waited);
+		PlayerCharacter* player = PlayerCharacter::GetSingleton();
+		if (state == kSequenceStateHit || !Seated() || !player || player->animData1stPerson != arms || !HoldsOwnPipBoyArm(arms)) {
+			if (waited) Log("pipboy: seated open, native raise continued after %u frames", waited);
 			waited = 0;
 			return state;
 		}
-		float distance = ArmCameraDistance(PlayerCharacter::GetSingleton());
-		if (distance < 0 || distance > kArmInViewDistance || !SettleArm(arms)) {
-			if (!waited || waited % 10 == 0) Log("pipboy: seated open waits, arm marker %.1f from the camera", distance);
+		float distance = -1.0f;
+		bool cameraReady = ArmCameraReady(player, distance);
+		if (!cameraReady || !SettleArm(arms)) {
+			if (!waited || waited % 10 == 0) Log("pipboy: seated open waits for %s (marker %.1f)", cameraReady ? "arm blend" : "first-person camera", distance);
 			++waited;
 			return state;
 		}
@@ -106,7 +117,11 @@ namespace Drivables::PipBoyRide
 		if (result < 0 || !Seated()) return result;
 		PlayerCharacter* player = PlayerCharacter::GetSingleton();
 		AnimData* arms = player ? player->animData1stPerson : nullptr;
-		if (!HoldsPipBoyArm(arms)) return result;
+		if (!HoldsOwnPipBoyArm(arms)) {
+			const BSAnimGroupSequence* arm = PipBoyArm(arms);
+			if (arm) Log("pipboy: seated close keeps the arm lower for %s", arm->sequenceName ? arm->sequenceName : "an unnamed clip");
+			return result;
+		}
 		ThisCall(kResetSequence, arms, (UInt32)AnimData::kSequence_LeftArm, 0.0f);
 		Log("pipboy: seated close, arm lower skipped");
 		return result;

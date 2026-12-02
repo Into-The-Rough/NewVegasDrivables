@@ -1,5 +1,6 @@
 #include "nvse/GameAPI.h"
 #include "nvse/GameData.h"
+#include "PluginFiles.h"
 #include "nvse/nvse/SafeWrite.h"
 #include "LoadingOptions.h"
 #include "RacePreparation.h"
@@ -46,15 +47,8 @@ namespace Drivables::LoadingOptions
 	static bool FindModIndex()
 	{
 		if (s_modIndex != 0xFF) return true;
-		DataHandler* data = DataHandler::GetSingleton();
-		if (data) for (UInt32 i = 0; i < data->modList.loadedModCount; ++i) {
-			ModInfo* mod = data->modList.loadedMods[i];
-			if (mod && !_stricmp(mod->name, "New Vegas Drivables.esm")) {
-				s_modIndex = mod->modIndex;
-				return true;
-			}
-		}
-		return false;
+		s_modIndex = PluginFiles::FullIndex("New Vegas Drivables.esm");
+		return s_modIndex != 0xFF;
 	}
 
 	//reorders the payloads so ours sit at the tail, then cuts the tail off, the nodes themselves never move

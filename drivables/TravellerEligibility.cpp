@@ -13,8 +13,7 @@ namespace Drivables::TravellerEligibility
 	constexpr UInt32 kNCRFaction = 0x000A46E7;
 	constexpr UInt32 kLegionFaction = 0x000EE68A;
 	constexpr UInt32 kCivilianFactions[] = {
-		0x00152E91, 0x0016ACA6, 0x001789EE, 0x000FED1D, 0x000E6050, 0x0013F8B6
-	};
+		0x00152E91, 0x0016ACA6, 0x001789EE, 0x000FED1D, 0x000E6050, 0x0013F8B6};
 	constexpr UInt32 kScriptAssignedPackage = 0x4000;
 	constexpr UInt32 kCreatedFormMask = 0xFF000000;
 	constexpr UInt32 kRidingSitState = 3;

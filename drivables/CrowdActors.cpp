@@ -2,6 +2,7 @@
 #include "nvse/GameForms.h"
 #include "nvse/GameObjects.h"
 #include "nvse/GameData.h"
+#include "PluginFiles.h"
 #include "nvse/GameProcess.h"
 #include "CrowdActors.h"
 #include "ActorPlacementApi.h"
@@ -28,21 +29,11 @@ namespace Drivables::CrowdActors
 	static std::unordered_map<UInt32, float> s_replay;
 	static float s_sweep = 0;
 
-	static UInt8 ModIndex()
-	{
-		DataHandler* data = DataHandler::GetSingleton();
-		if (data) for (UInt32 i = 0; i < data->modList.loadedModCount; ++i) {
-			ModInfo* mod = data->modList.loadedMods[i];
-			if (mod && !_stricmp(mod->name, "New Vegas Drivables.esm")) return mod->modIndex;
-		}
-		return 0xFF;
-	}
-
 	bool Ready()
 	{
 		if (s_resolved) return !s_missing;
 		s_resolved = true;
-		UInt8 index = ModIndex();
+		UInt8 index = PluginFiles::FullIndex("New Vegas Drivables.esm");
 		for (unsigned v = 0; v < kVariants; v++) {
 			TESForm* npc = index != 0xFF && kNpcLow[v] ? LookupForm(((UInt32)index << 24) | kNpcLow[v]) : nullptr;
 			TESForm* idle = LookupForm(kIdle[v]);

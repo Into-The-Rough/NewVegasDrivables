@@ -69,6 +69,7 @@
 #include "drivables/Log.h"
 #include "drivables/VehicleDamageFx.h"
 #include "drivables/VehicleCombat.h"
+#include "drivables/VehicleProfiles.h"
 #include "drivables/RaceWeapons.h"
 #include "drivables/CombatSurrogatePolicy.h"
 #include "drivables/CombatTargetWatch.h"
@@ -929,16 +930,11 @@ namespace Drivables {
 	static UInt32 CombatTargetBase()
 	{
 		if (s_surrogateBaseChecked) return s_surrogateBase;
-		DataHandler* data = DataHandler::GetSingleton();
-		if (!data || !data->modList.loadedModCount) return 0;
+		const UInt32 id = SharedVehicleForm(kCombatTargetLocalID);
+		if (!id) return 0;
 		s_surrogateBaseChecked = true;
-		for (UInt32 i = 0; i < data->modList.loadedModCount; i++) {
-			ModInfo* mod = data->modList.loadedMods[i];
-			if (!mod || _stricmp(mod->name, "New Vegas Drivables.esm")) continue;
-			TESForm* base = LookupForm(((UInt32)mod->modIndex << 24) | kCombatTargetLocalID);
-			if (base && base->typeID == kFormType_TESCreature) s_surrogateBase = base->refID;
-			break;
-		}
+		TESForm* base = LookupForm(id);
+		if (base && base->typeID == kFormType_TESCreature) s_surrogateBase = base->refID;
 		Log("combat target: internal base %08X world %u", s_surrogateBase, SpawnedActorWorld());
 		return s_surrogateBase;
 	}
