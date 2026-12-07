@@ -497,7 +497,7 @@ static SkateboardTurnResult RunSkateboardTurn(const Profile& profile,
 		float demand = frame < 23 ? 1.0f : 0;
 		steerDegrees = AdvanceDigitalSteering(steerDegrees, demand,
 			Number(profile, "fRackInputRate", 56.05f) * envelope.inputRateScale,
-			Number(profile, "fRackCenterRate", 64.90f), input.dt);
+			Number(profile, "fRackCenterRate", 64.90f), input.dt, limit);
 		steerDegrees = Clamp(steerDegrees, -limit, limit);
 		input.steering = steerDegrees * 0.0174532925f;
 		input.loadTargetLong = state.contactAccelerationLong;

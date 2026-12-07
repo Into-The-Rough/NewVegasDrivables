@@ -27,6 +27,15 @@ namespace Drivables::ConfigMenuRenderer
 		bool s_drawLogged = false;
 		bool s_drawWarning = false;
 
+		bool InitFailed(IDirect3DDevice9* device, const char* step, HRESULT result, int width, int height)
+		{
+			LogScope scope;
+			Log("config ui: %s failed hr=0x%08lX atlas=%dx%d cooperative=0x%08lX",
+				step, (DWORD)result, width, height, (DWORD)device->TestCooperativeLevel());
+			Release();
+			return false;
+		}
+
 		float Clamp(float value, float low, float high)
 		{
 			return value < low ? low : value > high ? high : value;
@@ -88,23 +97,26 @@ namespace Drivables::ConfigMenuRenderer
 	{
 		textureID = nullptr;
 		IDirect3DDevice9* device = (IDirect3DDevice9*)devicePointer;
-		if (!device || !pixels || width <= 0 || height <= 0) return false;
-		Release();
-		if (FAILED(device->CreateTexture(width, height, 1, 0, D3DFMT_A8R8G8B8,
-			D3DPOOL_MANAGED, &s_fontTexture, nullptr))) return false;
-		D3DLOCKED_RECT locked = {};
-		if (FAILED(s_fontTexture->LockRect(0, &locked, nullptr, 0))) {
-			Release();
+		if (!device || !pixels || width <= 0 || height <= 0) {
+			LogScope scope;
+			Log("config ui: invalid atlas arguments hr=0x%08lX atlas=%dx%d device=%p pixels=%p",
+				(DWORD)E_INVALIDARG, width, height, devicePointer, (const void*)pixels);
 			return false;
 		}
+		Release();
+		HRESULT hr = device->CreateTexture(width, height, 1, 0, D3DFMT_A8R8G8B8,
+			D3DPOOL_MANAGED, &s_fontTexture, nullptr);
+		if (FAILED(hr)) return InitFailed(device, "CreateTexture", hr, width, height);
+		D3DLOCKED_RECT locked = {};
+		hr = s_fontTexture->LockRect(0, &locked, nullptr, 0);
+		if (FAILED(hr)) return InitFailed(device, "LockRect", hr, width, height);
 		for (int y = 0; y < height; y++)
 			memcpy((unsigned char*)locked.pBits + y * locked.Pitch,
 				pixels + y * width * 4, width * 4);
-		s_fontTexture->UnlockRect(0);
-		if (FAILED(device->CreateStateBlock(D3DSBT_ALL, &s_stateBlock))) {
-			Release();
-			return false;
-		}
+		hr = s_fontTexture->UnlockRect(0);
+		if (FAILED(hr)) return InitFailed(device, "UnlockRect", hr, width, height);
+		hr = device->CreateStateBlock(D3DSBT_ALL, &s_stateBlock);
+		if (FAILED(hr)) return InitFailed(device, "CreateStateBlock", hr, width, height);
 		s_vertices.clear();
 		s_vertices.reserve(16384);
 		s_vertexWarning = false;
@@ -114,11 +126,17 @@ namespace Drivables::ConfigMenuRenderer
 		return true;
 	}
 
+	void ReleaseStateBlock()
+	{
+		auto* block = s_stateBlock;
+		s_stateBlock = nullptr;
+		if (block) block->Release();
+	}
+
 	void Release()
 	{
-		if (s_stateBlock) s_stateBlock->Release();
+		ReleaseStateBlock();
 		if (s_fontTexture) s_fontTexture->Release();
-		s_stateBlock = nullptr;
 		s_fontTexture = nullptr;
 		s_vertices.clear();
 	}
@@ -160,8 +178,7 @@ namespace Drivables::ConfigMenuRenderer
 				return false;
 			}
 		if (!s_stateBlock || FAILED(s_stateBlock->Capture())) {
-			if (s_stateBlock) s_stateBlock->Release();
-			s_stateBlock = nullptr;
+			ReleaseStateBlock();
 			if (FAILED(device->CreateStateBlock(D3DSBT_ALL, &s_stateBlock))
 				|| FAILED(s_stateBlock->Capture())) return false;
 		}
@@ -195,6 +212,7 @@ namespace Drivables::ConfigMenuRenderer
 					if (cmd->UserCallback == ImDrawCallback_ResetRenderState)
 						SetupRenderState(device, width, height);
 					else cmd->UserCallback(list, cmd);
+					if (!s_stateBlock) return false;
 					continue;
 				}
 				ImVec2 clipMin((cmd->ClipRect.x - clipOffset.x) * clipScale.x,

@@ -100,7 +100,7 @@ namespace Drivables::SteeringRuntime
 			differentialCommand = DrivingDynamics::Clamp(solverSteerInput - request.pull, -1.0f, 1.0f) * response;
 			if (!request.analogue)
 				state.fSteerDeg = DrivingDynamics::AdvanceDigitalSteering(state.fSteerDeg,
-					steerInput, c.rackInputRate, c.rackCenterRate, dt);
+					steerInput, c.rackInputRate, c.rackCenterRate, dt, c.steerMax);
 			else
 				state.fSteerDeg = Approach(state.fSteerDeg, steerInput * c.steerMax, 12.0f, dt);
 			if (state.fSteerDeg > c.steerMax) state.fSteerDeg = c.steerMax;
@@ -143,14 +143,14 @@ namespace Drivables::SteeringRuntime
 			rackInputRate = c.rackInputRate * steeringEnvelope.inputRateScale;
 			if (!request.analogue)
 				state.fSteerDeg = DrivingDynamics::AdvanceDigitalSteering(state.fSteerDeg,
-					steerInput, rackInputRate, c.rackCenterRate, dt);
+					steerInput, rackInputRate, c.rackCenterRate, dt, steerInput >= 0 ? capHigh : -capLow);
 			if (request.analogue)
 				state.fSteerDeg = Approach(state.fSteerDeg,
 					steerInput * (steerInput >= 0 ? capHigh : -capLow),
 					12.0f * state.stability.steeringRate * response, dt);
 			if (state.fSteerDeg > capHigh) state.fSteerDeg = capHigh;
 			else if (state.fSteerDeg < capLow) state.fSteerDeg = capLow;
-			//the digital rack reads only the sign of its input, so the pull rides on the wheel angle
+			//a held key already asks the rack for its whole lock, so the pull rides on the wheel angle
 			float pulled = state.fSteerDeg + request.pull * (request.pull >= 0 ? capHigh : -capLow);
 			steer = DrivingDynamics::Clamp(pulled, capLow, capHigh) * 0.01745329f;
 			if (steer > 1.0f) steer = 1.0f;

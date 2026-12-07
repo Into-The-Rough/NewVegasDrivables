@@ -1509,7 +1509,7 @@ def validate_native_menu():
     }
     expected_native_paths = {
         "Handling:iHandlingPreset", "Handling:fLateralGripScale", "Handling:iJumpAssist",
-        "Handling:bMountViewSteer", "Handling:bRiderLoad", "Handling:bRiderLimbs",
+        "Handling:bMountViewSteer", "Handling:bRiderLoad", "Handling:bRiderLimbs", "Handling:bFitShortDriver",
         "Keys:bAutoHeadlights", "Keys:bHornNPCReactions",
         "Keys:iKeyLookBack", "Keys:iKeyHandbrake", "Keys:iKeyHorn",
         "Keys:iKeyLights", "Keys:iKeyWeaponToggle", "Keys:iKeyRadioToggle",

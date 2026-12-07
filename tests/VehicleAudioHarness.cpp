@@ -2413,6 +2413,211 @@ static bool PostLoadFadeGate()
 	return pass;
 }
 
+static bool AsyncLoadHandoffGate()
+{
+	struct AsyncDevice {
+		float time = 0;
+		float delay = 0.12f;
+		std::string live[kDeviceSlots];
+		float playAt[kDeviceSlots] = {};
+		float gain[kDeviceSlots] = {};
+		float speed[kDeviceSlots] = {};
+		int speedCallsBeforePlay[kDeviceSlots] = {};
+		int speedCallsAfterPlay[kDeviceSlots] = {};
+		int prematureAudible = 0;
+		int audibleStops = 0;
+		int stops = 0;
+		bool queued[kDeviceSlots] = {};
+
+		bool Ready(int slot) const { return queued[slot] && time >= playAt[slot]; }
+	};
+	AsyncDevice async;
+	AudioDevice dev;
+	dev.context = &async;
+	dev.acquire = [](void* ctx, int slot, const char* path, bool) -> bool {
+		auto& d = *(AsyncDevice*)ctx;
+		d.live[slot] = path ? path : "";
+		d.queued[slot] = false;
+		d.gain[slot] = 0;
+		d.speed[slot] = 0;
+		d.speedCallsBeforePlay[slot] = 0;
+		d.speedCallsAfterPlay[slot] = 0;
+		return true;
+	};
+	dev.play = [](void* ctx, int slot) {
+		auto& d = *(AsyncDevice*)ctx;
+		d.queued[slot] = true;
+		d.playAt[slot] = d.time + d.delay;
+	};
+	dev.stop = [](void* ctx, int slot) {
+		auto& d = *(AsyncDevice*)ctx;
+		d.stops++;
+		if (d.Ready(slot) && d.gain[slot] > kMuteThreshold) d.audibleStops++;
+		d.live[slot].clear();
+		d.queued[slot] = false;
+		d.gain[slot] = 0;
+	};
+	dev.setGain = [](void* ctx, int slot, float value) {
+		auto& d = *(AsyncDevice*)ctx;
+		if (value > kAudibleCutGain && !d.Ready(slot)) d.prematureAudible++;
+		d.gain[slot] = value;
+	};
+	dev.setSpeed = [](void* ctx, int slot, float value) {
+		auto& d = *(AsyncDevice*)ctx;
+		d.speed[slot] = value;
+		if (d.Ready(slot)) d.speedCallsAfterPlay[slot]++;
+		else d.speedCallsBeforePlay[slot]++;
+	};
+	dev.isPlaying = [](void* ctx, int slot) -> bool {
+		return ((AsyncDevice*)ctx)->Ready(slot);
+	};
+	dev.move = [](void* ctx, int from, int to) {
+		auto& d = *(AsyncDevice*)ctx;
+		d.live[to] = d.live[from];
+		d.playAt[to] = d.playAt[from];
+		d.gain[to] = d.gain[from];
+		d.speed[to] = d.speed[from];
+		d.queued[to] = d.queued[from];
+		d.live[from].clear();
+		d.queued[from] = false;
+		d.gain[from] = 0;
+	};
+
+	Profile profile;
+	if (!ParseOne(MinimalProfileText("sNodeBlend=switch\n"), profile))
+		return false;
+	Mixer mixer;
+	VoiceRouter router;
+	router.Configure(dev);
+	mixer.Begin(&profile, false);
+	const float dt = 1.0f / 60.0f;
+	bool sawPlaying = false;
+	int gapFrames = 0;
+	bool sawResend = false;
+	auto step = [&](float rpm) {
+		async.time += dt;
+		router.RefreshPlaying();
+		Controls c = Steady(rpm, dt);
+		c.playingMask = router.PlayingMask();
+		c.gateByPlaying = true;
+		Frame frame;
+		mixer.Update(c, frame);
+		router.Apply(frame, 1.0f, dt);
+		int playingAudible = 0;
+		for (int s = 0; s < kMaxVoices; s++) {
+			if (async.Ready(s) && async.gain[s] > kAudibleCutGain) playingAudible++;
+			if (async.speedCallsAfterPlay[s] > 0) sawResend = true;
+		}
+		if (playingAudible > 0) sawPlaying = true;
+		else if (sawPlaying) gapFrames++;
+	};
+	//settle on node 0 (1000 RPM) past its 120ms load delay
+	for (int i = 0; i < 20; i++) step(1000.0f);
+	//jump to 2500 RPM (> 2.0x pitchMax of node 0) so node 1 (b.wav) starts a 120ms async load
+	for (int i = 0; i < 30; i++) step(2500.0f);
+	bool onNode1 = false;
+	for (int s = 0; s < kMaxVoices; s++)
+		if (async.Ready(s) && async.live[s] == "Data\\Sound\\fx\\b.wav" && async.gain[s] > 0.5f)
+			onNode1 = true;
+	bool pass = sawPlaying && gapFrames == 0 && async.prematureAudible == 0
+		&& async.audibleStops == 0 && sawResend && onNode1;
+	printf("async load handoff: gaps %d premature %d resend %s on-target %s -> %s\n",
+		gapFrames, async.prematureAudible, sawResend ? "yes" : "no",
+		onNode1 ? "yes" : "no", pass ? "PASS" : "FAIL");
+	return pass;
+}
+
+static bool HighFpsDrainGate()
+{
+	struct TimedDevice {
+		float time = 0;
+		float lastAudible[kDeviceSlots] = {};
+		bool wasAudible[kDeviceSlots] = {};
+		float gain[kDeviceSlots] = {};
+		bool playing[kDeviceSlots] = {};
+		float minStopDelay = 999.0f;
+		int stops = 0;
+	};
+	TimedDevice timed;
+	AudioDevice dev;
+	dev.context = &timed;
+	dev.acquire = [](void* ctx, int slot, const char*, bool) -> bool {
+		auto& d = *(TimedDevice*)ctx;
+		d.gain[slot] = 0;
+		d.playing[slot] = false;
+		d.wasAudible[slot] = false;
+		return true;
+	};
+	dev.play = [](void* ctx, int slot) {
+		((TimedDevice*)ctx)->playing[slot] = true;
+	};
+	dev.stop = [](void* ctx, int slot) {
+		auto& d = *(TimedDevice*)ctx;
+		d.stops++;
+		if (d.wasAudible[slot]) {
+			float delay = d.time - d.lastAudible[slot];
+			if (delay < d.minStopDelay) d.minStopDelay = delay;
+		}
+		d.playing[slot] = false;
+		d.wasAudible[slot] = false;
+	};
+	dev.setGain = [](void* ctx, int slot, float value) {
+		auto& d = *(TimedDevice*)ctx;
+		d.gain[slot] = value;
+		if (value > kMuteThreshold) {
+			d.wasAudible[slot] = true;
+			d.lastAudible[slot] = d.time;
+		}
+	};
+	dev.setSpeed = [](void*, int, float) {
+	};
+	dev.isPlaying = [](void* ctx, int slot) -> bool {
+		return ((TimedDevice*)ctx)->playing[slot];
+	};
+	dev.move = [](void* ctx, int from, int to) {
+		auto& d = *(TimedDevice*)ctx;
+		d.lastAudible[to] = d.lastAudible[from];
+		d.wasAudible[to] = d.wasAudible[from];
+		d.gain[to] = d.gain[from];
+		d.playing[to] = d.playing[from];
+		d.wasAudible[from] = false;
+		d.gain[from] = 0;
+		d.playing[from] = false;
+	};
+
+	bool pass = true;
+	//the player backend settles once from the frame tick and applies without settling
+	for (bool frameTick : {false, true}) {
+		timed = TimedDevice();
+		VoiceRouter router;
+		router.Configure(dev);
+		const float dt = 1.0f / 144.0f;
+		auto step = [&](const Frame& frame) {
+			timed.time += dt;
+			if (frameTick) router.SettleDrains(dt);
+			router.Apply(frame, 1.0f, dt, !frameTick);
+		};
+		Frame frame;
+		frame.voices[0].active = true;
+		frame.voices[0].path = "loop.wav";
+		frame.voices[0].gain = 0.6f;
+		step(frame);
+		//fade to zero on frame N, deactivate on frame N+1 (7ms later at 144 FPS)
+		frame.voices[0].gain = 0;
+		step(frame);
+		frame.voices[0] = Voice();
+		step(frame);
+		bool heldInDrain = timed.stops == 0 && router.PendingDrains() == 1;
+		for (int i = 0; i < 20 && router.PendingDrains() > 0; i++) step(frame);
+		bool ok = heldInDrain && timed.stops == 1 && router.PendingDrains() == 0
+			&& timed.minStopDelay >= kDrainSeconds - 0.001f && timed.minStopDelay < kDrainSeconds + 3 * dt;
+		printf("high-fps drain (%s): held %s stops %d min-delay %.1fms -> %s\n", frameTick ? "frame tick" : "apply",
+			heldInDrain ? "yes" : "no", timed.stops, timed.minStopDelay * 1000.0f, ok ? "PASS" : "FAIL");
+		pass = pass && ok;
+	}
+	return pass;
+}
+
 int main(int argc, char** argv)
 {
 	if (argc > 1) g_goldenDir = argv[1];
@@ -2456,6 +2661,8 @@ int main(int argc, char** argv)
 	if (!CutGate()) pass = false;
 	if (!VoiceCapGate()) pass = false;
 	if (!ControlRejectionGate()) pass = false;
+	if (!AsyncLoadHandoffGate()) pass = false;
+	if (!HighFpsDrainGate()) pass = false;
 	if (!g_registry.empty() && !DeployedRegistryGate()) pass = false;
 	printf("vehicle audio harness: %s\n", pass ? "PASS" : "FAIL");
 	return pass ? 0 : 1;

@@ -15,12 +15,14 @@ namespace Drivables
 		void BindDeviceState(void* hook);
 		void Capture(OSInputGlobals* input);
 		void Suppress(OSInputGlobals* input);
+		void SuppressWheel(OSInputGlobals* input);
 		void ConsumeMenuInput(bool keyboard, bool mouse, bool pad);
 		void LoadPadOverrides();
 		void CancelCameraInput();
 		bool TakeCameraTap();
 		//wheel notches since the last take, up positive, the engine never sees them on a ride that owns the view
 		int TakeWheelSteps();
+		int TakeWeaponWheelSteps();
 
 		struct PadRow
 		{

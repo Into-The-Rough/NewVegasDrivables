@@ -600,6 +600,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClCompile Include="camera\DrivingCameraMotion.cpp" />
     <ClCompile Include="camera\CameraLookDiagnostics.cpp" />
     <ClCompile Include="camera\DrivingCameraClearance.cpp" />
+    <ClCompile Include="camera\VatsRiderAnchor.cpp" />
     <ClCompile Include="camera\DrivingCameraHandoff.cpp" />
     <ClCompile Include="camera\ChaseOrbit.cpp" />
     <ClCompile Include="camera\RideViews.cpp" />
@@ -827,6 +828,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClCompile Include="drivables\CompanionHold.cpp" />
     <ClCompile Include="drivables\Thunderdome.cpp" />
     <ClCompile Include="drivables\JumpAssist.cpp" />
+    <ClCompile Include="drivables\HullStrikes.cpp" />
     <ClCompile Include="drivables\DeckAir.cpp" />
     <ClCompile Include="drivables\DeckSlopeRuntime.cpp" />
     <ClCompile Include="drivables\DeckSpinRuntime.cpp" />
@@ -1318,6 +1320,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClInclude Include="camera\DrivingCameraMotion.h" />
     <ClInclude Include="camera\CameraLookDiagnostics.h" />
     <ClInclude Include="camera\DrivingCameraClearance.h" />
+    <ClInclude Include="camera\VatsRiderAnchor.h" />
     <ClInclude Include="camera\DrivingCameraHandoff.h" />
     <ClInclude Include="camera\CameraRotation.h" />
     <ClInclude Include="camera\ChaseOrbit.h" />

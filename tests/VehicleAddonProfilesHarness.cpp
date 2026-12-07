@@ -161,14 +161,16 @@ int main()
 	global.handlingPreset = 2;
 	global.sndIdle = 0;
 	global.autoHeadlights = false;
+	global.fitShortDriver = true;
 	global.vehicleDeformation = false;
 	global.stingerVolume = 0.25f;
 	errors.clear();
 	Check(Build(Fixture(), base, output, errors, global), "profile builds over changed player policy");
 	Check(output.topSpeed == Config().topSpeed && output.tireCornerStiffnessF == Config().tireCornerStiffnessF && output.camOffsetZ == 60, "mutable global handling cannot change versioned template or authored camera fit");
+	Check(output.fitShortDriver, "addon vehicles inherit the driver seat fit preference");
 	Check(output.keyBoost == 31 && output.keyTrimUp == 32 && output.keyTrimDown == 33 && output.handlingPreset == 2, "all classes of input and handling policy retained");
 	Check(!output.sndIdle && !output.autoHeadlights && !output.vehicleDeformation && output.stingerVolume == 0.25f, "audio display and damage user gates retained");
-	for (const char* key : { "iKeyBoost", "iHandlingPreset", "bSndIdle", "bVehicleDeformation", "bAutoHeadlights", "fStingerVolume", "iCombatTargetForm" })
+	for (const char* key : {"iKeyBoost", "iHandlingPreset", "bSndIdle", "bVehicleDeformation", "bAutoHeadlights", "bFitShortDriver", "fStingerVolume", "iCombatTargetForm"})
 		Check(Rejected(key, "1"), "vehicle cannot change player controls global policy or surrogate identity");
 	vehicle = Fixture();
 	Set(vehicle, "bHasSndIdle", "1");

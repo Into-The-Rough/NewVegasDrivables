@@ -1,4 +1,5 @@
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -26,7 +27,8 @@ code = r'''
 #include <fstream>
 using namespace Drivables;
 void Log(const char*, ...) {}
-constexpr UInt32 kCategoryCount=7, kVehicleCategoryCount=8, kWeaponsCategory=7, kSettingCount=5;
+constexpr UInt32 kCategoryCount=7, kVehicleCategoryCount=8, kWeaponsCategory=7;
+@ROWS@
 constexpr UInt32 kGlobalCategoryCount=11, kGlobalMenuCategories=11;
 constexpr UInt32 kGlobalSettingCounts[11]={5};
 constexpr int MAX_PATH=512, MOVEFILE_REPLACE_EXISTING=1, MOVEFILE_WRITE_THROUGH=2;
@@ -38,11 +40,14 @@ template<size_t N> void strcpy_s(char(&dst)[N],const char* src){assert(strlen(sr
 template<size_t N> void strcat_s(char(&dst)[N],const char* src){assert(strlen(dst)+strlen(src)<N);strcat(dst,src);}
 void WorkshopIniPath(char* out,size_t size){snprintf(out,size,"workshop.ini");}
 std::vector<RawVehicleConfig> s_overrides;
-struct VehicleRow {bool global=false; Config authored;};
+struct VehicleRow {bool global=false; Config authored; Config shipped;};
 std::vector<VehicleRow> s_vehicleRows;
 UInt32 s_selectedVehicle=0,s_selectedCategory=7;
-float s_preview[8][5]={},s_authored[8][5]={};
+float s_preview[8][kSettingCount]={},s_authored[8][kSettingCount]={};
 '''
+rows = re.findall(r'constexpr UInt32 kSettingCounts?(?:\[kCategoryCount\])? = [^;]+;', source)
+assert len(rows) == 2, rows
+code = code.replace('@ROWS@', '\n'.join(rows))
 code += source[source.index('struct SettingDef'):source.index('const SettingDef kSettings')]
 code += source[source.index('const SettingDef kSettings'):source.index('const char* kGlobalCategories')]
 code += block('const GlobalSettingDef kWeaponSettings[]', True)

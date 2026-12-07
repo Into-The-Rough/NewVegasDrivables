@@ -52,10 +52,20 @@ namespace Drivables::CamTrim
 	static UInt8 s_editKeys[6];
 	constexpr UInt16 kSuppressPadMask = 0x80CF;	//dpad + stick clicks + Y
 	static CallDetour s_pollDetour;
+	static CallDetour s_playerIdleDetour;
 	static bool s_hookLive = false;
 	static bool s_suppress = false;
 	static UInt8 s_snapKeys[6];
 	static UInt16 s_snapPad = 0;
+
+	//0x86e760 = main::onidle_updateplayer call, clear script wheel writes before 0x86f39e polls
+	static void __fastcall PlayerIdleUpdateHook(void* main, void* edx)
+	{
+		OSInputGlobals* input = *(OSInputGlobals**)0x11F35CC;
+		RideControls::SuppressWheel(input);
+		PlayerSeat::SuppressWheel(input);
+		((void(__thiscall*)(void*))s_playerIdleDetour.GetOverwrittenAddr())(main);
+	}
 
 	//runs after every engine device poll: snapshot the edit keys for our own
 	//reads, then zero them from the stored states so the game and other mods
@@ -95,7 +105,8 @@ namespace Drivables::CamTrim
 	{
 		s_hookLive = *(UInt8*)0x86F39E == 0xE8
 			&& s_pollDetour.ReplaceCall(0x86F39E, (UInt32)PollDevicesHook);
-		Log("camtrim: input poll hook %u installed", s_hookLive ? 1u : 0u);
+		bool idleLive = s_playerIdleDetour.ReplaceCall(0x86E760, (UInt32)PlayerIdleUpdateHook);
+		Log("camtrim: input poll hook %u player idle hook %u installed", s_hookLive ? 1u : 0u, idleLive ? 1u : 0u);
 	}
 
 	bool InputHookLive() { return s_hookLive; }

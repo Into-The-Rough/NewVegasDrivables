@@ -51,7 +51,7 @@ namespace DrivingDynamics
 			return { 1.22f, 1.15f, 1.12f, 1.25f, 0.92f, 1.04f, 1.08f, 1.25f, 0.75f, 0.82f };
 		if (preset == kHandlingSim)
 			return { 0.88f, 0.92f, 0.90f, 0.85f, 1.08f, 0.98f, 0.95f, 0.55f, 1.25f, 1.10f };
-		return { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+		return {1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.82f};
 	}
 
 	struct MotorcycleControlPreset
@@ -711,16 +711,18 @@ namespace DrivingDynamics
 		if (automatic) {
 			float target = (state.sideslip < 0 ? -1.0f : 1.0f)
 				* preset.autoCounterSteer * state.blend;
-			if (target * input.playerSteering <= 0
-				|| std::fabs(input.playerSteering) < std::fabs(target))
+			//added to the driver's demand, a driver steering the other way keeps the rest of the lock
+			if (target * input.playerSteering <= 0) state.steeringAssist = target;
+			else if (std::fabs(input.playerSteering) < std::fabs(target))
 				state.steeringAssist = target - input.playerSteering;
 		}
-		if (state.active && (state.counterSteering || automatic) && state.blend > 0) {
+		//the wider lock and faster rack are for steering that reaches the rack against the slide
+		bool countering = (input.playerSteering + state.steeringAssist) * state.sideslip > 0.001f;
+		if (state.active && countering && state.blend > 0) {
 			state.steeringLimit = preset.counterSteerLimit * state.blend;
 			state.steeringRate = 1.0f
 				+ (preset.counterSteerRate - 1.0f) * state.blend;
-		}
-		else {
+		} else {
 			state.steeringLimit = 0;
 			state.steeringRate = 1.0f;
 		}
@@ -1840,24 +1842,28 @@ namespace DrivingDynamics
 		return result;
 	}
 
+	//a key asks for the whole lock, a partial demand holds its share of it
 	inline float AdvanceDigitalSteering(float current, float input,
-		float steerRate, float returnRate, float step)
+		float steerRate, float returnRate, float step, float lock)
 	{
-		if (input < 0) {
-			if (current > 0) {
-				float amount = returnRate * step;
-				return current > amount ? current - amount : 0;
-			}
-			return current - steerRate * step;
-		}
-		if (input > 0) {
-			if (current < 0) {
-				float amount = returnRate * step;
-				return current < -amount ? current + amount : 0;
-			}
-			return current + steerRate * step;
-		}
+		float target = Clamp(input, -1.0f, 1.0f) * lock;
 		float amount = returnRate * step;
+		if (target > 0 && current >= 0) {
+			if (current <= target) {
+				current += steerRate * step;
+				return current < target ? current : target;
+			}
+			current -= amount;
+			return current > target ? current : target;
+		}
+		if (target < 0 && current <= 0) {
+			if (current >= target) {
+				current -= steerRate * step;
+				return current > target ? current : target;
+			}
+			current += amount;
+			return current < target ? current : target;
+		}
 		if (current > amount) return current - amount;
 		if (current < -amount) return current + amount;
 		return 0;

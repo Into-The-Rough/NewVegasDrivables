@@ -35,7 +35,6 @@
 #include "VehicleDelivery.h"
 #include "VehicleRecovery.h"
 #include "Log.h"
-#include "RenderDevice.h"
 #include "RideControls.h"
 #include "PadOwnership.h"
 #include "Hints.h"
@@ -110,7 +109,9 @@ namespace Drivables::ConfigMenu
 		};
 		constexpr UInt32 kVehicleCategoryCount = kCategoryCount + 1;
 		constexpr UInt32 kWeaponsCategory = kCategoryCount;
-		constexpr UInt32 kSettingCount = 5;
+		//rows a page can hold, kSettingCounts is how many each vehicle page lists
+		constexpr UInt32 kSettingCount = 8;
+		constexpr UInt32 kSettingCounts[kCategoryCount] = {5, 5, 6, 8, 5, 5, 5};
 		constexpr UInt32 kVisibleVehicleRows = 7;
 		constexpr UInt32 kVisibleStableRows = 12;
 		constexpr UInt32 kHorseNameCapacity = 32;
@@ -137,6 +138,7 @@ namespace Drivables::ConfigMenu
 			GarageAccess::View access;
 			bool global = false;
 			Config authored;
+			Config shipped;
 			float draft[kVehicleCategoryCount][kSettingCount] = {};
 			char name[64] = {};
 			char section[96] = {};
@@ -214,87 +216,75 @@ namespace Drivables::ConfigMenu
 		}
 
 		const SettingDef kSettings[kCategoryCount][kSettingCount] = {
-			{
-				{ "Engine torque", "TORQUE", "N m", "Peak torque before gearing. The scale follows this vehicle's real drivetrain limits. The output panel shows what reaches the simulation.", 0, 1000, 0 },
-				{ "Aerodynamic drag target", "DRAG TARGET", "SPEED", "Requests the speed used to calibrate aerodynamic drag. It does not change gearing: actual speed cannot exceed the separate geared maximum shown at right.", 70, 9000, 0 },
-				{ "Final drive", "FINAL DRIVE", ":1", "The axle ratio applied after the gearbox. Lower values raise the geared maximum. Higher values multiply wheel torque and acceleration.", 0.5f, 10, 2 },
-				{ "Redline", "REDLINE", "RPM", "The upper operating limit used by the automatic shift schedule. Raising it also raises the geared maximum.", 0, 12000, 0 },
-				{ "Brake torque", "BRAKES", "N m", "Maximum braking authority available at the wheels.", 0, 35000, 0 }
-			},
-			{
-				{ "Vehicle mass", "MASS", "KG", "Physical mass used by acceleration, braking, suspension load and impacts.", 10, 8000, 0 },
-				{ "Centre of gravity", "CG HEIGHT", "UNITS", "Height of the simulated centre of gravity above the contact plane. Higher values transfer weight and roll more readily.", 5, 120, 1 },
-				{ "Front axle distance", "FRONT AXLE", "UNITS", "Distance from the centre of gravity to the front axle.", 5, 250, 1 },
-				{ "Rear axle distance", "REAR AXLE", "UNITS", "Distance from the centre of gravity to the rear axle.", 5, 250, 1 },
-				{ "Half track", "HALF TRACK", "UNITS", "Half the lateral contact width. Single-track vehicles legitimately use zero.", 0, 120, 1 }
-			},
-			{
-				{ "Steering lock", "LOCK", "DEG", "Maximum front-wheel steering angle at low speed.", 5, 50, 1 },
-				{ "Rack response", "INPUT RATE", "DEG/S", "How quickly steering input moves the virtual rack toward full lock.", 5, 140, 1 },
-				{ "Self centring", "RETURN RATE", "DEG/S", "How quickly the steering settles toward centre after input is released.", 5, 180, 1 },
-				{ "Front tyre response", "FRONT RESPONSE", "K", "Front axle cornering stiffness. Its relationship with the rear value shapes understeer and stability.", 3000, 220000, 0 },
-				{ "Differential lock", "DIFF LOCK", "%", "How strongly the driven wheels are coupled when one loses grip.", 0, 1, 0 }
-			},
-			{
-				{ "Ride frequency", "SPRING RATE", "HZ", "The natural ride frequency of the sprung body. Zero keeps the profile's direct spring rates.", 0, 4, 2 },
-				{ "Damping ratio", "DAMPING", "%", "How quickly suspension movement settles after a bump.", 0, 1, 0 },
-				{ "Front spring", "FRONT SPRING", "N/M", "Front suspension spring stiffness.", 500, 25000, 0 },
-				{ "Front damper", "FRONT DAMPER", "N S/M", "Front suspension damping force.", 50, 2500, 0 },
-				{ "Front travel", "FRONT TRAVEL", "UNITS", "Available front suspension stroke around its resting position.", 2, 60, 1 }
-			},
-			{
-				{ "Projectile damage", "WEAPON DAMAGE", "%", "Multiplier applied to projectile damage received by the vehicle body.", 0, 3, 0 },
-				{ "Crash damage", "CRASH DAMAGE", "X", "Vehicle condition lost from sufficiently hard impacts.", 0, 0.15f, 3 },
-				{ "Door durability", "DOOR HEALTH", "HP", "Damage an authored door can absorb before it tears free.", 0, 600, 0 },
-				{ "Run-over damage", "RUN-OVER", "X", "Damage scale applied when the vehicle strikes a vulnerable actor.", 0, 0.5f, 2 },
-				{ "Rollover recovery", "RECOVERY", "%", "Chance that the recovery system can right this vehicle after it settles.", 0, 1, 0 }
-			},
-			{
-				{ "Idle layer", "IDLE LAYER", "DB", "Authored gain for the idle engine layer.", -40, 6, 1 },
-				{ "Low engine layer", "LOW LAYER", "DB", "Authored gain for the low-load engine layer.", -40, 6, 1 },
-				{ "High engine layer", "HIGH LAYER", "DB", "Authored gain for the high-load engine layer.", -40, 6, 1 },
-				{ "Road layer", "ROAD LAYER", "DB", "Authored gain for rolling and road texture.", -40, 6, 1 },
-				{ "Door gain", "DOOR GAIN", "%", "Volume multiplier for the entry door sound.", 0, 1, 0 }
-			},
-			{
-				{ "Chase distance", "CHASE DISTANCE", "UNITS", "Base third-person distance used by this vehicle profile.", 150, 900, 0 },
-				{ "Camera height", "HEIGHT OFFSET", "UNITS", "Vertical framing offset relative to the vehicle.", -250, 250, 0 },
-				{ "Speed pullback", "PULLBACK", "X", "Additional chase distance introduced as speed rises.", 0, 1, 2 },
-				{ "Yaw follow", "YAW FOLLOW", "HZ", "How quickly the chase camera follows changes in vehicle heading.", 1, 20, 1 },
-				{ "Speed FOV", "FOV RANGE", "DEG", "Maximum field-of-view increase from sustained speed.", 0, 25, 1 }
-			}
-		};
+			{{"Engine torque", "TORQUE", "N m", "Peak torque before gearing. The scale follows this vehicle's real drivetrain limits. The output panel shows what reaches the simulation.", 0, 1000, 0},
+				{"Aerodynamic drag target", "DRAG TARGET", "SPEED", "Requests the speed used to calibrate aerodynamic drag. It does not change gearing: actual speed cannot exceed the separate geared maximum shown at right.", 70, 9000, 0},
+				{"Final drive", "FINAL DRIVE", ":1", "The axle ratio applied after the gearbox. Lower values raise the geared maximum. Higher values multiply wheel torque and acceleration.", 0.5f, 10, 2},
+				{"Redline", "REDLINE", "RPM", "The upper operating limit used by the automatic shift schedule. Raising it also raises the geared maximum.", 0, 12000, 0},
+				{"Brake torque", "BRAKES", "N m", "Maximum braking authority available at the wheels.", 0, 35000, 0}},
+			{{"Vehicle mass", "MASS", "KG", "Physical mass used by acceleration, braking, suspension load and impacts.", 10, 8000, 0},
+				{"Centre of gravity", "CG HEIGHT", "UNITS", "Height of the simulated centre of gravity above the contact plane. Higher values transfer weight and roll more readily.", 5, 120, 1},
+				{"Front axle distance", "FRONT AXLE", "UNITS", "Distance from the centre of gravity to the front axle.", 5, 250, 1},
+				{"Rear axle distance", "REAR AXLE", "UNITS", "Distance from the centre of gravity to the rear axle.", 5, 250, 1},
+				{"Half track", "HALF TRACK", "UNITS", "Half the lateral contact width. Single-track vehicles legitimately use zero.", 0, 120, 1}},
+			{{"Steering lock", "LOCK", "DEG", "Maximum front-wheel steering angle at low speed.", 5, 50, 1},
+				{"Rack response", "INPUT RATE", "DEG/S", "How quickly steering input moves the virtual rack toward full lock.", 5, 140, 1},
+				{"Self centring", "RETURN RATE", "DEG/S", "How quickly the steering settles toward centre after input is released.", 5, 180, 1},
+				{"Front tyre response", "FRONT RESPONSE", "K", "Front axle cornering stiffness. Its relationship with the rear value shapes understeer and stability.", 3000, 220000, 0},
+				{"Rear tyre response", "REAR RESPONSE", "K", "Rear axle cornering stiffness. Above the front value the tail stays planted, below it the tail steps out sooner.", 3000, 220000, 0},
+				{"Differential lock", "DIFF LOCK", "%", "How strongly the driven wheels are coupled when one loses grip.", 0, 1, 0}},
+			{{"Ride frequency", "SPRING RATE", "HZ", "The natural ride frequency of the sprung body. Zero keeps the profile's direct spring rates.", 0, 4, 2},
+				{"Damping ratio", "DAMPING", "%", "How quickly suspension movement settles after a bump.", 0, 1, 0},
+				{"Front spring", "FRONT SPRING", "N/M", "Front suspension spring stiffness.", 500, 25000, 0},
+				{"Rear spring", "REAR SPRING", "N/M", "Rear suspension spring stiffness.", 500, 25000, 0},
+				{"Front damper", "FRONT DAMPER", "N S/M", "Front suspension damping force.", 50, 2500, 0},
+				{"Rear damper", "REAR DAMPER", "N S/M", "Rear suspension damping force.", 50, 2500, 0},
+				{"Front travel", "FRONT TRAVEL", "UNITS", "Available front suspension stroke around its resting position.", 2, 60, 1},
+				{"Rear travel", "REAR TRAVEL", "UNITS", "Available rear suspension stroke around its resting position.", 2, 60, 1}},
+			{{"Projectile damage", "WEAPON DAMAGE", "%", "Multiplier applied to projectile damage received by the vehicle body.", 0, 3, 0},
+				{"Crash damage", "CRASH DAMAGE", "X", "Vehicle condition lost from sufficiently hard impacts.", 0, 0.15f, 3},
+				{"Door durability", "DOOR HEALTH", "HP", "Damage an authored door can absorb before it tears free.", 0, 600, 0},
+				{"Run-over damage", "RUN-OVER", "X", "Damage scale applied when the vehicle strikes a vulnerable actor.", 0, 0.5f, 2},
+				{"Rollover recovery", "RECOVERY", "%", "Chance that the recovery system can right this vehicle after it settles.", 0, 1, 0}},
+			{{"Idle layer", "IDLE LAYER", "DB", "Authored gain for the idle engine layer.", -40, 6, 1},
+				{"Low engine layer", "LOW LAYER", "DB", "Authored gain for the low-load engine layer.", -40, 6, 1},
+				{"High engine layer", "HIGH LAYER", "DB", "Authored gain for the high-load engine layer.", -40, 6, 1},
+				{"Road layer", "ROAD LAYER", "DB", "Authored gain for rolling and road texture.", -40, 6, 1},
+				{"Door gain", "DOOR GAIN", "%", "Volume multiplier for the entry door sound.", 0, 1, 0}},
+			{{"Chase distance", "CHASE DISTANCE", "UNITS", "Base third-person distance used by this vehicle profile.", 150, 900, 0},
+				{"Camera height", "HEIGHT OFFSET", "UNITS", "Vertical framing offset relative to the vehicle.", -250, 250, 0},
+				{"Speed pullback", "PULLBACK", "X", "Additional chase distance introduced as speed rises.", 0, 1, 2},
+				{"Yaw follow", "YAW FOLLOW", "HZ", "How quickly the chase camera follows changes in vehicle heading.", 1, 20, 1},
+				{"Speed FOV", "FOV RANGE", "DEG", "Maximum field-of-view increase from sustained speed.", 0, 25, 1}}};
 
 		const char* kCategories[kVehicleCategoryCount] = {
 			"POWERTRAIN", "CHASSIS", "HANDLING", "SUSPENSION", "DAMAGE", "AUDIO", "CAMERA", "WEAPONS"
 		};
 
 		float Config::* const kMembers[kCategoryCount][kSettingCount] = {
-			{ &Config::engineTorque, &Config::topSpeed, &Config::finalDrive,
-				&Config::engineRedlineRPM, &Config::brakeTorque },
-			{ &Config::mass, &Config::dynamicsCGHeight, &Config::dynamicsFrontDistance,
-				&Config::dynamicsRearDistance, &Config::dynamicsHalfTrack },
-			{ &Config::steerMax, &Config::rackInputRate, &Config::rackCenterRate,
-				&Config::tireCornerStiffnessF, &Config::diffLock },
-			{ &Config::rideFrequencyHz, &Config::rideDampingRatio, &Config::stiffF,
-				&Config::dampF, &Config::travelF },
-			{ &Config::combatDamageMult, &Config::crashDamageMult, &Config::doorHealth,
-				&Config::runOverDamageMult, &Config::rolloverRecoveryChance },
-			{ &Config::idleBase, &Config::lowBase, &Config::highBase,
-				&Config::roadBase, &Config::sndDoorEnterGain },
-			{ &Config::camDistMin, &Config::camOffsetZ, &Config::camPullback,
-				&Config::camYawFollowRate, &Config::speedFov }
-		};
+			{&Config::engineTorque, &Config::topSpeed, &Config::finalDrive,
+				&Config::engineRedlineRPM, &Config::brakeTorque},
+			{&Config::mass, &Config::dynamicsCGHeight, &Config::dynamicsFrontDistance,
+				&Config::dynamicsRearDistance, &Config::dynamicsHalfTrack},
+			{&Config::steerMax, &Config::rackInputRate, &Config::rackCenterRate,
+				&Config::tireCornerStiffnessF, &Config::tireCornerStiffnessR, &Config::diffLock},
+			{&Config::rideFrequencyHz, &Config::rideDampingRatio, &Config::stiffF, &Config::stiffR,
+				&Config::dampF, &Config::dampR, &Config::travelF, &Config::travelR},
+			{&Config::combatDamageMult, &Config::crashDamageMult, &Config::doorHealth,
+				&Config::runOverDamageMult, &Config::rolloverRecoveryChance},
+			{&Config::idleBase, &Config::lowBase, &Config::highBase,
+				&Config::roadBase, &Config::sndDoorEnterGain},
+			{&Config::camDistMin, &Config::camOffsetZ, &Config::camPullback,
+				&Config::camYawFollowRate, &Config::speedFov}};
 
 		const char* kOverrideKeys[kCategoryCount][kSettingCount] = {
-			{ "fEngineTorque", "fTopSpeed", "fFinalDrive", "fEngineRedlineRPM", "fBrakeTorque" },
-			{ "fMass", "fDynamicsCGHeight", "fDynamicsFrontDistance", "fDynamicsRearDistance", "fDynamicsHalfTrack" },
-			{ "SteerMax", "fRackInputRate", "fRackCenterRate", "fTireCornerStiffnessF", "fDiffLock" },
-			{ "fRideFrequencyHz", "fRideDampingRatio", "springStiffnessF", "damperStiffnessF", "springTravelF" },
-			{ "fCombatDamageMult", "fCrashDamageMult", "fDoorHealth", "fRunOverDamageMult", "fRolloverRecoveryChance" },
-			{ "fIdleBase", "fLowBase", "fHighBase", "fRoadBase", "fSndDoorEnterGain" },
-			{ "camDistMin", "camOffsetZ", "fCamPullback", "fCamYawFollowRate", "fSpeedFov" }
-		};
+			{"fEngineTorque", "fTopSpeed", "fFinalDrive", "fEngineRedlineRPM", "fBrakeTorque"},
+			{"fMass", "fDynamicsCGHeight", "fDynamicsFrontDistance", "fDynamicsRearDistance", "fDynamicsHalfTrack"},
+			{"SteerMax", "fRackInputRate", "fRackCenterRate", "fTireCornerStiffnessF", "fTireCornerStiffnessR", "fDiffLock"},
+			{"fRideFrequencyHz", "fRideDampingRatio", "springStiffnessF", "springStiffnessR", "damperStiffnessF",
+				"damperStiffnessR", "springTravelF", "springTravelR"},
+			{"fCombatDamageMult", "fCrashDamageMult", "fDoorHealth", "fRunOverDamageMult", "fRolloverRecoveryChance"},
+			{"fIdleBase", "fLowBase", "fHighBase", "fRoadBase", "fSndDoorEnterGain"},
+			{"camDistMin", "camOffsetZ", "fCamPullback", "fCamYawFollowRate", "fSpeedFov"}};
 
 		const char* const kHandlingChoices[] = { "ARCADE", "BALANCED", "SIM" };
 		const char* const kJumpAssistChoices[] = { "REALISTIC", "BALANCED", "FUN" };
@@ -365,6 +355,8 @@ namespace Drivables::ConfigMenu
 			{
 				BoolSetting({ "Automatic headlights", "AUTO LIGHTS", "", "Turns car headlights on in interiors and between local sunset and sunrise. Manual use overrides it until dismount.", 0, 1, 0 },
 					&Config::autoHeadlights, "Keys", "bAutoHeadlights"),
+				BoolSetting({ "Fit short driver to seat", "DRIVER SIZE", "", "Brings a shorter player up to normal size while driving a vehicle. Getting out restores their usual height.", 0, 1, 0 },
+					&Config::fitShortDriver, "Handling", "bFitShortDriver"),
 				UIntSetting({ "Handling preset", "HANDLING", "", "Sets assistance across the fleet. Planes: Arcade launches early over rough ground, Balanced softens bumps and helps when you pull up, Sim uses the original takeoff physics.", 0, 2, 0 }, kGlobalChoice, &Config::handlingPreset, "Handling", "iHandlingPreset", kHandlingChoices, 3),
 				BoolSetting({ "Horn NPC reactions", "HORN REACTIONS", "", "Allows nearby eligible NPCs to notice a horn. It never changes combat state or makes anyone flee.", 0, 1, 0 },
 					&Config::hornNpcReactions, "Keys", "bHornNPCReactions"),
@@ -803,6 +795,11 @@ namespace Drivables::ConfigMenu
 		ImFont* s_font = nullptr;
 		ImFont* s_bigFont = nullptr;
 		void* s_device = nullptr;
+		NiDX9Renderer* s_resetOwner = nullptr;
+		bool s_resetPending = false;
+		void* s_retryDevice = nullptr;
+		DWORD s_lastRendererAttempt = 0;
+		constexpr DWORD kRendererRetryMs = 3000;
 		LARGE_INTEGER s_clockFrequency = {};
 		LARGE_INTEGER s_lastFrame = {};
 
@@ -906,7 +903,7 @@ namespace Drivables::ConfigMenu
 		UInt32 ActiveSettingCount()
 		{
 			if (GlobalSelected()) return kGlobalSettingCounts[s_selectedCategory];
-			UInt32 count = kSettingCount;
+			UInt32 count = s_selectedCategory < kCategoryCount ? kSettingCounts[s_selectedCategory] : 0;
 			if (ProfileSettingsSelected()) ProfileSettings(s_vehicleRows[s_selectedVehicle].authored, count);
 			return count;
 		}
@@ -930,7 +927,8 @@ namespace Drivables::ConfigMenu
 			return nullptr;
 		}
 
-		SettingDef ResolveSetting(UInt32 category, UInt32 setting, const Config& config)
+		SettingDef ResolveSetting(UInt32 category, UInt32 setting, const Config& config, const Config& shipped,
+			const Config& saved)
 		{
 			SettingDef resolved = kSettings[category][setting];
 			if (category == 0 && setting == 0) {
@@ -943,6 +941,13 @@ namespace Drivables::ConfigMenu
 				float reverseMinimum = config.reverseMax + 1.0f;
 				resolved.minimum = reverseMinimum > simulationMinimum
 					? reverseMinimum : simulationMinimum;
+			}
+			//the values a vehicle ships and runs with are always inside its own row
+			for (const Config* own : {&shipped, &saved}) {
+				float value = own->*kMembers[category][setting];
+				if (!std::isfinite(value)) continue;
+				if (value < resolved.minimum) resolved.minimum = value;
+				if (value > resolved.maximum) resolved.maximum = value;
 			}
 			return resolved;
 		}
@@ -1043,10 +1048,30 @@ namespace Drivables::ConfigMenu
 			s_initialized = false;
 		}
 
-		bool InitRenderer(void* device)
+		bool OnDeviceReset(bool before, void* owner)
 		{
-			if (!device) return false;
+			if (owner != s_resetOwner) return true;
+			s_resetPending = before;
+			if (before) ConfigMenuRenderer::ReleaseStateBlock();
+			else s_retryDevice = nullptr;
+			return true;
+		}
+
+		bool InitRenderer(NiDX9Renderer* renderer)
+		{
+			void* device = renderer->device;
+			if (renderer != s_resetOwner) {
+				ThisCall<UInt32>(0x86BAE0, renderer, OnDeviceReset, renderer);
+				s_resetOwner = renderer;
+				s_resetPending = false;
+				s_retryDevice = nullptr;
+			}
+			if (s_resetPending) return false;
 			if (s_initialized && device == s_device) return true;
+			DWORD now = GetTickCount();
+			if (device == s_retryDevice && now - s_lastRendererAttempt < kRendererRetryMs) return false;
+			s_retryDevice = device;
+			s_lastRendererAttempt = now;
 			if (s_initialized) ReleaseRenderer();
 
 			IMGUI_CHECKVERSION();
@@ -1091,7 +1116,6 @@ namespace Drivables::ConfigMenu
 			io.Fonts->GetTexDataAsRGBA32(&pixels, &width, &height);
 			void* textureID = nullptr;
 			if (!ConfigMenuRenderer::Init(device, pixels, width, height, textureID)) {
-				Log("config ui: d3d9 renderer initialization failed");
 				ReleaseRenderer();
 				return false;
 			}
@@ -1099,6 +1123,7 @@ namespace Drivables::ConfigMenu
 			NativeUI::SetDevice(device);
 			s_device = device;
 			s_initialized = true;
+			s_retryDevice = nullptr;
 			QueryPerformanceFrequency(&s_clockFrequency);
 			QueryPerformanceCounter(&s_lastFrame);
 			Log("config ui: renderer initialized, imgui %s", ImGui::GetVersion());
@@ -1109,7 +1134,7 @@ namespace Drivables::ConfigMenu
 			float values[kVehicleCategoryCount][kSettingCount])
 		{
 			for (UInt32 category = 0; category < kCategoryCount; category++)
-				for (UInt32 setting = 0; setting < kSettingCount; setting++)
+				for (UInt32 setting = 0; setting < kSettingCounts[category]; setting++)
 					values[category][setting] = config.*kMembers[category][setting];
 			UInt32 count;
 			const auto* defs = ProfileSettings(config, count);
@@ -1120,7 +1145,7 @@ namespace Drivables::ConfigMenu
 		void ValuesToConfig(const float values[kVehicleCategoryCount][kSettingCount], Config& config)
 		{
 			for (UInt32 category = 0; category < kCategoryCount; category++)
-				for (UInt32 setting = 0; setting < kSettingCount; setting++)
+				for (UInt32 setting = 0; setting < kSettingCounts[category]; setting++)
 					config.*kMembers[category][setting] = values[category][setting];
 			UInt32 count;
 			const auto* defs = ProfileSettings(config, count);
@@ -1132,7 +1157,7 @@ namespace Drivables::ConfigMenu
 			const Config& config)
 		{
 			for (UInt32 category = 0; category < kCategoryCount; category++)
-				for (UInt32 setting = 0; setting < kSettingCount; setting++) {
+				for (UInt32 setting = 0; setting < kSettingCounts[category]; setting++) {
 					float range = kSettings[category][setting].maximum
 						- kSettings[category][setting].minimum;
 					if (fabsf(values[category][setting]
@@ -1149,7 +1174,7 @@ namespace Drivables::ConfigMenu
 		bool PreviewModified()
 		{
 			for (UInt32 category = 0; category < kCategoryCount; category++)
-				for (UInt32 setting = 0; setting < kSettingCount; setting++) {
+				for (UInt32 setting = 0; setting < kSettingCounts[category]; setting++) {
 					float range = kSettings[category][setting].maximum
 						- kSettings[category][setting].minimum;
 					if (fabsf(s_preview[category][setting]
@@ -1347,12 +1372,13 @@ namespace Drivables::ConfigMenu
 				if (KeyPressed(key.scan)) AppendHorseName(key.character);
 		}
 
-		bool ValidateCandidate(const Config& config, char* reason, size_t reasonSize)
+		bool ValidateCandidate(const Config& config, const Config& shipped, const Config& saved, char* reason,
+			size_t reasonSize)
 		{
 			for (UInt32 category = 0; category < kCategoryCount; category++)
-				for (UInt32 setting = 0; setting < kSettingCount; setting++) {
+				for (UInt32 setting = 0; setting < kSettingCounts[category]; setting++) {
 					float value = config.*kMembers[category][setting];
-					SettingDef def = ResolveSetting(category, setting, config);
+					SettingDef def = ResolveSetting(category, setting, config, shipped, saved);
 					if (!std::isfinite(value) || value < def.minimum || value > def.maximum) {
 						if (category == 0 && setting == 0 && std::isfinite(value))
 							snprintf(reason, reasonSize, "TORQUE RANGE IS %.0f TO %.0f N m",
@@ -1541,6 +1567,7 @@ namespace Drivables::ConfigMenu
 				if (!GetProfile(index, profile)) continue;
 				VehicleRow row;
 				row.formID = profile.formID;
+				row.shipped = profile.shipped;
 				row.authored = profile.authored;
 				ConfigToValues(profile.authored, row.draft);
 				strncpy_s(row.name, profile.name, _TRUNCATE);
@@ -1617,11 +1644,20 @@ namespace Drivables::ConfigMenu
 			Log("config ui: opened with global settings and %u vehicle profiles", count);
 		}
 
+		//a page opens at its focused row, the scroll position belongs to the page it was made on
+		void SelectCategory(UInt32 category)
+		{
+			if (category == s_selectedCategory) return;
+			s_selectedCategory = category;
+			s_rowWindow = ListWindow();
+		}
+
 		void SelectVehicle(UInt32 index)
 		{
 			if (index >= s_vehicleRows.size() || index == s_selectedVehicle) return;
 			StoreCurrentDraft();
 			s_selectedVehicle = index;
+			s_rowWindow = ListWindow();
 			if (s_selectedCategory >= ActiveCategoryCount()) s_selectedCategory = 0;
 			KeepSelectionVisible();
 			s_activeSetting = 0;
@@ -1685,7 +1721,7 @@ namespace Drivables::ConfigMenu
 			for (const auto& def : kHoverSettings) if (key == def.key) return true;
 			for (const auto& def : kTankSettings) if (key == def.key) return true;
 			for (UInt32 category = 0; category < kCategoryCount; category++)
-				for (UInt32 setting = 0; setting < kSettingCount; setting++)
+				for (UInt32 setting = 0; setting < kSettingCounts[category]; setting++)
 					if (key == kOverrideKeys[category][setting]) return true;
 			return false;
 		}
@@ -1728,7 +1764,7 @@ namespace Drivables::ConfigMenu
 			}
 			profile->keys.clear();
 			for (UInt32 category = 0; category < kCategoryCount; category++)
-				for (UInt32 setting = 0; setting < kSettingCount; setting++) {
+				for (UInt32 setting = 0; setting < kSettingCounts[category]; setting++) {
 					char value[32];
 					snprintf(value, sizeof(value), "%.9g",
 						config.*kMembers[category][setting]);
@@ -2397,7 +2433,8 @@ namespace Drivables::ConfigMenu
 				return true;
 			}
 			row.def = GlobalSettingDef();
-			row.def.setting = ResolveSetting(s_selectedCategory, index, previewConfig);
+			const VehicleRow& vehicle = s_vehicleRows[s_selectedVehicle];
+			row.def.setting = ResolveSetting(s_selectedCategory, index, previewConfig, vehicle.shipped, vehicle.authored);
 			row.value = &s_preview[s_selectedCategory][index];
 			row.authored = s_authored[s_selectedCategory][index];
 			return true;
@@ -2483,7 +2520,7 @@ namespace Drivables::ConfigMenu
 			else ValuesToConfig(vehicle.draft, candidate);
 			bool valid = vehicle.global
 				? ValidateGlobalCandidate(candidate, reason, sizeof(reason))
-				: ValidateCandidate(candidate, reason, sizeof(reason));
+				: ValidateCandidate(candidate, vehicle.shipped, vehicle.authored, reason, sizeof(reason));
 			if (!valid) {
 				strncpy_s(s_status, reason, _TRUNCATE);
 				return false;
@@ -2559,7 +2596,7 @@ namespace Drivables::ConfigMenu
 				ProfileSettings(s_vehicleRows[s_selectedVehicle].authored, count);
 				return count;
 			}
-			return category < kCategoryCount ? kSettingCount : 0;
+			return category < kCategoryCount ? kSettingCounts[category] : 0;
 		}
 
 		constexpr UInt32 kSettingsPromptCount = 5;
@@ -2976,7 +3013,7 @@ namespace Drivables::ConfigMenu
 					readout("TORQUE AT THE WHEELS", value, note, estimate.torqueLimited);
 				}
 				if (estimate.drivetrain && estimate.gearLimit > 0) {
-					FormatSetting(value, sizeof(value), estimate.gearLimit, ResolveSetting(0, 1, config), config);
+					FormatSetting(value, sizeof(value), estimate.gearLimit, ResolveSetting(0, 1, config, config, config), config);
 					readout("GEARED TOP SPEED", value, estimate.gearingLimited ? "THIS IS THE LIMIT" : "HEADROOM", estimate.gearingLimited);
 				}
 				if (estimate.drivetrain) {
@@ -3081,7 +3118,11 @@ namespace Drivables::ConfigMenu
 					TextFit(draw, canvas, kLarge, kLeft + 12, y, 22, 226, Hud(chosen ? 1.0f : 0.55f), labels[i]);
 					if (Clicked(row)) {
 						s_zone = MenuNav::Zone::List;
-						if (!chosen) { s_selectedCategory = i; s_activeSetting = 0; s_keyCaptureSetting = -1; }
+						if (!chosen) {
+							SelectCategory(i);
+							s_activeSetting = 0;
+							s_keyCaptureSetting = -1;
+						}
 					}
 				}
 				Scrollbar(draw, canvas, kLeft + 262, kCategoryListTop - 3, kCategoryStep * kVisibleCategories, first,
@@ -3098,7 +3139,10 @@ namespace Drivables::ConfigMenu
 					s_zone == MenuNav::Zone::Tabs);
 				if (clicked >= 0) {
 					s_zone = MenuNav::Zone::Tabs;
-					if ((UInt32)clicked != s_selectedCategory) { s_selectedCategory = (UInt32)clicked; s_activeSetting = 0; }
+					if ((UInt32)clicked != s_selectedCategory) {
+						SelectCategory((UInt32)clicked);
+						s_activeSetting = 0;
+					}
 				}
 			}
 			Rule(draw, canvas, kLeft, kRuleY, kRight - kLeft);
@@ -3995,7 +4039,7 @@ namespace Drivables::ConfigMenu
 				focus.prompt = s_promptFocus;
 				MenuNav::Result result = MenuNav::Navigate(focus, shape, action);
 				if (focus.category != s_selectedCategory) {
-					s_selectedCategory = focus.category;
+					SelectCategory(focus.category);
 					s_dragSetting = -1;
 				}
 				s_activeSetting = focus.row;
@@ -4304,7 +4348,7 @@ namespace Drivables::ConfigMenu
 			s_choiceOpen = false;
 			s_choiceArmed = false;
 			s_open = false;
-			PadOwnership::SetClaimed(false);
+			PadOwnership::SetClaimed(s_blockPadRelease);
 			s_renderQueued = false;
 			if (s_raceAfterChoice) s_raceStartPending = true;
 			if (s_hordeAfterChoice) HordeChallenge::Queue(HordeChallenge::Action::Start);
@@ -4374,7 +4418,10 @@ namespace Drivables::ConfigMenu
 				bool held = RideControls::MenuPad()->wButtons != 0;
 				ClearPadControls(gamePad);
 				ClearPadControls((XINPUT_GAMEPAD_EX*)kGameXInputPreviousState);
-				if (!held) s_blockPadRelease = false;
+				if (!held) {
+					s_blockPadRelease = false;
+					PadOwnership::SetClaimed(false);
+				}
 			}
 		}
 	}
@@ -4530,6 +4577,7 @@ namespace Drivables::ConfigMenu
 				|| ConsoleIsOpen()) return false;
 			s_horseTargetRefID = HorseOwnership::CurrentRiddenHorseRefID();
 			s_open = true;
+			s_retryDevice = nullptr;
 			s_openAmount = 0;
 			s_openClock = 0;
 			s_focusValid = false;
@@ -4889,7 +4937,8 @@ namespace Drivables::ConfigMenu
 		if (!s_open) overlays = Overlays::Collect();
 		if (s_raceResultsVisible) overlays.affinityShown = overlays.awardShown = false;
 		if (!s_open && !s_raceResultsVisible && !overlays.Any()) { HordeHudTrace::Render(HordeHudTrace::Draw::NoOverlay); return; }
-		void* device = GetRenderDevice();
+		auto* renderer = NiDX9Renderer::GetSingleton();
+		void* device = renderer ? renderer->device : nullptr;
 		if (!device) {
 			HordeHudTrace::Render(HordeHudTrace::Draw::NoDevice);
 			if (!s_rendererWarning) {
@@ -4898,7 +4947,10 @@ namespace Drivables::ConfigMenu
 			}
 			return;
 		}
-		if (!InitRenderer(device)) { HordeHudTrace::Render(HordeHudTrace::Draw::NoRenderer); return; }
+		if (!InitRenderer(renderer)) {
+			HordeHudTrace::Render(HordeHudTrace::Draw::NoRenderer);
+			return;
+		}
 		ImGui::SetCurrentContext(s_context);
 		if (!ConfigMenuRenderer::GetDisplaySize(device, s_displayWidth, s_displayHeight)) {
 			HordeHudTrace::Render(HordeHudTrace::Draw::NoViewport); return;
@@ -4964,13 +5016,17 @@ namespace Drivables::ConfigMenu
 		ShowroomPage::Close();
 		bool quiet = s_quietClose;
 		s_quietClose = false;
-		if (!s_open) return;
+		if (!s_open) {
+			s_blockPadRelease = false;
+			PadOwnership::SetClaimed(false);
+			return;
+		}
 		for (bool down : s_mouseDown) s_blockMouseRelease |= down;
 		RideControls::ConsumeMenuInput(true,true,true);
 		if (!quiet) NativeUI::Play(NativeUI::Sound::Cancel);
 		s_activeSetting = 0;
 		s_open = false;
-		PadOwnership::SetClaimed(false);
+		PadOwnership::SetClaimed(s_blockPadRelease);
 		s_renderQueued = false;
 		s_dragSetting = -1;
 		s_keyCaptureSetting = -1;

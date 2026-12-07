@@ -16,6 +16,7 @@ namespace VehicleAudio
 	constexpr float kEntryRampSeconds = 0.04f;
 	constexpr float kSwapFadeSeconds = 0.06f;
 	constexpr float kMinSwapFadeSeconds = 0.02f;
+	constexpr float kMaxSwapWaitSeconds = 1.5f;
 	constexpr float kRpmTrendSeconds = 0.25f;
 	constexpr float kShiftTargetFollowTau = 0.04f;
 	constexpr float kShiftSettleStart = 0.65f;
@@ -100,6 +101,8 @@ namespace VehicleAudio
 		bool paused = false;
 		bool rpmValid = true;			//false while only lifecycle state advances, holds the smoothers
 		bool retainedPlaying = false;
+		unsigned playingMask = 0; //bit per router slot once engine reports IsPlaying
+		bool gateByPlaying = false;
 	};
 
 	struct ShiftSwap
@@ -182,12 +185,14 @@ namespace VehicleAudio
 			int candidateUpper = -1;
 			float dwell = 0;
 			float swapFadeSeconds = kSwapFadeSeconds;
+			float swapWait = 0;
 			bool swapBlocked = false;
 		};
 
 		void UpdateBank(int bank, BankID id, float bankGain, float layerGain, Frame& frame);
 		void CommitInterval(BankState& state, int lower, int upper);
 		bool StartSwitchFade(BankState& state, int wanted, float fadeSeconds);
+		bool PathPlaying(const char* path) const;
 		float ShiftSwapFadeSeconds() const;
 		void AssignVoiceSlots(Frame& frame);
 		float ShiftPlannedRPM(float phase) const;
@@ -238,6 +243,8 @@ namespace VehicleAudio
 		float m_lastSpeed[kMaxVoices] = {};
 		const char* m_emittedPath[kMaxVoices] = {};
 		float m_emittedSpeed[kMaxVoices] = {};
+		unsigned m_playingMask = 0;
+		bool m_gateByPlaying = false;
 		unsigned m_rng = 1u;
 		int m_intervalChanges = 0;
 		int m_nodeSwaps = 0;

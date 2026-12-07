@@ -45,6 +45,10 @@ int main()
 	Check(RouteHit(true, true, true) == HitRoute::Drop, "explosions already damage the hull on their own");
 
 	Check(RouteHit(true, true, false, true) == HitRoute::Native, "an admitted shot hits the driver natively");
+	Check(!ShieldsHitMagic(false, true, false), "unsealed hit magic runs natively");
+	Check(!ShieldsHitMagic(true, false, false), "off-thread hit magic passes through");
+	Check(ShieldsHitMagic(true, true, false), "non-admitted melee venom, poison and hull shots block hit magic");
+	Check(!ShieldsHitMagic(true, true, true), "an admitted shot through an opening still applies hit magic");
 	Check(registry.DriverFor(0x2000 + 7) == 0x1000 + 7 && registry.DriverFor(0x9999) == 0,
 		"a vehicle maps back to its sealed driver");
 

@@ -171,9 +171,9 @@ namespace Drivables
 		float nukeMinHeight = 36.0f;	//metres of ground clearance a mini-nuke release needs
 		UInt32 vertibirdGun = 0;
 		UInt32 vertibirdPayload = 0;
-		UInt32 cameraMotion = 0;
+		UInt32 cameraMotion = 1;
 		UInt32 cameraDirectorEnabled = 1;
-		UInt32 cameraRoadShakeEnabled = 1;
+		UInt32 cameraRoadShakeEnabled = 0;
 		UInt32 cameraImpactEffectsEnabled = 1;
 		UInt32 cameraDynamicFovEnabled = 1;
 		UInt32 cameraRollEnabled = 1;
@@ -184,6 +184,7 @@ namespace Drivables
 		UInt32 vehicleDust = 1;
 		UInt32 seatedPipBoyInstant = 0;
 		UInt32 drivingHeadingStrip = 1;
+		bool fitShortDriver = false;
 		float stingerVolume = 0.8f;
 		UInt32 raceFlyby = 1;
 		UInt32 loadingScreens = 1;

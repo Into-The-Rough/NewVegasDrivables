@@ -1,5 +1,6 @@
 #pragma once
 
+class BaseProcess;
 class PlayerCharacter;
 class TESObjectWEAP;
 
@@ -21,6 +22,7 @@ namespace HorseGunPose
 
 	void Reset();
 	void End(PlayerCharacter* pc);
+	bool WeaponChangeQueued(const BaseProcess* process);
 	bool SupportsWeapon(const TESObjectWEAP* weapon);
 	void Update(PlayerCharacter* pc, UInt32 weaponID, bool switchPending, float dt,
 		bool suppressAim, RiderMode mode, float facingYaw, bool facingValid);

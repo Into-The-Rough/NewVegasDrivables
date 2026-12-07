@@ -61,7 +61,7 @@ struct NiVector3 {
  float x=0,y=0,z=0;NiVector3 PS()const{return *this;}
  NiVector3 operator-(NiVector3 b)const{return {x-b.x,y-b.y,z-b.z};}
 };
-struct NiNode{} roots[5];
+struct NiNode{struct {float scale=1;} m_transformWorld;} roots[5];
 struct TESForm {unsigned refID=0;bool actor=true,reference=true;bool IsActor(){return actor;}bool GetIsReference(){return reference;}};
 struct TESObjectCELL {unsigned refID=5;void* worldSpace=nullptr;unsigned loadingStage=0;bool IsInterior(){return false;}} cell,otherCell{6};
 struct BaseProcess {bool drawn=false,wants=false;int action=kAnimAction_None;
@@ -174,18 +174,25 @@ void StopLivingMountMovement(Actor*){Fire(onDependency);}
 namespace HorseMovementTrace {enum class Event{FinishedPet,CancelledPet};void Begin(unsigned){}void Mark(unsigned,Event){}}
 namespace HorseReciprocalCare {
  Sample next{Status::Waiting,0,false};
+ unsigned begins=0;
+ bool Begin(unsigned,bool,bool){++begins;return true;}
  bool Busy(){return reciprocalBusy;}void Stop(){Fire(onStop);reciprocalBusy=false;}
  Sample Update(float){return next;}void Withdraw(){next={Status::Cancelled,next.phase,false};}
 }
-namespace HorseReactions {void StandingContact(unsigned, bool){++contacts;Fire(onContact);}}
+namespace HorseReactions {void Touch(unsigned){++contacts;Fire(onContact);}
+void StandingContact(unsigned, bool){++contacts;Fire(onContact);}}
 namespace LivingMount {float WrapAngle(float a){return a;}}
 void SetAngleZ(PlayerCharacter* p,float,float,float z){p->rotation.z=z;}
-bool PetContactScale(Actor*,Actor*){return true;}
-void UpdateHorsePetApproach(PlayerCharacter*,Actor*,float){}
+
+
 constexpr unsigned kAddr_SetLifeState=0x8A1800;
 template<class R> R ThisCall(unsigned address,Actor* a,unsigned state){assert(address==kAddr_SetLifeState);a->lifeState=state;Fire(onLife);}
 void StopHorsePetting(bool,const char*);bool BeginHorsePetting(Actor*,bool=false);
-namespace WildHorses {bool CanTame(unsigned){return false;}void FinishTaming(unsigned,bool){assert(false);}}
+namespace WildHorses {
+ bool eligible=false;unsigned called=0,tamed=0;
+ bool CanTame(unsigned id){return id==1 && eligible;}
+ void FinishTaming(unsigned id,bool success){assert(CanTame(id));++called;tamed+=success;}
+}
 }
 namespace HorseHoofSurface {bool Snow(unsigned id){return id==77;}}
 '''
@@ -197,6 +204,9 @@ pet_parts += "\n".join(block(pet, signature) for signature in (
     "void StopHorsePetting(bool completed, const char* reason)",
     "bool BeginHorsePetting(Actor* horse, bool taming)",
     "static bool UpdateHorsePetHolster(PlayerCharacter* player, float dt)",
+    "static float PetRootScale(",
+    "static bool TurnForHorsePet(",
+    "static void UpdateHorsePetApproach(",
     "void UpdateHorsePetting(float dt, InterfaceManager* ui)",
     "void ResetHorsePetIdleStop()")) + "\n}\n"
 
@@ -258,6 +268,8 @@ using namespace Drivables;
 unsigned checks=0;
 void Check(bool value){++checks;assert(value);}
 void Fresh(float dirt=1,bool wet=false){
+ for(auto& root:roots)root.m_transformWorld.scale=1;
+ WildHorses::eligible=false;WildHorses::called=WildHorses::tamed=0;
  onMaterial=onMaterialRead=onMaterialClear=onStop=onLife=onFeedback=onDependency=onContact={};
  HorseCoat::OnWorldReset(false);HorseAffinity::Reset();saved.Clear();s_cfgGlobal={};
  s_horsePetting={};s_petStarting=s_petFinishing=s_petIdleStopping=false;
@@ -277,6 +289,27 @@ HorseAffinity::Care PendingKind(){for(const auto& pending:HorseAffinity::s_pendi
 unsigned PendingCount(){unsigned n=0;for(const auto& p:HorseAffinity::s_pending)n+=p.horse!=0;return n;}
 void Wheel(){s_pendingHorseActivation={1,0};UpdatePendingHorseActivation(&ui);}
 int main(){
+ for(bool dirty:{false,true})for(bool tame:{false,true})for(bool cancel:{false,true}){
+  Fresh(dirty ? 1.f : 0.f);HorseReciprocalCare::begins=0;WildHorses::eligible=tame;player.root->m_transformWorld.scale=.8f;
+  player.position={42.5f,59,0};player.rotation.z=-1.5707963f;
+  Check(BeginHorsePetting(live[0],tame));
+  s_horsePetting.inputGate.sampled=true;
+  for(unsigned step=0;step<35 && s_horsePetting.horseRefID;++step){
+   if(!s_horsePetting.approaching){
+    Check(HorseReciprocalCare::begins==1 && !WildHorses::tamed);
+    if(cancel)s_horsePetting.cancelControl=0;
+    using Status=HorseReciprocalCare::Status;
+    if(contacts) HorseReciprocalCare::next={Status::Completed,3.6f,false};
+    else HorseReciprocalCare::next={Status::Playing,1.2f,true};
+   }
+   UpdateHorsePetting(.1f,&ui);
+  }
+  Check(!s_horsePetting.horseRefID && !live[0]->GetRestrained() && !PendingCount());
+  Check(HorseReciprocalCare::begins==1 && contacts==unsigned(!cancel) && player.root->m_transformWorld.scale==.8f);
+  Check(WildHorses::called==unsigned(tame) && WildHorses::tamed==unsigned(tame && !cancel));
+  Check(HorseCoat::Dirt(1)==(dirty && (tame || cancel) ? 1 : 0));
+  Check(HorseAffinity::Get(1).bond==(!tame && !cancel ? 100 : 0));
+ }
  Fresh();Check(BeginHorsePetting(live[0]));Check(s_horsePetting.brushing&&s_horsePetting.brushToken&&PendingKind()==HorseAffinity::Care::Brush&&PendingCount()==1);
  auto first=s_horsePetting.brushToken;Check(!BeginHorsePetting(live[1])&&PendingCount()==1);
  Contact();Check(contacts==1&&HorseCoat::Dirt(1)==1&&HorseAffinity::Get(1).bond==0);Finish();

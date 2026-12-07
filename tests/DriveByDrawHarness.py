@@ -11,8 +11,21 @@ parser.add_argument('--source', type=Path, default=ROOT/'drivables/VehicleCombat
 args = parser.parse_args()
 source = args.source.read_text()
 start = source.index('\tvoid UpdateDriveByFire(PlayerCharacter* pc, float dt, bool suppressAim)')
-end = source.index('\t\tif (!suppressAim && s_dbDrawn && !s_mountPhase && input->currMouseWheelScroll)', start)
+end = source.index('\n\t\tbool armed = !s_mountPhase && DriveByArmed(pc);', start) + 1
 body = source[start:end] + '\t\tframeReached = true; frameFire = fire; framePressed = pressed;\n\t}\n'
+
+# Replay the armed frame from the queue check through the decision to redraw.
+armed_start = end
+aim_start = source.index('\t\tContChangesEntry* aimEntry', armed_start)
+yield_start = source.index('\t\tif (!armed)', aim_start)
+yield_end = source.index('\t\tContChangesEntry* weapInfo', yield_start)
+armed_frame = ('void UpdateArmedFrame(PlayerCharacter* pc){\nBaseProcess* process=pc->baseProcess;\n'
+               + source[armed_start:aim_start] + source[yield_start:yield_end] + '}\n')
+
+pose_source = (args.source.parent/'HorseGunPose.cpp').read_text()
+queue_start = pose_source.index('\tbool WeaponChangeQueued(')
+queue_end = pose_source.index('\n\t}', queue_start) + 3
+queue_check = '\nnamespace HorseGunPose {\n' + pose_source[queue_start:queue_end] + '\n}\n'
 
 fixture = r'''
 #include "drivables/RideControlsPolicy.h"
@@ -20,10 +33,18 @@ fixture = r'''
 #include <cstdlib>
 using UInt32 = unsigned int;
 struct Config { bool driveByWeapons=true,livingMount=false,bicycle=false; UInt32 weaponLow=0,keyWeaponToggle=34; } s_cfg;
-struct TESForm { bool allowed=true; } weapon;
+enum { kFormType_TESObjectARMO = 0x18, kFormType_TESObjectWEAP = 0x28 };
+struct TESForm { bool allowed=true; unsigned typeID=kFormType_TESObjectWEAP; } weapon;
+struct QueuedItem { TESForm* itemForm; bool doEquip; };
+struct EquipmentQueue {
+ struct Node { QueuedItem* data; Node* next; };
+ Node head;
+ const Node* Head() const { return &head; }
+};
 struct ContChangesEntry { TESForm* type=&weapon; } entry;
 struct BaseProcess {
- bool wants=false; void* queuedEquipList=nullptr; ContChangesEntry* equipped=&entry;
+ bool wants=false; EquipmentQueue* queuedEquipList=nullptr; ContChangesEntry* equipped=&entry;
+ unsigned processLevel=0;
  bool GetWantsWeaponOut(){return wants;}
  ContChangesEntry* GetWeaponInfo(){return equipped;}
 };
@@ -35,12 +56,18 @@ struct PlayerCharacter {
 namespace RaceWeapons { bool blocked=false;bool Blocked(PlayerCharacter*){return blocked;} }
 struct OSInputGlobals {
  unsigned char currButtonStates[8]={};
+ int currMouseWheelScroll=0;
  static OSInputGlobals* GetSingleton();
 } input;
+namespace CamTrim { bool hookLive=true; bool InputHookLive(){return hookLive;} }
+UInt32 cameraOwner=42;
+UInt32 RideCameraInputOwner(){return cameraOwner;}
 namespace MountInput { bool MouseHeld(unsigned button){return input.currButtonStates[button]!=0;} }
 bool KeyHeld(UInt32);
 namespace RideControls {
  using namespace Drivables::RideControls;
+ int weaponWheelSteps=0;
+ int TakeWeaponWheelSteps(){int steps=weaponWheelSteps;weaponWheelSteps=0;return steps;}
  bool Held(Action action){
   switch(action){
   case Action::Fire:return MountInput::MouseHeld(0);
@@ -62,14 +89,16 @@ bool KeyHeld(UInt32){return toggle&&!console;}
 namespace HorseGunPose { enum {kRiderNone=0}; void Reset(){} }
 namespace HorseMount { int SwingAdapter(){return 0;} }
 namespace MountedMelee { bool Active(){return false;} void Reset(int){} }
-bool swapAvailable=false;unsigned swaps=0,refusals=0;
+bool swapAvailable=false;unsigned swaps=0,refusals=0,wheelCycles=0;int cycledDir=0;
 bool EquipBestDriveByWeapon(PlayerCharacter*){++swaps;return swapAvailable;}
 void RefuseDriveByWeapon(const char*){++refusals;}
+void CycleDriveByWeapon(PlayerCharacter*,int dir){cycledDir=dir;++wheelCycles;}
 int RiderGunMode(){return s_cfg.livingMount||s_cfg.bicycle?1:0;}
 bool DriveByWeaponAllowed(TESForm* item){return item&&item->allowed;}
 bool DriveByArmed(PlayerCharacter*){return s_dbDrawn;}
 void UpdateMountedAim(PlayerCharacter*,bool){}
-void UpdateRiderGunPose(PlayerCharacter*,bool,bool,float,bool){}
+bool poseSwitchPending=false;
+void UpdateRiderGunPose(PlayerCharacter*,bool,bool switching,float,bool){poseSwitchPending=switching;}
 void ClearMountedReadyItem(){}
 void ClearDriveByReload(){}
 void SetCrosshairVisible(bool){}
@@ -90,11 +119,12 @@ void Check(bool value,const char* name){
 }
 void Reset(){
  RaceWeapons::blocked=false;
+ CamTrim::hookLive=true;cameraOwner=42;RideControls::weaponWheelSteps=0;
  s_cfg={};weapon={};entry={};process={};player={&process};input={};
  inputAvailable=true;console=toggle=readyHandled=false;
  s_dbAimActive=s_dbDrawn=s_dbCrosshair=s_dbPrevFire=false;
  s_dbLookFireBlocked=s_dbPrevToggleKey=s_dbSwapPending=false;
- s_dbFireTimer=0;s_mountPhase=0;swapAvailable=false;swaps=refusals=0;
+ s_dbFireTimer=0;s_mountPhase=0;swapAvailable=false;swaps=refusals=wheelCycles=0;cycledDir=0;
 }
 void Step(bool fire,bool look=false){
  input.currButtonStates[0]=fire?0x80:0;
@@ -140,10 +170,50 @@ int main(){
  Reset();Step(true);readyHandled=true;Step(false);Step(true);
  Check(!s_dbDrawn,"ready-item holster takes priority over simultaneous fire");
  readyHandled=false;Step(true);Check(!s_dbDrawn,"holding fire after ready-item holster cannot redraw");
- Reset();process.queuedEquipList=&entry;Step(true);
+ TESForm hat{false,kFormType_TESObjectARMO};
+ QueuedItem hatChange{&hat,true},gunChange{&weapon,true};
+ EquipmentQueue queue{{&hatChange,nullptr}};
+ Reset();s_cfg.livingMount=true;process.queuedEquipList=&queue;Step(true);
+ Check(s_dbDrawn&&process.wants,"queued clothing equip allows a mounted draw");
+ Reset();s_cfg.livingMount=true;hatChange.doEquip=false;process.queuedEquipList=&queue;Step(true);
+ Check(s_dbDrawn&&process.wants,"queued clothing unequip allows a mounted draw");
+ process.wants=false;UpdateArmedFrame(&player);
+ Check(process.wants&&!s_dbSwapPending,"a drawn rider keeps the pistol out during a clothing change");
+ console=true;poseSwitchPending=true;Step(false);
+ Check(!poseSwitchPending,"console update keeps the rider pose during a clothing change");
+ EquipmentQueue::Node gunNode{&gunChange,nullptr};
+ queue.head.next=&gunNode;
+ Reset();s_cfg.livingMount=true;process.queuedEquipList=&queue;Step(true);
+ Check(!s_dbDrawn&&!process.wants,"weapon behind clothing still has priority");
+ s_dbDrawn=true;UpdateArmedFrame(&player);
+ Check(!process.wants&&s_dbSwapPending,"a drawn rider allows a real weapon switch to holster");
+ process.queuedEquipList=nullptr;UpdateArmedFrame(&player);
+ Check(process.wants&&!s_dbSwapPending,"a drawn rider resumes after the weapon queue clears");
+ process.queuedEquipList=&queue;console=true;Step(false);
+ Check(poseSwitchPending,"a drawn rider yields the pose to a queued weapon change");
+ queue.head={&gunChange,nullptr};gunChange.doEquip=false;
+ process.processLevel=2;Check(!HorseGunPose::WeaponChangeQueued(&process),"lower process levels do not read the equipment queue");
+ process.processLevel=1;Check(HorseGunPose::WeaponChangeQueued(&process),"middle-high process can queue a weapon");
+ Check(!HorseGunPose::WeaponChangeQueued(nullptr),"missing process has no queued weapon");
+ Reset();process.queuedEquipList=&queue;Step(true);
  Check(!s_dbDrawn&&player.writes==0,"queued weapon switch keeps control of holstering");
  process.queuedEquipList=nullptr;Step(true);Check(!s_dbDrawn,"switch completion does not replay an earlier click");
  Step(false);Step(true);Check(s_dbDrawn,"fresh click after weapon switch draws");
+ Reset();s_cfg.livingMount=true;Step(true);Check(s_dbDrawn,"horse draw setup for wheel checks");
+ for(int f=0;f<60;++f){input.currMouseWheelScroll=(f&1)?1:-1;Step(false);}
+ Check(wheelCycles==0,"synthetic main-loop ScrollMouseWheel writes never cycle mounted weapons when poll hook is live");
+ RideControls::weaponWheelSteps=1;Step(false);
+ Check(wheelCycles==1&&cycledDir==1&&RideControls::weaponWheelSteps==0,"polled wheel up cycles drive-by weapon forward once");
+ RideControls::weaponWheelSteps=-1;Step(false);
+ Check(wheelCycles==2&&cycledDir==-1&&RideControls::weaponWheelSteps==0,"polled wheel down cycles drive-by weapon backward once");
+ RideControls::weaponWheelSteps=1;Step(false,true);
+ Check(wheelCycles==2&&RideControls::weaponWheelSteps==0,"suppressed aim drains polled weapon wheel without cycling");
+ RideControls::weaponWheelSteps=1;toggle=true;Step(false);toggle=false;
+ Check(!s_dbDrawn&&wheelCycles==2&&RideControls::weaponWheelSteps==0,"holster frame drains polled weapon wheel without cycling");
+ Step(true);cameraOwner=0;RideControls::weaponWheelSteps=1;Step(false);
+ Check(wheelCycles==2,"unowned ride camera ignores weapon wheel steps");
+ CamTrim::hookLive=false;input.currMouseWheelScroll=-120;Step(false);
+ Check(wheelCycles==3&&cycledDir==-1&&input.currMouseWheelScroll==0,"fallback without poll hook still cycles and zeroes wheel");
  Reset();inputAvailable=false;Step(true);Check(!s_dbDrawn&&!frameReached,"missing input is ignored");
  Reset();player.baseProcess=nullptr;Step(true);Check(!s_dbDrawn,"missing process is ignored");
  UpdateDriveByFire(nullptr,1.f/60,false);Check(!s_dbDrawn,"missing player is ignored");
@@ -153,6 +223,6 @@ int main(){
 with tempfile.TemporaryDirectory(prefix='driveby-draw-') as temp:
     cpp = Path(temp)/'draw.cpp'
     exe = Path(temp)/'draw'
-    cpp.write_text(fixture+body+tests)
+    cpp.write_text(fixture+queue_check+body+armed_frame+tests)
     subprocess.run(['g++','-std=c++17','-O2','-I',str(ROOT),str(cpp),'-o',str(exe)],check=True)
     subprocess.run([str(exe)],check=True)

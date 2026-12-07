@@ -78,6 +78,7 @@ namespace Drivables::PlayerSeat {
 	bool Searchlit();
 	//after the engine's device poll: the ready control never reaches the game in a seat whose gun cannot be put away
 	void Withhold(OSInputGlobals* input);
+	void SuppressWheel(OSInputGlobals* input);
 
 	//a developer build times the seat's work each frame and logs it once a second
 	enum TimedPart : unsigned {

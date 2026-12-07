@@ -159,6 +159,13 @@ namespace Drivables
 			action, prompt, vehicleName);
 	}
 
+	static void SetHudAction(Tile* tile, const char* text)
+	{
+		if (!tile) return;
+		const char* current = ((const char*(__thiscall*)(Tile*, UInt32))kAddr_TileGetString)(tile, kTileValue_string);
+		if (!current || strcmp(current, text)) TileString((UInt8*)tile, "string", text);
+	}
+
 	void UpdateOneBodyPrompt(TESObjectREFR* ref)
 	{
 		static UInt32 lastRefID = 0;
@@ -183,11 +190,7 @@ namespace Drivables
 			&& (VehicleAccess::Fault(refID) || interaction != VehicleServicePolicy::kService))
 			BuildActivatePromptText(action, sizeof(action), VehicleServicePolicy::kMount,
 				accessPrompt, ref->GetName());
-		const char* actionValue = hud->tile09C
-			? ((const char*(__thiscall*)(Tile*, UInt32))kAddr_TileGetString)(
-				hud->tile09C, kTileValue_string) : nullptr;
-		if (!actionValue || strcmp(actionValue, action))
-			TileString((UInt8*)hud->tile09C, "string", action);
+		SetHudAction(hud->tile09C, action);
 		ClearPromptKeyPrefix(hud->tile09C);
 		float emptyVisible = hud->tile0B0
 			? ((float(__thiscall*)(Tile*, UInt32))kAddr_TileGetFloat)(
@@ -276,6 +279,10 @@ namespace Drivables
 		if (((ExtraActivateRef*(__thiscall*)(BaseExtraList*, UInt8))
 			kAddr_XListGetByType)(xList, kXData_ExtraActivateRef))
 			xList->RemoveByType(kXData_ExtraActivateRef);
+		auto hud = HUDMainMenu::Get();
+		auto ui = InterfaceManager::GetSingleton();
+		if (hud && hud->crosshairRef == form && ui && ui->crosshairRef == form)
+			((char(__cdecl*)(TESObjectREFR*, bool, bool))0x775A00)((TESObjectREFR*)form, false, true);
 	}
 
 	void UpdateRobPrompt(TESObjectREFR* xref)
@@ -287,6 +294,8 @@ namespace Drivables
 		char text[64];
 		BuildActivatePromptText(text, sizeof(text), VehicleServicePolicy::kRob, "", "");
 		SetActivatePromptText(xref, text);
+		auto hud = HUDMainMenu::Get();
+		if (hud && hud->crosshairRef == xref) SetHudAction(hud->tile09C, text);
 		if (s_robPromptRefID != refID) Log("rob: prompt on rider %08X", refID);
 		s_robPromptRefID = refID;
 	}
@@ -361,9 +370,7 @@ namespace Drivables
 			BuildActivatePromptText(text, sizeof(text), VehicleServicePolicy::kRob, "", "");
 			HUDMainMenu* hud = HUDMainMenu::Get();
 			if (hud && hud->tile09C) {
-				const char* current = ((const char*(__thiscall*)(Tile*, UInt32))kAddr_TileGetString)(
-					hud->tile09C, kTileValue_string);
-				if (!current || strcmp(current, text)) TileString((UInt8*)hud->tile09C, "string", text);
+				SetHudAction(hud->tile09C, text);
 				ClearPromptKeyPrefix(hud->tile09C);
 				float visible = ((float(__thiscall*)(Tile*, UInt32))kAddr_TileGetFloat)(
 					hud->tile09C, kTileValue_visible);

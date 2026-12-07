@@ -33,6 +33,8 @@ namespace Drivables::SealedCab {
 	constexpr UInt32 kMeleeTargetSite = 0x899822;
 	//actor::combathit ghost test on its target, before any hit data exists
 	constexpr UInt32 kCombatGateSite = 0x899CE8;
+	//actor::combathit vtable +0x3d8 call (0x8c2190) before hitme: creature venom, weapon/projectile effects and poison
+	constexpr UInt32 kHitMagicSite = 0x899E25;
 	//actor::hitme(hitdata*, char), every damage route's sink, ret 8
 	constexpr UInt32 kHitMe = 0x89A760;
 	constexpr UInt32 kSetCachedHeight = 0x885360;
@@ -288,7 +290,22 @@ namespace Drivables::SealedCab {
 	//explosion::applydamage 0x9b00a0 after hitme: knockdown 0x9b0d70 and the object effect getter 0x726070
 	constexpr UInt32 kBlastKnockdownSite = 0x9B0840, kBlastEffectSite = 0x9B0613;
 	static CallDetour s_blastKnockdown, s_blastEffect;
-	static std::atomic<UInt32> s_blastsShielded{0};
+	static std::atomic<UInt32> s_blastsShielded{0}, s_magicShielded{0};
+
+	static bool __fastcall HitMagic(Actor* attacker, void*, void* weapon, Actor* target, Projectile* projectile, UInt8* out)
+	{
+		UInt32 vehicleID = target ? SealedVehicle(target->refID) : 0;
+		if (vehicleID && !IsGhost(target) && !s_targets.VehicleFor(target->refID)) vehicleID = 0;
+		bool mainThread = MainThread();
+		bool admitted = vehicleID && mainThread && projectile && AdmitShot(target, projectile);
+		if (ShieldsHitMagic(vehicleID != 0, mainThread, admitted)) {
+			if (out) *out = 0;
+			s_magicShielded.fetch_add(1, std::memory_order_relaxed);
+			return false;
+		}
+		UInt32 fn = *(const UInt32*)(*(const UInt32*)attacker + 0x3D8);
+		return ThisCall<bool>(fn, attacker, weapon, target, projectile, out);
+	}
 
 	static void __fastcall BlastKnockdown(void* explosion, void*, Actor* target, float force)
 	{
@@ -619,6 +636,12 @@ namespace Drivables::SealedCab {
 			s_blastsLogged = blasts;
 			Log("sealed cab: %u blast knockdowns kept off sealed occupants", blasts);
 		}
+		static UInt32 s_magicLogged = 0;
+		UInt32 magic = s_magicShielded.load(std::memory_order_relaxed);
+		if (magic != s_magicLogged) {
+			s_magicLogged = magic;
+			Log("sealed cab: %u hit effects kept off sealed occupants", magic);
+		}
 		return true;
 	}
 
@@ -670,10 +693,19 @@ namespace Drivables::SealedCab {
 		SafeWrite8(kHitMe + 5, 0x90);
 		s_installed = true;
 		Log("sealed cab: hooks installed");
+		static const UInt8 kHitMagicBytes[8] = {0x8B, 0x90, 0xD8, 0x03, 0x00, 0x00, 0xFF, 0xD2};
+		static const UInt8 kHitMagicNops[3] = {0x90, 0x90, 0x90};
+		bool hitMagic = std::memcmp((const void*)kHitMagicSite, kHitMagicBytes, sizeof(kHitMagicBytes)) == 0;
+		if (hitMagic) {
+			WriteRelCall(kHitMagicSite, (UInt32)HitMagic);
+			SafeWriteBuf(kHitMagicSite + 5, (void*)kHitMagicNops, sizeof(kHitMagicNops));
+		}
 		bool blast = CallTarget(kBlastKnockdownSite) == 0x9B0D70 && CallTarget(kBlastEffectSite) == 0x726070
 			&& s_blastKnockdown.ReplaceCall(kBlastKnockdownSite, (UInt32)BlastKnockdown)
 			&& s_blastEffect.ReplaceCall(kBlastEffectSite, (UInt32)BlastEffectThunk);
-		Log("sealed cab: blast knockdown and effects on sealed occupants %s", blast ? "shielded" : "unavailable, unexpected bytes");
+		Log("sealed cab: hit magic %s, blast knockdown and effects %s",
+			hitMagic ? "shielded" : "unavailable, unexpected bytes",
+			blast ? "shielded" : "unavailable, unexpected bytes");
 		bool glass = CallTarget(kAttackedBySite) == kIsGhost;
 		for (UInt32 site : kInvulnerableSites) glass &= CallTarget(site) == kIsGhost;
 		if (!glass) {

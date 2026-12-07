@@ -13,6 +13,7 @@ namespace Drivables::VehicleAddons::Policy
 
 	inline constexpr Setting<bool> kBool[] = {
 		{"bAutoHeadlights", &Config::autoHeadlights},
+		{"bFitShortDriver", &Config::fitShortDriver},
 		{"bHornNPCReactions", &Config::hornNpcReactions},
 		{"bRiderLoad", &Config::riderLoad},
 		{"bRiderLimbs", &Config::riderLimbs},

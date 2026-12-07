@@ -579,7 +579,7 @@ namespace ShipWeapons
 		++f.steeringSteps;
 	}
 
-	static void __fastcall CheckExplosionHook(Projectile* p, void*, float dt)
+	static UInt32 __fastcall BeginCheckExplosion(Projectile* p)
 	{
 		DWORD thread = GetCurrentThreadId();
 		if (thread != s_thread && s_workerCheckThread.load(std::memory_order_relaxed) != thread)
@@ -591,8 +591,29 @@ namespace ShipWeapons
 				if (o.shot.serial == serial) { ++o.checks; break; }
 		}
 		s_exploding = serial;
-		s_checkExplosion(p, dt);
+		return previous;
+	}
+
+	static void __fastcall EndCheckExplosion(UInt32 previous)
+	{
 		s_exploding = previous;
+	}
+
+	//a call-site hook inside CheckExplosion can return with esi/edi wrong, so nothing survives the call in a register
+	static void __declspec(naked) CheckExplosionHook()
+	{
+		__asm {
+			push ecx
+			call BeginCheckExplosion
+			push eax
+			mov ecx, [esp + 4]
+			push dword ptr [esp + 12]
+			call s_checkExplosion
+			pop ecx
+			call EndCheckExplosion
+			add esp, 4
+			ret 4
+		}
 	}
 
 	static Explosion* __cdecl CreateExplosionHook(BGSExplosion* base, TESObjectREFR* source,

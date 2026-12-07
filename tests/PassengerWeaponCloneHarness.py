@@ -7,17 +7,26 @@ from tempfile import TemporaryDirectory
 root = Path(__file__).resolve().parents[1]
 path = Path(sys.argv[1]) if len(sys.argv) > 1 else root / 'drivables/SeatClone.cpp'
 source = path.read_text()
-start = source.index('\tstatic NiAVObject* ClonePassengerTree(')
-opening = source.index('{', start)
-depth, end = 1, opening + 1
-while depth:
-    depth += (source[end] == '{') - (source[end] == '}')
-    end += 1
-body = source[start:end].replace('ClonePassengerTree(NiAVObject* source)',
-    'ClonePassengerTree(NiAVObject* source, NiAVObject* weaponModel)')
+def function(signature):
+    start = source.index(signature)
+    end = source.index('{',start) + 1
+    depth = 1
+    while depth:
+        depth += (source[end] == '{') - (source[end] == '}')
+        end += 1
+    return source[start:end]
+
+body = function('static NiAVObject* ClonePassengerTree(')
+body += '\n' + function('static float SeatScale(')
+body += '\n' + function('bool Attach(Visual&')
+build = function('bool Build(Visual&')
+for assignment in ('source->m_transformWorld.scale','SeatScale(worldScale, frame)',
+                   'seat->m_transformLocal.scale = seatScale','visual.worldScale = worldScale'):
+    assert assignment in build
 fixture = r'''
 #include <cassert>
 #include <cstdio>
+#include <cmath>
 #include <map>
 #include <initializer_list>
 #define __thiscall
@@ -40,12 +49,20 @@ struct NiAVObject:NiObject {
     LONG m_uiRefCount=0;
     UInt32 m_flags=kNiFlag_Culled;
     bool hidden=false;unsigned hideWrites=0;
-    struct {NiMatrix33 rotate;NiVector3 translate;float scale=1;} m_transformLocal;
+    struct {NiMatrix33 rotate;NiVector3 translate;float scale=1;} m_transformLocal,m_transformWorld;
     NiAVObject* result=nullptr;
     NiObject* Clone(NiObjectCopyInfo*){return cloneSucceeds?result:nullptr;}
     void ProcessClone(NiObjectCopyInfo*){assert(mapAlive);++processCalls;}
     void SetHidden(bool value){assert(mapAlive||!value);hidden=value;++hideWrites;}
 };
+using UInt8=unsigned char;
+struct NiNode:NiAVObject {
+    NiNode* m_parent=nullptr;
+    void RemoveObject(NiNode* child){assert(child->m_parent==this);child->m_parent=nullptr;}
+    void AddObject(NiNode* child,bool){assert(!child->m_parent);child->m_parent=this;}
+};
+struct Visual {NiNode* seatRoot=nullptr;float worldScale=1;};
+void UpdateSceneObject(UInt8*){}
 LONG InterlockedIncrement(LONG* value){return ++*value;}
 template<class T> void ThisCall(UInt32 address,NiObjectCopyInfo*){assert(address==0x4AD1D0&&mapAlive);mapAlive=false;++destructors;}
 void Rotate(NiMatrix33*,float value){assert(value==0);}
@@ -55,6 +72,20 @@ template<class... T>void Log(const char*,T...){}
 tests = r'''
 int main(){
     NiAVObject source,clone,liveWeapon,copyWeapon,outfit;
+    NiNode seat,first,second;
+    first.m_transformWorld.scale=.5f;second.m_transformWorld.scale=1.5f;
+    for(float actorScale:{.8f,1.f,1.2f}){
+        Visual visual{&seat,actorScale};
+        for(auto* parent:{&first,&second,&second}){
+            parent->m_transformWorld.scale*=1.1f;
+            assert(Attach(visual,parent,42) && seat.m_parent==parent);
+            assert(std::fabs(seat.m_transformLocal.scale*parent->m_transformWorld.scale-actorScale)<1e-6f);
+        }
+    }
+    for(float invalid:{0.f,-1.f,NAN,INFINITY}){
+        first.m_transformWorld.scale=invalid;assert(!SeatScale(.8f,&first));
+        first.m_transformWorld.scale=1;assert(!SeatScale(invalid,&first));
+    }
     source.result=&clone;
     //the equipped skinned object is mapped directly; it need not live under a node named Weapon
     objectMap.entries[&liveWeapon]=&copyWeapon;

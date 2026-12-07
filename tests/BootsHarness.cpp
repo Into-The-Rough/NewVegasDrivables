@@ -1,7 +1,6 @@
 #define BUMPER_MESH_TEST
 #include "BumpersHarness.cpp"
 #define BOOTS_TEST
-namespace hkpMotion { enum {kMotionType_KeyframedRigid=4,kMotionType_FixedRigid=5}; }
 namespace Drivables::BumperContacts {
 	TESObjectREFR* ResolveCurrent(const BumperContact::Binding& binding) {
 		auto form=LookupForm(binding.refID);

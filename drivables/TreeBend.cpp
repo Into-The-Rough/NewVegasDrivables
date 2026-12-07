@@ -127,7 +127,8 @@ namespace Drivables::TreeBend
 	bool Init()
 	{
 		if (s_installed) return s_healthy;
-		if (GetModuleHandleA("NewVegasReloaded.dll") || GetModuleHandleA("nvr.dll") || GetModuleHandleA("TESReloaded.dll")
+		if (GetModuleHandleA("NewVegasReloaded.dll") || GetModuleHandleA("VegasShaders.dll")
+			|| GetModuleHandleA("nvr.dll") || GetModuleHandleA("TESReloaded.dll")
 			|| GetModuleHandleA("Shadows.dll") || GetModuleHandleA("ShadowsNVSE.dll")) {
 			Log("treebend: custom tree renderer detected, trial disabled"); return false;
 		}

@@ -34,7 +34,7 @@ fixture = r'''
 #include <string>
 #include <vector>
 using namespace Drivables;
-'''+'\n'.join(re.findall(r'constexpr UInt32 k(?:CategoryCount|GlobalCategoryCount|GlobalMenuCategories|GlobalRows|VehicleCategoryCount|WeaponsCategory|SettingCount|VisibleVehicleRows) = [^;]+;', source))+r'''
+'''+'\n'.join(re.findall(r'constexpr UInt32 k(?:CategoryCount|GlobalCategoryCount|GlobalMenuCategories|GlobalRows|VehicleCategoryCount|WeaponsCategory|SettingCount|SettingCounts\[kCategoryCount\]|VisibleVehicleRows) = [^;]+;', source))+r'''
 constexpr unsigned MAX_PATH=300,MOVEFILE_REPLACE_EXISTING=1,MOVEFILE_WRITE_THROUGH=2;
 template<size_t N>void strcpy_s(char (&out)[N],const char* value){std::snprintf(out,N,"%s",value);}
 template<size_t N>void strcat_s(char (&out)[N],const char* value){std::strncat(out,value,N-std::strlen(out)-1);}
@@ -57,7 +57,8 @@ namespace Drivables::UserSettings{struct Change{std::string section,key,value;bo
 Config s_shippedGlobal;bool s_shippedGlobalKnown=false;
 void DeleteFileA(const char* path){std::remove(path);}
 unsigned GetLastError(){return 0;}
-struct VehicleRow{UInt32 formID=0;bool global=false;Config authored;float draft[kVehicleCategoryCount][kSettingCount]={};};
+struct ListWindow{UInt32 first=0,fitted=0xFFFFFFFF;};ListWindow s_rowWindow;
+struct VehicleRow{UInt32 formID=0;bool global=false;Config authored;Config shipped;float draft[kVehicleCategoryCount][kSettingCount]={};};
 std::vector<VehicleRow>s_vehicleRows(12);
 std::vector<RawVehicleConfig>s_overrides;
 std::vector<RawConfigKey>s_globalOverrides;
@@ -172,10 +173,28 @@ int main(int argc,char**argv){
  riddenProfile=2;SelectRiddenVehicle();Check(s_selectedVehicle==2,"opening in a different vehicle selects its profile");
  riddenProfile=11;SelectRiddenVehicle();s_vehicleScroll=0;SelectRiddenVehicle();Check(s_vehicleScroll==5,"already-selected ride is still scrolled into view");
  char reason[128];Config shipped=ShippedBird();shipped.vertibirdGun=1;shipped.vertibirdPayload=2;
- if(!ValidateCandidate(shipped,reason,sizeof(reason)))std::printf("Shipped profile validation: %s\n",reason);
- Check(ValidateCandidate(shipped,reason,sizeof(reason)),"shipped Vertibird permits applying fittings without tuning its handling first");
+ if(!ValidateCandidate(shipped,shipped,shipped,reason,sizeof(reason)))std::printf("Shipped profile validation: %s\n",reason);
+ Check(ValidateCandidate(shipped,shipped,shipped,reason,sizeof(reason)),"shipped Vertibird permits applying fittings without tuning its handling first");
  Config invalid=shipped;invalid.vertibirdPayload=3;
- Check(!ValidateCandidate(invalid,reason,sizeof(reason)),"invalid fitting cannot be saved from the profile editor");
+ Check(!ValidateCandidate(invalid,shipped,shipped,reason,sizeof(reason)),"invalid fitting cannot be saved from the profile editor");
+ Config heavy=shipped;heavy.stiffF=heavy.stiffR=90000;heavy.dampF=heavy.dampR=9000;heavy.travelR=1;
+ Check(ValidateCandidate(heavy,heavy,heavy,reason,sizeof(reason)),"values a profile ships outside the table still save");
+ Config pushed=heavy;pushed.stiffR=95000;
+ Check(!ValidateCandidate(pushed,heavy,heavy,reason,sizeof(reason)),"a rear spring moved past the profile's own value is refused");
+ Config lowered=heavy;lowered.stiffF=20000;
+ Check(ValidateCandidate(heavy,heavy,lowered,reason,sizeof(reason)),"a spring saved lower can still go back to the value the profile ships");
+ Check(ResolveSetting(3,2,lowered,heavy,lowered).maximum==90000,"a saved value inside the table leaves the shipped value on the slider");
+ Config edited=heavy;edited.dampR=12000;
+ Check(ValidateCandidate(edited,heavy,edited,reason,sizeof(reason)),"a saved value outside both the table and the shipped profile still saves");
+ bool rear[4]={};
+ for(UInt32 c=0;c<kCategoryCount;c++)for(UInt32 i=0;i<kSettingCounts[c];i++){
+  const char* key=kOverrideKeys[c][i];
+  if(!std::strcmp(key,"springStiffnessR"))rear[0]=kMembers[c][i]==&Config::stiffR;
+  if(!std::strcmp(key,"damperStiffnessR"))rear[1]=kMembers[c][i]==&Config::dampR;
+  if(!std::strcmp(key,"springTravelR"))rear[2]=kMembers[c][i]==&Config::travelR;
+  if(!std::strcmp(key,"fTireCornerStiffnessR"))rear[3]=kMembers[c][i]==&Config::tireCornerStiffnessR;
+  Check(kSettings[c][i].label&&kSettings[c][i].maximum>kSettings[c][i].minimum,"every listed row has a label and a range");}
+ Check(rear[0]&&rear[1]&&rear[2]&&rear[3],"rear spring, damper, travel and tyre response rows save under their own keys");
  Runtime::s_vehicles[0].formID=11;Runtime::s_vehicles[1].formID=12;
  Runtime::s_vehicles[0].cfg=Runtime::s_vehicles[0].authored=Runtime::s_playerSession.cfg=shipped;
  Runtime::s_playerSession.cfg.vertibirdGun=Runtime::s_playerSession.cfg.vertibirdPayload=0;

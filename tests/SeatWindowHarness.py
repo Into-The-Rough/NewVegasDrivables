@@ -196,9 +196,15 @@ def wiring():
 	assert 's_registry.Slot(target->refID)' in target and 's_crew' not in target, \
 		'a passenger parked above its ride is never offered to detection, the engine would aim at its capsule'
 	for signature in ['static bool __fastcall MeleeTargetGhost(', 'static bool __fastcall CombatGhost(',
-			'static void __fastcall HitMeHook(', 'void ShotContact(', 'bool RayContact(']:
+			'static void __fastcall HitMeHook(', 'static bool __fastcall HitMagic(', 'void ShotContact(', 'bool RayContact(']:
 		body = squash(block(cab, signature))
 		assert 'SealedVehicle(' in body and 's_registry.VehicleFor' not in body, f'{signature} routes passengers like the driver'
+	hit_magic = squash(block(cab, 'static bool __fastcall HitMagic('))
+	assert ('booladmitted=vehicleID&&mainThread&&projectile&&AdmitShot(target,projectile);'
+		'if(ShieldsHitMagic(vehicleID!=0,mainThread,admitted)){if(out)*out=0;') in hit_magic
+	hooks = squash(block(cab, 'void InitHooks(UInt32 mainThreadId)'))
+	assert 'kHitMagicBytes[8]={0x8B,0x90,0xD8,0x03,0x00,0x00,0xFF,0xD2}' in hooks
+	assert 'WriteRelCall(kHitMagicSite,(UInt32)HitMagic);SafeWriteBuf(kHitMagicSite+5,(void*)kHitMagicNops,sizeof(kHitMagicNops));' in hooks
 	sealed = squash(block(cab, 'static UInt32 SealedVehicle(UInt32 occupantID)'))
 	assert ('if(UInt32vehicle=s_registry.VehicleFor(occupantID))returnvehicle;'
 		'if(UInt32vehicle=s_crew.VehicleFor(occupantID))returnvehicle;'

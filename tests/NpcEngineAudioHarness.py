@@ -57,6 +57,7 @@ static std::map<unsigned,NativeVoice> voices;
 struct Sound {
  unsigned soundKey=0xFFFFFFFF;
  void Play(){auto& v=voices.at(soundKey);assert(v.placed&&v.gain>=0&&v.speed>0);v.queued=true;++plays;}
+ bool IsPlaying(){return soundKey!=0xFFFFFFFF&&voices.at(soundKey).queued&&!voices.at(soundKey).stopped;}
  void SetPos(const NiVector3& at){voices.at(soundKey).position=at;++positionWrites;}
  void SetSpeed(float speed){assert(std::isfinite(speed)&&speed>0);voices.at(soundKey).speed=speed;}
 };

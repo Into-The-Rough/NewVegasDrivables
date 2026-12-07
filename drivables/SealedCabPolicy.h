@@ -98,6 +98,11 @@ namespace Drivables::SealedCab {
 		return explosion ? HitRoute::Drop : HitRoute::Hull;
 	}
 
+	inline bool ShieldsHitMagic(bool sealed, bool mainThread, bool admitted)
+	{
+		return RouteHit(sealed, mainThread, false, admitted) != HitRoute::Native;
+	}
+
 	constexpr std::uint64_t kAdmissionLifeMs = 2000;
 
 	//the ray meets the occupant's own bones before any visible part of the car

@@ -51,22 +51,29 @@ namespace VehicleAudio
 		if (m_device.stop) m_device.stop(m_device.context, slot);
 	}
 
-	//a loop is never stopped while its last gain was audible, it is zeroed and handed to a
-	//drain slot that stops it on a later frame, after the zero has reached the buffer
+	//a loop that was audible is held silent in a drain slot until DirectSound has mixed out zero
 	void VoiceRouter::Release(int slot)
 	{
 		Slot& entry = m_slots[slot];
 		if (entry.live) {
 			int drain = -1;
-			if (slot < kMaxVoices && entry.lastGain > kMuteThreshold && m_device.move && m_device.setGain)
+			bool needsDrain = slot < kMaxVoices && m_device.move && m_device.setGain
+				&& (entry.lastGain > kMuteThreshold
+					|| (entry.wasAudible && entry.silentSeconds < kDrainSeconds));
+			if (needsDrain)
 				for (int index = 0; index < kDrainSlots && drain < 0; index++)
 					if (!m_drainSlots[index].live) drain = index;
 			if (drain >= 0) {
-				m_device.setGain(m_device.context, slot, 0);
+				float alreadySilent = entry.silentSeconds;
+				if (entry.lastGain > kMuteThreshold) {
+					m_device.setGain(m_device.context, slot, 0);
+					m_submissions++;
+					alreadySilent = 0;
+				}
 				m_device.move(m_device.context, slot, kMaxSlots + drain);
 				m_drainSlots[drain].live = true;
 				m_drainSlots[drain].settled = false;
-				m_submissions++;
+				m_drainSlots[drain].elapsed = alreadySilent;
 				m_drains++;
 			}
 			else Stop(slot, entry.lastGain);
@@ -77,19 +84,44 @@ namespace VehicleAudio
 		if (m_retainedSlot == slot) m_retainedSlot = -1;
 	}
 
-	//two calls must pass after a drain begins, so its stop never shares a frame with its zero
-	void VoiceRouter::SettleDrains()
+	//both two calls and kDrainSeconds of silence must pass before stopping a drained voice
+	void VoiceRouter::SettleDrains(float dt)
 	{
+		if (!std::isfinite(dt) || dt < 0) dt = 0;
+		else if (dt > 0.1f) dt = 0.1f;
 		for (int index = 0; index < kDrainSlots; index++) {
 			Drain& drain = m_drainSlots[index];
 			if (!drain.live) continue;
+			drain.elapsed += dt;
 			if (!drain.settled) {
 				drain.settled = true;
 				continue;
 			}
+			if (drain.elapsed < kDrainSeconds) continue;
 			Stop(kMaxSlots + index, 0);
 			drain = Drain();
 		}
+	}
+
+	void VoiceRouter::RefreshPlaying()
+	{
+		for (int slot = 0; slot < kMaxVoices; slot++) {
+			Slot& entry = m_slots[slot];
+			if (!entry.live || entry.playingObserved) continue;
+			if (!m_device.isPlaying || m_device.isPlaying(m_device.context, slot)) {
+				entry.playingObserved = true;
+				entry.arrivalRamp = 0;
+			}
+		}
+	}
+
+	unsigned VoiceRouter::PlayingMask() const
+	{
+		unsigned mask = 0;
+		for (int slot = 0; slot < kMaxVoices; slot++)
+			if (m_slots[slot].live && m_slots[slot].playingObserved)
+				mask |= 1u << slot;
+		return mask;
 	}
 
 	int VoiceRouter::PendingDrains() const
@@ -133,13 +165,20 @@ namespace VehicleAudio
 		return m_device.isPlaying(m_device.context, m_retainedSlot);
 	}
 
-	void VoiceRouter::Apply(const Frame& frame, float loopGain)
+	void VoiceRouter::Apply(const Frame& frame, float loopGain, float dt, bool settleDrains)
 	{
 		if (!std::isfinite(loopGain)) loopGain = 0;
 		loopGain = fmaxf(0, fminf(1.0f, loopGain));
+		if (!std::isfinite(dt) || dt < 0) dt = 0;
+		else if (dt > 0.1f) dt = 0.1f;
 		bool envelopeChanged = loopGain != m_loopGain;
 		m_loopGain = loopGain;
-		SettleDrains();
+		if (settleDrains) SettleDrains(dt);
+		for (int slot = 0; slot < kMaxVoices; slot++) {
+			Slot& entry = m_slots[slot];
+			if (entry.live && entry.lastGain <= kMuteThreshold && entry.silentSeconds < 10.0f)
+				entry.silentSeconds += dt;
+		}
 		if (frame.retainedGainValid && m_retainedSlot >= 0) {
 			Slot& retained = m_slots[m_retainedSlot];
 			if (ShouldSubmitGain(retained.lastGain, frame.retainedGain, false, false)) {
@@ -175,19 +214,50 @@ namespace VehicleAudio
 				entry.path = voice.path;
 				entry.lastGain = 0;
 				entry.lastSpeed = voice.speed;
+				entry.silentSeconds = 0;
+				entry.wasAudible = false;
 				m_acquisitions++;
 				if (m_device.setGain) m_device.setGain(m_device.context, slot, 0);
 				if (m_device.setSpeed) m_device.setSpeed(m_device.context, slot, voice.speed);
 				if (m_device.play) m_device.play(m_device.context, slot);
 				m_submissions += 2;
+				bool playingNow = !m_device.isPlaying || m_device.isPlaying(m_device.context, slot);
+				entry.playingObserved = playingNow;
+				entry.speedConfirmed = playingNow;
+				entry.arrivalRamp = playingNow ? 1.0f : 0;
+			} else if (!entry.playingObserved) {
+				if (!m_device.isPlaying || m_device.isPlaying(m_device.context, slot)) {
+					entry.playingObserved = true;
+					entry.arrivalRamp = 0;
+				}
+			}
+			if (!entry.playingObserved) {
+				entry.fresh = false;
+				continue;
+			}
+			//0xadf080 case 65 drops SetSpeed before open finishes, resend once the voice is live
+			if (!entry.speedConfirmed) {
+				entry.speedConfirmed = true;
+				if (m_device.setSpeed) m_device.setSpeed(m_device.context, slot, voice.speed);
+				entry.lastSpeed = voice.speed;
+				m_submissions++;
 			}
 			float gain = voice.gain * loopGain;
+			if (entry.arrivalRamp < 1.0f) {
+				gain *= entry.arrivalRamp;
+				entry.arrivalRamp = fminf(1.0f,
+					entry.arrivalRamp + (kArrivalRampSeconds > 0 ? dt / kArrivalRampSeconds : 1.0f));
+			}
 			if (entry.fresh && gain > kAudibleCutGain) m_audibleStarts++;
 			entry.fresh = false;
 			if (ShouldSubmitGain(entry.lastGain, gain, voice.force || envelopeChanged, false)) {
 				if (m_device.setGain) m_device.setGain(m_device.context, slot, gain);
 				entry.lastGain = gain;
 				m_submissions++;
+			}
+			if (entry.lastGain > kMuteThreshold) {
+				entry.wasAudible = true;
+				entry.silentSeconds = 0;
 			}
 			if (ShouldSubmitSpeed(entry.lastSpeed, voice.speed, voice.force, false)) {
 				if (m_device.setSpeed) m_device.setSpeed(m_device.context, slot, voice.speed);

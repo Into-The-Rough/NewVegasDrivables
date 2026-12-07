@@ -291,9 +291,6 @@ namespace Drivables
 			return false;
 		}
 		player->autoMove = false;
-		float dx = player->position.x - horse->position.x;
-		float dy = player->position.y - horse->position.y;
-		float sn = std::sin(horse->rotation.z), cs = std::cos(horse->rotation.z);
 		s_horsePetting.horseRefID = refID;
 		s_petStepBudget.store(0, std::memory_order_relaxed);
 		s_petLimitedSteps.store(0, std::memory_order_relaxed);
@@ -304,7 +301,6 @@ namespace Drivables
 		s_horsePetting.playerPosition = player->position;
 		s_horsePetting.horsePosition = horse->position;
 		s_horsePetting.horseYaw = horse->rotation.z;
-		s_horsePetting.route = HorsePetApproach::Plan(dx * cs - dy * sn, dx * sn + dy * cs);
 		s_horsePetting.enjoyed = HorseAffinity::Get(refID).stage >= HorseAffinityPolicy::Trusted;
 		s_horsePetting.restrained = horse->lifeState == Actor::kLifeState_Alive;
 		//petting starts outside combat; restoring restraint must not stop a new fight.
@@ -321,12 +317,10 @@ namespace Drivables
 		SetAngleZ(player, player->rotation.x, 0, next);
 		return std::fabs(LivingMount::WrapAngle(yaw - next)) < 0.10f;
 	}
-	static bool PetContactScale(Actor* player, Actor* horse)
+	static float PetRootScale(Actor* actor)
 	{
-		auto* root = player->GetRefNiNode();
-		if (!root || !std::isfinite(root->m_transformWorld.scale) || std::fabs(root->m_transformWorld.scale-1) > .0001f) return false;
-		root = horse->GetRefNiNode();
-		return root && std::isfinite(root->m_transformWorld.scale) && std::fabs(root->m_transformWorld.scale-1) <= .0001f;
+		auto* root = actor->GetRefNiNode();
+		return root ? root->m_transformWorld.scale : 0;
 	}
 
 	static void UpdateHorsePetApproach(PlayerCharacter* player, Actor* horse, float dt)
@@ -342,16 +336,28 @@ namespace Drivables
 		}
 		if (!pet.inputGate.sampled || !player->IsThirdPerson()) return;
 		float sn = std::sin(horse->rotation.z), cs = std::cos(horse->rotation.z);
+		float playerScale = PetRootScale(player), horseScale = PetRootScale(horse);
+		if (!(playerScale > 0 && horseScale > 0) || !std::isfinite(playerScale) || !std::isfinite(horseScale)) {
+			StopHorsePetting(false, "invalid-scale");
+			return;
+		}
+		float side = (player->position.x - horse->position.x) * cs - (player->position.y - horse->position.y) * sn;
+		float forward = (player->position.x - horse->position.x) * sn + (player->position.y - horse->position.y) * cs;
+		if (!pet.route.count || !pet.route.MatchesScale(playerScale, horseScale)) {
+			pet.route = HorsePetApproach::Plan(side, forward, playerScale, horseScale);
+			pet.waypoint = 0;
+			pet.settled = 0;
+			pet.progress = {};
+		}
 		auto point = pet.route.points[pet.waypoint];
 		float x = horse->position.x + cs * point.side + sn * point.forward;
 		float y = horse->position.y - sn * point.side + cs * point.forward;
 		float dx = x - player->position.x, dy = y - player->position.y;
 		float distance = std::sqrt(dx * dx + dy * dy);
 		pet.lastDistance = distance;
-		pet.sideError = (player->position.x-horse->position.x)*cs
-			- (player->position.y-horse->position.y)*sn-pet.route.sign*HorsePetApproach::kFeetSide;
-		pet.forwardError = (player->position.x-horse->position.x)*sn
-			+ (player->position.y-horse->position.y)*cs-HorsePetApproach::kNeckForward;
+		auto target = pet.route.points[pet.route.count - 1];
+		pet.sideError = side - target.side;
+		pet.forwardError = forward - target.forward;
 		pet.heightError = player->position.z-horse->position.z;
 		bool final = pet.waypoint + 1 == pet.route.count;
 		if (distance > (final ? HorsePetApproach::kContactArrive : HorsePetApproach::kArrive)) {
@@ -382,11 +388,6 @@ namespace Drivables
 			return;
 		}
 		UInt32 refID = pet.horseRefID;
-		if (!PetContactScale(player, horse)) {
-			StopHorsePetting(false, "unsupported-contact-scale");
-			CornerMessage("This stroke needs the horse and player at their normal size.");
-			return;
-		}
 		pet.approaching = false;
 		pet.playerPosition = player->position;
 		pet.playerYaw = player->rotation.z;
@@ -399,8 +400,8 @@ namespace Drivables
 			CornerMessage("Finish your current action before petting.");
 			return;
 		}
-		Log("horse pet: %08X stroke began after %.2fs, contact error %.3f side %.3f forward %.3f height %.3f",
-			refID, pet.approachSeconds, distance, pet.sideError, pet.forwardError, pet.heightError);
+		Log("horse pet: %08X stroke began after %.2fs, player scale %.3f horse scale %.3f contact error %.3f side %.3f forward %.3f height %.3f",
+			refID, pet.approachSeconds, playerScale, horseScale, distance, pet.sideError, pet.forwardError, pet.heightError);
 	}
 
 	static bool UpdateHorsePetHolster(PlayerCharacter* player, float dt)
@@ -484,13 +485,16 @@ namespace Drivables
 		if (!player->IsThirdPerson()) { StopHorsePetting(false, "perspective-changed"); return; }
 		float sn = std::sin(horse->rotation.z), cs = std::cos(horse->rotation.z);
 		float dx = player->position.x-horse->position.x, dy = player->position.y-horse->position.y;
-		float sideError = dx*cs-dy*sn-s_horsePetting.route.sign*HorsePetApproach::kFeetSide;
-		float forwardError = dx*sn+dy*cs-HorsePetApproach::kNeckForward;
-		if (!std::isfinite(sideError) || !std::isfinite(forwardError) || !PetContactScale(player, horse)
+		const auto& route = s_horsePetting.route;
+		auto contact = HorsePetApproach::Contact(route.sign, route.playerScale, route.horseScale);
+		float sideError = dx * cs - dy * sn - contact.side;
+		float forwardError = dx * sn + dy * cs - contact.forward;
+		if (!std::isfinite(sideError) || !std::isfinite(forwardError)
+			|| !route.MatchesScale(PetRootScale(player), PetRootScale(horse))
 			|| std::fabs(sideError) > HorsePetApproach::kContactArrive
 			|| std::fabs(forwardError) > HorsePetApproach::kContactArrive
-			|| !std::isfinite(player->position.z-horse->position.z)
-			|| std::fabs(LivingMount::WrapAngle(horse->rotation.z-s_horsePetting.horseYaw)) > HorsePetApproach::kContactYaw) {
+			|| !std::isfinite(player->position.z - horse->position.z)
+			|| std::fabs(LivingMount::WrapAngle(horse->rotation.z - s_horsePetting.horseYaw)) > HorsePetApproach::kContactYaw) {
 			StopHorsePetting(false, "player-moved");
 			return;
 		}

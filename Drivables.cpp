@@ -151,6 +151,7 @@
 #include "camera/DrivingFov.h"
 #include "camera/DrivingCameraMotion.h"
 #include "camera/DrivingCameraClearance.h"
+#include "camera/VatsRiderAnchor.h"
 #include "drivables/VehicleRefApi.h"
 #include "nvse/GameExtraData.h"
 #include "nvse/GameForms.h"
@@ -325,6 +326,7 @@
 #include "drivables/BonnetDebris.h"
 #include "drivables/Bumpers.h"
 #include "drivables/BumperContacts.h"
+#include "drivables/HullStrikes.h"
 #include "drivables/BodyDeformation.h"
 #include "drivables/PlaneDamage.h"
 #include "drivables/Boots.h"
@@ -12203,6 +12205,7 @@ namespace Drivables {
 			Log("camera final hook installed (chained %08X)", (UInt32)s_originalCameraUpdate);
 		} else Log("camera final site not a call, skipped");
 		Log("camera final clearance %s", DrivingCameraClearance::InitHooks() ? "installed" : "unavailable");
+		VatsRiderAnchor::InitHooks();
 		InitCameraTransitionDiagnostics();
 		if (s_rootMotionDetour.ReplaceCall(0x886E06, (UInt32)RootMotionHook)) {
 			s_originalRootMotion = (RootMotionFn)s_rootMotionDetour.GetOverwrittenAddr();
@@ -12290,6 +12293,7 @@ namespace Drivables {
 
 	void Update()
 	{
+		HullStrikes::Frame hullStrikes;
 		WorldClock::Begin();
 		TravellingShots::Refresh();
 		MountShots::Refresh();

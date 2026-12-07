@@ -77,6 +77,7 @@
 #include "drivables/WheelchairRider.h"
 #include "dynamics/WheelchairPose.h"
 #include "drivables/RiderAnim.h"
+#include "drivables/DriverSeatScale.h"
 #include "drivables/RiderVisualDiag.h"
 #include "drivables/CompanionPassenger.h"
 #include "drivables/OneBody.h"
@@ -149,6 +150,7 @@ namespace Drivables
 
 
 	static BicycleRider s_player;
+	static DriverSeatScale s_driverSeatScale;
 	static Sound s_bicycleBreath;
 	BicycleRider& PlayerRider() { return s_player; }
 	static UInt32 s_riderPoseFrame = 0;
@@ -205,6 +207,11 @@ namespace Drivables
 	{
 		return actor && actor == (Actor*)PlayerCharacter::GetSingleton();
 	}
+	static void FitPlayerDriver(NiNode* pivot, Actor* rider)
+	{
+		s_driverSeatScale.Apply(pivot, s_playerSession.driving && s_playerSession.cfg.fitShortDriver && !s_playerSession.cfg.livingMount && IsPlayerRider(rider));
+	}
+
 	static bool UsesDefaultHopperSeat(Actor* actor)
 	{
 		return IsPlayerRider(actor) && s_cfg.hopper && !s_cfg.bodyIdleLow
@@ -642,6 +649,7 @@ namespace Drivables
 	static NiNode* s_driverExitRoot = nullptr;
 	bool NeutralizeBicycleRiderVisual(BicycleRider& r, Actor* actor)
 	{
+		if (&r == &s_player) s_driverSeatScale.Release();
 		RefreshBicycleRiderNodes(r, actor ? actor->GetRefNiNode() : nullptr);
 		RestoreBicycleHandGrip(r.handGrip, actor);
 		RestoreMotorcycleGrip(r, actor);
@@ -1013,6 +1021,7 @@ namespace Drivables
 			}
 			Log("bicycle rider visual pivot ready %p", r.visualPivot);
 		}
+		if (&r == &s_player) FitPlayerDriver(r.visualPivot, actor);
 		NiAVObject* parent = r.visualPivot->m_parent;
 		if (!parent) return false;
 		if (r.vehicleFrameLive && r.vehicleFrame) {
@@ -1182,6 +1191,7 @@ namespace Drivables
 			}
 			Log("driver body visual pivot ready %p", s_seatedRiderVisualPivot);
 		}
+		if (s_cur == &s_playerSession) FitPlayerDriver(s_seatedRiderVisualPivot, pc);
 		NiAVObject* parent = s_seatedRiderVisualPivot->m_parent;
 		if (!parent) return false;
 		if (s_seatedRiderVehicleFrame) BuildSeatedRiderTarget(s_seatedRiderVehicleFrame);
@@ -4019,7 +4029,10 @@ namespace Drivables
 	//animated is the actor the stop may dispatch animation on, none for a dying body
 	static void EndSeatedRider(Actor* pc, Actor* animated, bool restoreWeapon)
 	{
-		if (s_cur == &s_playerSession) RiderFirstPerson::Reset();
+		if (s_cur == &s_playerSession) {
+			s_driverSeatScale.Release();
+			RiderFirstPerson::Reset();
+		}
 		SeatNodeEpoch::Begin();
 		s_cur->transition.enteringCar = false;
 		if (!pc && s_cur == &s_playerSession) ClearDriverExitBlend(nullptr);
@@ -4319,7 +4332,10 @@ namespace Drivables
 
 	void StopBicycleRider(BicycleRider& r, Actor* actor, bool stopIdles)
 	{
-		if (&r == &s_player) RiderFirstPerson::Reset();
+		if (&r == &s_player) {
+			s_driverSeatScale.Release();
+			RiderFirstPerson::Reset();
+		}
 		r.life = BicycleLife::State();
 		r.breathLogged = false;
 		if (&r == &s_player) StopLoopHandle(s_bicycleBreath);

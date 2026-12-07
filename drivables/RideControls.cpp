@@ -64,6 +64,7 @@ namespace Drivables::RideControls
 	static RideViewPolicy::State s_viewPress, s_keyViewPress;
 	static bool s_cameraTap = false;
 	static int s_wheelSteps = 0;
+	static int s_weaponWheelSteps = 0;
 	//a button held across a layout change belongs to the old layout until it is let go
 	static bool s_padLatched[kActionCount];
 
@@ -162,7 +163,11 @@ namespace Drivables::RideControls
 		s_padLast = activity.usingPad;
 
 		Evaluate(true);
-		if (s_now.wheel && WheelOwned() && InputOpen()) s_wheelSteps += s_now.wheel > 0 ? 1 : -1;
+		if (s_now.wheel && WheelOwned() && InputOpen()) {
+			int step = s_now.wheel > 0 ? 1 : -1;
+			if (s_mode == Mode::WeaponDrawn && !s_held[(unsigned)Action::LookBack]) s_weaponWheelSteps += step;
+			else s_wheelSteps += step;
+		}
 		//pressing the menu chord's buttons together opens the settings menu. on a ride the actions those buttons
 		//carry on their own, horn and look back on the sticks, latch off the moment the chord lands
 		const uint16_t chord = MenuChordMask(s_cfgGlobal.padConfigMenu);
@@ -556,6 +561,7 @@ namespace Drivables::RideControls
 		s_keyViewPress.Cancel();
 		s_cameraTap = false;
 		s_wheelSteps = 0;
+		s_weaponWheelSteps = 0;
 	}
 
 	int TakeWheelSteps()
@@ -563,6 +569,19 @@ namespace Drivables::RideControls
 		int steps = s_wheelSteps;
 		s_wheelSteps = 0;
 		return steps;
+	}
+
+	int TakeWeaponWheelSteps()
+	{
+		int steps = s_weaponWheelSteps;
+		s_weaponWheelSteps = 0;
+		return steps;
+	}
+
+	void SuppressWheel(OSInputGlobals* input)
+	{
+		if (input && s_now.live && WheelOwned() && InputOpen())
+			input->currMouseWheelScroll = input->lastMouseWheelScroll = 0;
 	}
 
 	bool TakeCameraTap()

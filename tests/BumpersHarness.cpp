@@ -81,6 +81,17 @@ struct hkpShape {
 		}
 	}
 };
+struct hkpMotion {
+	enum MotionType {
+		kMotionType_Dynamic = 1,
+		kMotionType_Sphere,
+		kMotionType_Box,
+		kMotionType_KeyframedRigid,
+		kMotionType_FixedRigid,
+		kMotionType_ThinBox,
+		kMotionType_Character
+	};
+};
 struct Motion {
 	unsigned type=2;
 	float bodyMassInv=1.0f/1500.0f;

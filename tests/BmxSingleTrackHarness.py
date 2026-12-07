@@ -296,7 +296,12 @@ static void CheckEightProfileConfigGate() {
  ResetBike(bmx,DrivingDynamics::kHandlingBalanced,0,0,0,0,0,0);
  ++frame;SupportRide::Apply(&vehicle,1.f/60,bmx.front,bmx.rear,bmx.half);
  assert(probes==18 && SupportRide::Engaged() && SupportRide::s_state.frame.mask==5u);
- assert(std::fabs(SupportRide::s_state.roadDamping-.60f)<.001f); //BMX figure, not motorcycle 0.85
+ assert(std::fabs(SupportRide::s_state.roadDamping-.85f)<.001f); //the road figure every ride but a motorcycle takes
+ ResetBike(bmx,DrivingDynamics::kHandlingArcade,0,0,0,0,0,0);
+ ++frame;SupportRide::Apply(&vehicle,1.f/60,bmx.front,bmx.rear,bmx.half);
+ assert(std::fabs(SupportRide::s_state.roadDamping-.85f)<.001f); //BMX figure, not motorcycle 1.0
+ ResetBike(bmx,DrivingDynamics::kHandlingBalanced,0,0,0,0,0,0);
+ ++frame;SupportRide::Apply(&vehicle,1.f/60,bmx.front,bmx.rear,bmx.half);
  assert(SupportRide::s_state.roadSupport==1.f);
  assert(SupportRide::s_state.recovery.remaining==0.f);
  //steep slope at normalZ=0.89 stays outside BMX RoadHandling (motorcycle blends from 0.75)

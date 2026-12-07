@@ -38,7 +38,7 @@ struct OSInputGlobals {bool GetControlState(ControlCode code,int){return down&(1
 InterfaceManager* InterfaceManager::GetSingleton(){return &ui;}
 HorseReciprocalCare::Sample next{HorseReciprocalCare::Status::Waiting,0,false};
 void StopHorsePetting(bool,const char*);
-bool PetContactScale(Actor*,Actor*){return true;}
+
 namespace Drivables::HorseReciprocalCare {
  Sample Update(float){if(resetOnUpdate)StopHorsePetting(false,"callback");return next;}
  bool Busy(){return false;}
@@ -64,7 +64,7 @@ void Fresh(){
 }
 '''
 holster = block(source,'static bool UpdateHorsePetHolster(PlayerCharacter* player, float dt)')
-update = block(source,'void UpdateHorsePetting(float dt, InterfaceManager* ui)')
+update = block(source,'static float PetRootScale(') + '\n' + block(source,'void UpdateHorsePetting(float dt, InterfaceManager* ui)')
 control_list = source[source.index('\tstatic const ControlCode kHorsePetControls'):source.index('\tconstexpr UInt32 kHorsePetPreviousXInput')]
 inject = block(source,'void InjectHorsePettingInput(OSInputGlobals* input)')
 inject = inject[:inject.index('\t\tfor (ControlCode control : kHorsePetControls) SuppressMappedControl')]+'++suppressed;\n}\n'
@@ -81,6 +81,10 @@ int main(){
  next={Status::Cancelled,1.5f,false};UpdateHorsePetting(.1f,&ui);assert(stops==1&&!completed);
  Fresh();s_horsePetting.cancelControl=0;next={Status::Completed,3.6f,false};
  UpdateHorsePetting(.1f,&ui);assert(stops==1&&!completed);
+ Fresh();player.root.m_transformWorld.scale=.8f;s_horsePetting.route=HorsePetApproach::Plan(50,59,.8f,1);
+ player.root.m_transformWorld.scale+=.000001f;
+ next={Status::Playing,1.2f,true};UpdateHorsePetting(.1f,&ui);assert(contacts==1&&!stops);
+ player.root.m_transformWorld.scale=1.2f;next={Status::Completed,3.6f,false};UpdateHorsePetting(.1f,&ui);assert(stops==1&&!completed);
  Fresh();next={Status::Failed,1.5f,false};UpdateHorsePetting(.1f,&ui);assert(stops==1&&!completed);
  Fresh();next={Status::Completed,3.6f,false};resetOnUpdate=true;UpdateHorsePetting(.1f,&ui);assert(stops==1&&!completed);
  Fresh();next={Status::Playing,1.2f,true};resetOnContact=true;UpdateHorsePetting(.1f,&ui);assert(stops==1&&contacts==1&&!completed);

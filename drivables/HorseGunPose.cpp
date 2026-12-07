@@ -542,10 +542,22 @@ namespace HorseGunPose
 		return true;
 	}
 
+	bool WeaponChangeQueued(const BaseProcess* process)
+	{
+		if (!process || process->processLevel > 1) return false;
+		const auto* queue = static_cast<const MiddleHighProcess*>(process)->queuedEquipList;
+		//isitemqueued requires a specific item and direction
+		for (auto* node = queue ? queue->Head() : nullptr; node && node->data; node = node->next) {
+			const auto* item = node->data->itemForm;
+			if (item && item->typeID == kFormType_TESObjectWEAP) return true;
+		}
+		return false;
+	}
+
 	static bool ForceNativeWeapon(PlayerCharacter* pc, UInt32 weaponID)
 	{
 		BaseProcess* process = pc ? pc->baseProcess : nullptr;
-		if (!process || ((MiddleHighProcess*)process)->queuedEquipList) return false;
+		if (!process || WeaponChangeQueued(process)) return false;
 		WeaponIdentity identity;
 		if (!ReadWeaponIdentity(pc, weaponID, identity)) return false;
 		if (weaponID != s_attemptWeaponID || !SameIdentity(identity, s_attemptIdentity)) {

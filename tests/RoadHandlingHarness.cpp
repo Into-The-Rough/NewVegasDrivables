@@ -15,8 +15,8 @@ int main()
 	auto sim = Resolve(kHandlingSim, 1);
 	assert(Damp(b, up, left, up, angular, 1, false, 0.016f, balanced));
 	assert(Damp(a, up, left, up, angular, 1, false, 0.016f, arcade));
-	assert(arcade[0] < balanced[0] && balanced[0] < angular[0]);
-	assert(arcade[1] < balanced[1] && balanced[1] < angular[1]);
+	assert(arcade[0] == balanced[0] && balanced[0] < angular[0]);
+	assert(arcade[1] == balanced[1] && balanced[1] < angular[1]);
 	assert(balanced[2] == angular[2] && arcade[2] == angular[2]);
 	assert(!Damp(sim, up, left, up, angular, 1, false, 0.016f, balanced));
 	assert(!Damp(b, up, left, up, angular, 0, false, 0.016f, balanced));
@@ -29,7 +29,7 @@ int main()
 	assert(balanced[1] > 0 && balanced[1] < angular[1]);
 	float gentle[3] = {0.1f, 0.1f, 2};
 	assert(!Damp(b, up, left, up, gentle, 1, false, 0.016f, balanced));
-	assert(Damping(b, 0.28f) > 0.59f && Damping(a, 0.28f) > Damping(b, 0.28f));
+	assert(Damping(b, 0.28f) > 0.84f && Damping(a, 0.28f) == Damping(b, 0.28f));
 	assert(Damping(b, 0.95f) == 0.95f && Damping(sim, 0.28f) == 0.28f);
 	for (float z : {-1.0f, 0.0f, 0.89f, 0.90f}) {
 		auto steep = Resolve(kHandlingBalanced, z);

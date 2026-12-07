@@ -2379,7 +2379,7 @@ static SteeringResponseResult RunSteeringResponse(int hz, bool expanded)
 		float limit = SpeedSensitiveSteeringLimit(std::fabs(state.forward),
 			p.frontDistance + p.rearDistance, envelope.lateralG, 24.0f, 1.5f);
 		steer = AdvanceDigitalSteering(steer, 1.0f,
-			42.48f * envelope.inputRateScale, 83.78f, input.dt);
+			42.48f * envelope.inputRateScale, 83.78f, input.dt, limit);
 		if (steer > limit) steer = limit;
 		input.steering = steer * 0.0174532925f;
 		input.loadTargetLong = state.contactAccelerationLong;
@@ -2430,7 +2430,7 @@ static SteeringResponseResult RunBuggyCorner(int hz, bool balanced, bool soft = 
 		float limit = SpeedSensitiveSteeringLimit(std::fabs(state.forward),
 			p.frontDistance + p.rearDistance, envelope.lateralG, 24.0f, 1.5f);
 		steer = AdvanceDigitalSteering(steer, held ? 1.0f : 0.0f,
-			42.48f * envelope.inputRateScale, 83.78f, input.dt);
+			42.48f * envelope.inputRateScale, 83.78f, input.dt, limit);
 		if (steer > limit) steer = limit;
 		input.steering = steer * 0.0174532925f;
 		input.throttle = 1.0f;
@@ -2526,8 +2526,8 @@ static bool SteeringInputGate()
 	float city = SpeedSensitiveSteeringLimit(10, 3.0f, 0.72f, 24, 1.5f);
 	float mid = SpeedSensitiveSteeringLimit(15, 3.0f, 0.72f, 24, 1.5f);
 	float high = SpeedSensitiveSteeringLimit(25, 3.0f, 0.72f, 24, 1.5f);
-	float reversal = AdvanceDigitalSteering(10.0f, -1.0f, 42.48f, 83.78f, 0.1f);
-	float returned = AdvanceDigitalSteering(5.0f, 0, 42.48f, 83.78f, 0.1f);
+	float reversal = AdvanceDigitalSteering(10.0f, -1.0f, 42.48f, 83.78f, 0.1f, 24.0f);
+	float returned = AdvanceDigitalSteering(5.0f, 0, 42.48f, 83.78f, 0.1f, 24.0f);
 	const float hotrodWheelbase = (106.18f + 72.18f) / 70.0f;
 	const float speeds[4] = { 10.0f, 15.0f, 20.0f, 25.0f };
 	const float expectedYaw[4] = { 0.876f, 0.937f, 1.014f, 1.049f };
@@ -4264,7 +4264,7 @@ static bool HandlingPresetGate()
 		&& balanced.tripThreshold == 1.0f
 		&& balanced.recoveryChance == 1.0f
 		&& balanced.recoveryDelay == 1.0f
-		&& balanced.chassisBump == 1.0f;
+		&& balanced.chassisBump == arcade.chassisBump;
 	bool fallback = std::memcmp(&balanced, &invalid, sizeof(balanced)) == 0;
 	bool ordered = arcade.steeringInputRate > balanced.steeringInputRate
 		&& arcade.steeringReturnRate > balanced.steeringReturnRate
@@ -4275,7 +4275,6 @@ static bool HandlingPresetGate()
 		&& arcade.tripThreshold > balanced.tripThreshold
 		&& arcade.recoveryChance > balanced.recoveryChance
 		&& arcade.recoveryDelay < balanced.recoveryDelay
-		&& arcade.chassisBump < balanced.chassisBump
 		&& sim.steeringInputRate < balanced.steeringInputRate
 		&& sim.steeringReturnRate < balanced.steeringReturnRate
 		&& sim.steeringAuthority < balanced.steeringAuthority
@@ -4424,7 +4423,7 @@ static StabilityRun RunStabilitySlide(std::uint32_t preset, int hz,
 		if (limit > 24.0f) limit = 24.0f;
 		steer = AdvanceDigitalSteering(steer, effectiveSteering,
 			42.48f * envelope.inputRateScale * stability.steeringRate,
-			83.78f, input.dt);
+			83.78f, input.dt, limit);
 		steer = Clamp(steer, -limit, limit);
 		input.steering = steer * 0.0174532925f;
 		input.throttle = stability.throttleScale;
@@ -4526,6 +4525,101 @@ static bool StabilityControllerGate()
 		mildBalanced.activeTime, exactOff ? 1 : 0, mildOff ? 1 : 0,
 		rates ? 1 : 0, mirrored ? 1 : 0, singleBackend ? 1 : 0,
 		inhibited ? 1 : 0, pass ? "PASS" : "FAIL");
+	return pass;
+}
+
+struct StabilityKeyRun {
+	float held = 0;
+	float against = 0;
+	float over = 0;
+	float yaw = 0;
+	std::uint32_t bad = 0;
+};
+
+//a hard keyboard turn, then no key, then the opposite key
+static StabilityKeyRun RunStabilityKeys(std::uint32_t preset, int hz, float speed)
+{
+	Parameters p = HotrodProfile(true);
+	State state;
+	Reset(state, p);
+	SeedSpeed(state, p, speed, 2);
+	FrameInput input;
+	input.drivetrain = true;
+	input.integrate = true;
+	input.engineOn = true;
+	input.driveDirection = 1.0f;
+	SetSupport(input, true);
+	for (int w = 0; w < kPatchCount; w++) input.surfaceFriction[w] = 0.90f;
+	StabilityState stability;
+	StabilityPreset settings = ResolveStabilityPreset(preset);
+	float steer = 0;
+	float time = 0;
+	StabilityKeyRun result;
+	while (time < 9.0f) {
+		input.dt = 1.0f / hz;
+		float playerSteering = time < 2.5f ? 1.0f : (time < 5.0f ? 0.0f : -1.0f);
+		SteeringEnvelope envelope = ResolveSteeringEnvelope(std::fabs(state.forward),
+			0.72f, 0.85f, 8.0f, 25.0f, 0.22f);
+		float limit = SpeedSensitiveSteeringLimit(std::fabs(state.forward),
+			p.frontDistance + p.rearDistance, envelope.lateralG, 24.0f, 1.5f);
+		StabilityInput stabilityInput;
+		stabilityInput.dt = input.dt;
+		stabilityInput.forward = state.forward;
+		stabilityInput.left = state.left;
+		stabilityInput.yawRate = state.yawRate;
+		stabilityInput.steering = playerSteering * limit * 0.0174532925f;
+		stabilityInput.playerSteering = playerSteering;
+		stabilityInput.wheelbase = p.frontDistance + p.rearDistance;
+		stabilityInput.throttle = 1.0f;
+		stabilityInput.grounded = true;
+		UpdateStabilityController(stability, settings, stabilityInput);
+		float effectiveSteering = Clamp(playerSteering + stability.steeringAssist,
+			-1.0f, 1.0f);
+		float speedLimit = limit;
+		limit += stability.steeringLimit * 57.2957795f;
+		if (limit > 24.0f) limit = 24.0f;
+		steer = AdvanceDigitalSteering(steer, effectiveSteering,
+			42.48f * envelope.inputRateScale * stability.steeringRate,
+			83.78f, input.dt, limit);
+		steer = Clamp(steer, -limit, limit);
+		if (playerSteering > 0 && steer > speedLimit + 0.05f) result.over += input.dt;
+		input.steering = steer * 0.0174532925f;
+		input.throttle = stability.throttleScale;
+		input.stabilityBrake = stability.brakeFraction;
+		input.stabilityBrakePatch = stability.brakePatch;
+		input.loadTargetLong = state.contactAccelerationLong;
+		input.loadTargetLat = state.contactAccelerationLat;
+		if (!StepFrame(state, p, input)) result.bad++;
+		time += input.dt;
+		if (time > 3.0f && time <= 5.0f && std::fabs(steer) > 12.0f) result.held += input.dt;
+		if (time > 5.5f && steer > 2.0f) result.against += input.dt;
+	}
+	result.yaw = state.yawRate;
+	result.bad += state.nanCount + state.negativeLoadCount + state.capacityCount
+		+ state.powerCount + state.lateralSignCount;
+	return result;
+}
+
+static bool StabilityKeyGate()
+{
+	float held = 0, against = 0, over = 0;
+	std::uint32_t wrong = 0, bad = 0, runs = 0;
+	const std::uint32_t presets[] = {kHandlingArcade, kHandlingBalanced};
+	const int keyRates[] = {30, 60, 120};
+	for (std::uint32_t preset : presets)
+		for (int hz : keyRates)
+			for (float speed = 5.5f; speed < 22.5f; speed += 1.5f) {
+				StabilityKeyRun run = RunStabilityKeys(preset, hz, speed);
+				if (run.held > held) held = run.held;
+				if (run.against > against) against = run.against;
+				if (run.over > over) over = run.over;
+				if (run.yaw > 0.05f) wrong++;
+				bad += run.bad;
+				runs++;
+			}
+	bool pass = held == 0 && against == 0 && over == 0 && wrong == 0 && bad == 0;
+	std::printf("stability keys runs %u lock with no key %.2f against the key %.2f turn-in past the speed limit %.2f wrong way %u bad %u %s\n",
+		runs, held, against, over, wrong, bad, pass ? "PASS" : "FAIL");
 	return pass;
 }
 
@@ -4802,6 +4896,7 @@ int main()
 	if (!HandlingPresetGate()) pass = false;
 	if (!LateralGripGate()) pass = false;
 	if (!StabilityControllerGate()) pass = false;
+	if (!StabilityKeyGate()) pass = false;
 	if (!WheelchairSteeringGate()) pass = false;
 	if (!CoastGovernorGate()) pass = false;
 	return pass ? 0 : 1;

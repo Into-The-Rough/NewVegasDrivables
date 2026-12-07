@@ -52,7 +52,9 @@ struct BaseProcess {
 } process;
 struct AnimData { bool busy=false; } animation;
 namespace IdleHandover { bool Busy(AnimData* data){return data&&data->busy;} }
+struct RootNode {struct {float scale=1;} m_transformWorld;};
 struct Actor {
+ RootNode root;
  UInt32 refID=42;
  NiVector3 position,rotation;
  BaseProcess* baseProcess=&process;
@@ -63,7 +65,7 @@ struct Actor {
  bool IsInCombat(bool){return combat;}
  bool GetSitSleepState(){return false;}
  bool GetHasKnockedState(){return false;}
- void* GetRefNiNode(){return loaded?this:nullptr;}
+ RootNode* GetRefNiNode(){return loaded?&root:nullptr;}
 } horse;
 struct PlayerCharacter : Actor {
 

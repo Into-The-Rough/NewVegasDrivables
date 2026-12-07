@@ -102,7 +102,8 @@ namespace Drivables::FoliageClip
 	bool Init()
 	{
 		if (s_installed) return true;
-		if (GetModuleHandleA("NewVegasReloaded.dll") || GetModuleHandleA("nvr.dll") || GetModuleHandleA("TESReloaded.dll")
+		if (GetModuleHandleA("NewVegasReloaded.dll") || GetModuleHandleA("VegasShaders.dll")
+			|| GetModuleHandleA("nvr.dll") || GetModuleHandleA("TESReloaded.dll")
 			|| GetModuleHandleA("Shadows.dll") || GetModuleHandleA("ShadowsNVSE.dll")) {
 			Log("foliageclip: custom renderer detected, overlap trial disabled"); return false;
 		}

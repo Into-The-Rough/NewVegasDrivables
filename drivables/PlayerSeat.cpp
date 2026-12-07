@@ -416,6 +416,12 @@ namespace Drivables::PlayerSeat {
 
 	static bool ExitHeld() { return InputOpen() && RideControls::ControlHeld(RideControls::kActivate); }
 
+	void SuppressWheel(OSInputGlobals* input)
+	{
+		if (input && s_vehicleID && s_handedGunID && s_seatGuns[1] && InputOpen())
+			input->currMouseWheelScroll = input->lastMouseWheelScroll = 0;
+	}
+
 	void Withhold(OSInputGlobals* input)
 	{
 		if (!input || !s_vehicleID || !InputOpen()) return;

@@ -52,7 +52,7 @@ pet = (root / 'drivables/HorsePetting.cpp').read_text()
 helper = pet[pet.index('\tvoid SuppressMappedControlDevices('):pet.index('\n\tvoid InjectHorsePettingInput(')]
 helper = helper.replace('((unsigned(__stdcall*)(unsigned))0xA24080)(button)', 'PadMask((UInt8)button)')
 body += '\n' + helper
-for sig in ['\tstatic bool KeyDown(', '\tstatic bool MouseDown(', '\tstatic bool KeySideHeld(', '\tstatic UInt8 KeySideKey(', '\tstatic bool PadSideHeld(', '\tstatic bool ViewControlOwned(', '\tstatic bool WheelOwned(', '\tstatic void Evaluate(bool edges)\n', '\tvoid CancelCameraInput()', '\tbool TakeCameraTap()', '\tvoid Suppress(', '\tvoid ConsumeMenuInput(']:
+for sig in ['\tstatic bool KeyDown(', '\tstatic bool MouseDown(', '\tstatic bool KeySideHeld(', '\tstatic UInt8 KeySideKey(', '\tstatic bool PadSideHeld(', '\tstatic bool ViewControlOwned(', '\tstatic bool WheelOwned(', '\tstatic void Evaluate(bool edges)\n', '\tvoid CancelCameraInput()', '\tint TakeWheelSteps()', '\tint TakeWeaponWheelSteps()', '\tvoid SuppressWheel(', '\tbool TakeCameraTap()', '\tvoid Suppress(', '\tvoid ConsumeMenuInput(']:
     body += '\n' + function(sig)
 tests = r'''
 static void LayoutFor(Ride ride, Mode mode) {
@@ -189,6 +189,19 @@ static void Run(){
  s_now.keyBinds[kTogglePOV]=34;input=EngineInput();Suppress(&input);
  assert(input.currKeyStates[34]==0&&input.lastKeyStates[34]==0&&input.currKeyStates[33]==128);
  KeyboardCamera(Ride::Car,34,0);
+ for(Ride ride:{Ride::Horse,Ride::Car,Ride::Bicycle}){
+  LayoutFor(ride,Mode::WeaponDrawn);
+  input=EngineInput();input.currMouseWheelScroll=50;input.lastMouseWheelScroll=-1;
+  SuppressWheel(&input);assert(!input.currMouseWheelScroll&&!input.lastMouseWheelScroll);
+  open=false;input.currMouseWheelScroll=50;SuppressWheel(&input);assert(input.currMouseWheelScroll==50);open=true;
+ }
+ for(Ride ride:{Ride::OnFoot,Ride::Parachute}){
+  LayoutFor(ride,Mode::Riding);
+  input=EngineInput();input.currMouseWheelScroll=1;input.lastMouseWheelScroll=-1;
+  SuppressWheel(&input);assert(input.currMouseWheelScroll==1&&input.lastMouseWheelScroll==-1);
+ }
+ s_wheelSteps=2;s_weaponWheelSteps=-1;assert(TakeWheelSteps()==2&&!TakeWheelSteps()&&TakeWeaponWheelSteps()==-1&&!TakeWeaponWheelSteps());
+ s_wheelSteps=1;s_weaponWheelSteps=1;CancelCameraInput();assert(!TakeWheelSteps()&&!TakeWeaponWheelSteps());
  puts("production input: every ride/mode, device-specific suppression, ride-owned F/mouse/LB/remapped POV, horse POV preservation, keyboard recovery, menu/disconnect and tap/hold PASS");
 }
 }}

@@ -5,6 +5,7 @@
 #include "drivables/Log.h"
 #include "drivables/SeatClone.h"
 #include <cfloat>
+#include <cmath>
 #include <cstring>
 
 namespace Drivables {
@@ -360,11 +361,22 @@ namespace Drivables::SeatClone {
 			data[stash.index[i]] = stash.sequence[i];
 	}
 
+	static float SeatScale(float worldScale, const NiNode* frame)
+	{
+		float parentScale = frame->m_transformWorld.scale;
+		if (!(parentScale > 0) || !std::isfinite(parentScale)) return 0;
+		float local = worldScale / parentScale;
+		return local > 0 && std::isfinite(local) ? local : 0;
+	}
+
 	bool Build(Visual& visual, Actor* actor, NiNode* frame, const char* sequenceName,
 		const NiVector3& seatLocal, float seatYawOffset)
 	{
 		NiNode* source = actor ? actor->GetRefNiNode() : nullptr;
 		if (!source || !frame) return false;
+		float worldScale = source->m_transformWorld.scale;
+		float seatScale = SeatScale(worldScale, frame);
+		if (!seatScale) return false;
 		BipedAnim* biped = actor->GetBipedAnim();
 		NiAVObject* weaponModel = biped ? biped->slotData[BipedAnim::kSlot_Weapon].object : nullptr;
 		TempBlendStash stash;
@@ -395,6 +407,7 @@ namespace Drivables::SeatClone {
 		}
 		InterlockedIncrement((LONG*)&seat->m_uiRefCount);
 		seat->m_transformLocal.translate = seatLocal;
+		seat->m_transformLocal.scale = seatScale;
 		((void(__thiscall*)(NiMatrix33*, float))kAddr_MakeZRotation)(
 			&seat->m_transformLocal.rotate,
 			1.5707963268f + seatYawOffset * 0.01745329252f);
@@ -413,11 +426,12 @@ namespace Drivables::SeatClone {
 		LogPassengerVisualObject("clone", clone);
 		LogPassengerVisualObject("pivot", pivot);
 		visual.seatRoot = seat;
+		visual.worldScale = worldScale;
 		visual.sequence = cloneSequence;
 		visual.time = 0;
 		visual.updateFrame = DrivablesFrame();
 		visual.advanceLogged = false;
-		Log("passenger: %08X isolated seat visual published", actor->refID);
+		Log("passenger: %08X isolated seat visual published, actor scale %.3f seat scale %.3f", actor->refID, worldScale, seatScale);
 		return true;
 	}
 
@@ -425,6 +439,8 @@ namespace Drivables::SeatClone {
 	{
 		NiNode* seat = visual.seatRoot;
 		if (!seat || !frame) return false;
+		float scale = SeatScale(visual.worldScale, frame);
+		if (scale) seat->m_transformLocal.scale = scale;
 		if (seat->m_parent != frame) {
 			if (seat->m_parent)
 				seat->m_parent->RemoveObject(seat);

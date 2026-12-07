@@ -13,7 +13,7 @@ def section(first, last):
 
 flight = section('\tstruct Flight\n', '\n\tstruct Capture\n')
 space = section('\tstatic bool SameFlightSpace(', '\n\tbool TargetPoint(')
-guide = section('\tstatic void Guide(', '\n\tstatic void __fastcall CheckExplosionHook(')
+guide = section('\tstatic void Guide(', '\n\tstatic UInt32 __fastcall BeginCheckExplosion(')
 telemetry = section('\tbool Telemetry(', '\n\tbool TakeImpactCue(')
 selection = section('\tstatic Flight* SelectSlot(', '\n\tShot Fire(')
 fixture = r'''

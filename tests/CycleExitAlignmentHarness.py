@@ -23,6 +23,7 @@ void MakeZ(NiMatrix33* out,float angle){*out={std::cos(angle),-std::sin(angle),0
 uintptr_t kAddr_GetObjectByName=(uintptr_t)&Find,kAddr_MakeZRotation=(uintptr_t)&MakeZ;
 bool IsPlayerRider(Actor* actor){return actor==PlayerCharacter::GetSingleton();}
 BicycleRider s_player;
+struct { unsigned releases=0; void Release(){++releases;} } s_driverSeatScale;
 struct Bank{NiNode* seatedRiderSceneRoot=nullptr;NiAVObject* seatedRiderVisualPivot=nullptr;bool seatedRiderVisualActive=false;int carAnim=0;}s_playerSession;
 namespace CarAnim{bool TransitionAvailable(int){return false;}}
 void RefreshSeatedRiderPivot(Bank&,Actor*){}
@@ -57,7 +58,7 @@ int main(){
  BeginSeatedRiderExitBlend(pc);assert(s_driverExitRoot==&root);
  root.m_transformLocal.translate=final;UpdateSceneObject((UInt8*)&root);
  assert(NeutralizeBicycleRiderVisual(s_player,pc));
- Near(pelvis.m_transformWorld.translate,final);assert(!s_player.visualActive);
+ Near(pelvis.m_transformWorld.translate,final);assert(!s_player.visualActive && s_driverSeatScale.releases==1);
  //ride teardown discards its baseline, the captured exit keeps its own copy
  ClearSeatedRiderRest();CycleAnim::active=false;
  for(int i=10;i>=0;--i){float weight=i/10.f;pelvis.m_transformLocal.translate={-14*weight,-.26f*weight,-6*weight};

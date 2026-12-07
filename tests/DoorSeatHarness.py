@@ -155,6 +155,11 @@ change = body(seat, 'static void ChangeGun(PlayerCharacter* player, float dt)', 
 assert 'RideControls::ControlHeld(RideControls::kAttack))' in change and 's_gunWait = kGunChangeSeconds;' in change
 assert change.index('s_gun ^= 1;') < change.index('TakeGun(player, false);') < change.index('s_seatGunID = s_seatGuns[s_gun];') < change.index('HandGun(player);')
 poll = flat('drivables/CamTrim.cpp')
+idle = body(poll, 'static void __fastcall PlayerIdleUpdateHook', 'static void __fastcall PollDevicesHook')
+assert idle.index('RideControls::SuppressWheel(input);') < idle.index('PlayerSeat::SuppressWheel(input);') < idle.index('s_playerIdleDetour.GetOverwrittenAddr()')
+assert 's_playerIdleDetour.ReplaceCall(0x86E760, (UInt32)PlayerIdleUpdateHook)' in body(poll, 'void InstallHook()', 'bool InputHookLive()')
+seat_wheel = body(seat, 'void SuppressWheel(OSInputGlobals* input)', 'void Withhold(OSInputGlobals* input)')
+assert 's_vehicleID && s_handedGunID && s_seatGuns[1] && InputOpen()' in seat_wheel
 poll = body(poll, 'static void __fastcall PollDevicesHook', 'void InstallHook()')
 assert poll.index('RideControls::Capture(') < poll.index('RideControls::Suppress((OSInputGlobals*)base);') < poll.index('PlayerSeat::Withhold((OSInputGlobals*)base);')
 #the wish for the seat's gun is held only once that gun is in hand: the engine lowers the player's own weapon to change

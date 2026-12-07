@@ -450,8 +450,8 @@ namespace Drivables::GrassShield
 	bool Init()
 	{
 		if (s_installed) return true;
-		if (GetModuleHandleA("NewVegasReloaded.dll") || GetModuleHandleA("nvr.dll")
-			|| GetModuleHandleA("TESReloaded.dll")) {
+		if (GetModuleHandleA("NewVegasReloaded.dll") || GetModuleHandleA("VegasShaders.dll")
+			|| GetModuleHandleA("nvr.dll") || GetModuleHandleA("TESReloaded.dll")) {
 			Log("grassshield: NVR constant ownership detected, disabled");
 			return false;
 		}

@@ -36,7 +36,8 @@ void SetAngleZ(PlayerCharacter* p,float x,float y,float z){
  p->rotation={x,y,z};
  if(angleCallbacks){angleCallbacks=0;StopHorsePetting(false,"angle callback");}
 }
-bool PetContactScale(Actor*,Actor*){return true;}
+unsigned attention=0, completed=0;
+namespace HorseReactions {void Touch(unsigned id){assert(id==horse.refID);++attention;}}
 using RootMotionFn=bool(*)(UInt8*,NiVector3*,Actor*,unsigned,unsigned);
 bool mounted=false,s_riderRootMotionLogged=false;
 struct {bool bicycle=false,riderViewModel=false;} s_cfg;
@@ -56,7 +57,7 @@ RootMotionFn s_originalPlayerRootMotionRotated=RotatedRoot,s_originalPlayerRootM
 state = block(source, 'struct HorsePettingState')+';\nHorsePettingState s_horsePetting;\n'
 support = r'''
 void StopHorsePetting(bool success,const char* reason){
- assert(!success);++stops;++s_petGeneration;stoppedReason=reason;
+ completed+=success;++stops;++s_petGeneration;stoppedReason=reason;
  s_horsePetting={};s_petStepBudget.store(-1);
 }
 void PlayerCharacter::SetWantsWeaponOut(bool){assert(false);}
@@ -68,13 +69,13 @@ void Fresh(float sign=1,float yaw=0){
  s_horsePetting.horseRefID=42;s_horsePetting.route=HorsePetApproach::Plan(sign*40.3f,59);
  s_horsePetting.horsePosition=horse.position;s_horsePetting.horseYaw=yaw;
  s_horsePetting.inputGate.sampled=true;s_horsePetting.holstering=false;
- stops=strokes=originalCalls=angleCallbacks=0;s_petGeneration=0;
+ attention=completed=stops=strokes=originalCalls=angleCallbacks=0;s_petGeneration=0;
  paused=mounted=s_driving=resetOnRoot=false;rootResult=available=true;
  s_petStepBudget.store(0);s_petLimitedSteps=0;
 }
 '''
 production = '\n'.join(block(source, name) for name in (
-    'void LimitHorsePetApproachStep(', 'static bool TurnForHorsePet(', 'static void UpdateHorsePetApproach('))
+    'void LimitHorsePetApproachStep(', 'static float PetRootScale(', 'static bool TurnForHorsePet(', 'static void UpdateHorsePetApproach('))
 production += '\n'+ '\n'.join(block(rider, name) for name in (
     'static bool SuppressRiderRootMotion(', 'bool __fastcall PlayerRootMotionRotatedHook(',
     'bool __fastcall PlayerRootMotionZeroZHook('))
@@ -95,8 +96,10 @@ void Frame(float dt,float speed,bool blocked=false,bool horseCollision=false){
    float dx=player.position.x-horse.position.x,dy=player.position.y-horse.position.y;
    float side=dx*cs-dy*sn,forward=dx*sn+dy*cs;
    //the failed native captures stop near side 39; this boundary is independent of our target.
-   if(forward>28&&forward<88&&std::fabs(side)<39){
-    side=std::copysign(39.f,side);
+   float h=horse.root.m_transformWorld.scale;
+   float wall=19*h+20*std::fmax(1.f,player.root.m_transformWorld.scale);
+   if(forward>28*h&&forward<88*h&&std::fabs(side)<wall){
+    side=std::copysign(wall,side);
     player.position.x=horse.position.x+cs*side+sn*forward;
     player.position.y=horse.position.y-sn*side+cs*forward;
    }
@@ -141,6 +144,21 @@ int main(){
   for(unsigned frame=0;frame<hz*12&&!strokes&&!stops;++frame)Frame(1/hz,140,false,true);
   assert(strokes==1&&!stops);++routedArrivals;
  }
+ for(float p:{.8f,1.f,1.2f})for(float h:{.75f,1.f,1.25f})for(float sign:{-1.f,1.f}){
+  Fresh(sign);
+  player.root.m_transformWorld.scale=p;horse.root.m_transformWorld.scale=h;
+  for(unsigned i=0;i<720&&!stops&&!strokes;++i)Frame(1.f/60,140,false,true);
+  assert(!stops && !completed && !attention && strokes==1);
+  assert(std::fabs(s_horsePetting.forwardError)<=.5f && std::fabs(s_horsePetting.sideError)<=.5f);
+  assert(player.root.m_transformWorld.scale==p && horse.root.m_transformWorld.scale==h);
+ }
+ for(float invalid:{0.f,-.8f,NAN,INFINITY}){
+  Fresh();player.root.m_transformWorld.scale=invalid;
+  Frame(1.f/60,140);assert(stops==1&&!completed&&!attention&&!strokes);
+ }
+ Fresh();player.root.m_transformWorld.scale=.8f;
+ for(unsigned i=0;i<720&&!stops;++i)Frame(1.f/60,140,true);
+ assert(stops==1 && !completed && !attention && !strokes);
  unsigned collisionArrivals=0;
  for(float sign:{-1.f,1.f})for(float yaw:{0.f,.6f,2.9f})
  for(float hz:{30.f,60.f,144.f})for(float height:{0.f,.850f,-1.672f,7.790f,22.833f,4.034f,-5.313f,-4.290f,5.546f,-30.559f,8.747f,-40.f,40.f}){

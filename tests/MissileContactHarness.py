@@ -10,7 +10,19 @@ def section(first, last):
 code = section('\tstruct Observation\n', '\n\t//the factory')
 code += section('\tUInt32 ImpactSerial(', '\n\tstatic void DrainObservations(')
 code += section('\tvoid NoteImpact(', '\n\tstatic void Guide(')
-code += section('\tstatic void __fastcall CheckExplosionHook(', '\n\tbool Position(')
+code += section('\tstatic UInt32 __fastcall BeginCheckExplosion(', '\n\t//a call-site hook inside CheckExplosion')
+naked = section('\tstatic void __declspec(naked) CheckExplosionHook()', '\n\tstatic Explosion* __cdecl CreateExplosionHook(')
+calls = [line.strip() for line in naked.splitlines() if line.strip().startswith('call ')]
+assert calls == ['call BeginCheckExplosion', 'call s_checkExplosion', 'call EndCheckExplosion'], calls
+code += r'''
+	static void CheckExplosionHook(Projectile* p, void*, float dt)
+	{
+		UInt32 previous = BeginCheckExplosion(p);
+		s_checkExplosion(p, dt);
+		EndCheckExplosion(previous);
+	}
+'''
+code += section('\tstatic Explosion* __cdecl CreateExplosionHook(', '\n\tbool Position(')
 fixture = r'''
 #include <atomic>
 #include <cmath>

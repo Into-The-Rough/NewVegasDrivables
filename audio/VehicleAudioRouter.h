@@ -5,12 +5,14 @@
 namespace VehicleAudio
 {
 	constexpr int kMaxSlots = kMaxVoices + kTransient_Count;
-	constexpr int kDrainSlots = kMaxVoices;
+	constexpr int kDrainSlots = kMaxVoices * 2;
 	constexpr int kDeviceSlots = kMaxSlots + kDrainSlots;
 	constexpr float kGainDeadbandRatio = 1.0593f;	//0.5 dB
 	constexpr float kSpeedDeadband = 0.01f;			//matches the manager's 0.01 frame-frequency threshold
 	constexpr float kMuteThreshold = 0.0001f;
 	constexpr float kAudibleCutGain = 0.02f;
+	constexpr float kDrainSeconds = 0.08f; //silent hold before DirectSound Stop
+	constexpr float kArrivalRampSeconds = 0.04f;
 
 	//the router owns policy only, the device supplies the engine calls and the harness a fake
 	struct AudioDevice
@@ -32,10 +34,13 @@ namespace VehicleAudio
 	{
 	public:
 		void Configure(const AudioDevice& device);
-		void Apply(const Frame& frame, float loopGain = 1.0f);
+		//settleDrains false leaves drain timing to a caller that settles once a frame
+		void Apply(const Frame& frame, float loopGain = 1.0f, float dt = kDrainSeconds, bool settleDrains = true);
 		void StopAll();
 		void ReleaseAll();
-		void SettleDrains();
+		void SettleDrains(float dt = kDrainSeconds);
+		void RefreshPlaying();
+		unsigned PlayingMask() const;
 		bool RetainedPlaying();
 
 		int ActiveVoices() const;
@@ -58,14 +63,20 @@ namespace VehicleAudio
 			const char* failedPath = nullptr;
 			float lastGain = 0;
 			float lastSpeed = 1.0f;
+			float silentSeconds = 0;
+			float arrivalRamp = 1.0f;
 			bool live = false;
 			bool fresh = false;
+			bool wasAudible = false;
+			bool playingObserved = false;
+			bool speedConfirmed = false;
 		};
 
 		struct Drain
 		{
 			bool live = false;
 			bool settled = false;
+			float elapsed = 0;
 		};
 
 		void Release(int slot);

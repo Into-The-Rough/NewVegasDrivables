@@ -231,7 +231,7 @@ namespace Drivables
 			}
 			const auto stableID = VehicleSettingsIdentity::Resolve(rawVehicle.section);
 			strcpy_s(entry.section, stableID.c_str());
-			entry.authored = document.AuthoredProfile(rawVehicle, global);
+			entry.authored = entry.shipped = document.AuthoredProfile(rawVehicle, global);
 			ConfigMenu::ApplyOverride(entry.section, entry.authored);
 			entry.cfg = FinishLoadedProfile(rawVehicle.section.c_str(), entry.authored);
 			s_vehicles.push_back(entry);
@@ -281,6 +281,7 @@ namespace Drivables
 			Entry entry;
 			entry.formID = addon.formID; entry.authored = addon.authored;
 			VehicleAddons::Policy::Apply(entry.authored, global);
+			entry.shipped = entry.authored;
 			strcpy_s(entry.section, addon.id.c_str());
 			ConfigMenu::ApplyOverride(entry.section, entry.authored);
 			entry.cfg = FinishLoadedProfile(entry.section, entry.authored);
@@ -354,6 +355,7 @@ namespace Drivables
 		const VehicleProfiles::Entry& entry = s_vehicles[index];
 		profile = VehicleProfile();
 		profile.formID = entry.formID;
+		profile.shipped = entry.shipped;
 		profile.authored = entry.authored;
 		strncpy_s(profile.section, entry.section, _TRUNCATE);
 		TESForm* form = LookupForm(entry.formID);

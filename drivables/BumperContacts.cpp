@@ -18,6 +18,7 @@
 #include "dynamics/BumperContact.h"
 #include "dynamics/ContactFilter.h"
 #include "dynamics/RoadsideContact.h"
+#include "dynamics/HullStrike.h"
 #include "BumperContacts.h"
 #include "BodyDeformation.h"
 #include "PlaneDamage.h"
@@ -40,6 +41,7 @@ namespace Drivables::BumperContacts
 {
 	static BumperContact::Mailbox s_mail;
 	static RoadsideContact::Queue s_props;
+	static HullStrike::Queue s_strikes, s_foreign;
 	static unsigned s_propReportTick = 0;
 	static BumperContact::Episodes s_episodes;
 	static BumperContact::Episodes s_doorEpisodes;
@@ -90,7 +92,19 @@ namespace Drivables::BumperContacts
 	}
 
 	void Forget(unsigned id) { s_mail.Forget(id); s_impactReports.Forget(id); }
-	void Reset() { s_mail.Reset(); s_props.Reset(); s_episodes.Reset(); s_doorEpisodes.Reset(); s_bootEpisodes.Reset(); s_impactReports.Reset(); }
+	HullStrike::Queue& Strikes() { return s_strikes; }
+	HullStrike::Queue& ForeignHits() { return s_foreign; }
+	void Reset()
+	{
+		s_mail.Reset();
+		s_props.Reset();
+		s_strikes.Reset();
+		s_foreign.Reset();
+		s_episodes.Reset();
+		s_doorEpisodes.Reset();
+		s_bootEpisodes.Reset();
+		s_impactReports.Reset();
+	}
 
 	static void CaptureOwners(float separatingVelocity, hkpRigidBody* a, hkpRigidBody* b,
 		TESObjectREFR* ownerA, TESObjectREFR* ownerB)
@@ -222,6 +236,23 @@ namespace Drivables::BumperContacts
 				hit.linear[i] = c.linear[side][i];
 			}
 			s_props.Push(hit);
+		}
+		for (unsigned side = 0; side < 2; ++side) {
+			if (!c.vehicle[side].refID) continue;
+			HullStrike::Strike strike;
+			strike.vehicle = c.vehicle[side];
+			strike.tick = c.tick;
+			strike.closing = closing;
+			//a prop or hull that can move takes its share through the solver, outside a wall's allowance
+			if (c.vehicle[1 - side].refID || c.motion[1 - side] != hkpMotion::kMotionType_FixedRigid) {
+				if (closing > minimum) s_foreign.Push(strike);
+				continue;
+			}
+			const auto& rotation = event->body[side]->motion.motionState.transform.rotation;
+			float up[3] = {rotation.cr[2][0], rotation.cr[2][1], rotation.cr[2][2]};
+			if (!HullStrike::Upright(up)) continue;
+			for (unsigned i = 0; i < 3; ++i) strike.angular[i] = c.angular[side][i];
+			s_strikes.Push(strike);
 		}
 		//gentle plant hits have their own bounded queue; do not crowd out fleet damage
 		if (closing > minimum

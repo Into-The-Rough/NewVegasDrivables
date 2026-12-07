@@ -21,7 +21,14 @@ namespace Drivables
 
 	namespace VehicleProfiles
 	{
-		struct Entry { UInt32 formID; Config authored; Config cfg; char section[96] = ""; };
+		//shipped is the profile before the workshop file, authored is the profile with it
+		struct Entry {
+			UInt32 formID;
+			Config authored;
+			Config cfg;
+			char section[96] = "";
+			Config shipped;
+		};
 		const std::vector<Entry>& Entries();
 		UInt32 HullProfileForBase(UInt32 baseForm);
 		const std::vector<UInt32>& BaseForms();

@@ -427,6 +427,12 @@ namespace Drivables
 		}
 		if (!vehicleSection && key == "bVehicleDust") { c.vehicleDust = strtoul(val.c_str(), nullptr, 0); return true; }
 		if (!vehicleSection && key == "bSeatedPipBoyInstant") { c.seatedPipBoyInstant = strtoul(val.c_str(), nullptr, 0); return true; }
+		if (!vehicleSection && key == "bFitShortDriver") {
+			UInt32 value;
+			if (!ParseConfigUInt(val, 0, value) || value > 1) return false;
+			c.fitShortDriver = value != 0;
+			return true;
+		}
 		if (!vehicleSection && key == "bDrivingHeadingStrip") { c.drivingHeadingStrip = strtoul(val.c_str(), nullptr, 0); return true; }
 		if (!vehicleSection && key == "fStingerVolume") { c.stingerVolume = (float)atof(val.c_str()); return true; }
 		if (!vehicleSection && key == "bRaceFlyby") { c.raceFlyby = strtoul(val.c_str(), nullptr, 0); return true; }
@@ -1935,6 +1941,7 @@ namespace Drivables
 		active.deckTrickBanners = loaded.deckTrickBanners;
 		active.vehicleDust = loaded.vehicleDust;
 		active.drivingHeadingStrip = loaded.drivingHeadingStrip;
+		active.fitShortDriver = loaded.fitShortDriver;
 		active.stingerVolume = loaded.stingerVolume;
 		active.raceFlyby = loaded.raceFlyby;
 		active.speedFov = loaded.speedFov;

@@ -118,7 +118,7 @@ template<class T> T CdeclCall(unsigned address,TESForm* imod,float strength,std:
 '''
 test = r'''
 void Reset() {
- player={}; replacement={}; s_cur=&player; s_cfg={};
+ player={}; replacement={}; s_cur=&player; s_cfg={}; s_cfg.cameraMotion=CameraMotionPolicy::kFull;
  s_bailoutCoastPending={};
  s_cfg.hoverBike=1; s_cfg.motorcycle=1; s_cfg.bicycle=1;
  s_engineOn=true; s_aiDriving=false; s_mountSettle=0;

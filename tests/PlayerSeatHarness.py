@@ -184,6 +184,66 @@ talk = core[core.index('static char __fastcall NpcActivateHook(TESForm* npcForm,
 assert talk.index('activator == PlayerCharacter::GetSingleton() && PlayerSeat::Rides()) return 1;') < talk.index('UInt32 horse = ActorVehicle(target->refID);')
 interaction = flat('drivables/VehicleInteraction.cpp')
 assert 'bool onFoot = !Racing::Active() && !VehicleInteractionAccess::PlayerRideBlocksPrompt();' in body(interaction, 'void UpdateRobPrompt(TESObjectREFR* xref)')
+prompt_source = (root / 'drivables/VehicleInteraction.cpp').read_text()
+prompt_fixture = r'''
+#include <cassert>
+#include <cstdio>
+#include <cstring>
+using UInt8 = unsigned char;
+using UInt32 = unsigned;
+#define __thiscall
+struct TESObjectREFR { UInt32 refID; };
+struct Tile { const char* text; unsigned writes; };
+struct HUDMainMenu {
+	TESObjectREFR* crosshairRef;
+	Tile* tile09C;
+	static HUDMainMenu* Get();
+} hud;
+HUDMainMenu* HUDMainMenu::Get() { return &hud; }
+constexpr unsigned kTileValue_string = 1;
+const char* kAddr_TileGetString(Tile* tile, UInt32) { return tile->text; }
+void TileString(UInt8* raw, const char*, const char* text) {
+	auto tile = (Tile*)raw;
+	assert(!strcmp(text, "E) Steal"));
+	tile->text = "E) Steal";
+	++tile->writes;
+}
+TESObjectREFR driver{1}, bystander{2};
+namespace Racing { bool Active() { return false; } }
+namespace VehicleInteractionAccess { bool PlayerRideBlocksPrompt() { return false; } }
+namespace VehicleServicePolicy { enum { kRob }; }
+bool RobbableRider(TESObjectREFR* ref, unsigned*) { return ref == &driver; }
+unsigned s_robPromptRefID;
+void ClearRobPrompt(unsigned) { s_robPromptRefID = 0; }
+void BuildActivatePromptText(char* out, unsigned size, int, const char*, const char*) { snprintf(out, size, "E) Steal"); }
+void SetActivatePromptText(TESObjectREFR*, const char*) {}
+void Log(const char*, ...) {}
+'''
+prompt_fixture += body(prompt_source, 'static void SetHudAction(') + '\n'
+prompt_fixture += body(prompt_source, 'void UpdateRobPrompt(') + r'''
+int main() {
+	Tile action{"Talk", 0};
+	hud = {&driver, &action};
+	UpdateRobPrompt(&driver);
+	assert(!strcmp(action.text, "E) Steal") && action.writes == 1);
+	UpdateRobPrompt(&driver);
+	assert(action.writes == 1);
+	action.text = "Talk";
+	UpdateRobPrompt(&driver);
+	assert(!strcmp(action.text, "E) Steal") && action.writes == 2);
+	hud.crosshairRef = &bystander;
+	action.text = "Talk";
+	UpdateRobPrompt(&driver);
+	UpdateRobPrompt(&bystander);
+	assert(!strcmp(action.text, "Talk") && action.writes == 2);
+}
+'''
+with TemporaryDirectory() as directory:
+    source = Path(directory) / 'driver_prompt.cpp'
+    binary = Path(directory) / 'driver_prompt'
+    source.write_text(prompt_fixture)
+    subprocess.run(['g++', '-std=c++17', str(source), '-o', str(binary)], check=True)
+    subprocess.run([str(binary)], check=True)
 assert 'Racing::Active() || VehicleInteractionAccess::PlayerRideBlocksPrompt()' in body(interaction, 'void UpdateRobProximity(TESObjectREFR* xref)')
 seat = flat('drivables/PlayerSeat.cpp')
 assert 'bool Rides() { return s_vehicleID || s_leaving; }' in seat

@@ -35,7 +35,7 @@ static int chosen = -1, postponed = 0;
 static float panelHeight;
 static std::vector<std::string> titles, buttons;
 static bool s_choiceOpen = false, s_choiceVehicle = false, s_choiceArmed = false;
-static bool s_open = false, s_renderQueued = false, s_usingPad = false;
+static bool s_open = false, s_renderQueued = false, s_usingPad = false, s_blockPadRelease = false, padBack = false;
 template<size_t N> static void strcpy_s(char (&out)[N], const char* text) { std::snprintf(out, N, "%s", text); }
 #include "Notice.inc"
 static unsigned s_choiceSelected = 0;
@@ -61,7 +61,11 @@ namespace MenuNav {
 
 static bool Nav(MenuNav::Action) { return back; }
 
-static void ConsumeBack() { consumed = true; }
+static void ConsumeBack()
+{
+	consumed = true;
+	s_blockPadRelease = padBack;
+}
 
 static bool KeyPressed(unsigned key) { return s_keys[key] && !previousKeys[key]; }
 
@@ -169,7 +173,7 @@ static void Reset(bool horse, bool welcome = false)
 	active = horse;
 	Thunderdome::arena = welcome;
 	Thunderdome::showing = Thunderdome::welcomed = Thunderdome::put_off = false;
-	acknowledged = back = consumed = horsePostponed = false;
+	acknowledged = back = consumed = horsePostponed = s_blockPadRelease = padBack = false;
 	chosen = -1;
 	postponed = 0;
 	s_notice = {};
@@ -249,6 +253,11 @@ int main()
 		Frame(toggle);
 		assert(!s_open && !acknowledged && horsePostponed && consumed && !postponed && chosen == -1 && !claimed);
 	}
+	//a held pad back keeps the pad until its release, so the press never reaches the game
+	Reset(true);
+	back = padBack = true;
+	Frame();
+	assert(!s_open && horsePostponed && consumed && claimed);
 	Reset(true);
 	active = false;
 	s_keys[kKeyEnter] = 1;

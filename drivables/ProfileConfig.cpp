@@ -18,9 +18,11 @@ namespace Drivables
 	{
 		if (c.handlingPreset > DrivingDynamics::kHandlingSim)
 			c.handlingPreset = DrivingDynamics::kHandlingBalanced;
-		if (c.handlingPreset == DrivingDynamics::kHandlingBalanced) return;
 		DrivingDynamics::HandlingPresetBundle p =
 			DrivingDynamics::ResolveHandlingPreset(c.handlingPreset);
+		c.chassisPitchBumpScale *= p.chassisBump;
+		//balanced is the authored profile but for its bump scale
+		if (c.handlingPreset == DrivingDynamics::kHandlingBalanced) return;
 		c.rackInputRate *= p.steeringInputRate;
 		c.rackCenterRate *= p.steeringReturnRate;
 		c.steerLateralG *= p.steeringAuthority;
@@ -37,7 +39,6 @@ namespace Drivables
 		c.rolloverRecoveryChance = DrivingDynamics::Clamp(
 			c.rolloverRecoveryChance * p.recoveryChance, 0, 1.0f);
 		c.rolloverRecoveryDelay *= p.recoveryDelay;
-		c.chassisPitchBumpScale *= p.chassisBump;
 	}
 
 	void ValidateGlobalConfig(const Config& config)

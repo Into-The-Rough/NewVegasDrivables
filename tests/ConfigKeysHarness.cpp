@@ -29,6 +29,18 @@ static bool Near(float a, float b, float tol = 0.0001f)
 
 int main()
 {
+	Config global, ride;
+	Check(!global.fitShortDriver && ApplyKey(global, "bFitShortDriver", "1", false)
+			&& global.fitShortDriver,
+		"short driver fit is opt-in");
+	Check(!ApplyKey(global, "bFitShortDriver", "0", true)
+			&& !ApplyKey(global, "bFitShortDriver", "2", false) && global.fitShortDriver,
+		"vehicle overrides and invalid values preserve the driver preference");
+	ApplyLivePresentationConfig(ride, global);
+	Check(ride.fitShortDriver, "an active driver can turn seat fitting on");
+	Check(ApplyKey(global, "bFitShortDriver", "0", false), "short driver fit accepts off");
+	ApplyLivePresentationConfig(ride, global);
+	Check(!ride.fitShortDriver, "an active driver can restore normal height");
 	Config nuclear;
 	Check(nuclear.nukeCapacity == 0, "nuclear rack is opt-in");
 	Check(ApplyKey(nuclear, "bNukeBay", "1", true) && ApplyKey(nuclear, "iNukeCapacity", "12", true)

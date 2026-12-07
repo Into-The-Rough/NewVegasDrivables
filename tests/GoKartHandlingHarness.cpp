@@ -33,7 +33,7 @@ static PoweredTurn RunPoweredTurn(const Profile& profile, const Parameters& p, f
 			envelope.lateralG, Number(profile, "SteerMax"), Number(profile, "SteerMin"));
 		float demand = frame >= hz * 3 && frame < hz * 7 ? .6f : 0;
 		steer = AdvanceDigitalSteering(steer, demand, Number(profile, "fRackInputRate"),
-			Number(profile, "fRackCenterRate"), input.dt);
+			Number(profile, "fRackCenterRate"), input.dt, limit);
 		steer = Clamp(steer, -limit, limit);
 		input.steering = steer * .0174532925f;
 		input.loadTargetLong = state.contactAccelerationLong;

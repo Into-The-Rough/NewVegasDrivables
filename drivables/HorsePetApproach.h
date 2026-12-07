@@ -53,19 +53,37 @@ namespace HorsePetApproach
 		Point points[3];
 		unsigned count = 0;
 		float sign = 1;
+		float playerScale = 1, horseScale = 1;
+
+		bool MatchesScale(float player, float horse) const
+		{
+			return player > 0 && horse > 0 && std::fabs(player - playerScale) <= .0001f && std::fabs(horse - horseScale) <= .0001f;
+		}
 	};
 
-	inline Route Plan(float side, float forward)
+	inline Point Contact(float sign, float playerScale, float horseScale)
+	{
+		//a height mod can shrink the skeleton while keeping the vanilla controller radius
+		constexpr float playerRadius = 20.26f;
+		float side = (kFeetSide - playerRadius) * horseScale + playerRadius * std::fmax(1.0f, playerScale);
+		return {sign * side, kNeckForward * horseScale};
+	}
+
+	inline Route Plan(float side, float forward, float playerScale = 1, float horseScale = 1)
 	{
 		Route route;
 		route.sign = side < 0 ? -1.0f : 1.0f;
+		route.playerScale = playerScale;
+		route.horseScale = horseScale;
+		Point contact = Contact(route.sign, playerScale, horseScale);
+		float clearSide = kClearSide * std::fmax(1.0f, std::fmax(playerScale, horseScale));
 		//keep the walk beside the body and head before turning inward to the neck.
-		if (forward < 28 || forward > 88) {
-			if (std::fabs(side) < kClearSide)
-				route.points[route.count++] = { route.sign * kClearSide, forward };
-			route.points[route.count++] = { route.sign * kClearSide, kNeckForward };
+		if (forward < 28 * horseScale || forward > 88 * horseScale) {
+			if (std::fabs(side) < clearSide)
+				route.points[route.count++] = {route.sign * clearSide, forward};
+			route.points[route.count++] = {route.sign * clearSide, contact.forward};
 		}
-		route.points[route.count++] = { route.sign * kFeetSide, kNeckForward };
+		route.points[route.count++] = contact;
 		return route;
 	}
 

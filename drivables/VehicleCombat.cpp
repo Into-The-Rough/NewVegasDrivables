@@ -55,7 +55,9 @@
 #include <climits>
 #include <cstdlib>
 #include "drivables/CoreState.h"
+#include "drivables/CamTrim.h"
 #include "drivables/DriveCamera.h"
+#include "drivables/RideCameraInput.h"
 #include "drivables/HorseGunPose.h"
 #include "drivables/HorseGunPosePolicy.h"
 #include "drivables/HorseMount.h"
@@ -2283,10 +2285,11 @@ namespace Drivables {
 		ExtraDataList* xData = items[next]->extendData && items[next]->extendData->Head()
 			? items[next]->extendData->Head()->data
 			: nullptr;
+		UInt32 nextRefID = items[next]->type->refID;
 		pc->EquipItem(items[next]->type, 1, xData);
 		s_dbFireTimer = 0.4f;
 		ClearDriveByReload();
-		Log("driveby: switched to weapon %08X (%u of %u)", items[next]->type->refID, next + 1, count);
+		Log("driveby: switched to weapon %08X (%u of %u)", nextRefID, next + 1, count);
 	}
 
 	//the engine scan measures from the player ref, which the mount parks well above the
@@ -2384,10 +2387,11 @@ namespace Drivables {
 		ExtraDataList* xData = best->extendData && best->extendData->Head()
 			? best->extendData->Head()->data
 			: nullptr;
+		UInt32 bestRefID = best->type->refID;
 		pc->EquipItem(best->type, 1, xData);
 		s_dbFireTimer = 0.4f;
 		ClearDriveByReload();
-		Log("driveby: switched to allowed weapon %08X score %d", best->type->refID, bestScore);
+		Log("driveby: switched to allowed weapon %08X score %d", bestRefID, bestScore);
 		return true;
 	}
 
@@ -2454,7 +2458,7 @@ namespace Drivables {
 			UpdateMountedAim(pc, false);
 			ClearMountedReadyItem();
 			bool armed = !s_mountPhase && DriveByArmed(pc);
-			bool switchPending = ((MiddleHighProcess*)process)->queuedEquipList != nullptr;
+			bool switchPending = HorseGunPose::WeaponChangeQueued(process);
 			UpdateRiderGunPose(pc, armed, switchPending, dt, suppressAim);
 			return;
 		}
@@ -2467,7 +2471,7 @@ namespace Drivables {
 		//a configured vehicle gun reserves left click even while stowed or tier-locked
 		if (!s_cfg.weaponLow && !suppressAim && !s_mountPhase && !s_dbDrawn
 			&& pressed && !togglePressed && !readyItemHandled
-			&& !((MiddleHighProcess*)process)->queuedEquipList) {
+			&& !HorseGunPose::WeaponChangeQueued(process)) {
 			ContChangesEntry* equipped = process->GetWeaponInfo();
 			if (equipped && DriveByWeaponAllowed(equipped->type)) {
 				s_dbDrawn = true;
@@ -2475,13 +2479,16 @@ namespace Drivables {
 				Log("driveby: weapon drawn by left click, vehicle %08X", s_vehRefID);
 			} else RefuseDriveByWeapon("left click");
 		}
-		if (!suppressAim && s_dbDrawn && !s_mountPhase && input->currMouseWheelScroll) {
-			Log("driveby: wheel %d", input->currMouseWheelScroll);
-			CycleDriveByWeapon(pc, input->currMouseWheelScroll > 0 ? 1 : -1);
-			input->currMouseWheelScroll = 0; //keep the notch away from the pov zoom
+		int wheel = CamTrim::InputHookLive()
+			? (RideCameraInputOwner() ? RideControls::TakeWeaponWheelSteps() : 0)
+			: input->currMouseWheelScroll;
+		if (wheel && !suppressAim && s_dbDrawn && !s_mountPhase) {
+			Log("driveby: wheel %d", wheel);
+			CycleDriveByWeapon(pc, wheel > 0 ? 1 : -1);
+			if (!CamTrim::InputHookLive()) input->currMouseWheelScroll = 0; //keep the notch away from the pov zoom
 		}
 		bool armed = !s_mountPhase && DriveByArmed(pc);
-		bool switchPending = ((MiddleHighProcess*)process)->queuedEquipList != nullptr;
+		bool switchPending = HorseGunPose::WeaponChangeQueued(process);
 		ContChangesEntry* aimEntry = process->GetWeaponInfo();
 		TESObjectWEAP* aimWeapon = aimEntry && aimEntry->type
 				&& aimEntry->type->typeID == kFormType_TESObjectWEAP

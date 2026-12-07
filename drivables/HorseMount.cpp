@@ -31,6 +31,7 @@
 #include "drivables/IdleHandover.h"
 #include "drivables/DriveCamera.h"
 #include "drivables/HorseAction.h"
+#include "drivables/HorseGunPose.h"
 #include "drivables/HorseHitLayer.h"
 #include "drivables/HorseRearJump.h"
 #include "drivables/HorseRearJumpAssets.h"
@@ -2862,7 +2863,7 @@ namespace HorseMount
 		//prevents IsWeaponOut from converging; ordinary transitions and swaps still yield
 		BaseProcess* process = rider->baseProcess;
 		bool mountedGun = r.player && Drivables::DriveByArmed((PlayerCharacter*)rider)
-			&& process && !((MiddleHighProcess*)process)->queuedEquipList;
+			&& process && !HorseGunPose::WeaponChangeQueued(process);
 		bool weaponTransition = (r.player && Drivables::MountedMelee::Active()) || (process && !mountedGun
 			&& process->GetWantsWeaponOut() != process->IsWeaponOut());
 		if (weaponTransition && !r.player && process) {

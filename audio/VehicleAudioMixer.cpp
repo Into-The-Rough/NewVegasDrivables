@@ -304,6 +304,8 @@ namespace VehicleAudio
 			m_emittedPath[voice] = nullptr;
 			m_emittedSpeed[voice] = 0;
 		}
+		m_playingMask = 0;
+		m_gateByPlaying = false;
 	}
 
 	void Mixer::Begin(const Profile* profile, bool exhaustEnabled, bool cranking,
@@ -402,8 +404,20 @@ namespace VehicleAudio
 		}
 		state.primary = other;
 		state.swapFadeSeconds = fadeSeconds;
+		state.swapWait = 0;
 		m_nodeSwaps++;
 		return true;
+	}
+
+	bool Mixer::PathPlaying(const char* path) const
+	{
+		if (!m_gateByPlaying) return true;
+		if (!path) return false;
+		for (int slot = 0; slot < kMaxVoices; slot++) {
+			if ((m_playingMask & (1u << slot)) == 0) continue;
+			if (m_emittedPath[slot] && strcmp(m_emittedPath[slot], path) == 0) return true;
+		}
+		return false;
 	}
 
 	//the overlap spans a fixed share of the shift, so a quick shift's glide cannot outrun the tail
@@ -520,6 +534,7 @@ namespace VehicleAudio
 				state.slotNode[1] = -1;
 				state.slotLevel[1] = 0;
 				state.swapFadeSeconds = kEntryRampSeconds;
+				state.swapWait = 0;
 			}
 
 			int currentNode = state.slotNode[state.primary];
@@ -558,6 +573,19 @@ namespace VehicleAudio
 				}
 			}
 
+			//hold the outgoing node alive and the incoming node silent while the incoming ogg decodes
+			bool waitingForPrimary = false;
+			if (m_gateByPlaying && m_state != kState_PostDriveFade && !m_engineVoicesCut
+				&& state.primary >= 0 && state.slotNode[state.primary] >= 0
+				&& state.slotNode[state.primary] < (int)nodes.size()
+				&& state.slotLevel[state.primary] <= 0) {
+				if (!PathPlaying(nodes[state.slotNode[state.primary]].path.c_str())
+					&& state.swapWait < kMaxSwapWaitSeconds) {
+					waitingForPrimary = true;
+					state.swapWait += m_dt;
+				}
+			}
+
 			//levels are emitted before they advance, so a voice enters at zero and leaves after a zero frame
 			float step = state.swapFadeSeconds > 0 ? m_dt / state.swapFadeSeconds : 1.0f;
 			float outrunStep = fmaxf(step, m_dt / kMinSwapFadeSeconds);
@@ -567,6 +595,7 @@ namespace VehicleAudio
 				int node = state.slotNode[slot];
 				if (node < 0) continue;
 				levels[slot] = state.slotLevel[slot];
+				if (waitingForPrimary) continue;
 				if (slot == state.primary) {
 					state.slotLevel[slot] = fminf(1.0f, levels[slot] + step);
 					continue;
@@ -743,6 +772,8 @@ namespace VehicleAudio
 		else if (m_pauseGain > pauseTarget) m_pauseGain = fmaxf(pauseTarget, m_pauseGain - pauseStep);
 
 		m_dt = controls.paused ? 0 : dt;
+		m_playingMask = controls.playingMask;
+		m_gateByPlaying = controls.gateByPlaying;
 
 		if (!controls.paused) {
 			bool physicalValid = controls.rpmValid && Finite(controls.rpm) && controls.rpm >= 0;

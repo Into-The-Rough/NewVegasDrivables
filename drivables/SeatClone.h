@@ -11,6 +11,7 @@ namespace Drivables::SeatClone {
 	struct Visual {
 		NiNode* seatRoot = nullptr;
 		NiControllerSequence* sequence = nullptr;
+		float worldScale = 1;
 		float time = 0;
 		UInt32 updateFrame = 0;
 		bool advanceLogged = false;

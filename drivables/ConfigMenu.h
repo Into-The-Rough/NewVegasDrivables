@@ -9,6 +9,7 @@ namespace Drivables::ConfigMenu
 	{
 		UInt32 formID = 0;
 		Config authored;
+		Config shipped;
 		char name[64] = {};
 		char section[96] = {};
 	};

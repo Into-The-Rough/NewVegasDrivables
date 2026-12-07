@@ -32,7 +32,8 @@ struct BaseProcess {
  TESPackage* GetInterruptPackage(){return interrupt;}
  bool GetWantsWeaponOut(){return wants;}bool IsWeaponOut(){return out;}SInt16 GetCurrentAction(){return action;}
 };
-struct MiddleHighProcess:BaseProcess {void* queuedEquipList=nullptr;};
+struct MiddleHighProcess:BaseProcess {bool weaponQueued=false;};
+namespace HorseGunPose {bool WeaponChangeQueued(const BaseProcess* p){return static_cast<const MiddleHighProcess*>(p)->weaponQueued;}}
 struct Actor {BaseProcess* baseProcess=nullptr;};struct PlayerCharacter:Actor {};
 struct Rider {bool player=false;} r;
 namespace Drivables {bool armed=false;bool DriveByArmed(PlayerCharacter*){return armed;}namespace MountedMelee {bool active=false;bool Active(){return active;}}}
@@ -77,8 +78,8 @@ int main(){
  for(int action:{0,1}){process.action=action;assert(Yield(&actor));}
  process.out=true;assert(!Yield(&actor));
  process.out=false;process.action=-1;r.player=true;assert(Yield(&actor));
- Drivables::armed=true;assert(!Yield(&actor));process.queuedEquipList=&actor;assert(Yield(&actor));
- process.queuedEquipList=nullptr;Drivables::MountedMelee::active=true;assert(Yield(&actor));
+ Drivables::armed=true;assert(!Yield(&actor));process.weaponQueued=true;assert(Yield(&actor));
+ process.weaponQueued=false;Drivables::MountedMelee::active=true;assert(Yield(&actor));
  TESObjectREFR bicycle;
  assert(RoadReachable(&bicycle,123,0,700,55) && SceneQueries::calls==3);
  SceneQueries::wall=true;assert(!RoadReachable(&bicycle,123,0,700,55));

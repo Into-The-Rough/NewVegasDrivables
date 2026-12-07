@@ -184,6 +184,38 @@ int main()
 		assert(contact.inverseInertia[0][1]==.2f&&contact.inverseInertia[1][1]==0);
 	}
 	{
+		//only fixed rigid bodies are the world a strike is charged to, a moving keyframed body is a ram
+		HullStrike::Strike drained[HullStrike::kPending];
+		Strikes().Reset();
+		ForeignHits().Reset();
+		hkpRigidBody wall;
+		wall.layerType = 13;
+		wall.motion.type = hkpMotion::kMotionType_FixedRigid;
+		wall.motion.bodyMassInv = 0;
+		Inject(ra, wall, 175, 0, 35, 1, 0, 0, 10);
+		Flush();
+		assert(Strikes().Drain(drained) == 1 && drained[0].vehicle.refID == 1 && ForeignHits().Drain(drained) == 0);
+		hkpRigidBody lift;
+		lift.layerType = 13;
+		lift.motion.type = hkpMotion::kMotionType_KeyframedRigid;
+		lift.motion.bodyMassInv = 0;
+		lift.motion.linVelocity = {10, 0, 0};
+		Inject(ra, lift, 175, 0, 35, 1, 0, 0, 10);
+		Flush();
+		assert(Strikes().Drain(drained) == 0 && ForeignHits().Drain(drained) == 1 && drained[0].vehicle.refID == 1);
+		hkpRigidBody crate;
+		crate.layerType = 13;
+		crate.motion.type = hkpMotion::kMotionType_Box;
+		crate.motion.bodyMassInv = 1.0f / 20;
+		Inject(ra, crate, 175, 0, 35, 1, 0, 0, 10);
+		Flush();
+		assert(Strikes().Drain(drained) == 0 && ForeignHits().Drain(drained) == 1);
+		Inject(ra, crate, 175, 0, 35, 1, 0, 0, 1);
+		Flush();
+		assert(Strikes().Drain(drained) == 0 && ForeignHits().Drain(drained) == 0);
+		puts("PASS hull strikes: a fixed wall opens a strike, a keyframed or dynamic ram frees it, a gentle touch does neither");
+	}
+	{
 		BumperContact::ImpactReports reports;
 		BumperContact::Contact contact;contact.tick=1000;
 		//all eight first impacts must be reportable even when they share a frame

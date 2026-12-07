@@ -64,6 +64,12 @@ namespace Drivables::NpcEngineAudio {
 		static_cast<Entry*>(context)->handles[slot].SetSpeed(speed);
 	}
 
+	static bool IsPlaying(void* context, int slot)
+	{
+		auto& handle = static_cast<Entry*>(context)->handles[slot];
+		return handle.soundKey != 0xFFFFFFFF && handle.IsPlaying();
+	}
+
 	static void Move(void* context, int from, int to)
 	{
 		auto& entry = *static_cast<Entry*>(context);
@@ -165,6 +171,7 @@ namespace Drivables::NpcEngineAudio {
 			device.stop = StopVoice;
 			device.setGain = Gain;
 			device.setSpeed = Speed;
+			device.isPlaying = IsPlaying;
 			device.move = Move;
 			entry->router.Configure(device);
 			entry->router.ResetCounters();
@@ -179,6 +186,7 @@ namespace Drivables::NpcEngineAudio {
 			for (auto& handle : entry->handles)
 				if (handle.soundKey != 0xFFFFFFFF) handle.SetPos(position);
 		}
+		entry->router.RefreshPlaying();
 		VehicleAudio::Controls controls;
 		controls.dt = input.dt;
 		controls.rpm = input.rpm;
@@ -196,11 +204,13 @@ namespace Drivables::NpcEngineAudio {
 		controls.pendingGear = input.pendingGear;
 		controls.sourceGear = input.sourceGear;
 		controls.shiftDuration = input.shiftDuration;
+		controls.playingMask = entry->router.PlayingMask();
+		controls.gateByPlaying = true;
 		VehicleAudio::Frame frame;
 		entry->mixer.Update(controls, frame);
 		//the session already owns ignition, clutch and other one-shot cues
 		for (auto& transient : frame.transients) transient = {};
-		entry->router.Apply(frame);
+		entry->router.Apply(frame, 1.0f, input.dt);
 		if (started) Log("npc engine: %08X profile %s, voices %d queued, failures %u, distance %.0f",
 			vehicleID, profileID, entry->router.ActiveVoices(), entry->router.Failures(), distance);
 	}
@@ -210,13 +220,16 @@ namespace Drivables::NpcEngineAudio {
 		if (!(dt > 0) || !std::isfinite(dt)) return;
 		for (auto& entry : s_entries) {
 			if (!entry.token || entry.vehicleID != vehicleID) continue;
+			entry.router.RefreshPlaying();
 			VehicleAudio::Controls controls;
 			controls.dt = dt;
 			controls.paused = true;
 			controls.rpmValid = false;
+			controls.playingMask = entry.router.PlayingMask();
+			controls.gateByPlaying = true;
 			VehicleAudio::Frame frame;
 			entry.mixer.Update(controls, frame);
-			entry.router.Apply(frame);
+			entry.router.Apply(frame, 1.0f, dt);
 		}
 	}
 }

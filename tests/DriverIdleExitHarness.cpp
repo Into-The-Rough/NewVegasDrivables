@@ -2,10 +2,21 @@
 #include <cstdio>
 #include <IdleCleanupImplementation.inc>
 
+namespace Drivables {
+	struct {
+		bool fitted = false;
+		void Release() { fitted = false; }
+	} s_driverSeatScale;
+}
+
 namespace CarAnim {
 	struct Rider { bool active=false; };
 	bool Active(const Rider& r) { return r.active; }
-	void End(Rider& r, Actor*) { r.active=false; }
+	void End(Rider& r, Actor*)
+	{
+		assert(!Drivables::s_driverSeatScale.fitted);
+		r.active = false;
+	}
 }
 
 #include "../drivables/SeatNodeEpoch.h"
@@ -22,6 +33,7 @@ namespace Drivables {
 		unsigned rootMotionDriverRefID = 0;
 		struct { bool enteringCar = false; } transition;
 	};
+	void SetSeatedRiderAxis() {}
 	Session s_playerSession;
 	Session* s_cur=&s_playerSession;
 	CarAnim::Rider s_carAnim;
@@ -73,7 +85,12 @@ struct Fixture {
 		Drivables::s_seatedRiderSavedWeaponOut=false;
 		Drivables::selectedForm=&golf;
 	}
-	void Exit() { Drivables::StopSeatedRider(&actor,true); }
+	void Exit()
+	{
+		Drivables::s_driverSeatScale.fitted = true;
+		Drivables::StopSeatedRider(&actor, true);
+		assert(!Drivables::s_driverSeatScale.fitted);
+	}
 	void AssertStopped() {
 		assert(!IdleCleanup::Owns(&data,golf.refID));
 		assert(!data.refusedStops);
