@@ -457,10 +457,9 @@ namespace Drivables::Rotorcraft
 		}
 		NiAVObject* props[2] = { Find(root, "LeftProp"), Find(root, "RightProp") };
 		NiAVObject* blurs[2] = { Find(root, "PropBlurLeft"), Find(root, "PropBlurRight") };
-		NiAVObject* blades[4] = { Find(props[0], "LeftProp:0"), Find(props[0], "LeftProp:1"),
-			Find(props[1], "RightProp:0"), Find(props[1], "RightProp:1") };
-		bool missing = !props[0] || !props[1] || !blurs[0] || !blurs[1]
-			|| !blades[0] || !blades[1] || !blades[2] || !blades[3];
+		//:0 is the blade set, :1 the hub cap
+		NiAVObject* blades[2] = {Find(props[0], "LeftProp:0"), Find(props[1], "RightProp:0")};
+		bool missing = !props[0] || !props[1] || !blurs[0] || !blurs[1] || !blades[0] || !blades[1];
 		if (missing != e.missingModel) {
 			e.missingModel = missing;
 			Log("vertibird rotor %08X: model %s, visual update %s", hullID,
@@ -470,12 +469,20 @@ namespace Drivables::Rotorcraft
 		if (missing) return false;
 		RotorDynamics::Output out = RotorDynamics::Present(e.rotor);
 		for (int i = 0; i < 2; i++) {
+			NiMatrix33& spin = props[i]->m_transformLocal.rotate;
+			//the right prop is authored a half turn about x inside its mirrored nacelle, a spin about z keeps cr[2][2]
+			bool inverted = spin.cr[2][2] < 0;
 			//native z rotation has the opposite sign to the established prop spin
-			ThisCall(kAddr_MakeZRotation, &props[i]->m_transformLocal.rotate, -out.angle);
+			ThisCall(kAddr_MakeZRotation, &spin, -out.angle);
+			if (inverted) {
+				for (int c = 0; c < 3; c++) {
+					spin.cr[1][c] = -spin.cr[1][c];
+					spin.cr[2][c] = -spin.cr[2][c];
+				}
+			}
 			blurs[i]->m_transformLocal.scale = 0.001f + 0.999f * out.blur;
-			//blur is a child of the prop pivot; only hide the two solid blade shapes
-			blades[i * 2]->SetHidden(out.blur >= 0.98f);
-			blades[i * 2 + 1]->SetHidden(out.blur >= 0.98f);
+			//blur is a child of the prop pivot
+			blades[i]->SetHidden(out.blur >= 0.98f);
 			NiUpdateData update;
 			props[i]->UpdateDownwardPass(update, 0);
 		}

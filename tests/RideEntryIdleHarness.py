@@ -1,6 +1,8 @@
-"""Exercise boarding across an interaction's completion and cleanup tick."""
+"""Exercise boarding across an interaction's completion and cleanup tick, and the first-person horse
+mount that waits where the player stands for a drawn weapon to be put away."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import re
 import subprocess
 
 root = Path(__file__).resolve().parents[1]
@@ -142,11 +144,153 @@ int main() {
 }
 '''
 
+def braced(text, start):
+    brace = text.index('{', start)
+    end, depth = brace + 1, 1
+    while depth:
+        depth += (text[end] == '{') - (text[end] == '}')
+        end += 1
+    return text[start:end]
+
+
+begin = block('void Begin(State& state, TESObjectREFR* veh, bool atDoor, bool prepared)')
+#every entry clears the first-person wait before any approach is chosen
+assert begin.index('approachInPlace = false;') < begin.index('if (pc && mountConfig && mountConfig->livingMount')
+assert 'approachInPlace = false;' in block('void FinishApproach()')
+drawn = begin.index('bool drawn =')
+firstPerson = begin[drawn:begin.index('if (!thirdPerson) {', drawn)] + braced(begin, begin.index('if (!thirdPerson) {', drawn))
+
+holster = r"""
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <initializer_list>
+using UInt32 = unsigned;
+using UInt8 = unsigned char;
+struct NiVector3 { float x = 0, y = 0, z = 0; };
+void Log(const char*, ...) {}
+struct TESForm { UInt32 refID = 1; bool IsActor() { return true; } };
+struct TESObjectREFR : TESForm { TESForm* baseForm = this; };
+struct BaseProcess {
+ bool out = false, wants = false;
+ bool IsWeaponOut() { return out; }
+ bool GetWantsWeaponOut() { return wants; }
+} process;
+struct PlayerCharacter {
+ NiVector3 position, rotation;
+ BaseProcess* baseProcess = &process;
+ UInt32 pcControlFlags = 0;
+ void SetWantsWeaponOut(bool wants) { baseProcess->wants = wants; }
+ static PlayerCharacter* GetSingleton() { static PlayerCharacter p; return &p; }
+};
+struct Config { bool bicycle = false; } config;
+TESObjectREFR horse;
+unsigned teleports = 0, turns = 0, flagWrites = 0;
+TESForm* LookupForm(unsigned) { return &horse; }
+Config* ProfileForForm(unsigned) { return &config; }
+namespace OneBody { bool IsHull(unsigned) { return false; } }
+namespace CycleBoarding {
+ bool Available(TESObjectREFR*) { return false; }
+ bool ApproachPoint(TESObjectREFR*, bool, NiVector3&, float&) { return false; }
+}
+namespace HorseMount {
+ bool MountGroundPoint(TESObjectREFR*, Config&, bool, NiVector3& p, float& yaw) { p = { 50, 0, 0 }; yaw = 1; return true; }
+}
+namespace LivingMount { float WrapAngle(float a) { return std::remainder(a, 6.283185307f); } }
+namespace RideContinuation { int Capture(PlayerCharacter*) { return 0; } bool Current(int) { return true; } }
+namespace AiRideEnd { float StandHeight(PlayerCharacter*, TESObjectREFR*, float, float, float z) { return z; } }
+void HolsterCarDriverWeapon(PlayerCharacter*) { assert(!"a horse never takes the car holster"); }
+void ClearWalkerVelocity(PlayerCharacter*) {}
+void SetPlayerControlFlags(PlayerCharacter*, unsigned) { ++flagWrites; }
+void CornerMessage(const char*) { assert(!"no refusal"); }
+void SetAngleZ(PlayerCharacter* p, float x, float y, float z) { ++turns; p->rotation = { x, y, z }; }
+void TeleportActor(PlayerCharacter* p, NiVector3 to) { ++teleports; p->position = to; }
+namespace Drivables::RideTransition {
+struct State { unsigned phase = 0, vehicleID = 1; float timer = 0; bool acted = false; };
+bool approachRight = false, approachWalk = false, approachInPlace = false;
+float approachLastDistance = -1, approachStall = 0, approachYaw = 0;
+unsigned approachFlags = 0;
+NiVector3 approachFeet, approachRotation;
+constexpr float kMountApproachTurn = 7;
+bool IsCar(TESObjectREFR*) { return false; }
+bool StandingPoint(TESObjectREFR*, NiVector3&, float&) { return false; }
+namespace Access { unsigned culls = 0; void CullPlayer(PlayerCharacter*, bool culled) { assert(culled); ++culls; } }
+"""
+holster += '\n'.join(re.findall(r'\tconstexpr float k(?:Mount|CarTransition|Bicycle)Approach[^;]*;', entry)) + '\n'
+holster += block('void FinishApproach()') + '\n'
+holster += 'void Finish(State& s) { s.phase = 0; FinishApproach(); }\n'
+holster += block('static NiVector3 ApproachSpot(') + '\n'
+holster += block('void UpdateApproach(State& state, float dt)') + '\n'
+holster += 'bool walkUp = false;\nvoid Request(State& state, bool thirdPerson) {\nPlayerCharacter* pc = PlayerCharacter::GetSingleton();\nstate = {}; state.phase = 1; walkUp = false;\napproachInPlace = false;\n' + firstPerson + '\nwalkUp = true;\n}\n}\n'
+holster += r"""
+using namespace Drivables::RideTransition;
+PlayerCharacter* pc = PlayerCharacter::GetSingleton();
+void Reset(bool out, bool wants) {
+ process = {}; process.out = out; process.wants = wants;
+ pc->position = { 300, 0, 0 }; pc->rotation = { .2f, 0, 2 };
+ teleports = turns = flagWrites = Access::culls = 0; approachWalk = false;
+}
+void Untouched() {
+ assert(!teleports && !turns && !flagWrites && !approachWalk);
+ assert(pc->position.x == 300 && pc->rotation.z == 2);
+}
+int main() {
+ //no weapon out: the mount starts at once, as it always did
+ {
+  State s; Reset(false, false);
+  Request(s, false); assert(!walkUp && s.phase == 1 && Access::culls == 1 && !approachInPlace);
+  Untouched();
+ }
+ //a drawn weapon is put away where he stands, the mount waits for the holster to finish
+ for (float hz : { 30.f, 60.f, 144.f }) {
+  for (bool out : { true, false }) {
+   State s; Reset(out, !out);
+   Request(s, false); assert(!walkUp && s.phase == 5 && approachInPlace && !Access::culls);
+   assert(!process.wants && process.out == out);
+   if (out) {
+    for (int i = 0; i < int(hz * 2); ++i) { UpdateApproach(s, 1 / hz); assert(s.phase == 5 && !Access::culls); }
+    process.out = false;
+   }
+   UpdateApproach(s, 1 / hz);
+   assert(s.phase == 1 && s.timer == 0 && !s.acted && Access::culls == 1 && !approachInPlace);
+   Untouched();
+  }
+ }
+ //a holster that never ends does not strand him, the wait ends on the approach timeout
+ for (float hz : { 30.f, 60.f, 144.f }) {
+  State s; Reset(true, false);
+  Request(s, false); assert(!walkUp && s.phase == 5);
+  process.wants = true;
+  float waited = 0;
+  while (s.phase == 5) { UpdateApproach(s, 1 / hz); waited += 1 / hz; assert(waited < kMountApproachTimeout + .1f); }
+  assert(waited > kMountApproachTimeout - .001f && s.phase == 1 && Access::culls == 1 && !approachInPlace);
+  Untouched();
+ }
+ //a cancelled wait leaves nothing behind, the next approach walks up as before
+ {
+  State s; Reset(true, false);
+  Request(s, false); assert(!walkUp && s.phase == 5);
+  UpdateApproach(s, .02f); Finish(s);
+  assert(!s.phase && !approachInPlace && !Access::culls);
+  s = {}; s.phase = 5; pc->position = { 48, 0, 0 }; approachWalk = true;
+  UpdateApproach(s, .02f);
+  assert(teleports && !Access::culls);
+ }
+ //third person keeps its walk up, with the holster asked for on the way
+ {
+  State s; Reset(true, false);
+  Request(s, true); assert(walkUp && s.phase == 1 && !approachInPlace && !Access::culls && !process.wants);
+ }
+ puts("PASS first-person horse mount: immediate without a weapon, waits in place for the holster at 30/60/144 Hz, approach timeout, cancellation and third-person walk up");
+}
+"""
+
 with TemporaryDirectory() as temp:
-    source = Path(temp) / 'entry.cpp'
-    source.write_text('#include <initializer_list>\n' + fixture + production + checks)
-    for flags, name in [(['-O2', '-Wall', '-Wextra', '-Werror'], 'release'),
-                        (['-O1', '-g', '-fsanitize=address,undefined', '-fno-omit-frame-pointer'], 'sanitized')]:
-        binary = Path(temp) / name
-        subprocess.run(['g++', '-std=c++17', *flags, str(source), '-o', str(binary)], check=True)
-        subprocess.run([str(binary)], check=True)
+    for name, text in [('entry', '#include <initializer_list>\n' + fixture + production + checks), ('holster', holster)]:
+        source = Path(temp) / (name + '.cpp')
+        source.write_text(text)
+        for flags, mode in [(['-O2', '-Wall', '-Wextra', '-Werror'], 'release'),
+                            (['-O1', '-g', '-fsanitize=address,undefined', '-fno-omit-frame-pointer'], 'sanitized')]:
+            binary = Path(temp) / (name + '-' + mode)
+            subprocess.run(['g++', '-std=c++17', *flags, str(source), '-o', str(binary)], check=True)
+            subprocess.run([str(binary)], check=True)

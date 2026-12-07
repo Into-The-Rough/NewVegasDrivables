@@ -60,8 +60,10 @@ HUDMainMenu* HUDMainMenu::Get(){return liveHud;}
 void HUDMainMenu::UpdateVisibilityState(){++recalculations;}
 struct Config { bool boat=false,fixedWing=false,bicycle=false,motorcycle=false;
  bool hoverBike=false,hoverRigidFlight=false,rotorcraftPresentation=false,riderLimbs=true;
- UInt32 vtol=0; float driveLegs=0,driveArms=0,steerArms=0,mountLegs=0; };
+ UInt32 vtol=0,drivingNativeCompass=0; float driveLegs=0,driveArms=0,steerArms=0,mountLegs=0; };
 static Config s_cfg, s_defaults;
+static int jvoRestores=0;
+namespace DrivingJVO { void Restore(){++jvoRestores;} }
 namespace RideTransitionAccess { const Config& DefaultConfig(){return s_defaults;} }
 ''' + ''.join(re.search(r'\tinline bool ' + name + r'\(.*?\n\t\}', (ROOT / 'drivables/Config.h').read_text(), re.S).group() + '\n'
               for name in ('UsesRotorcraftPresentation', 'IsVtolAircraft'))
@@ -103,9 +105,19 @@ int main() {
  assert(hud.visibilityOverrides==(all & ~HUDMainMenu::kHitPoints));
  //a road ride still suppresses hp/compass and restores the original enabled bits
  s_cfg.boat=false;hud.visibilityOverrides=all;HideDrivingHUD();
- assert(!DrivingCompass::active && hud.visibilityOverrides==(all & ~kDrivingHUDMask));
+ assert(!DrivingCompass::active && DrivingHUD::HidesHitPoints() && hud.visibilityOverrides==(all & ~kDrivingHUDMask));
  assert(hud.visibilityOverrides & HUDMainMenu::kXpMeter);
- invoke();assert(!lastValue);RestoreDrivingHUD();assert(hud.visibilityOverrides==all);
+ invoke();assert(!lastValue);
+ //live toggle of native compass restores and re-hides with HitPoints kept
+ s_cfg.drivingNativeCompass=1;DrivingHUD::Refresh(s_cfg);
+ assert(DrivingCompass::active && !DrivingHUD::HidesHitPoints());
+ assert(hud.visibilityOverrides==(all & ~(kDrivingHUDMask & ~HUDMainMenu::kHitPoints)));
+ hud.state=HUDMainMenu::kPlayerDisabledControls;hud.visibilityFlags=0x1514;
+ invoke();assert(lastValue==HUDMainMenu::kHitPoints);
+ s_cfg.drivingNativeCompass=0;DrivingHUD::Refresh(s_cfg);
+ assert(!DrivingCompass::active && DrivingHUD::HidesHitPoints());
+ assert(hud.visibilityOverrides==(all & ~kDrivingHUDMask));
+ RestoreDrivingHUD();assert(hud.visibilityOverrides==all && jvoRestores>=3);
  //a pedalled bicycle keeps its action points, a motorcycle does not
  s_cfg.bicycle=true;HideDrivingHUD();assert(hud.visibilityOverrides & HUDMainMenu::kActionPoints);RestoreDrivingHUD();
  s_cfg.motorcycle=true;HideDrivingHUD();assert(!(hud.visibilityOverrides & HUDMainMenu::kActionPoints));RestoreDrivingHUD();

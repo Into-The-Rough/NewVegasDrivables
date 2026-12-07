@@ -14,6 +14,7 @@
 #include "drivables/SceneApi.h"
 #include "drivables/SpawnSafety.h"
 #include "drivables/Traffic.h"
+#include "drivables/TrafficLeftovers.h"
 #include "drivables/VehicleProfiles.h"
 #include <algorithm>
 #include <chrono>
@@ -661,6 +662,7 @@ namespace Drivables::PatrolRoads {
 				b->obstructionPending = true;
 				//a static on its lane ahead, or one it pulled up short of, is asked a way round from where the pilot says it starts back onto its lane past it
 				if (report.ask && LookupForm(vehicleID) == veh) {
+					if (report.askOn && report.askOn != vehicleID) TrafficLeftovers::NoteBlocking(report.askOn);
 					LaneRuntime::Outcome asked;
 					asked.ask = true;
 					asked.along = report.along;
@@ -670,6 +672,8 @@ namespace Drivables::PatrolRoads {
 					PatrolDetour::Ask(veh, config, on, asked, report.askHeading, pace, ArcPilot::kLane, true, &report.askFrom);
 					if (gone()) return true;
 				}
+				if (!held && report.stuck && report.blocker && report.blocker != vehicleID)
+					TrafficLeftovers::NoteBlocking(report.blocker);
 				if (report.clear) PatrolDetour::Drop(vehicleID, "its lane ahead runs clear");
 				//its pilot keeps it rolling while its way is sought, the unstick leaves it be
 				if (PatrolDetour::Seeking(vehicleID)) b->waiting = true;

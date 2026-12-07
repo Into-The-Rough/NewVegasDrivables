@@ -33,6 +33,8 @@ namespace Drivables::TrafficLeftovers
 	constexpr double kRideOffGrace = 30.0;
 	//units from the player an abandoned ride or rider is kept within, where the despawn distance is longer
 	constexpr float kAbandonedDistance = 5000.0f;
+	//units from the player a ref blocking traffic is kept within, room to loot a body and walk round a car
+	constexpr float kBesideDistance = 1000.0f;
 	constexpr UInt32 kRecordVersion = 2;
 	constexpr UInt32 kEntryBytesV1 = 4 + 1 + 1 + 8;
 	constexpr UInt32 kEntryBytes = kEntryBytesV1 + 4;
@@ -129,7 +131,7 @@ namespace Drivables::TrafficLeftovers
 		if (s_entries.size() >= kMaxEntries) {
 			auto stalest = s_entries.end();
 			for (auto it = s_entries.begin(); it != s_entries.end(); ++it)
-				if (!it->removing && !it->urgent && (stalest == s_entries.end() || it->lastNear < stalest->lastNear))
+				if (!it->removing && !it->urgent && !it->blocking && (stalest == s_entries.end() || it->lastNear < stalest->lastNear))
 					stalest = it;
 			if (stalest != s_entries.end()) {
 				stalest->urgent = true;
@@ -176,8 +178,9 @@ namespace Drivables::TrafficLeftovers
 		return nullptr;
 	}
 
-	static bool InReach(const Entry& e, TESObjectREFR* ref, PlayerCharacter* pc, float nearDistance)
+	static bool InReach(const Entry& e, TESObjectREFR* ref, PlayerCharacter* pc, float nearDistance, bool blocking)
 	{
+		if (blocking) return Near(ref, pc, (std::min)(nearDistance, kBesideDistance));
 		//a retired or abandoned ride at the loaded grid's edge is out of the player's range however near it stands
 		return (e.kind == kLeftover || !Traffic::NearGridEdge(ref->position))
 			&& Near(ref, pc, e.kind == kAbandoned ? (std::min)(nearDistance, kAbandonedDistance) : nearDistance);
@@ -186,8 +189,8 @@ namespace Drivables::TrafficLeftovers
 	void NoteBlocking(UInt32 refID)
 	{
 		for (Entry& e : s_entries)
-			if (refID && e.refID == refID && e.kind != kLeftover && !e.urgent) {
-				e.urgent = true;
+			if (refID && e.refID == refID && e.kind != kLeftover && !e.urgent && !e.blocking) {
+				e.blocking = true;
 				Log("traffic leftovers: %08X is blocking traffic, cleared once unseen", refID);
 			}
 	}
@@ -201,7 +204,7 @@ namespace Drivables::TrafficLeftovers
 	bool Clearing(UInt32 refID)
 	{
 		for (const Entry& e : s_entries)
-			if (refID && e.refID == refID) return e.urgent || e.removing;
+			if (refID && e.refID == refID) return e.urgent || e.blocking || e.removing;
 		return false;
 	}
 
@@ -268,18 +271,21 @@ namespace Drivables::TrafficLeftovers
 			Entry* mate = Mate(e, ref);
 			TESObjectREFR* other = mate ? Resolve(mate->refID) : nullptr;
 			bool urgent = e.urgent || (other && mate->urgent);
-			if (!urgent && InReach(e, ref, pc, nearDistance)) {
+			bool blocking = e.blocking || (other && mate->blocking);
+			if (!urgent && InReach(e, ref, pc, nearDistance, blocking)) {
 				e.lastNear = now;
 				i++;
 				continue;
 			}
-			bool due = urgent || e.kind != kLeftover || now - e.lastNear >= s_awayDays;
+			bool due = urgent || blocking || e.kind != kLeftover || now - e.lastNear >= s_awayDays;
 			if (!due || SpawnSafety::InView(ref)) { i++; continue; }
-			if (other && (s_clock - mate->letGo < kRideOffGrace || (!urgent && InReach(*mate, other, pc, nearDistance)) || SpawnSafety::InView(other))) {
+			if (other && (s_clock - mate->letGo < kRideOffGrace || (!urgent && InReach(*mate, other, pc, nearDistance, blocking)) || SpawnSafety::InView(other))) {
 				i++;
 				continue;
 			}
-			Log("traffic leftovers: removed %08X (%s%s, away %.2f days)", e.refID, urgent ? "urgent, " : "",
+			const char* hurry = urgent ? "urgent, " : blocking ? "blocking, "
+															   : "";
+			Log("traffic leftovers: removed %08X (%s%s, away %.2f days)", e.refID, hurry,
 				e.kind == kLeftover ? "left behind" : e.kind == kAbandoned ? "abandoned"
 																		   : "retired",
 				now - e.lastNear);

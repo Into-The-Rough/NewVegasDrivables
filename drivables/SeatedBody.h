@@ -1,6 +1,7 @@
 #pragma once
 
 #include "drivables/AiDriver.h"
+#include "drivables/DriverSeatScale.h"
 #include "drivables/SeatArmedPose.h"
 #include "drivables/SeatAim.h"
 #include "drivables/SeatSights.h"
@@ -26,6 +27,7 @@ namespace Drivables::SeatedBody {
 		float playing = 0;
 		NiNode* root = nullptr;
 		NiNode* pivot = nullptr;
+		DriverSeatScale seatScale;
 		UInt32 pivotEpoch = 0;
 		NiVector3 rootTranslate = {};
 		NiMatrix33 rootRotate = {1, 0, 0, 0, 1, 0, 0, 0, 1};
@@ -66,7 +68,7 @@ namespace Drivables::SeatedBody {
 	void Update(Pose& pose, Actor* actor, TESObjectREFR* vehicle, const VehicleSessionState& session,
 		const NiVector3& capsule, float capsuleZ, float dt);
 	//the pivot onto the seat, in the publication window after every mover
-	void Present(Pose& pose, Actor* actor, TESObjectREFR* vehicle);
+	void Present(Pose& pose, Actor* actor, TESObjectREFR* vehicle, bool fitShort);
 	//living is false for a dead body, which takes no animation calls
 	void End(Pose& pose, Actor* actor, bool living, const char* reason);
 	//the life state the seat applied is given back before a save, the next update applies it again

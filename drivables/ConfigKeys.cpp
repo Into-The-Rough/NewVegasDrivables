@@ -230,7 +230,7 @@ namespace Drivables
 			else c.worldAlienCraft = value != 0;
 			return true;
 		}
-		if (!vehicleSection && (key == "bWildHorses" || key == "bHorseMapMarker" || key == "bHorseGreetings" || key == "bRiderLanterns" || key == "bHorseLantern" || key == "bHorseSaddleGuns" || key == "bHorseSocialInteractions" || key == "bHorseAffinity" || key == "bHorseAffinityMilestones" || key == "bHorseAffinityReducedMotion" || key == "bHorseHoofDust" || key == "bHorseCoats" || key == "bHorseRecoverySounds" || key == "bHorseGaitLadder" || key == "bCrashMarker" || key == "bFlightPathMarker" || key == "bCourseMarker" || key == "bVehicleDeformation" || key == "bHorseFeedDrops" || key == "bWorldSites" || key == "bVendorJerryCans" || key == "bVendorCoolant" || key == "bCoolantLoot")) {
+		if (!vehicleSection && (key == "bWildHorses" || key == "bHorseMapMarker" || key == "bHorseGreetings" || key == "bRiderLanterns" || key == "bHorseLantern" || key == "bHorseSaddleGuns" || key == "bHorseSocialInteractions" || key == "bHorseAffinity" || key == "bHorseAffinityMilestones" || key == "bHorseAffinityReducedMotion" || key == "bHorseHoofDust" || key == "bHorseCoats" || key == "bHorseRecoverySounds" || key == "bHorseGaitLadder" || key == "bCrashMarker" || key == "bFlightPathMarker" || key == "bCourseMarker" || key == "bVehicleDeformation" || key == "bHorseFeedDrops" || key == "bWorldSites" || key == "bVendorJerryCans" || key == "bVendorCoolant" || key == "bCoolantLoot" || key == "bJerrycanLoot")) {
 			UInt32 value;
 			if (!ParseConfigUInt(val, 0, value) || value > 1) return false;
 			if (key == "bHorseMapMarker") c.horseMapMarker = value != 0;
@@ -240,6 +240,7 @@ namespace Drivables
 			else if (key == "bVendorJerryCans") c.vendorJerryCans = value != 0;
 			else if (key == "bVendorCoolant") c.vendorCoolant = value != 0;
 			else if (key == "bCoolantLoot") c.coolantLoot = value != 0;
+			else if (key == "bJerrycanLoot") c.jerrycanLoot = value != 0;
 			else if (key == "bCrashMarker") c.crashMarker = value != 0;
 			else if (key == "bFlightPathMarker") c.flightPathMarker = value != 0;
 			else if (key == "bCourseMarker") c.courseMarker = value != 0;
@@ -270,10 +271,11 @@ namespace Drivables
 			c.horseAffinityFeedback = value;
 			return true;
 		}
-		if (!vehicleSection && key == "fCoolantLootChance") {
+		if (!vehicleSection && (key == "fCoolantLootChance" || key == "fJerrycanLootChance")) {
 			float value;
 			if (!ParseConfigFloat(val, value) || value < 0 || value > 100) return false;
-			c.coolantLootChance = value;
+			if (key == "fCoolantLootChance") c.coolantLootChance = value;
+			else c.jerrycanLootChance = value;
 			return true;
 		}
 		if (!vehicleSection && key == "fHorseAffinityVolume") {
@@ -426,6 +428,10 @@ namespace Drivables
 			return true;
 		}
 		if (!vehicleSection && key == "bVehicleDust") { c.vehicleDust = strtoul(val.c_str(), nullptr, 0); return true; }
+		if (!vehicleSection && key == "bGlassRain") {
+			c.glassRain = strtoul(val.c_str(), nullptr, 0);
+			return true;
+		}
 		if (!vehicleSection && key == "bSeatedPipBoyInstant") { c.seatedPipBoyInstant = strtoul(val.c_str(), nullptr, 0); return true; }
 		if (!vehicleSection && key == "bFitShortDriver") {
 			UInt32 value;
@@ -434,6 +440,10 @@ namespace Drivables
 			return true;
 		}
 		if (!vehicleSection && key == "bDrivingHeadingStrip") { c.drivingHeadingStrip = strtoul(val.c_str(), nullptr, 0); return true; }
+		if (!vehicleSection && key == "bDrivingNativeCompass") {
+			c.drivingNativeCompass = strtoul(val.c_str(), nullptr, 0);
+			return true;
+		}
 		if (!vehicleSection && key == "fStingerVolume") { c.stingerVolume = (float)atof(val.c_str()); return true; }
 		if (!vehicleSection && key == "bRaceFlyby") { c.raceFlyby = strtoul(val.c_str(), nullptr, 0); return true; }
 		if (key == "bBalanceSteering") {
@@ -623,7 +633,7 @@ namespace Drivables
 			strncpy_s(c.floatingPassengerSkeletons, val.c_str(), _TRUNCATE);
 			return true;
 		}
-		if (!vehicleSection && key == "fFloatingPassengerZOffset") {
+		if (key == "fFloatingPassengerZOffset") {
 			float value;
 			if (!ParseConfigFloat(val, value) || fabsf(value) > 1000.0f) return false;
 			c.floatingPassengerZOffset = value;
@@ -1336,6 +1346,12 @@ namespace Drivables
 			if (!ParseConfigFloat(val, health) || health <= 0) return false;
 			c.hullHealth = health; return true;
 		}
+		if (key == "fHullBurnRate") {
+			float rate;
+			if (!ParseConfigFloat(val, rate) || rate <= 0 || rate > 1) return false;
+			c.hullBurnRate = rate;
+			return true;
+		}
 		if (key == "fClimbLift" || key == "fClimbEntrySpeed" || key == "fClimbForwardSpeed") {
 			float value;
 			if (!ParseConfigFloat(val, value) || value <= 0) return false;
@@ -1750,6 +1766,10 @@ namespace Drivables
 			float health;
 			return ParseConfigFloat(value, health) && health > 0;
 		}
+		if (key == "fHullBurnRate") {
+			float rate;
+			return ParseConfigFloat(value, rate) && rate > 0 && rate <= 1;
+		}
 		if (key == "fWalkerPushRate" || key == "fWalkerPushFullMass" || key == "fWalkerPushStopMass") {
 			float amount;
 			return ParseConfigFloat(value, amount) && amount >= 0;
@@ -1937,7 +1957,9 @@ namespace Drivables
 		active.stuntXP = loaded.stuntXP;
 		active.deckTrickBanners = loaded.deckTrickBanners;
 		active.vehicleDust = loaded.vehicleDust;
+		active.glassRain = loaded.glassRain;
 		active.drivingHeadingStrip = loaded.drivingHeadingStrip;
+		active.drivingNativeCompass = loaded.drivingNativeCompass;
 		active.fitShortDriver = loaded.fitShortDriver;
 		active.stingerVolume = loaded.stingerVolume;
 		active.raceFlyby = loaded.raceFlyby;

@@ -78,6 +78,7 @@ namespace OneBody {
 float MaxHealth(UInt32 = 0){return 1600;}
 float Health(UInt32 id){auto it=health.find(id);return it==health.end()?0:it->second;}
 bool IsHull(UInt32 id){return health.count(id)!=0;}
+UInt32 ProfileFormForHull(UInt32 id){auto it=profileIDs.find(id);return it==profileIDs.end()?0:it->second;}
 UInt32 ProfileFormForRef(TESObjectREFR* ref){return profileIDs.count(ref->refID)?profileIDs[ref->refID]:0;}
 UInt32 CopyHullRefsAfter(UInt32 after,UInt32* output,UInt32 capacity){
  UInt32 count=0;for(UInt32 id:hullIDs)if(id>after&&count<capacity)output[count++]=id;return count;
@@ -128,6 +129,9 @@ static std::map<UInt32,VehicleDamageFx::FlameContactState> s_vehicleFlameContact
 static UInt32 s_flameContactLogs=0,s_flameBurnLogs=0;
 '''
 old += '\n'.join(function(baseline, name) for name in names)
+# Burning hulls now read their profile even before the critical threshold.
+old = old.replace('state.criticalFire ? ProfileForVehicle(veh) : nullptr',
+                  'state.criticalFire ? ProfileForVehicle(veh) : hull ? ProfileForForm(OneBody::ProfileFormForHull(refID)) : nullptr')
 old += r'''
 void ForgetFlame(UInt32 id){s_vehicleFlameContact.erase(id);}
 void ResetFlame(){s_vehicleFlameContact.clear();}
@@ -270,4 +274,4 @@ with tempfile.TemporaryDirectory(prefix='flames-', dir=work if args.native else 
             import difflib
             diff = ''.join(difflib.unified_diff(outputs[0].decode().splitlines(True), outputs[1].decode().splitlines(True), fromfile='baseline', tofile='owner'))
             raise AssertionError(diff[:12000])
-        print(mode + ': exact event/state replay matches ' + BASELINE + ' (' + str(len(outputs[0].splitlines())) + ' records)')
+        print(mode + ': default-rate event/state replay matches ' + BASELINE + ' with hull profile reads (' + str(len(outputs[0].splitlines())) + ' records)')

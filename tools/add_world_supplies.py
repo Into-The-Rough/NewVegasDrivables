@@ -14,9 +14,25 @@ COOLANT = 0x01000C9F
 COOLANT_LOOT = 0x01000D70
 COOLANT_LOOT_CHANCE = 0x01000D71
 COOLANT_LOOT_CHANCE_NONE = 60.0
+VENDOR_JERRYCAN = 0x0147B4A7
+VENDOR_JERRYCAN_CHANCE = 0x0147B4A8
+VENDOR_COOLANT = 0x0147B4A9
+VENDOR_COOLANT_CHANCE = 0x0147B4AA
+JERRYCAN_LOOT = 0x0147B4AB
+JERRYCAN_LOOT_CHANCE = 0x0147B4AC
+JERRYCAN_LOOT_CHANCE_NONE = 40.0
+RECIPE_JERRYCAN_REFINED = 0x0147B4AD
+RECIPE_JERRYCAN_BIOFUEL = 0x0147B4AE
 WASTELAND_PERSISTENT = 0x846EA
-#non-respawning, one or two per site, nothing on the early route out of goodsprings
+#non-respawning, one or two per site across early, mid and late routes
 JERRYCANS = (
+    (0x0147B4AF, 'GoodspringsA', (-68050.0, 2920.0, 8376.0)),
+    (0x0147B4B0, 'GoodspringsB', (-68585.0, 4415.0, 8360.0)),
+    (0x0147B4B1, 'JeanSkyDiving', (-53260.0, -17020.0, 6460.0)),
+    (0x0147B4B2, 'PrimmGasA', (-56240.0, -51620.0, 5816.0)),
+    (0x0147B4B3, 'PrimmGasB', (-56180.0, -51820.0, 5816.0)),
+    (0x0147B4B4, 'MojaveOutpost', (-83820.0, -103640.0, 11016.0)),
+    (0x0147B4B5, 'Nipton', (-34280.0, -95060.0, 6856.0)),
     (0x01000D30, 'NovacStationA', (22468.0, -35118.0, 6989.3)),
     (0x01000D31, 'NovacStationB', (22590.0, -35044.0, 6989.3)),
     (0x01000D32, 'ElDorado', (40927.0, -376.0, 5360.3)),
@@ -65,8 +81,25 @@ ATTITUDES = {
     'CrashedVertibird': (133.59, -30.94, 166.57),
 }
 SUPPLIES = (
-    (JERRYCAN, 'DrvJerrycan', 1000, JERRYCANS),
+    (JERRYCAN, 'DrvJerrycan', 300, JERRYCANS),
     (COOLANT, 'DrvReactorCoolant', 500, COOLANTS),
+)
+LOOT_LISTS = (
+    (COOLANT_LOOT, 'DrvCoolantLoot', COOLANT_LOOT_CHANCE, 'DrvCoolantLootChance', COOLANT, COOLANT_LOOT_CHANCE_NONE),
+    (JERRYCAN_LOOT, 'DrvJerrycanLoot', JERRYCAN_LOOT_CHANCE, 'DrvJerrycanLootChance', JERRYCAN, JERRYCAN_LOOT_CHANCE_NONE),
+    (VENDOR_JERRYCAN, 'DrvVendorJerrycan', VENDOR_JERRYCAN_CHANCE, 'DrvVendorJerrycanChance', JERRYCAN, 0.0),
+    (VENDOR_COOLANT, 'DrvVendorCoolant', VENDOR_COOLANT_CHANCE, 'DrvVendorCoolantChance', COOLANT, 0.0),
+)
+#skillAV: 39 repair, 44 survival; categories: 0013B2C1 workbench, 0013B2C0 campfire; subcategory: 0013E11B misc
+RECIPES = (
+    (RECIPE_JERRYCAN_REFINED, 'DrvRecipeJerrycanRefined', 'Jerry Can (Refined Fuel)',
+     (39, 30, 0x0013B2C1, 0x0013E11B),
+     ((0x00029371, 50), (0x00022105, 1), (0x00031944, 1)),
+     JERRYCAN, 1),
+    (RECIPE_JERRYCAN_BIOFUEL, 'DrvRecipeJerrycanBiofuel', 'Jerry Can (Biofuel)',
+     (44, 45, 0x0013B2C0, 0x0013E11B),
+     ((0x000E9AD1, 4), (0x000151A3, 2), (0x00022105, 1), (0x00031944, 1)),
+     JERRYCAN, 1),
 )
 
 
@@ -92,23 +125,39 @@ def group(manifest, signature):
     return entry
 
 
+def upsert(manifest, records, new):
+    fid = int(new['form_id'], 16)
+    old = records.get(fid)
+    if old and old['signature'] != new['signature']:
+        raise ValueError(f'occupied form id {fid:08X}')
+    target = group(manifest, new['signature'])['records']
+    target[:] = [r for r in target if r['form_id'] != new['form_id']]
+    target.append(new)
+    records[fid] = new
+
+
 def loot_records(manifest, records):
-    #the sub-list rolls its chance none from the global, so the plugin can drive it from the ini
-    chance = record('GLOB', COOLANT_LOOT_CHANCE, 'DrvCoolantLootChance',
-                    [sub('FNAM', b'f'), sub('FLTV', struct.pack('<f', COOLANT_LOOT_CHANCE_NONE))])
-    loot = record('LVLI', COOLANT_LOOT, 'DrvCoolantLoot',
-                  [sub('OBND', bytes(12)), sub('LVLD', bytes([int(COOLANT_LOOT_CHANCE_NONE)])), sub('LVLF', bytes([0])),
-                   sub('LVLG', struct.pack('<I', COOLANT_LOOT_CHANCE)),
-                   sub('LVLO', struct.pack('<hHIhH', 1, 0, COOLANT, 1, 0))])
-    for new in (chance, loot):
-        fid = int(new['form_id'], 16)
-        old = records.get(fid)
-        if old and old['signature'] != new['signature']:
-            raise ValueError(f'occupied form id {fid:08X}')
-        target = group(manifest, new['signature'])['records']
-        target[:] = [r for r in target if r['form_id'] != new['form_id']]
-        target.append(new)
-        records[fid] = new
+    #each sub-list rolls its chance none from a global so the plugin can drive it live from the ini
+    for loot_id, loot_edid, chance_id, chance_edid, item_id, chance_none in LOOT_LISTS:
+        chance = record('GLOB', chance_id, chance_edid,
+                        [sub('FNAM', b'f'), sub('FLTV', struct.pack('<f', chance_none))])
+        loot = record('LVLI', loot_id, loot_edid,
+                      [sub('OBND', bytes(12)), sub('LVLD', bytes([int(chance_none)])), sub('LVLF', bytes([0])),
+                       sub('LVLG', struct.pack('<I', chance_id)),
+                       sub('LVLO', struct.pack('<hHIhH', 1, 0, item_id, 1, 0))])
+        upsert(manifest, records, chance)
+        upsert(manifest, records, loot)
+
+
+def recipe_records(manifest, records):
+    for rid, edid, full, data_args, inputs, out_item, out_qty in RECIPES:
+        subs = [text('FULL', full), sub('DATA', struct.pack('<iIII', *data_args))]
+        for item_id, qty in inputs:
+            subs.append(sub('RCIL', struct.pack('<I', item_id)))
+            subs.append(sub('RCQY', struct.pack('<I', qty)))
+        subs.append(sub('RCOD', struct.pack('<I', out_item)))
+        subs.append(sub('RCQY', struct.pack('<I', out_qty)))
+        upsert(manifest, records, record('RCPE', rid, edid, subs))
 
 
 def apply(manifest):
@@ -134,6 +183,7 @@ def apply(manifest):
             persistent.append(reference)
             records[fid] = reference
     loot_records(manifest, records)
+    recipe_records(manifest, records)
     update_metadata(manifest)
 
 
@@ -145,7 +195,10 @@ def main():
     write_atomic(ROOT / 'dist/New Vegas Drivables.esm', build_esp(manifest))
     for _, editor_id, value, cans in SUPPLIES:
         print(f'{editor_id} value {value}, {len(cans)} loose cans placed')
-    print(f'DrvCoolantLoot sub-list, chance none {COOLANT_LOOT_CHANCE_NONE:.0f} from DrvCoolantLootChance')
+    for _, loot_edid, _, chance_edid, _, chance_none in LOOT_LISTS:
+        print(f'{loot_edid} sub-list, chance none {chance_none:.0f} from {chance_edid}')
+    for _, edid, full, _, _, _, _ in RECIPES:
+        print(f'{edid}: {full}')
 
 
 if __name__ == '__main__':

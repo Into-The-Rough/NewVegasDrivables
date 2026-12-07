@@ -81,6 +81,12 @@ namespace Drivables::VehicleGarage {
 	//drawn or in a cell still loading, so it is pointed at rather than collected
 	static bool Nearby(TESObjectREFR* ref) { return ref->GetRefNiNode() || (ref->parentCell && !Unloaded(ref->parentCell)); }
 
+	//parked discovery adopts every hull drawn nearby, so a seen hull disabled without a record was swapped for a hulk
+	static bool Wrecked(const Entry& entry, TESObjectREFR* ref)
+	{
+		return VehicleWrecked(entry.row.id) || (entry.row.status == Status::World && entry.seen && ref->GetDisabled() && OneBody::ProfileFormForRef(ref) && !OneBody::IsHull(entry.row.id));
+	}
+
 	bool Track(uint32_t refID)
 	{
 		if (!refID || s_loading || s_busy || Racing::IsLoanVehicle(refID) || ArenaVehicleAccess::IsLoan(refID)) return false;
@@ -104,9 +110,9 @@ namespace Drivables::VehicleGarage {
 	{
 		if (!Track(refID)) return false;
 		uint32_t slot = Find(refID);
-		if (slot == kCapacity) return false;
+		if (slot == kCapacity || s_entries[slot].row.status == Status::Unavailable) return false;
 		TESObjectREFR* ref = Resolve(s_entries[slot].row);
-		if (!ref || !ref->GetDisabled() || Occupied(refID) || VehicleWrecked(refID)) return false;
+		if (!ref || !ref->GetDisabled() || Occupied(refID) || Wrecked(s_entries[slot], ref)) return false;
 		s_entries[slot].row.status = Status::Stored;
 		s_entries[slot].detached = false;
 		++s_revision;
@@ -169,7 +175,7 @@ namespace Drivables::VehicleGarage {
 		if (GetPlayerVehicle()) return "Leave your vehicle before retrieving another.";
 		if (Occupied(refID)) return "This vehicle is in use.";
 		if (row.status == Status::World && !ref->GetDisabled() && Nearby(ref)) return "This vehicle is parked nearby.";
-		if (VehicleWrecked(refID)) return "This vehicle has been destroyed.";
+		if (Wrecked(s_entries[slot], ref)) return "This vehicle has been destroyed.";
 		if (const char* fault = VehicleAccess::Fault(refID)) return fault;
 		return VehicleDelivery::Refusal(row.base);
 	}
@@ -218,7 +224,7 @@ namespace Drivables::VehicleGarage {
 		Entry entry = s_entries[slot];
 		if (entry.row.status == Status::Unavailable) return;
 		TESObjectREFR* ref = Resolve(entry.row);
-		if (!ref || VehicleWrecked(entry.row.id)) {
+		if (!ref || Wrecked(entry, ref)) {
 			s_entries[slot].row.status = Status::Unavailable;
 			++s_revision;
 			Log("garage: %08X unavailable", entry.row.id);
@@ -265,6 +271,18 @@ namespace Drivables::VehicleGarage {
 			if (s_cursor >= s_count) s_cursor = 0;
 			Poll(s_cursor++);
 		}
+	}
+
+	//a hulk swap erases the hull record the wrecked test reads
+	void MarkDestroyed(uint32_t refID)
+	{
+		uint32_t slot = Find(refID);
+		//a theft still waiting on the access scan is filed now, or the scan files the disabled wreck as retrievable
+		if (slot == kCapacity && Track(refID)) slot = Find(refID);
+		if (slot == kCapacity || s_entries[slot].row.status == Status::Unavailable) return;
+		s_entries[slot].row.status = Status::Unavailable;
+		++s_revision;
+		Log("garage: %08X unavailable", refID);
 	}
 
 	void Forget(uint32_t refID)

@@ -1,8 +1,6 @@
 #pragma once
 
-namespace Drivables {
-	struct Config;
-}
+#include "drivables/Config.h"
 
 namespace Drivables::RideViews {
 	enum class View : unsigned char {
@@ -10,6 +8,12 @@ namespace Drivables::RideViews {
 		Mid,
 		Far
 	};
+
+	//rides framed by their hull bounds skip the legacy camDistMin/camPullback boom
+	inline bool FramedChase(const Config& config)
+	{
+		return !config.livingMount && !config.fixedWing && !IsVtolAircraft(config) && config.camFrameGap > 0;
+	}
 
 	//the ride steps through chase views, the rest toggle first and third person
 	bool Cycles(const Config& config);

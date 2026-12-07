@@ -236,7 +236,8 @@ namespace Drivables::RiderJourneys
 		RidesOn,
 		Clears,
 		Stays,
-		Completed
+		Completed,
+		RiderDead
 	};
 	static void Finish(Journey& j, const char* why, Ending ending = Ending::RidesOn)
 	{
@@ -257,9 +258,10 @@ namespace Drivables::RiderJourneys
 		if (Actor* rider = Rider(j)) TrafficOwnership::Release(old.vehicle, rider, false);
 		if (generation != s_generation) return;
 		TrafficLeftovers::Kind kind = ending == Ending::Stays ? TrafficLeftovers::kLeftover : TrafficLeftovers::kAbandoned;
+		TrafficLeftovers::Kind riderKind = ending == Ending::Completed || ending == Ending::RiderDead ? TrafficLeftovers::kLeftover : kind;
 		bool free = Bike(j) && !VehicleAccess::IsRetained(old.vehicle) && !RideClaims::PlayerClaims(old.vehicle);
 		if (free) TrafficLeftovers::Add(old.vehicle, kind, true, old.rider);
-		if (Rider(j)) TrafficLeftovers::Add(old.rider, ending == Ending::Completed ? TrafficLeftovers::kLeftover : kind, false, old.vehicle);
+		if (Rider(j)) TrafficLeftovers::Add(old.rider, riderKind, false, old.vehicle);
 		if (generation != s_generation) return;
 		if (ending == Ending::Completed && free) {
 			TrafficLeftovers::LetGo(old.vehicle);
@@ -519,6 +521,7 @@ namespace Drivables::RiderJourneys
 			//blocked stays until its poll has answered it
 			if (frame.phase != RoadSectionFollow::Phase::Driving || j.road.phase != RoadSectionFollow::Phase::Blocked) j.road.phase = frame.phase;
 			j.blocker = frame.blocker;
+			if (frame.askOn && frame.askOn != j.trip.vehicle) TrafficLeftovers::NoteBlocking(frame.askOn);
 			j.pilotEdge = frame.edge;
 			j.stood = std::fabs(speed) < kStoodSpeed && !frame.searching ? j.stood + dt : 0;
 			j.command = {};
@@ -741,8 +744,12 @@ namespace Drivables::RiderJourneys
 		}
 		TESObjectREFR* bike = Bike(j); Actor* rider = Rider(j);
 		if (!bike || !rider) { Finish(j, "pair missing"); return; }
-		if (bike->GetDisabled() || rider->GetDisabled() || rider->GetDead() || VehicleWrecked(j.trip.vehicle)) {
-			Finish(j, "rider or bicycle unavailable"); return;
+		bool wrecked = VehicleWrecked(j.trip.vehicle);
+		if (bike->GetDisabled() || rider->GetDisabled() || rider->GetDead() || wrecked) {
+			Ending ending = wrecked ? Ending::Stays : rider->GetDead() ? Ending::RiderDead
+																	   : Ending::Clears;
+			Finish(j, "rider or bicycle unavailable", ending);
+			return;
 		}
 		if (VehicleAccess::IsRetained(j.trip.vehicle) || RideClaims::PlayerClaims(j.trip.vehicle)) { Finish(j, "bicycle claimed"); return; }
 		unsigned world = j.trip.world;

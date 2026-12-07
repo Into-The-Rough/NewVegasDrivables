@@ -1085,6 +1085,26 @@ namespace Drivables {
 		((void(__thiscall*)(UInt8*, UInt32, float, bool))0xA012D0)(tile, id, v, true);
 	}
 
+	void TileFloat(UInt8* tile, UInt32 trait, float v)
+	{
+		if (tile) ((void(__thiscall*)(UInt8*, UInt32, float, bool))kAddr_TileSetFloat)(tile, trait, v, true);
+	}
+
+	//read-only, kTileTraitMissing when no xml or caller has registered the name
+	UInt32 TileTraitID(const char* trait)
+	{
+		return ((UInt32(__cdecl*)(const char*))kAddr_TraitNameToID)(trait);
+	}
+
+	bool TileGetFloat(UInt8* tile, UInt32 trait, float& out)
+	{
+		if (!tile || trait == kTileTraitMissing) return false;
+		Tile::Value* value = ((Tile::Value * (__thiscall*)(UInt8*, UInt32))0xA00F30)(tile, trait);
+		if (!value) return false;
+		out = value->num;
+		return true;
+	}
+
 	void TileString(UInt8* tile, const char* trait, const char* s)
 	{
 		if (!tile) return;
@@ -1736,6 +1756,7 @@ namespace Drivables {
 			if (!flames) DamageVisuals::QueueFlames(wreck->refID);
 		}
 		if (OneBody::IsHull(veh->refID)) OneBody::ForgetHull(veh->refID);
+		VehicleGarage::MarkDestroyed(sourceID);
 		((void(__thiscall*)(TESObjectREFR*))kAddr_RefrDisable)(veh);
 		WreckPhysics::Begin(wreck, motion);
 		Log("vehicle %08X wrecked, hulk %u blast %u fire %u flames %u submerged %u",
@@ -4025,6 +4046,7 @@ namespace Drivables {
 			for (int w = 0; w < 4; w++) {
 				s_cur->springs.suspThudCool[w] = 0;
 				s_cur->springs.prevStopHit[w] = false;
+				s_cur->springs.wheelUnloaded[w] = false;
 			}
 			for (int w = 0; w < 4; w++) s_wheelAir[w] = false;
 			s_appliedPitch = s_appliedRoll = 0;
@@ -5297,7 +5319,6 @@ namespace Drivables {
 		const bool forced = HorseTakeover::Releasing(horseID, riderID);
 		if (!s_aiNpc.Resolve()) {
 			Actor* owned = s_aiNpc.OwnedActor();
-			ClearRobPrompt(riderID);
 			ReleaseSeatBody(owned, ResolveVehicleRef(), !owned || !owned->GetDead());
 			if (forced) HorseTakeover::Released(horseID, riderID);
 			return;
@@ -5305,7 +5326,6 @@ namespace Drivables {
 		auto continuation = forced ? RideContinuation::Capture(s_aiNpc.OwnedActor()) : RideContinuation::Token{};
 		SealedCab::Unseal(s_aiNpc.RefID(), s_aiNpc.OwnedActor(), "ride-end");
 		MountProxyPair::Unbind(s_aiNpc.RefID());
-		ClearRobPrompt(s_aiNpc.RefID());
 		s_aiNpc.ReleaseProtection("ride-end");
 		if (forced && !RideContinuation::Current(continuation)) return;
 		Actor* npc = s_aiNpc.Resolve();
@@ -7054,16 +7074,12 @@ namespace Drivables {
 				return 1;
 			}
 			unsigned slot = 0;
-			if (RobbableRider(target, &slot)) {
+			if (RobbableRider(target, &slot) && !RiderBrain::Fighting((Actor*)target)
+				&& Racing::MayUse(s_aiSessions[slot].vehRefID, activator->refID)) {
+				//the rider pulls up and steps off to be talked to, its ride and the proximity press are the robbery
 				VehicleSessionState* bank = &s_aiSessions[slot];
-				if (!Racing::MayUse(bank->vehRefID, activator->refID)) {
-					CornerMessage("Race cars are assigned. No stealing or swapping.");
-					return 1;
-				}
-				//the ai frame ends the ride, shoves the rider and mounts the player
-				bank->aiHandoverMountID = bank->vehRefID;
-				bank->aiHandoverRob = true;
-				Log("rob: activated rider %08X of %08X", target->refID, bank->vehRefID);
+				Log("talk: rider %08X steps off %08X", target->refID, bank->vehRefID);
+				if (RequestRideDismount(bank->vehRefID) && bank->aiDismountStage) bank->aiStop.parks = true;
 				return 1;
 			}
 		}
@@ -7646,7 +7662,7 @@ namespace Drivables {
 				{dt, veh->position.z, s_bodyOff, s_jumpGrace, HkActive(), wheelEligible, inhibited},
 				s_tyreDeflate);
 			if (effects) SuspensionSprings::PresentWheel(s_cur->springs, s_cur->chassisAttitude,
-				s_cur->wheelSurfacePresentation, w, result, dt, verticalSpeed, s_jumpGrace);
+				s_cur->wheelSurfacePresentation, c, w, result, dt, verticalSpeed, s_jumpGrace);
 		}
 		SuspensionSprings::SolveTandem(s_cur->springs, s_cur->contacts, c,
 			s_cur->mountSuspension, frame,
@@ -10770,23 +10786,39 @@ namespace Drivables {
 		void HoldStill(bool begin, float dt)
 		{
 			static hkVector4 s_held;
+			static hkpRigidBody* s_heldBody = nullptr;
 			static bool s_captured = false;
 			if (!HkActive()) {
 				s_captured = false;
+				s_heldBody = nullptr;
 				return;
 			}
 			hkpRigidBody* body = (hkpRigidBody*)s_hkBody;
 			const hkVector4& now = body->motion.motionState.transform.translation;
-			if (begin || !s_captured) {
+			if (begin || !s_captured || s_heldBody != body) {
 				s_held = now;
+				s_heldBody = body;
 				s_captured = true;
 			}
 			if (!(dt > 0.0001f)) return;
+			//havok steps in fixed 1/60 quanta, a shorter frame delta overshoots
+			constexpr float kMinStep = 1.0f / 60.0f;
+			constexpr float kMaxSpeed = 4.0f;
+			float step = dt < kMinStep ? kMinStep : dt;
 			hkVector4 velocity = s_held;
-			velocity.x = (s_held.x - now.x) / dt;
-			velocity.y = (s_held.y - now.y) / dt;
-			velocity.z = (s_held.z - now.z) / dt;
+			velocity.x = (s_held.x - now.x) / step;
+			velocity.y = (s_held.y - now.y) / step;
+			velocity.z = (s_held.z - now.z) / step;
 			velocity.w = 0;
+			float speedSq = velocity.x * velocity.x + velocity.y * velocity.y + velocity.z * velocity.z;
+			if (!std::isfinite(speedSq)) {
+				velocity.x = velocity.y = velocity.z = 0;
+			} else if (speedSq > kMaxSpeed * kMaxSpeed) {
+				float scale = kMaxSpeed / std::sqrt(speedSq);
+				velocity.x *= scale;
+				velocity.y *= scale;
+				velocity.z *= scale;
+			}
 			hkVector4 still = velocity;
 			still.x = still.y = still.z = still.w = 0;
 			body->motion.SetLinearVelocity(&velocity);
@@ -12008,6 +12040,14 @@ namespace Drivables {
 
 	void ApplyRiddenProfileOverride(UInt32 ridden, UInt32 formID, const Config& authored)
 	{
+		if (ridden == formID) {
+			s_playerSession.cfg.camDistMin = authored.camDistMin;
+			s_playerSession.cfg.camOffsetZ = authored.camOffsetZ;
+			s_playerSession.cfg.camPullback = authored.camPullback;
+			s_playerSession.cfg.camYawFollowRate = authored.camYawFollowRate;
+			s_playerSession.cfg.speedFov = authored.speedFov;
+			s_playerSession.cfg.camFrameAimHeight = authored.camFrameAimHeight;
+		}
 		if (ridden == formID && UsesTankTurret(s_playerSession.cfg)) {
 			s_playerSession.cfg.requireCompanionGunner = authored.requireCompanionGunner;
 			Log("tank gunner: profile %08X requirement %u applied", formID, authored.requireCompanionGunner ? 1u : 0u);
@@ -12106,6 +12146,7 @@ namespace Drivables {
 		HorseHoofTrace::InitHooks();
 		VehicleCargo::InitHooks();
 		DrivingCompass::InitHooks();
+		DrivingJVO::InitHooks();
 		DrivingMap::InitHooks();
 		BicycleHUD::InitHooks();
 		GrassShield::Init();
@@ -12127,6 +12168,8 @@ namespace Drivables {
 		RoadWetness::LoadTuning();
 		RaceFloodlights::LoadTuning();
 		GlassRain::LoadTuning();
+		WorldSupplies::Init(s_cfgGlobal);
+		CoolantLoot::Init(s_cfgGlobal);
 		Log("parked hull rebuild quarantine 1 installed");
 		Log("parked collision envelope fix 1 installed");
 		Log("dedicated parked proxies and saved-motion restore fix 1 installed");
@@ -12507,7 +12550,7 @@ namespace Drivables {
 		RaceConditions::Update();
 		RaceFloodlights::Update(dt);
 		RoadWetness::Update(dt);
-		GlassRain::Update(RidePresentationAllowed() && !MissileCamera::Active() && IsMotorized(s_playerSession.cfg)
+		GlassRain::Update(s_cfgGlobal.glassRain && RidePresentationAllowed() && !MissileCamera::Active() && IsMotorized(s_playerSession.cfg)
 				&& !HasExposedOccupants(s_playerSession.cfg),
 			s_playerSession.dynamics.forward, dt);
 		WheelSpray::Tick(dt);
@@ -12713,7 +12756,6 @@ namespace Drivables {
 			s_prevSpawnKey = spawnKey;
 #endif
 			UpdateOneBodyPrompt(xref);
-			UpdateRobPrompt(xref);
 			UpdateRobProximity(xref);
 			ShoveOffBike::AfterRide(dt);
 			RideTheft::Update(dt);
@@ -13486,6 +13528,8 @@ namespace Drivables {
 		RoadWetness::LoadTuning();
 		RaceFloodlights::LoadTuning();
 		GlassRain::LoadTuning();
+		WorldSupplies::Init(s_cfgGlobal);
+		CoolantLoot::Init(s_cfgGlobal);
 		Traffic::ReloadSettings();
 		MountedTravellers::Reload();
 		StuntCourse::Reload();
@@ -13498,6 +13542,17 @@ namespace Drivables {
 			RideKeyBindings::Apply(s_cfg, loaded);
 			ApplyLivePresentationConfig(s_cfg, loaded);
 			if (profile) ApplyLiveDamageConfig(s_cfg, *profile);
+			DrivingHUD::Refresh(s_cfg);
+		}
+		//LoadRegistry stopped and cleared the player's profile audio, reselect and resume it for a mounted ride
+		const Config& ride = s_playerSession.cfg;
+		if (s_playerSession.driving && !s_playerSession.passiveMotion
+			&& ride.profileAudio && ride.audioProfile[0]
+			&& IsMotorized(ride) && !UsesRotorcraftPresentation(ride)) {
+			if (VehicleAudio::Select(ride.audioProfile)
+				&& s_playerSession.engineDemand.running
+				&& !s_playerSession.audio.frame.dismountAudioStarted)
+				VehicleAudio::Begin(ride.profileExhaust != 0, false, false);
 		}
 		Log("config reloaded%s; camera %u dashboard %u units %u horn scan %u",
 			deferMountedProfile ? "; mounted handling deferred, keys and presentation applied live" : "",

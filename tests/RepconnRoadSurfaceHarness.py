@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'tools'))
-from repconn_arena_geometry import Circuit
+from repconn_arena_geometry import Circuit, tile_files, tile_origin
 
 import numpy as np
 from pyffi.formats.nif import NifFormat as N
@@ -53,15 +53,19 @@ with tempfile.TemporaryDirectory(prefix='repconn-surface-') as tmp:
     subprocess.run(['g++', '-std=c++17', '-O2', '-I'+str(ROOT), str(cpp), '-o', str(exe)], check=True)
     result = subprocess.check_output([str(exe), str(ROOT/'mod/config/drivables/races/repconn_arena.txt')], text=True)
 poses = np.array([[float(v) for v in row.split()] for row in result.splitlines()])
-data = N.Data()
-with (ROOT/'mod/meshes/drivables/repconn_arena/repconn_arena.nif').open('rb') as stream:
-    data.read(stream)
-body = next(b for b in data.get_global_iterator() if isinstance(b, N.bhkRigidBody))
-mesh = body.shape.shape.data
 scale = float(re.search(r'kGameUnitsPerPosition = ([\d.]+)f', (ROOT/'dynamics/HavokUnits.h').read_text())[1])
-vertices = np.array([v.as_list() for v in mesh.vertices])*scale+[12288,12288,0]
-faces = np.array([[t.triangle.v_1,t.triangle.v_2,t.triangle.v_3] for t in mesh.triangles])
-tri = vertices[faces]
+tri = []
+tiles = tile_files(ROOT/'mod/meshes/drivables/repconn_arena')
+assert len(tiles) == 16
+for path, key in tiles:
+    data = N.Data()
+    with path.open('rb') as stream:
+        data.read(stream)
+    body = next(b for b in data.get_global_iterator() if isinstance(b, N.bhkRigidBody))
+    mesh = body.shape.shape.data
+    vertices = np.array([v.as_list() for v in mesh.vertices])*scale+tile_origin(key)
+    tri.append(vertices[np.array([[t.triangle.v_1,t.triangle.v_2,t.triangle.v_3] for t in mesh.triangles])])
+tri = np.concatenate(tri)
 normals = np.cross(tri[:,1]-tri[:,0], tri[:,2]-tri[:,0])
 normals /= np.linalg.norm(normals, axis=1)[:,None]
 road = normals[:,2]>.8

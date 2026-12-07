@@ -363,12 +363,28 @@ namespace Drivables::RideControls
 		out.insert(out.end(), s_userOverrides.begin(), s_userOverrides.end());
 	}
 
-	static Layout Customised(Ride ride, Mode mode, const std::vector<PadOverride>& overrides, Collision& clash)
+	//a clashing override gives way to its action's default, an involved action never does and its clash returns false
+	static bool Resolve(Ride ride, Mode mode, const std::vector<PadOverride>& overrides, const bool* involved,
+		Layout& layout, Collision& clash)
 	{
-		Layout layout = DefaultLayout(ride, mode);
+		const UInt8* binds = s_now.live ? s_now.padBinds : nullptr;
+		Layout defaults = DefaultLayout(ride, mode);
+		layout = defaults;
 		ApplyPadOverrides(layout, ride, mode, overrides.data(), (unsigned)overrides.size());
-		clash = FindPadCollision(ride, layout, s_now.live ? s_now.padBinds : nullptr);
-		return layout;
+		clash = {};
+		for (Collision found; (found = FindPadCollision(ride, layout, binds, &defaults)).second != Action::Count;) {
+			if (clash.second == Action::Count) clash = found;
+			for (Action party : {found.first, found.second}) {
+				unsigned i = (unsigned)party;
+				if (party == Action::Count || ResolvePad(defaults.pad[i], binds) == found.code) continue;
+				if (involved && involved[i]) {
+					clash = found;
+					return false;
+				}
+				layout.pad[i] = defaults.pad[i];
+			}
+		}
+		return true;
 	}
 
 	static Layout BuildLayout(Ride ride, Mode mode)
@@ -376,15 +392,15 @@ namespace Drivables::RideControls
 		if (s_baseOverrides.empty() && s_userOverrides.empty()) return DefaultLayout(ride, mode);
 		std::vector<PadOverride> overrides;
 		Combined(overrides);
+		Layout layout;
 		Collision clash;
-		Layout custom = Customised(ride, mode, overrides, clash);
-		if (clash.second == Action::Count) return custom;
+		Resolve(ride, mode, overrides, nullptr, layout, clash);
 		static unsigned s_warned[kRideCount] = {};
-		if (!s_warned[(unsigned)ride]++)
-			Log("ride controls: [Pad] %s overrides put %s and %s on %s, defaults kept",
+		if (clash.second != Action::Count && !s_warned[(unsigned)ride]++)
+			Log("ride controls: [Pad] %s overrides put %s and %s on %s, the moved one keeps its default",
 				kRideNames[(unsigned)ride], clash.first < Action::Count ? kActionNames[(unsigned)clash.first] : "the drive axes",
 				kActionNames[(unsigned)clash.second], PadCodeName(clash.code));
-		return DefaultLayout(ride, mode);
+		return layout;
 	}
 
 	static void IniPath(const char* file, char (&path)[MAX_PATH])
@@ -470,6 +486,31 @@ namespace Drivables::RideControls
 		s_userOverrides.push_back({ride, action, code});
 	}
 
+	static void DropPadButton(Ride ride, Action action)
+	{
+		for (size_t i = s_userOverrides.size(); i--;)
+			if (s_userOverrides[i].ride == ride && s_userOverrides[i].action == action)
+				s_userOverrides.erase(s_userOverrides.begin() + i);
+	}
+
+	static bool LayoutClean(Ride ride, const bool* involved, Layout (&layouts)[(unsigned)Mode::Count], Collision& clash)
+	{
+		std::vector<PadOverride> overrides;
+		Combined(overrides);
+		for (unsigned m = 0; m < (unsigned)Mode::Count; m++)
+			if (!Resolve(ride, (Mode)m, overrides, involved, layouts[m], clash)) return false;
+		return true;
+	}
+
+	static bool Stranded(const Layout (&before)[(unsigned)Mode::Count], const Layout (&after)[(unsigned)Mode::Count], unsigned action)
+	{
+		const UInt8* binds = s_now.live ? s_now.padBinds : nullptr;
+		for (unsigned m = 0; m < (unsigned)Mode::Count; m++)
+			if (before[m].present[action] && ResolvePad(before[m].pad[action], binds) != kPadNone
+				&& ResolvePad(after[m].pad[action], binds) == kPadNone) return true;
+		return false;
+	}
+
 	bool SetUserPadOverride(Ride ride, Action action, UInt8 code, char* reason, size_t reasonSize)
 	{
 		if (action == Action::UseSkateboard || !PadEligible(ride, action)) return false;
@@ -478,34 +519,39 @@ namespace Drivables::RideControls
 			return false;
 		}
 		const UInt8* binds = s_now.live ? s_now.padBinds : nullptr;
-		UInt8 exchange[kActionCount];
-		memset(exchange, 0xFF, sizeof(exchange));
-		for (Mode mode : {Mode::Riding, Mode::WeaponDrawn}) {
-			if (!code || !OverrideTargets(ride, action, mode)) continue;
-			Layout layout = BuildLayout(ride, mode);
+		constexpr unsigned kModes = (unsigned)Mode::Count;
+		Layout before[kModes], after[kModes];
+		bool involved[kActionCount] = {};
+		UInt8 vacated[kActionCount][kModes] = {};
+		involved[(unsigned)action] = true;
+		for (unsigned m = 0; m < kModes; m++) {
+			before[m] = BuildLayout(ride, (Mode)m);
+			Layout layout = before[m], defaults = DefaultLayout(ride, (Mode)m);
 			UInt8 previous = ResolvePad(layout.pad[(unsigned)action], binds);
-			if (!previous || previous == code) continue;
-			for (unsigned i = 0; i < kActionCount; ++i) {
-				if (!layout.present[i] || ResolvePad(layout.pad[i], binds) != code) continue;
-				if ((action == Action::Camera && (Action)i == Action::Recover)
-					|| (action == Action::Recover && (Action)i == Action::Camera)) continue;
-				if (exchange[i] != 0xFF && exchange[i] != previous) {
-					if (reason) snprintf(reason, reasonSize, "UNBIND %s FIRST", ActionLabel(ride, (Action)i));
-					return false;
-				}
-				exchange[i] = previous;
+			if (!code || previous == code || !OverrideTargets(ride, action, (Mode)m)) continue;
+			layout.pad[(unsigned)action] = PadButton(code);
+			for (Collision clash; (clash = FindPadCollision(ride, layout, binds, &defaults)).second != Action::Count;) {
+				if (clash.first != action && clash.second != action) break;
+				Action other = clash.first == action ? clash.second : clash.first;
+				if (other == Action::Count) break;
+				involved[(unsigned)other] = true;
+				vacated[(unsigned)other][m] = previous;
+				layout.pad[(unsigned)other] = PadButton(kPadNone);
 			}
 		}
 		std::vector<PadOverride> saved = s_userOverrides;
+		auto stranding = [&](unsigned other) {
+			s_userOverrides.swap(saved);
+			if (reason)
+				snprintf(reason, reasonSize, "%s WOULD LEAVE %s UNBOUND ON THE %s", PadButtonLabel(code),
+					ActionLabel(ride, (Action)other), kRideLabels[(unsigned)ride]);
+			return false;
+		};
 		for (unsigned i = 0; i < kActionCount; ++i)
-			if (exchange[i] != 0xFF) SetPadButton(ride, (Action)i, exchange[i]);
+			if (involved[i] && i != (unsigned)action) SetPadButton(ride, (Action)i, kPadNone);
 		SetPadButton(ride, action, code);
-		std::vector<PadOverride> overrides;
-		Combined(overrides);
-		for (unsigned m = 0; m < (unsigned)Mode::Count; m++) {
-			Collision clash;
-			Customised(ride, (Mode)m, overrides, clash);
-			if (clash.second == Action::Count) continue;
+		Collision clash;
+		if (!LayoutClean(ride, involved, after, clash)) {
 			Action other = clash.first == action ? clash.second : clash.first;
 			if (reason) {
 				if (other < Action::Count)
@@ -516,6 +562,26 @@ namespace Drivables::RideControls
 			s_userOverrides.swap(saved);
 			return false;
 		}
+		//a displaced action takes the vacated button, else its own default, whichever keeps both modes clean
+		auto fits = [&](unsigned other) {
+			return LayoutClean(ride, involved, after, clash) && !Stranded(before, after, other);
+		};
+		for (unsigned i = 0; i < kActionCount; ++i) {
+			if (!involved[i] || i == (unsigned)action) continue;
+			bool placed = false;
+			for (UInt8 offer : vacated[i]) {
+				if (!offer) continue;
+				SetPadButton(ride, (Action)i, offer);
+				if ((placed = fits(i))) break;
+			}
+			if (!placed) {
+				DropPadButton(ride, (Action)i);
+				placed = fits(i);
+			}
+			if (!placed) return stranding(i);
+		}
+		for (unsigned i = 0; i < kActionCount; ++i)
+			if (i != (unsigned)action && Stranded(before, after, i)) return stranding(i);
 		if (!SaveUserPadOverrides()) {
 			s_userOverrides.swap(saved);
 			if (reason) snprintf(reason, reasonSize, "COULD NOT SAVE PAD BINDINGS");

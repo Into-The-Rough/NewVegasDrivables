@@ -98,10 +98,6 @@ namespace Drivables::VehicleDelivery {
 			return false;
 		}
 		Config profile = *configured;
-		if (profile.oneBody && !ref->IsActor() && !OneBody::IsHull(refID)) {
-			failure = "The saved vehicle state is unavailable.";
-			return false;
-		}
 		Retrieval request{refID, ref->baseForm->refID, SpawnedActorWorld(), VehicleGarage::Revision(), pc->parentCell->refID};
 		float heading = pc->rotation.z, radius = FootprintRadius(ref->baseForm);
 		if (!std::isfinite(heading) || !std::isfinite(radius) || radius <= 0) {
@@ -147,7 +143,7 @@ namespace Drivables::VehicleDelivery {
 		MoveToRefRaw(ref, pc, at.x - pc->position.x, at.y - pc->position.y, at.z - pc->position.z);
 		ref = Current(request);
 		if (!ref || !ref->parentCell || !ref->parentCell->IsAttached()) return fail();
-		bool hull = OneBody::IsHull(refID);
+		bool hull = profile.oneBody && !ref->IsActor();
 		SetAngleZ(ref, 0, 0, hull ? heading - 1.57079633f : heading);
 		ref = Current(request);
 		if (!ref) return fail();
@@ -155,6 +151,8 @@ namespace Drivables::VehicleDelivery {
 		ThisCall<uint8_t>(0x573F40, ref);
 		ref = Current(request);
 		if (!ref || ref->GetDisabled()) return fail();
+		//a hull the player owns and never walked up to has no record yet
+		if (hull && !OneBody::EnsureHull(ref)) return fail();
 		if (hull && ref->GetRefNiNode()) {
 			if (!OneBody::Relocate(ref, at, heading, pitch, roll)) return fail();
 		}

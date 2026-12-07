@@ -463,6 +463,18 @@ def number(section, key):
     return value
 
 
+HULL_HEALTH = {
+    "Vehicle1": 2000, "Vehicle2": 2000, "Vehicle9": 2400, "Vehicle10": 2400,
+    "Vehicle11": 4800, "Vehicle13": 2400, "Vehicle14": 2800, "Vehicle16": 2000,
+    "Vehicle19": 2000, "Vehicle20": 8000, "Vehicle35": 2400, "Vehicle36": 2400,
+    "Vehicle37": 8000, "Vehicle39": 20000, "Vehicle40": 6000, "Vehicle41": 24000,
+    "Vehicle42": 9600, "Vehicle43": 4800, "Vehicle44": 2400, "Vehicle46": 16000,
+    "Vehicle47": 2400, "Vehicle50": 6400, "Vehicle51": 4000, "Vehicle54": 350,
+    "Vehicle55": 5600, "Vehicle56": 5600, "Vehicle57": 2400, "Vehicle58": 2800,
+    "Vehicle62": 3600,
+}
+
+
 def validate_industrial_profile(section):
     name = section.name
     if name not in {"Vehicle49", "Vehicle50"}:
@@ -475,7 +487,6 @@ def validate_industrial_profile(section):
         "fFuelBase": 0, "fFuelCap": 100, "iNumCompanions": 0,
         "bDriveByWeapons": 0, "bTyrePop": 0 if loader else 1,
         "bGlassShatter": 1 if loader else 0,
-        "fHullHealth": 3200 if loader else 800,
         "fCargoLimit": 800 if loader else 100,
     }
     if loader:
@@ -526,6 +537,13 @@ def validate_profiles(parser, only=None):
         livery = {"Vehicle47": "000D90", "Vehicle20": "000D91"}.get(name)
         if livery and section.get("sLiveryIDs") != livery:
             fail(f"{name} must register its faction alternate {livery}")
+        if not section.getint("bLivingMount", fallback=0):
+            health = HULL_HEALTH.get(name, 1600)
+            burn_rate = 0.005 if name in {"Vehicle39", "Vehicle41", "Vehicle42"} else 0.03
+            if section.getfloat("fHullHealth", fallback=1600) != health:
+                fail(f"{name} must have {health} hull HP")
+            if section.getfloat("fHullBurnRate", fallback=0.03) != burn_rate:
+                fail(f"{name} must burn {burn_rate} of maximum hull HP per second")
         validate_industrial_profile(section)
         if name == "Vehicle64":
             #the tandem's one companion seat pedals the stoker crank behind the rider
@@ -749,7 +767,7 @@ def validate_profiles(parser, only=None):
             required = {"bFixedWing": "1", "sHulkID": "000DA1", "sGearCollisionID": "000DA2",
                 "sWeaponID": "000DA4", "iWeaponTier": "0", "fGunInterval": "0.02",
                 "bNukeBay": "1", "iNukeCapacity": "12", "fNukeMinHeight": "36",
-                "sAudioProfile": "fighter_jet", "iNumCompanions": "0", "fHullHealth": "2400"}
+                "sAudioProfile": "fighter_jet", "iNumCompanions": "0"}
             for key, value in required.items():
                 if section.get(key) != value:
                     fail(f"Vehicle51 must retain {key}={value}")
@@ -1521,7 +1539,7 @@ def validate_native_menu():
         "Camera:bCameraDynamicFov", "Camera:bCameraRoll",
         "Camera:bCameraJumpSlowmo", "Camera:fMissileCameraChance", "Camera:bCamMountBehind",
         "Camera:bCamExitKeepsLook", "Display:iSpeedUnits",
-        "Display:iRoadDashboardMode", "Display:bDrivingHeadingStrip", "Audio:bSndRoll", "Audio:bSndPitch",
+        "Display:iRoadDashboardMode", "Display:bDrivingHeadingStrip", "Display:bDrivingNativeCompass", "Audio:bSndRoll", "Audio:bSndPitch",
         "Audio:bSndIdle", "Damage:fRunOverMinSpeed",
         "Damage:fRunOverDamageMinSpeed", "Damage:fRunOverDamageMult",
         "Damage:fRunOverForcePerMS", "Damage:fCrashMinSpeed", "Damage:bVehicleDeformation",
@@ -1539,6 +1557,9 @@ def validate_native_menu():
     }
     expected_native_paths.update({
         'Display:bVehicleDust',
+        'Display:bGlassRain',
+        'World:bJerrycanLoot',
+        'World:fJerrycanLootChance',
         'Horses:bHorseFeedDrops',
         'Keys:iKeyWork',
         'Keys:iKeyFlare', 'Keys:iKeyThermal',

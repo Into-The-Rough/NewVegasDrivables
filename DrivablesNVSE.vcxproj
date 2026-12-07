@@ -638,6 +638,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClCompile Include="drivables\WorldSupplies.cpp" />
     <ClCompile Include="drivables\CoolantLoot.cpp" />
     <ClCompile Include="drivables\CompanionPositionCompat.cpp" />
+    <ClCompile Include="drivables\HolsterPhysicsCompat.cpp" />
     <ClCompile Include="commands\RampCommands.cpp" />
     <ClCompile Include="commands\TowCommands.cpp" />
     <ClCompile Include="commands\DirtCommands.cpp" />
@@ -1417,6 +1418,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClInclude Include="drivables\WorldSupplies.h" />
     <ClInclude Include="drivables\CoolantLoot.h" />
     <ClInclude Include="drivables\CompanionPositionCompat.h" />
+    <ClInclude Include="drivables\HolsterPhysicsCompat.h" />
     <ClInclude Include="drivables\HorseStaminaRuntime.h" />
     <ClInclude Include="drivables\SupportContactDiagnostics.h" />
     <ClInclude Include="drivables\SupportMeshWelding.h" />

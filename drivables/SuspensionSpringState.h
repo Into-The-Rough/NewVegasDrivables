@@ -20,6 +20,7 @@ namespace Drivables::SuspensionSprings
 		float suspensionReachExcess[4] = {};
 		bool suspensionAuthorityValid = false;
 		bool fWheelGnd[4] = { true, true, true, true };
+		bool wheelUnloaded[4] = {};
 		float fWheelSupport[4] = { 1, 1, 1, 1 };
 		float tandemWheelXl[4] = {};
 		float tandemWheelSupport[4] = {};

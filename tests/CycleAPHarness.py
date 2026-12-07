@@ -106,6 +106,7 @@ bool IsVtolAircraft(const Config&){return false;}
 bool KeepsNativeCompass(const Config&){return false;}
 namespace RideTransitionAccess {struct Defaults {bool riderLimbs=true;};const Defaults& DefaultConfig(){static Defaults d;return d;}}
 namespace DrivingCompass {bool active=false;}
+namespace DrivingJVO {void Restore(){}}
 bool s_drivingHUDHidden=false;unsigned s_drivingHUDRestore=0;
 template<class...A>void Log(const char*,A...){}
 '''+mask+'\n'+function(core,'CycleActionPoints')+'\n'+function(core,'SpendCycleActionPoints')+'\n'+function(hud_source,'Hide').replace('void Hide(const Config& config)', 'void HideDrivingHUD(const Config& config=s_cfg)')+'\n'+function(hud_source,'Restore').replace('void Restore()', 'void RestoreDrivingHUD()')

@@ -34,6 +34,7 @@
 #include "drivables/MapIcons.h"
 #include "drivables/RacePreparation.h"
 #include "drivables/CompanionPositionCompat.h"
+#include "drivables/HolsterPhysicsCompat.h"
 #include "drivables/Trailer.h"
 #include "drivables/HorseGateTransit.h"
 #include "commands/RampCommands.h"
@@ -214,6 +215,7 @@ static void MessageHandler(NVSEMessagingInterface::Message* msg)
 		Drivables::JourneyContent::Prebuild();
 		Drivables::HorseCrap::Init();
 		Drivables::CompanionPositionCompat::InitHooks(g_commandTableInterface);
+		Drivables::HolsterPhysicsCompat::InitHooks(g_commandTableInterface);
 		Drivables::HorseGateTransit::InitHooks();
 		Drivables::HorseGunfire::InitHooks();
 		Drivables::MountProxyPair::InitHooks();
@@ -391,13 +393,28 @@ static void LinkStamp(char (&stamp)[24])
 		strcpy_s(stamp, "unknown");
 }
 
+//6.3.11, the first xnvse that sends kMessage_OnFramePresent
+constexpr UInt32 kFramePresentNVSE = (6 << 24) | (3 << 16) | (11 << 4);
+
 extern "C" {
 __declspec(dllexport) bool NVSEPlugin_Query(const NVSEInterface* nvse, PluginInfo* info)
 {
 	info->infoVersion = PluginInfo::kInfoVersion;
 	info->name = "NewVegasDrivables";
 	info->version = PLUGIN_VERSION;
-	return !nvse->isEditor;
+	if (nvse->isEditor) return false;
+	if (nvse->nvseVersion < kFramePresentNVSE) {
+		char text[320];
+		snprintf(text, sizeof text,
+			"New Vegas Drivables needs xNVSE 6.3.11 or newer. You have %u.%u.%u.\n\n"
+			"On this version the F10 menu, hint cards, gauges and race standings are never drawn, "
+			"and F10 locks the controls with nothing on screen.\n\n"
+			"Update xNVSE before you play.",
+			nvse->nvseVersion >> 24, nvse->nvseVersion >> 16 & 0xFF, nvse->nvseVersion >> 4 & 0xFFF);
+		MessageBoxA(nullptr, text, "New Vegas Drivables - xNVSE is out of date",
+			MB_OK | MB_ICONWARNING | MB_TASKMODAL | MB_SETFOREGROUND);
+	}
+	return true;
 }
 
 __declspec(dllexport) bool NVSEPlugin_Load(const NVSEInterface* nvse)
@@ -416,6 +433,8 @@ __declspec(dllexport) bool NVSEPlugin_Load(const NVSEInterface* nvse)
 			rotation.step, rotation.error, kPreviousLogs, linked);
 	Drivables::UserSettings::CarryOldNames();
 	g_pluginHandle = nvse->GetPluginHandle();
+	Log("xNVSE %u.%u.%u%s", nvse->nvseVersion >> 24, nvse->nvseVersion >> 16 & 0xFF, nvse->nvseVersion >> 4 & 0xFFF,
+		nvse->nvseVersion < kFramePresentNVSE ? ", too old for frame present: the menu and HUD pass never draw" : "");
 	//xNVSE records the FIRST SetOpcodeBase as the co-save identity (PluginManager.cpp
 	//SetOpcodeBase, if(!baseOpcode) baseOpcode=opcode), so 0x40DF must be claimed before
 	//the command block moves the cursor to 0x42D8

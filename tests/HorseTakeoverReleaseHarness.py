@@ -42,7 +42,7 @@ namespace HorseTakeover {bool Releasing(unsigned,unsigned){return forced;}bool R
 namespace HorseTakeoverAccess {bool Release(unsigned,uint32_t,uint32_t);}
 namespace MountProxyPair {void Unbind(unsigned){}}
 namespace SealedCab {void Unseal(unsigned,Actor*,const char*){}}
-void ClearRobPrompt(unsigned){}bool IsAiBank(Bank*){return true;}
+bool IsAiBank(Bank*){return true;}
 bool AiRiderActive(unsigned){return active;}int AiRider(unsigned){return 0;}void StopBicycleRider(int,Actor*){Trip("bike");}void SetAiRiderActive(unsigned,bool){}
 namespace DeckAnim {struct Rider{};void End(Rider&,Actor*){Trip("deck");}}DeckAnim::Rider s_deckAnim;
 namespace CycleAnim {struct Rider{};void End(Rider&,Actor*){Trip("cycle");}}CycleAnim::Rider s_cycleAnim;

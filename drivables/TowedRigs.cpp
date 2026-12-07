@@ -180,6 +180,7 @@ namespace Drivables::TowedRigs {
 		}
 		UInt32 id = trailer->refID;
 		Traffic::ForgetRecycledID(id);
+		RetainForRetirement(trailer);
 		MoveToRefRaw(trailer, pc, at.x - pc->position.x, at.y - pc->position.y, at.z - pc->position.z);
 		if (world != SpawnedActorWorld() || trailer->IsDeleted() || !OneBody::EnsureHull(trailer)) {
 			Log("rigs: trailer %08X is not a hull, discarded", id);

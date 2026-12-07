@@ -12,13 +12,13 @@ fixture = r"""
 
 using namespace WorldPresetPolicy;
 
-//the shipped lists: two horse carts, forty vehicles to find, three fuel and coolant switches
+//the shipped lists: two horse carts, forty vehicles to find, four fuel and coolant switches
 static Content Shipped()
 {
 	Content content;
 	content.carts = content.cartsOn = 2;
 	content.findsOf = content.findsOn = 40;
-	content.fuelOf = content.fuelOn = 3;
+	content.fuelOf = content.fuelOn = 4;
 	return content;
 }
 
@@ -57,7 +57,7 @@ int main()
 	Content garage = horses;
 	garage.wildHorses = garage.feed = false;
 	garage.cartsOn = 0;
-	garage.fuelOn = 3;
+	garage.fuelOn = 4;
 	garage.deliveries = true;
 	assert(Current(garage) == kCustom);
 
@@ -106,7 +106,7 @@ page = (root / "drivables" / "WorldPage.cpp").read_text(encoding="utf-8")
 menu = (root / "drivables" / "ConfigMenu.cpp").read_text(encoding="utf-8")
 #the page finds its switches by ini key, each one must be a row of the menu's table
 for key in ("bWildHorses", "bWorldPlacements", "bWorldSites", "bWorldVehicleSpawning", "bHorseFeedDrops", "bVendorJerryCans",
-            "bVendorCoolant", "bCoolantLoot"):
+            "bVendorCoolant", "bCoolantLoot", "bJerrycanLoot"):
     assert f'"{key}"' in page, key
     assert f'"{key}")' in menu, key
 #the tab is in the menu, GARAGE and RACING stay tabs whatever the preset, and the page it replaced is not a tab of its own

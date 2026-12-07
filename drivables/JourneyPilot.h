@@ -20,6 +20,8 @@ namespace Drivables::JourneyPilot {
 		RoadSectionFollow::Phase phase = RoadSectionFollow::Phase::Driving;
 		//what it stands behind, 0 when it moves
 		UInt32 blocker = 0;
+		//a static on its lane ahead that asked for a way round
+		UInt32 askOn = 0;
 		//its way round is sought where it stands
 		bool searching = false;
 		//held where no ground lies under its lane a stop's length on, the end of what is loaded

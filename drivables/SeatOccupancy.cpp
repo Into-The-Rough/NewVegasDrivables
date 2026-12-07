@@ -650,7 +650,6 @@ namespace Drivables::SeatOccupancy {
 			state.seatLocal.x, state.seatLocal.y, state.seatLocal.z, state.seatYawOffset,
 			state.capsuleFwd, state.sideOffset, state.capsuleZ, state.floating ? ", floating on its own idle" : "");
 		if (body) {
-			BodyOf(state) = SeatedBody::Pose();
 			SeatedBody::Begin(BodyOf(state), actor, state.seatLocal, state.seatYawOffset, idleID);
 			BodyOf(state).seat = slot + 1;
 			BodyOf(state).player = kind == kPlayer;
@@ -938,7 +937,8 @@ namespace Drivables::SeatOccupancy {
 			return;
 		}
 		state.frameMissingLogged = false;
-		if (SeatClone::Attach(state.clone, frameNode, state.refID)) {
+		bool fitShort = s_cfgGlobal.fitShortDriver && !session->cfg.livingMount;
+		if (SeatClone::Attach(state.clone, frameNode, state.refID, fitShort)) {
 			SeatClone::Advance(state.clone);
 			if (actor->GetActorType() == 1 && OccupantSway::Eligible(session->cfg)
 				&& !session->transition.phase)
@@ -961,7 +961,7 @@ namespace Drivables::SeatOccupancy {
 		//never pull temp blend slots out from under a crossfade that is still running
 		if (SeatClone::ManagerBlending(animData)) return;
 		s_cloneBuildFrame = DrivablesFrame();
-		if (!SeatClone::Build(state.clone, actor, frameNode, sequenceName, state.seatLocal, state.seatYawOffset)) {
+		if (!SeatClone::Build(state.clone, actor, frameNode, sequenceName, state.seatLocal, state.seatYawOffset, fitShort)) {
 			state.visualBuildFailed = true;
 			Log("passenger: %08X isolated seat visual failed", actor->refID);
 			return;
@@ -1038,7 +1038,7 @@ namespace Drivables::SeatOccupancy {
 			: SeatedCorpse::Holding(state.refID) ? nullptr
 												 : body.guard.OwnedActor();
 		TESObjectREFR* vehicle = ResolvePassengerVehicle(VehicleOf(state));
-		if (actor && vehicle) SeatedBody::Present(body, actor, vehicle);
+		if (actor && vehicle) SeatedBody::Present(body, actor, vehicle, s_cfgGlobal.fitShortDriver && !session->cfg.livingMount);
 	}
 
 	void Publish()

@@ -9,7 +9,7 @@ import sys
 
 import numpy as np
 
-from repconn_arena_geometry import CENTER, HALF_WIDTH, SAMPLES, Circuit, navigation, triangles
+from repconn_arena_geometry import CENTER, HALF_WIDTH, SAMPLES, Circuit, geometry, navigation, tile_origin, tiles, triangles
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT/'build/repconn_arena'
@@ -19,6 +19,7 @@ FILE = NAME+'.esm'
 sys.path.insert(0,str(ROOT.parent/'esp-mcp-server'))
 from worldgen import writer
 from worldgen.record_ids import body_key
+from worldgen.content.objects import encode_refr_body
 from espfmt.records import sub, record, grup
 from espfmt.parser import PluginFile
 
@@ -68,6 +69,25 @@ class Layout:
         self.record_ids[0][body_key('REFR',body)]=fid
         self.persistent_refs.append(body)
 
+    def tiles(self,prefix):
+        #one static per cell it covers, placed in that cell, so the track loads with the grid around the player
+        extents={}
+        for mesh in geometry(Circuit()).values():
+            for key,(vertices,_,_) in tiles(mesh).items():
+                v=np.asarray(vertices)
+                lo,hi=extents.get(key,(v.min(axis=0),v.max(axis=0)))
+                extents[key]=(np.minimum(lo,v.min(axis=0)),np.maximum(hi,v.max(axis=0)))
+        assert len(extents)<=0x40
+        for i,key in enumerate(sorted(extents)):
+            lo,hi=extents[key]
+            base,fid=0x01000860+i,0x010008A0+i
+            bounds=tuple(int(math.floor(v)) for v in lo)+tuple(int(math.ceil(v)) for v in hi)
+            self.base(base,'STAT','DrvRepconnArenaTrack%d%d'%key,prefix+'repconn_arena_%d%d.nif'%key,bounds=bounds)
+            x,y,z=tile_origin(key)
+            self.record_ids[0][body_key('REFR',encode_refr_body(base,x,y,z,0.,1.))]=fid
+            self.refs.setdefault(key,[]).append((base,x,y,z,0.,1.))
+        return sorted(extents)
+
 
 def world(c):
     from worldgen.race_content import mesh
@@ -76,9 +96,7 @@ def world(c):
              water=False,biomes=False,objects=False,features=False,interiors=False,markers=False,esm=True,
              author='Drivables',description='An undulating, banked figure-eight kart circuit with enclosed borders.')
     prefix='drivables\\repconn_arena\\'
-    layout.base(0x01000810,'STAT','DrvRepconnArenaTrack',prefix+'repconn_arena.nif',
-                bounds=(-9200,-7200,-200,9200,7200,2200))
-    layout.ref(0x01000820,0x01000810,'DrvRepconnArenaTrackREF',CENTER)
+    layout.tiles(prefix)
     for i,(key,color) in enumerate((('amber',(1,.6,.1)),('green',(.2,1,.4)),('finish',(1,1,1)))):
         mesh(STAGE/('meshes/'+prefix.replace('\\','/')+key+'.nif'),color,key=='finish',HALF_WIDTH)
         layout.base(0x01000811+i,'STAT','DrvRepconnArena'+key.title(),prefix+key+'.nif')

@@ -39,7 +39,7 @@ namespace Drivables::WorldPage {
 		kMix
 	};
 
-	constexpr const char* kFuelKeys[] = {"bVendorJerryCans", "bVendorCoolant", "bCoolantLoot"};
+	constexpr const char* kFuelKeys[] = {"bVendorJerryCans", "bVendorCoolant", "bCoolantLoot", "bJerrycanLoot"};
 	constexpr unsigned kFuelCount = sizeof kFuelKeys / sizeof *kFuelKeys;
 
 	constexpr float kLeft = 100, kWidth = 1400, kTop = 198, kRowStep = 32, kHeadStep = 26, kNoteY = 758;

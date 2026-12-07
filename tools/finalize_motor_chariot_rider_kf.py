@@ -12,7 +12,7 @@ VARIANT_SUFFIX = {"": b"", "left": b"Left", "right": b"Right"}
 NON_ACCUM = b"Bip01 NonAccum"
 ROOT = b"Bip01"
 CAMERA = b"Camera3rd"
-IDLE_DURATION = 2.0
+IDLE_DURATION = 600.0
 #the pogo's in-game calibration, its rider floated 24 above the pegs with the plain seat subtraction
 ENGINE_BIND_OFFSET = 24.0
 
@@ -77,7 +77,10 @@ def main():
 		copy_link(slot, link)
 	sequence.name = SEQUENCE
 	sequence.start_time = 0.0
-	sequence.stop_time = 600.0
+	sequence.stop_time = IDLE_DURATION
+	for key in sequence.text_keys.text_keys:
+		if key.value == b"end":
+			key.time = IDLE_DURATION
 	sequence.cycle_type = NifFormat.CycleType.CYCLELOOP
 	for link in sequence.controlled_blocks:
 		name = link.get_node_name()

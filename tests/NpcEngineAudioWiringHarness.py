@@ -103,7 +103,7 @@ int main(){
  ai=false;VehicleAudio::degraded=false;run(player);
  assert(playerUpdates==1&&npcUpdates==2&&clutches==1&&!fallbacks);
  assert(!player.npcEngine);
- VehicleAudio::degraded=true;run(player);assert(fallbacks==1&&!VehicleAudio::selected);
+ VehicleAudio::degraded=true;run(player);assert(fallbacks==0&&VehicleAudio::selected);
  puts("PASS production player/NPC routing, independent degradation, shift signals and engine/exit eligibility");
 }
 '''

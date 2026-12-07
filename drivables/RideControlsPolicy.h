@@ -698,18 +698,27 @@ namespace Drivables
 
 		struct Collision { Action first = Action::Count, second = Action::Count; uint8_t code = 0; };
 
-		inline Collision FindPadCollision(Ride ride, const Layout& layout, const uint8_t* controllerBinds)
+		//an action that sits on the same button in the standing layout is passed over, the game's own binds put it there
+		inline Collision FindPadCollision(Ride ride, const Layout& layout, const uint8_t* controllerBinds,
+			const Layout* standing = nullptr)
 		{
 			uint8_t owner[kPadCodeLimit];
 			memset(owner, 0xFF, sizeof(owner));
+			auto stands = [&](unsigned action, uint8_t code) {
+				return standing && standing->present[action] && ResolvePad(standing->pad[action], controllerBinds) == code;
+			};
 			for (unsigned i = 0; i < kActionCount; i++) {
 				if (!layout.present[i]) continue;
 				uint8_t code = ResolvePad(layout.pad[i], controllerBinds);
 				if (code == kPadNone) continue;
-				if (AxisOwned(ride, code)) return { Action::Count, (Action)i, code };
+				if (AxisOwned(ride, code)) {
+					if (!stands(i, code)) return {Action::Count, (Action)i, code};
+					continue;
+				}
 				if (owner[code] != 0xFF) {
 					bool viewRecovery = (Action)owner[code] == Action::Recover && (Action)i == Action::Camera;
-					if (!viewRecovery) return { (Action)owner[code], (Action)i, code };
+					if (!viewRecovery && !(stands(owner[code], code) && stands(i, code)))
+						return {(Action)owner[code], (Action)i, code};
 				}
 				owner[code] = (uint8_t)i;
 			}

@@ -19,8 +19,6 @@ namespace Drivables
 	void EnsureActivatePromptFor(TESObjectREFR* ref, const Config& config);
 	void ClearActivatePrompt(TESObjectREFR* ref);
 	void UpdateOneBodyPrompt(TESObjectREFR* ref);
-	void ClearRobPrompt(UInt32 refID);
-	void UpdateRobPrompt(TESObjectREFR* ref);
 	void UpdateRobProximity(TESObjectREFR* ref);
 	void ResetRobPrompts();
 }

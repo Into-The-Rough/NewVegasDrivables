@@ -57,6 +57,7 @@ namespace OneBody {
  static float MaxHealth(UInt32 id=0){auto it=s_hulls.find(id);return ProfileHealth(it==s_hulls.end()?0:it->second.profileForm);}
  static float Health(UInt32 id){auto it=s_hulls.find(id);return it==s_hulls.end()?0:it->second.hp;}
  static bool IsHull(UInt32 id){return s_hulls.count(id)!=0;}
+ static UInt32 ProfileFormForHull(UInt32 id){auto it=s_hulls.find(id);return it==s_hulls.end()?0:it->second.profileForm;}
  static float Damage(UInt32 id,float amount,bool allowFire=true);
 }
 namespace BodyDeformation {
@@ -116,7 +117,48 @@ static void add(UInt32 id,bool ignite=true){
  auto& ref=refs[id];ref.refID=id;OneBody::s_hulls[id]={};
  if(ignite){assert(OneBody::Damage(id,1360,true)==240);assert(s_vehicleFlameContact[id].criticalFire);}
 }
+static float flameSurvival(float maxHealth, float burnRate, unsigned periodMs){
+ reset();
+ add(100,false);
+ profiles[1].hullHealth=maxHealth;
+ profiles[1].hullBurnRate=burnRate;
+ OneBody::s_hulls[100].hp=maxHealth;
+ for(unsigned ms=0;ms<200000;ms+=20){
+  now=1000+ms;
+  if(ms%periodMs<1000){
+   auto contact=VehicleDamageFx::RegisterFlameContact(s_vehicleFlameContact[100],now);
+   if(contact.damage)
+    OneBody::Damage(100,VehicleDamageFx::FlamePulseDamage(OneBody::Health(100),0,23,1,false));
+  }
+  FlameBurnUpdate(.02f);
+  if(wrecks[100])return ms*.001f;
+ }
+ return -1;
+}
 int main(){
+ reset();
+ for (unsigned id=1;id<=4;++id) {
+  add(id,false);
+  if (id%2==0) {
+   profiles[2]=profiles[1];
+   profiles[2].hullBurnRate=.005f;
+   OneBody::s_hulls[id].profileForm=2;
+  }
+  if (id<=2) VehicleDamageFx::IgniteFlame(s_vehicleFlameContact[id],now);
+  else assert(OneBody::Damage(id,1360)==240);
+ }
+ now+=100;FlameBurnUpdate(.1f);
+ assert(std::fabs(OneBody::Health(1)-1595.2f)<.001f);
+ assert(std::fabs(OneBody::Health(2)-1599.2f)<.001f);
+ assert(std::fabs(OneBody::Health(3)-235.2f)<.001f);
+ assert(std::fabs(OneBody::Health(4)-239.2f)<.001f);
+ assert(s_vehicleFlameContact[3].criticalSeconds==s_vehicleFlameContact[4].criticalSeconds);
+ float oldContinuous=flameSurvival(1600,.03f,1000), oldBursts=flameSurvival(1600,.03f,4000);
+ float apcContinuous=flameSurvival(9600,.005f,1000), apcBursts=flameSurvival(9600,.005f,4000);
+ assert(oldContinuous>21 && oldContinuous<22 && oldBursts>31 && oldBursts<33);
+ assert(apcContinuous>85 && apcContinuous<86 && apcBursts>139 && apcBursts<141);
+ printf("23-damage flame, sustained / 1s per 4s: old APC %.1fs / %.1fs, armoured APC %.1fs / %.1fs\n",
+        oldContinuous,oldBursts,apcContinuous,apcBursts);
  reset(); add(100,false); profiles[1].hullHealth=16000; OneBody::s_hulls[100].hp=-1;
  assert(OneBody::Damage(100,13599,true)==2401 && s_vehicleFlameContact.empty());
  assert(OneBody::Damage(100,1,true)==2400 && s_vehicleFlameContact[100].criticalFire);

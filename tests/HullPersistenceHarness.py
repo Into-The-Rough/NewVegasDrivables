@@ -1,12 +1,14 @@
 """Replay hull codecs, wire bytes and registry call order against 674ed851."""
 from pathlib import Path
 import argparse
+import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = '674ed851'
 parser = argparse.ArgumentParser()
 parser.add_argument('--native', action='store_true')
+parser.add_argument('--output-dir', type=Path)
 parser.add_argument('--core', type=Path, default=ROOT / 'Drivables.cpp')
 args = parser.parse_args()
 core = args.core.read_text()
@@ -46,6 +48,8 @@ INTERFACE
 #include <cstdio>
 #include <cstring>
 #include <cstdarg>
+#include <set>
+#include "drivables/HullPersistence.h"
 #include <map>
 #include <vector>
 #include <string>
@@ -58,9 +62,9 @@ std::vector<std::string> trace;
 void Log(const char* fmt,...){char b[256];va_list a;va_start(a,fmt);vsnprintf(b,sizeof b,fmt,a);va_end(a);trace.emplace_back(b);}
 UInt32 Bits(float x){UInt32 b;std::memcpy(&b,&x,4);return b;}
 float Float(UInt32 b){float x;std::memcpy(&x,&b,4);return x;}
-std::vector<UInt8> input,output;UInt32 cursor=0,resolveMode=0;bool openOK=true;
+std::vector<UInt8> input,output;UInt32 cursor=0,resolveMode=0;bool openOK=true;UInt32 recordVersion=0;
 void Append(std::vector<UInt8>& b,UInt32 n){for(unsigned i=0;i<4;++i)b.push_back(UInt8(n>>(8*i)));}
-bool Open(UInt32 t,UInt32 v){Log("open %08X %u",t,v);return openOK;}
+bool Open(UInt32 t,UInt32 v){recordVersion=v;Log("open %08X %u",t,v);return openOK;}
 void Write32(UInt32 n){Log("write %08X",n);Append(output,n);}
 bool WriteData(const void* p,UInt32 n){Log("data %u",n);auto b=static_cast<const UInt8*>(p);output.insert(output.end(),b,b+n);return false;}
 UInt32 Read32(){Log("read32");if(input.size()-cursor<4)return 0;UInt32 n=0;for(unsigned i=0;i<4;++i)n|=UInt32(input[cursor++])<<(8*i);return n;}
@@ -69,13 +73,14 @@ bool Resolve(UInt32 id,UInt32* out){Log("resolve %08X",id);if(resolveMode&(1u<<(
 NVSESerializationInterface Make(){NVSESerializationInterface s={};s.OpenRecord=Open;s.WriteRecord32=Write32;s.WriteRecordData=WriteData;s.ReadRecord32=Read32;s.ReadRecordData=ReadData;s.ResolveRefID=Resolve;return s;}
 NVSESerializationInterface stream=Make();
 namespace Drivables::OneBody {
-struct HullState {UInt32 profileForm=0;float hp=-1;};
+struct HullState {UInt32 profileForm=0;float hp=-1;bool destroyPending=false,groundOnConfigure=false;};
 std::map<UInt32,HullState> s_hulls;
 GETTERS
-struct Imported {UInt32 hull,profile,bits,legacy;};
+MIGRATION_FIXTURE
+struct Imported {UInt32 hull,profile,bits,legacy;UInt32 version;};
 std::vector<Imported> imports;std::vector<std::pair<UInt32,UInt32>> pairs;
-void ImportHull(UInt32 h,UInt32 b,float hp,UInt32 actor){Log("hull %08X %08X %08X %08X",h,b,Bits(hp),actor);imports.push_back({h,b,Bits(hp),actor});}
-void ImportPair(UInt32 c,UInt32 h){Log("pair %08X %08X",c,h);pairs.emplace_back(c,h);}
+void ImportHull(UInt32 h,UInt32 b,float hp,UInt32 actor,UInt32 savedVersion){Log("hull %08X %08X %08X %08X",h,b,Bits(hp),actor);imports.push_back({h,b,Bits(hp),actor,savedVersion});REGISTER_HULL}
+void ImportPair(UInt32 c,UInt32 h){Log("pair %08X %08X",c,h);pairs.emplace_back(c,h);REGISTER_PAIR}
 }
 '''.replace('INTERFACE', interface)
 onebody = (ROOT / 'drivables/OneBody.cpp').read_text()
@@ -86,6 +91,43 @@ for marker, trace in [('UInt32 HullCount()', 'count'), ('void GetHullRecord(', '
     assert body == block(frozen_registry, marker)
     getters.append(body.replace('{', '{ ::Log("' + trace + '");', 1))
 prefix = prefix.replace('GETTERS', '\n'.join(getters))
+
+migration_fixture = r'''
+bool testMigration = false;
+struct TESForm { UInt32 refID=0,typeID=0; bool actor=false; bool IsActor() const { return actor; } };
+struct TESObjectREFR : TESForm { TESForm* baseForm=nullptr; };
+struct Actor : TESObjectREFR {
+ bool dead=false; bool GetDead() const { return dead; }
+ struct { float current=0, maximum=0;
+  float GetActorValue(int) const { return current; }
+  float GetBaseActorValue(int) const { return maximum; }
+ } avOwner;
+};
+Actor actor;
+TESForm actorBase;
+constexpr UInt32 kFormType_TESObjectREFR=1, savedHull=0xFF001234, variant=0x03000D91;
+TESForm hullBase;
+TESObjectREFR hullRef;
+std::map<UInt32,float> maxima;
+TESForm* LookupForm(UInt32 id) {
+ if (id==actor.refID) return &actor;
+ if (id==savedHull) return &hullRef;
+ return maxima.count(id)||id==variant ? &actorBase : nullptr;
+}
+constexpr int kAVCode_Health=16;
+std::set<UInt32> s_pendingCfg, s_condemned;
+std::map<UInt32, UInt32> s_migratedHull;
+UInt32 s_destroyPending=0;
+bool s_destroyPoll=false;
+UInt32 ProfileFormForHullBase(UInt32 id) { return id==variant ? 0x03000B49 : maxima.count(id) ? id : 0; }
+const float* ProfileForForm(UInt32 id) { auto it=maxima.find(id); return it==maxima.end()?nullptr:&it->second; }
+float ProfileHealth(UInt32 id) { return maxima.at(id); }
+UInt32 BuiltinVehicleLow(UInt32 id) { return id>>24==3 ? (id&0xFFFFFF) : 0; }
+'''
+migration_fixture += block(onebody, 'static UInt32 HealProfileForm(') + '\n'
+for marker in ['ImportHull', 'ImportPair']:
+    migration_fixture += block(onebody, 'void ' + marker + '(').replace('void ' + marker, 'void Register' + marker[6:], 1) + '\n'
+
 
 tail = r'''
 unsigned cases=0;
@@ -103,14 +145,15 @@ void SaveCases(){
 }
 std::vector<UInt8> HullBytes(UInt32 version,UInt32 count){std::vector<UInt8> b;Append(b,count);for(UInt32 i=0;i<count;++i){Append(b,5+i);Append(b,10+i);Append(b,0x42C80000+i);if(version>=2)Append(b,15+i);}return b;}
 void LoadCases(){
- for(UInt32 type:{UInt32('DRVO'),UInt32('DRVH'),UInt32('NONE')})for(UInt32 version=0;version<4;++version)for(resolveMode=0;resolveMode<64;++resolveMode){
+ for(UInt32 type:{UInt32('DRVO'),UInt32('DRVH'),UInt32('NONE')})for(UInt32 version=0;version<=HullPersistence::kRecordVersion+1;++version)for(resolveMode=0;resolveMode<64;++resolveMode){
   UInt32 mode=resolveMode;Reset();resolveMode=mode;input=HullBytes(version,3);TestLoad(&stream,type,version,UInt32(input.size()));
-  bool valid=(type=='DRVO'&&version==1)||(type=='DRVH'&&(version==1||version==2));
+  bool valid=(type=='DRVO'&&version==1)||(type=='DRVH'&&version>=1&&version<=HullPersistence::kRecordVersion);
   if(!valid)assert(trace.empty()&&cursor==0&&OneBody::imports.empty()&&OneBody::pairs.empty());
   else assert(cursor==(type=='DRVO'?28:UInt32(input.size())));
+  for(const auto& row:OneBody::imports)assert(row.version==version);
   Emit();
  }
- for(UInt32 version:{1u,2u})for(unsigned n=0;n<=60;++n){
+ for(UInt32 version=1;version<=HullPersistence::kRecordVersion;++version)for(unsigned n=0;n<=60;++n){
   Reset();input=HullBytes(version,3);input.resize(n);
   TestLoad(&stream,'DRVH',version,UInt32(input.size()));
   assert(cursor<=input.size());
@@ -143,7 +186,8 @@ void LoadCases(){
   TestSave(&stream);
   assert(output.size()==4+16*kLarge);
   input=output;
-  TestLoad(&stream,'DRVH',2,UInt32(input.size()));
+  assert(recordVersion==HullPersistence::kRecordVersion);
+  TestLoad(&stream,'DRVH',recordVersion,UInt32(input.size()));
   assert(OneBody::imports.size()==kLarge);
   assert(OneBody::imports[0].hull==0xFF000001u&&OneBody::imports[kLarge-1].hull==0xFF000001u+kLarge-1);
   Reset();
@@ -168,15 +212,101 @@ void LoadCases(){
  Reset();Append(input,1);Append(input,5);Append(input,10);resolveMode=1u<<1;TestLoad(&stream,'DRVO',1,UInt32(input.size()));
  assert(OneBody::pairs.empty()&&std::find(trace.begin(),trace.end(),"resolve 0000000A")==trace.end());Emit();
 }
+MIGRATION_CASES
 }
-int main(){Drivables::SaveCases();if(RUN_LOAD)Drivables::LoadCases();printf("%u hull codec cases\n",Drivables::cases);}
+int main(){Drivables::SaveCases();if(RUN_LOAD){Drivables::LoadCases();Drivables::MigrationCases();}printf("%u hull codec cases\n",Drivables::cases);}
 '''
 
-work = ROOT / 'build/core_to_10000/hull_persistence' / ('native' if args.native else 'host')
+migration_cases = r'''
+void MigrationCases(){
+ using namespace OneBody;
+ testMigration=true;
+ const UInt32 apc=0x03000C72, vertibird=0x03000B49, other=0x04000C72, cleaner=0x03000D40, jet=0x03000DA0, hull=savedHull;
+ const UInt32 interceptor=0x03000C8A;
+ hullRef.typeID=kFormType_TESObjectREFR;hullRef.baseForm=&hullBase;hullBase.refID=variant;
+ maxima={{interceptor,4800},{vertibird,8000},{apc,9600},{other,9600},{cleaner,1600},{jet,4000}};
+ const auto read=[&](UInt32 type,UInt32 version){cursor=0;TestLoad(&stream,type,version,UInt32(input.size()));};
+ const auto check=[&](float hp){
+  assert(s_hulls.at(hull).hp==hp);
+  assert(s_hulls.at(hull).destroyPending==(hp>=0&&hp<1));
+  TestSave(&stream);assert(recordVersion==HullPersistence::kRecordVersion);
+  s_hulls.clear();input=output;resolveMode=0;read('DRVH',recordVersion);
+  assert(s_hulls.at(hull).hp==hp);
+  assert(s_hulls.at(hull).destroyPending==(hp>=0&&hp<1));
+  ++cases;
+ };
+ for(UInt32 version:{1u,2u}){
+  struct Sample { UInt32 profile; float saved,expected; };
+  for(const auto& sample:std::vector<Sample>{{interceptor,800,2400},{apc,1600,9600},{apc,400,2400},{apc,0,0},{apc,.5f,.5f},
+    {apc,-1,-1},{apc,2000,2000},{other,400,400},{cleaner,200,400},{jet,1200,2000},{0,400,2000},{variant,400,2000}}){
+   Drivables::Reset();
+   Append(input,1);Append(input,hull);Append(input,sample.profile);Append(input,Bits(sample.saved));
+   if(version==2)Append(input,5);
+   read('DRVH',version);check(sample.expected);
+  }
+  Drivables::Reset();resolveMode=32;
+  Append(input,1);Append(input,hull);Append(input,apc-0x01000000);Append(input,Bits(400));
+  if(version==2)Append(input,0);
+  read('DRVH',version);check(2400);
+  Drivables::Reset();maxima[apc]=10000;
+  Append(input,1);Append(input,hull);Append(input,apc);Append(input,Bits(400));
+  if(version==2)Append(input,0);
+  read('DRVH',version);check(400);maxima[apc]=9600;
+ }
+ for(const auto& sample:std::vector<std::pair<UInt32,float>>{{interceptor,1200},{interceptor,2400},{interceptor,0},{interceptor,-1},{apc,1200}}){
+  Drivables::Reset();Append(input,1);Append(input,hull);Append(input,sample.first);Append(input,Bits(sample.second));Append(input,0);
+  read('DRVH',3);check(sample.first==interceptor&&sample.second>0?sample.second*2:sample.second);
+ }
+ actor.refID=7;actor.actor=true;actor.baseForm=&actorBase;actorBase.refID=apc;
+ for(float hp:{150.0f,0.0f,-1.0f}){
+  Drivables::Reset();actor.avOwner.current=hp;actor.avOwner.maximum=600;
+  Append(input,1);Append(input,actor.refID);Append(input,hull);read('DRVO',1);
+  assert(s_condemned.count(actor.refID)&&s_migratedHull[actor.refID]==hull);
+  check(hp>0?2400.0f:hp);
+ }
+ Drivables::Reset();actorBase.refID=variant;actor.avOwner.current=150;actor.avOwner.maximum=600;
+ Append(input,1);Append(input,actor.refID);Append(input,hull);read('DRVO',1);check(2000);
+ assert(s_hulls.at(hull).profileForm==vertibird);actorBase.refID=apc;
+ Drivables::Reset();actor.dead=true;actor.avOwner.current=200;
+ Append(input,1);Append(input,actor.refID);Append(input,hull);read('DRVO',1);check(0);
+ Drivables::Reset();actor.dead=false;actor.avOwner.current=1;actor.avOwner.maximum=12000;
+ Append(input,1);Append(input,actor.refID);Append(input,hull);read('DRVO',1);check(1);
+ Drivables::Reset();Append(input,1);Append(input,actor.refID+1);Append(input,hull);read('DRVO',1);check(-1);
+ for(UInt32 version:{1u,2u}){
+  Drivables::Reset();Append(input,1);Append(input,hull);Append(input,apc);Append(input,Bits(12000));
+  if(version==2)Append(input,0);
+  read('DRVH',version);check(9600);
+ }
+ Drivables::Reset();Append(input,1);Append(input,hull);Append(input,interceptor);Append(input,Bits(5000));Append(input,0);
+ read('DRVH',3);check(4800);
+ Drivables::Reset();actorBase.refID=apc;actor.avOwner.current=15000;actor.avOwner.maximum=12000;
+ Append(input,1);Append(input,actor.refID);Append(input,hull);read('DRVO',1);check(9600);
+ using HullPersistence::UpgradeHealth;
+ for(UInt32 version=1;version<=HullPersistence::kRecordVersion+2;++version){
+  const bool migrates=version<4;
+  assert(UpgradeHealth(version,0xC8A,1200,4800)==(migrates?(version<3?3600.0f:2400.0f):1200.0f));
+  assert(UpgradeHealth(version,0xC72,12000,9600)==(migrates?9600.0f:12000.0f));
+  assert(UpgradeHealth(version,0xC72,12000,9600,9600)==(migrates?9600.0f:12000.0f));
+  assert(UpgradeHealth(version,0xC72,900,9600,9600)==900.0f);
+  assert(UpgradeHealth(version,0xC72,2000,9600)==2000.0f);
+  assert(UpgradeHealth(version,0xC72,12000,10000)==12000.0f);
+  ++cases;
+ }
+ testMigration=false;
+}
+'''
+
+work = args.output_dir or ROOT / 'build/core_to_10000/hull_persistence' / ('native' if args.native else 'host')
 work.mkdir(parents=True, exist_ok=True)
 sources = []
 for label, source in [('before', old), ('after', core)]:
     code = prefix
+    after = label == 'after'
+    code = code.replace('MIGRATION_FIXTURE', migration_fixture if after else '')
+    code = code.replace('REGISTER_HULL', 'if(testMigration)RegisterHull(h,b,hp,actor,savedVersion);' if after else '')
+    code = code.replace('REGISTER_PAIR', 'if(testMigration)RegisterPair(c,h);' if after else '')
+    if not after:
+        code = code.replace('UInt32 actor,UInt32 savedVersion)', 'UInt32 actor,UInt32 savedVersion=2)')
     if label == 'after':
         code += '#ifdef _MSC_VER\n#include "drivables/HullPersistence.cpp"\n#else\n'
         code += strip((ROOT / 'drivables/HullPersistence.cpp').read_text()) + '\n#endif\n'
@@ -198,6 +328,7 @@ for label, source in [('before', old), ('after', core)]:
         assert load.index('Dynamite::Load(') < load.index(branch) < load.index('RestingVehicle::Load(')
         code += branch
     code += '\n}\n' + tail.replace('RUN_LOAD', 'false' if label == 'before' else 'true')
+    code = code.replace('MIGRATION_CASES', migration_cases if after else 'void MigrationCases(){}')
     path = work / (label + '.cpp')
     path.write_text(code)
     sources.append(path)
@@ -218,14 +349,19 @@ for mode, flags in modes:
             command = subprocess.list2cmdline(['cl', '/nologo', '/std:c++20', '/EHsc', '/DRUNTIME', '/DRUNTIME_VERSION=0x040020D0', *flags,
                 '/I' + win(ROOT), '/I' + win(ROOT / 'internal'), '/I' + win(ROOT / 'nvse'), win(source), '/Fe:' + win(exe)])
             bat.write_text('@echo off\ncall "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community\\VC\\Auxiliary\\Build\\vcvars32.bat" >nul\n' + command + '\nexit /b %errorlevel%\n')
-            subprocess.run(['/mnt/c/Windows/System32/cmd.exe', '/c', win(bat)], cwd=work, check=True)
+            subprocess.run(['/mnt/c/Windows/System32/cmd.exe', '/c', win(bat)], cwd=work, stdin=subprocess.DEVNULL, check=True)
         else:
             subprocess.run(['g++', '-std=c++17', '-Wno-multichar', *flags, '-I', str(ROOT), str(source), '-o', str(exe)], check=True)
-        output = subprocess.check_output([str(exe)])
+        output = subprocess.check_output([str(exe)], stdin=subprocess.DEVNULL)
         (work / (source.stem + '_' + mode + '.out')).write_bytes(output)
         outputs.append(output)
-    #save wire bytes must stay bit-for-bit identical to baseline; load output extends with validated load cases
+    #the current record retains the v2 payload layout
     before_lines = outputs[0].decode().splitlines()[:-1]
     after_lines = outputs[1].decode().splitlines()[:len(before_lines)]
-    assert before_lines == after_lines, mode
+    header = f"open {int.from_bytes(b'DRVH', 'big'):08X}"
+    declaration = (ROOT / 'drivables/HullPersistence.h').read_text()
+    version = re.search(r'kRecordVersion\s*=\s*(\d+)', declaration).group(1)
+    current_header = header + ' ' + version
+    assert before_lines.count(header + ' 2') == 136 and after_lines.count(current_header) == 136
+    assert [current_header if line == header + ' 2' else line for line in before_lines] == after_lines, mode
     print(mode, outputs[1].decode().splitlines()[-1], len(outputs[1]), 'validated trace bytes', flush=True)

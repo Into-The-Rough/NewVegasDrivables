@@ -123,6 +123,7 @@ namespace Drivables {struct VehicleSessionState {bool driving=true,driveActive=t
  struct {float fvWX=0,fvWY=0;} planarMotion;
  struct {float contactAccelerationLong=0,contactAccelerationLat=0;} dynamics;};}
 VehicleSessionState s_playerSession;
+Config s_cfgGlobal;
 using Session=VehicleSessionState;Session otherSession;Session* s_cur=&s_playerSession;
 unsigned s_cycleAPGeneration=0;
 #define s_driving (s_cur->driving)
@@ -202,7 +203,7 @@ void Begin(Pose& p,Actor* a,const NiVector3&,float,UInt32){p=Pose();p.guard.acto
 void Suspend(Pose&,Actor*){}
 void Disarm(Pose&,Actor*){++bodyDisarms;}
 void Update(Pose&,Actor*,TESObjectREFR*,const VehicleSessionState&,const NiVector3&,float,float){++bodyUpdates;}
-void Present(Pose&,Actor*,TESObjectREFR*){}
+void Present(Pose&,Actor*,TESObjectREFR*,bool){}
 void End(Pose&,Actor*,bool,const char*){++bodyEnds;}
 bool Shown(const Pose&){return false;}
 }
@@ -217,7 +218,7 @@ void Release(unsigned,const char*){++released;}
 }
 '''
 clone_types = ('namespace Drivables::SeatClone {\n' + definition('Visual', True, clone_interface) + r'''
-bool Build(Visual&,Actor*,NiNode*,const char*,const NiVector3&,float);bool Attach(Visual&,NiNode*,UInt32);void Advance(Visual&);
+bool Build(Visual&,Actor*,NiNode*,const char*,const NiVector3&,float,bool=false);bool Attach(Visual&,NiNode*,UInt32,bool=false);void Advance(Visual&);
 void Release(Visual&);bool Visible(const Visual&);bool ManagerBlending(AnimData*);BSAnimGroupSequence* HoverSequence(AnimData*);
 }
 ''')
@@ -242,10 +243,10 @@ const char* cloneSequence=nullptr;
 clone_stubs = r'''
 namespace Drivables::SeatClone {
 void ReleaseNiObject(NiNode* n){for(auto& s:SeatOccupancy::s_passengers)assert(s.clone.seatRoot!=n&&s.clone.sequence==nullptr);++cloneReleases;}
-bool Attach(Visual& visual,NiNode*,UInt32){return visual.seatRoot!=nullptr;}
+bool Attach(Visual& visual,NiNode*,UInt32,bool){return visual.seatRoot!=nullptr;}
 void Advance(Visual&){}
 bool ManagerBlending(AnimData*){return false;}
-bool Build(Visual& visual,Actor*,NiNode*,const char* name,const NiVector3&,float){cloneSequence=name;
+bool Build(Visual& visual,Actor*,NiNode*,const char* name,const NiVector3&,float,bool){cloneSequence=name;
  for(unsigned i=0;i<3;i++)if(&SeatOccupancy::s_passengers[i].clone==&visual)visual.seatRoot=&clones[i];return true;}
 ''' + '\n'.join(definition(n, False, clone) for n in ('Release', 'Visible', 'HoverSequence')) + '\n}\n'
 companion_globals = 'UInt32 s_companionVehicleRefID=0;\n'

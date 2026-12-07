@@ -103,7 +103,7 @@ namespace Drivables
 		void GetHullRecord(UInt32 index, UInt32& hullID, UInt32& profileFormID,
 			float& hp);
 		void ImportHull(UInt32 hullID, UInt32 profileFormID, float hp,
-			UInt32 legacyActorID);
+			UInt32 legacyActorID, UInt32 version);
 		//legacy DRVO migration: registers the hull, condemns the creature
 		void ImportPair(UInt32 creatureID, UInt32 hullID);
 		//legacy persistence rows keyed by a migrated creature follow it to the hull

@@ -98,7 +98,12 @@ def main():
     coolant = {name for name in config.sections() if name.startswith('Vehicle') and config[name].getint('bReactorCoolant', fallback=0)}
     horses = {name for name in config.sections() if name.startswith('Vehicle') and config[name].getint('bLivingMount', fallback=0)}
     assert horses == {f'Vehicle{i}' for i in range(21, 33)} | {'Vehicle59', 'Vehicle60', 'Vehicle61'}
+    creatures = {int(r['form_id'], 16) & 0xFFFFFF: r for r in records if r['signature'] == 'CREA'}
     for name in horses:
+        creature_id = int(config[name]['sForm'].split('|')[1], 16)
+        stats = next(value_bytes(s) for s in creatures[creature_id]['subrecords'] if s['type'] == 'DATA')
+        health = struct.unpack_from('<h', stats, 4)[0]
+        assert health == (1050 if config[name].getint('bMountGhoul', fallback=0) else 700), name
         assert not config[name].getint('bFuel', fallback=0)
         assert name not in cells and name not in coolant
         assert config[name].getint('bMountSwimSprint') == 1

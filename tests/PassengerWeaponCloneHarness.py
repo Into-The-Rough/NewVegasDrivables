@@ -20,7 +20,7 @@ body = function('static NiAVObject* ClonePassengerTree(')
 body += '\n' + function('static float SeatScale(')
 body += '\n' + function('bool Attach(Visual&')
 build = function('bool Build(Visual&')
-for assignment in ('source->m_transformWorld.scale','SeatScale(worldScale, frame)',
+for assignment in ('source->m_transformWorld.scale','SeatScale(worldScale, frame, fitShort && humanoid)',
                    'seat->m_transformLocal.scale = seatScale','visual.worldScale = worldScale'):
     assert assignment in build
 fixture = r'''
@@ -61,7 +61,11 @@ struct NiNode:NiAVObject {
     void RemoveObject(NiNode* child){assert(child->m_parent==this);child->m_parent=nullptr;}
     void AddObject(NiNode* child,bool){assert(!child->m_parent);child->m_parent=this;}
 };
-struct Visual {NiNode* seatRoot=nullptr;float worldScale=1;};
+void NiReleaseObject(NiNode*){}
+void NiReplaceObject(NiNode**,NiNode*){}
+#include "drivables/DriverSeatScale.h"
+using Drivables::FitShortWorldScale;
+struct Visual {NiNode* seatRoot=nullptr;float worldScale=1;bool humanoid=false;};
 void UpdateSceneObject(UInt8*){}
 LONG InterlockedIncrement(LONG* value){return ++*value;}
 template<class T> void ThisCall(UInt32 address,NiObjectCopyInfo*){assert(address==0x4AD1D0&&mapAlive);mapAlive=false;++destructors;}
@@ -75,16 +79,21 @@ int main(){
     NiNode seat,first,second;
     first.m_transformWorld.scale=.5f;second.m_transformWorld.scale=1.5f;
     for(float actorScale:{.8f,1.f,1.2f}){
-        Visual visual{&seat,actorScale};
+        Visual visual{&seat,actorScale,true};
         for(auto* parent:{&first,&second,&second}){
             parent->m_transformWorld.scale*=1.1f;
-            assert(Attach(visual,parent,42) && seat.m_parent==parent);
+            assert(Attach(visual,parent,42,false) && seat.m_parent==parent);
             assert(std::fabs(seat.m_transformLocal.scale*parent->m_transformWorld.scale-actorScale)<1e-6f);
+            assert(Attach(visual,parent,42,true) && seat.m_parent==parent);
+            float expected = actorScale < 1.f ? 1.f : actorScale;
+            assert(std::fabs(seat.m_transformLocal.scale*parent->m_transformWorld.scale-expected)<1e-6f);
         }
     }
+    Visual creature{&seat,.8f,false};
+    assert(Attach(creature,&first,42,true) && std::fabs(seat.m_transformLocal.scale*first.m_transformWorld.scale-.8f)<1e-6f);
     for(float invalid:{0.f,-1.f,NAN,INFINITY}){
-        first.m_transformWorld.scale=invalid;assert(!SeatScale(.8f,&first));
-        first.m_transformWorld.scale=1;assert(!SeatScale(invalid,&first));
+        first.m_transformWorld.scale=invalid;assert(!SeatScale(.8f,&first,false));assert(!SeatScale(.8f,&first,true));
+        first.m_transformWorld.scale=1;assert(!SeatScale(invalid,&first,false));assert(!SeatScale(invalid,&first,true));
     }
     source.result=&clone;
     //the equipped skinned object is mapped directly; it need not live under a node named Weapon
@@ -110,5 +119,5 @@ with TemporaryDirectory(prefix='passenger-weapon-clone-') as tmp:
     cpp, exe = Path(tmp) / 'clone.cpp', Path(tmp) / 'clone'
     cpp.write_text(fixture + body + tests)
     subprocess.run(['g++', '-std=c++17', '-O1', '-g', '-fsanitize=address,undefined',
-        str(cpp), '-o', str(exe)], check=True)
+        '-I', str(root), str(cpp), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)

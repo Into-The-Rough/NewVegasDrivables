@@ -193,11 +193,15 @@ def production():
 	assert update.index("SeatedBodyPolicy::Stranded(own != nullptr, own == ride,") < update.index("MoveToRef(actor, vehicle, 0, 0, capsuleZ);"), \
 		"the engine's move fades a body in and resets its animation, only a stranded body is moved to its ride"
 	assert "actor->parentCell != vehicle->parentCell" not in update, "a body a cell over from its ride is moved again"
-	present = body[body.index("void Present(Pose& pose, Actor* actor, TESObjectREFR* vehicle)"):body.index("void End(Pose& pose")]
+	present = body[body.index("void Present(Pose& pose, Actor* actor, TESObjectREFR* vehicle, bool fitShort)"):body.index("void End(Pose& pose")]
 	hide = present.index("if (!pose.rootHeld && !(root->m_flags & NiAVObject::kNiFlag_Hidden)) { root->SetHidden(true); pose.rootHidden = true; }")
 	assert present.index("pose.rootHidden = false; }") < hide < present.index("if (pose.rootHeld && pose.rootHidden) { root->SetHidden(firstPerson); pose.rootHidden = false; }"), \
 		"a body shows only once its seat clip holds the root, a new root starts unowned"
+	assert "pose.seatScale.Apply(pose.pivot, fitShort && actor->GetActorType() != 0);" in present, \
+		"the short fit scales the seated pivot and leaves creatures at their own size"
 	end = body[body.index("void End(Pose& pose"):body.index("void Suspend(Pose& pose")]
+	assert "pose.seatScale.Release();" in end, \
+		"a body leaving its seat gets its own scale back"
 	assert "if (pose.rootHidden) root->SetHidden(pose.player && !((PlayerCharacter*)actor)->IsThirdPerson());" in end and "pose.rootHidden = false;" in end, \
 		"a released body is never left hidden, the player's stays hidden only while the engine hides it in first person"
 	assert "bool firstPerson = pose.player && !((PlayerCharacter*)actor)->IsThirdPerson();" in present

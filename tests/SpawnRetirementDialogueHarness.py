@@ -62,7 +62,7 @@ int main()
  SpawnRetirement::Update(1);assert(rider.deleted&&!rider.IsPersistent());
  assert(Count("persist")==1&&Count("delete")==1);
 
- Fresh();rider.actor=false;RetainForRetirement(&rider);assert(!rider.IsPersistent());
+ Fresh();rider.actor=false;RetainForRetirement(&rider);assert(rider.IsPersistent()&&Count("retain")==1);
  Fresh();rider.refID=10;RetainForRetirement(&rider);assert(!rider.IsPersistent());
  Fresh();rider.deleted=true;RetainForRetirement(&rider);assert(!rider.IsPersistent());
  RetainForRetirement(nullptr);

@@ -230,14 +230,17 @@ namespace Drivables::VehicleFlames
 			float health = hull ? OneBody::Health(refID) : maxHealth;
 			VehicleDamageFx::FlameContactState state = it->second;
 			UInt32 nextChainTick = state.nextChainTick;
-			Config* profile = state.criticalFire ? ProfileForVehicle(veh) : nullptr;
+			const Config* profile = nullptr;
+			if (state.criticalFire) profile = ProfileForVehicle(veh);
+			else if (hull) profile = ProfileForForm(OneBody::ProfileFormForHull(refID));
 			if (state.criticalFire && (!profile || !UsesCriticalFire(*profile))) {
 				VehicleDamageFx::ExtinguishFlame(it->second);
 				DamageVisuals::StopFlames(veh);
 				continue;
 			}
 			VehicleDamageFx::FlameBurnResult burn = VehicleDamageFx::UpdateFlameBurn(
-				state, now, dt, health, maxHealth);
+				state, now, dt, health, maxHealth,
+				profile ? profile->hullBurnRate : VehicleDamageFx::kFlameBurnDamagePerSecond);
 			if (burn.chain && refID != spreadRef) state.nextChainTick = nextChainTick;
 			it->second = state;
 			if (burn.ended) {

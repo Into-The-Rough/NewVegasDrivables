@@ -545,8 +545,9 @@ namespace Drivables
 					s_parked[i] = s_parked[--s_parkedCount];
 					continue;
 				}
-				//a rider still fighting tries the first tick its fight is over
-				entry.cooldown = Fighting(npc) ? 0 : entry.cooldown - kTick;
+				//a rider still fighting tries the first tick its fight is over, nobody rides off while the player is in a conversation
+				entry.cooldown = Fighting(npc) ? 0 : MENU_VISIBILITY[kMenuType_Dialog] ? kRemountCooldown
+																					   : entry.cooldown - kTick;
 				if (entry.cooldown <= 0 && !Fighting(npc)) {
 					entry.cooldown = kRemountCooldown;
 					if (TryMount(npc, veh, entry.unseated ? "unseated rider" : "parked rider", kForgetDistance, entry.unseated)) {

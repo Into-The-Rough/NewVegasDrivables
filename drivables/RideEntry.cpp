@@ -40,12 +40,14 @@
 #include "RideClaims.h"
 #include "RiderBrain.h"
 #include "nvse/GameOSDepend.h"
+#include "internal/xinput.h"
 
 namespace Drivables::RideTransition
 {
 	namespace Access = RideTransitionAccess;
 	static bool approachRight = false;
 	static bool approachWalk = false;
+	static bool approachInPlace = false;
 	static float approachLastDistance = -1;
 	static float approachStall = 0;
 	static NiVector3 approachFeet;
@@ -58,6 +60,7 @@ namespace Drivables::RideTransition
 	constexpr float kMountApproachArrive = 6.0f;
 	constexpr float kMountApproachStallSeconds = 0.2f;
 	constexpr float kMountApproachWalkSeconds = 2.5f;
+	constexpr float kMountApproachTimeout = 3.5f;
 	constexpr float kCarTransitionApproachArrive = 12.0f;
 	constexpr float kCarTransitionApproachFallback = 42.0f;
 	constexpr float kBicycleApproachArrive = 20.0f;
@@ -132,7 +135,12 @@ namespace Drivables::RideTransition
 		curr[binds[eCtrlID_Left]] &= ~0x80;
 		curr[binds[eCtrlID_Right]] &= ~0x80;
 		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
-		if (pc && pc->alwaysRun) curr[binds[eCtrlID_Run]] |= 0x80;
+		if (*(UInt8*)0x11F35C8) {
+			//half stick deflection walks when the game reads the controller instead of keys
+			auto* pad = (XINPUT_GAMEPAD_EX*)0x11F35A8;
+			pad->sThumbLX = 0;
+			pad->sThumbLY = 16384;
+		} else if (pc && pc->alwaysRun) curr[binds[eCtrlID_Run]] |= 0x80;
 		else curr[binds[eCtrlID_Run]] &= ~0x80;
 	}
 
@@ -262,9 +270,10 @@ namespace Drivables::RideTransition
 		}
 		else state.doorMask = DriverDoor(veh);
 		UInt8 driverDoor = DriverDoor(veh);
+		bool thirdPerson = pc && pc->IsThirdPerson();
 		//latch before approach or companion boarding changes the position/door mask
 		state.exitingCar = false;
-		state.enteringCar = pc && (CycleBoarding::Available(veh) || (IsCar(veh) && state.doorMask == driverDoor && DriverClipAvailable(veh)));
+		state.enteringCar = thirdPerson && (CycleBoarding::Available(veh) || (IsCar(veh) && state.doorMask == driverDoor && DriverClipAvailable(veh)));
 		if (pc && IsCar(veh))
 			Log("car transition entry %08X: %s side, %s (doors %u)", veh->refID,
 				state.doorMask == driverDoor ? "driver" : "passenger",
@@ -285,6 +294,7 @@ namespace Drivables::RideTransition
 			ArmCameraTrace(kCameraTraceMount, true);
 			TraceCameraHandoff("mount-request");
 		}
+		approachInPlace = false;
 		NiVector3 standFeet, otherFeet;
 		float standYaw = 0, otherYaw = 0;
 		if (pc && mountConfig && mountConfig->livingMount && veh->IsActor()
@@ -300,24 +310,32 @@ namespace Drivables::RideTransition
 				dx * dx + dy * dy, ox * ox + oy * oy);
 			if (right) { standFeet = otherFeet; standYaw = otherYaw; dx = ox; dy = oy; }
 			approachRight = right;
-			state.phase = 5;
-			approachFeet = standFeet;
-			approachYaw = standYaw;
-			approachFlags = pc->pcControlFlags;
 			//the horse stands for the approach, its own walk is asked to stop now rather
 			//than at the attach. the player walks on his own legs, the poll hook holds
 			//forward for him while the heading steers at the standing point
 			StopLivingMountMovement((Actor*)veh);
-			approachWalk = true;
-			approachLastDistance = -1;
-			approachStall = 0;
 			//a drawn weapon is holstered on the way, a holster mid ride hides the seated
 			//body until it ends
-			if (pc->baseProcess && (pc->baseProcess->IsWeaponOut()
-				|| pc->baseProcess->GetWantsWeaponOut())) {
+			bool drawn = pc->baseProcess && (pc->baseProcess->IsWeaponOut() || pc->baseProcess->GetWantsWeaponOut());
+			if (drawn) {
 				pc->SetWantsWeaponOut(false);
 				Log("mount approach holsters first");
 			}
+			//first person has no walk up, a drawn weapon is put away where he stands
+			if (!thirdPerson) {
+				approachInPlace = drawn;
+				if (drawn) state.phase = 5;
+				else Access::CullPlayer(pc, true);
+				Log("mount approach skipped in first person%s", drawn ? ", waiting for the holster" : "");
+				return;
+			}
+			state.phase = 5;
+			approachFeet = standFeet;
+			approachYaw = standYaw;
+			approachFlags = pc->pcControlFlags;
+			approachWalk = true;
+			approachLastDistance = -1;
+			approachStall = 0;
 			//the view holds where it is for the walk up, the climb then carries it to
 			//the ride camera over its own length
 			ArmCameraTrace(kCameraTraceHorse, true);
@@ -445,6 +463,16 @@ namespace Drivables::RideTransition
 				BaseProcess* process = pc->baseProcess;
 				bool holstered = !process || (!process->IsWeaponOut()
 					&& !process->GetWantsWeaponOut());
+				if (approachInPlace) {
+					if (!holstered && state.timer <= kMountApproachTimeout) return;
+					approachInPlace = false;
+					Access::CullPlayer(pc, true);
+					Log("mount holster wait %s after %.2fs", holstered ? "done" : "timed out", state.timer);
+					state.phase = 1;
+					state.timer = 0;
+					state.acted = false;
+					return;
+				}
 				float turn = kMountApproachTurn * dt;
 				if (approachWalk && approachLastDistance >= 0 && approachLastDistance - dist < 20.0f * dt)
 					approachStall += dt;
@@ -497,7 +525,7 @@ namespace Drivables::RideTransition
 					}
 				}
 			}
-			if (done || (!carTransitionApproach && state.timer > 3.5f)) {
+			if (done || (!carTransitionApproach && state.timer > kMountApproachTimeout)) {
 				approachWalk = false;
 				if (pc) {
 					SetPlayerControlFlags(pc, approachFlags);
@@ -540,7 +568,7 @@ namespace Drivables::RideTransition
 
 	bool FromRight() { return approachRight; }
 	float StandingExitYaw() { return standingExitYaw; }
-	void SuspendApproach() { approachWalk = false; }
+	void SuspendApproach() { approachWalk = approachInPlace = false; }
 	void ResetRequest()
 	{
 		rightRequest = RightRequest();
@@ -560,6 +588,7 @@ namespace Drivables::RideTransition
 	void FinishApproach()
 	{
 		approachWalk = false;
+		approachInPlace = false;
 		approachLastDistance = -1;
 		approachStall = 0;
 	}

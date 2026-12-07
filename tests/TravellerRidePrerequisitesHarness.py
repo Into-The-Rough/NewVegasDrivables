@@ -284,6 +284,8 @@ constexpr float kForgetDistance = 6000, kTick = 2, kRemountCooldown = 8, kBoardR
 TESObjectREFR* AsRef(TESForm* f) { return f && f->GetIsReference() ? static_cast<TESObjectREFR*>(f) : nullptr; }
 bool TryMount(Actor*, TESObjectREFR*, const char*, float, bool = false) { ++mounted; return true; }
 bool Fighting(Actor*) { return false; }
+enum { kMenuType_Dialog };
+bool MENU_VISIBILITY[1];
 //no ride is left free in this fixture
 TESObjectREFR* FreeRide(Actor*, UInt32) { return nullptr; }
 namespace RiderWhistle { void Call(unsigned, unsigned) {} }

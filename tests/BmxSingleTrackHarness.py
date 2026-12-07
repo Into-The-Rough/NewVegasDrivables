@@ -571,20 +571,70 @@ static void CheckStandstillVerticalStallAndSim() {
    }
    assert(std::fabs(roll)<.002f && std::fabs(rollRate)<.005f);
   }
- //7c: verify motorcycles STILL disable balance in kHandlingSim
- const auto& moto=FindProfile("Vehicle4");
+ //7c: verify all single-track motorcycles settle upright from 10-deg kickstand lean in kHandlingSim
  g_worldRay=[](const NiVector3& from,const NiVector3& to){
   const float p0[3]={0,0,0},n[3]={0,0,1}; return IntersectPlane(from,to,p0,n);
  };
- ResetBike(moto,DrivingDynamics::kHandlingSim,0,0,0,0,0,.30f);
- rigid.motion.angVelocity={.5f,0,0,0};
- ++frame;SupportRide::Apply(&vehicle,1.f/60,moto.front,moto.rear,moto.half);
- SupportRide::PublishEvidence(s_cur->springs);
- unsigned beforeSetters=setters;
- float beforeRollRate=rigid.motion.angVelocity.x;
- HkBalanceMotorcycle(1.f/60);
- assert(setters==beforeSetters && rigid.motion.angVelocity.x==beforeRollRate);
- std::puts("PASS: standstill (0 m/s), vertical face stall + kickturn yaw invariance, BMX Sim balance and motorcycle Sim exclusion at 30/60/144 fps");
+ for(const char* name:{"Vehicle4","Vehicle52","Vehicle53"}) {
+  const auto& moto=FindProfile(name);
+  for(int fps:{30,60,144}) {
+   float roll=.174532925f,rollRate=.5f;
+   ResetBike(moto,DrivingDynamics::kHandlingSim,0,0,0,0,0,roll);
+   s_cur->planarMotion.speed=0;
+   for(int step=0;step<fps*3;++step) {
+    SetRotation(0,0,roll);SetWorldPos(0,0,0);
+    rigid.motion.linVelocity={};rigid.motion.angVelocity={rollRate,0,0,0};
+    ++frame;SupportRide::Apply(&vehicle,1.f/fps,moto.front,moto.rear,moto.half);
+    SupportRide::PublishEvidence(s_cur->springs);
+    HkBalanceMotorcycle(1.f/fps);
+    rollRate=rigid.motion.angVelocity.x;
+    roll+=rollRate/fps;
+   }
+   assert(std::fabs(roll)<.01f && std::fabs(rollRate)<.01f);
+  }
+ }
+ //7d: pin Sim motorcycle strength=2.0 (matching Balanced, stronger than 1.0) and verify 20 m/s tipping vs upright hold
+ {
+  const auto& moto=FindProfile("Vehicle4");
+  float simRate=0,balRate=0;
+  for(unsigned preset:{DrivingDynamics::kHandlingSim,DrivingDynamics::kHandlingBalanced}) {
+   ResetBike(moto,preset,0,0,0,0,0,.174532925f);
+   SetRotation(0,0,.174532925f);SetWorldPos(0,0,0);
+   rigid.motion.linVelocity={};rigid.motion.angVelocity={.5f,0,0,0};
+   ++frame;SupportRide::Apply(&vehicle,1.f/60,moto.front,moto.rear,moto.half);
+   SupportRide::PublishEvidence(s_cur->springs);
+   rigid.motion.angVelocity={.5f,0,0,0};
+   HkBalanceMotorcycle(1.f/60);
+   if(preset==DrivingDynamics::kHandlingSim) simRate=rigid.motion.angVelocity.x;
+   else balRate=rigid.motion.angVelocity.x;
+  }
+  assert(std::fabs(simRate-balRate)<1e-6f);
+  float weak[3]={},m[9];
+  const auto& rot=rigid.motion.motionState.transform.rotation;
+  for(unsigned r=0;r<3;++r) for(unsigned c=0;c<3;++c) m[r*3+c]=rot.cr[c][r];
+  float ang[3]={.5f,0,0},up[3]={0,0,1};
+  assert(HavokBody::MotorcycleBalance(m,ang,1.f,1.f/60,up,weak,1.f));
+  assert(simRate<weak[0]-.05f);
+
+  for(bool withBalance:{false,true}) {
+   float roll=.05f,rollRate=0;
+   ResetBike(moto,DrivingDynamics::kHandlingSim,0,0,0,0,0,roll);
+   s_cur->planarMotion.speed=1400.f;
+   for(int step=0;step<180;++step) {
+    SetRotation(0,0,roll);SetWorldPos(0,0,0);
+    rigid.motion.linVelocity={1400.f*kHavokPerGameVel*s_hkImpScale,0,0,0};
+    rigid.motion.angVelocity={rollRate,0,0,0};
+    ++frame;SupportRide::Apply(&vehicle,1.f/60,moto.front,moto.rear,moto.half);
+    SupportRide::PublishEvidence(s_cur->springs);
+    if(withBalance) HkBalanceMotorcycle(1.f/60);
+    rollRate=rigid.motion.angVelocity.x;
+    roll+=rollRate/60.f;
+   }
+   if(withBalance) assert(std::fabs(roll)<.01f && std::fabs(rollRate)<.01f);
+   else assert(std::fabs(roll)>.785f);
+  }
+ }
+ std::puts("PASS: standstill (0 m/s), vertical face stall + kickturn yaw invariance, BMX and motorcycle Sim balance at 30/60/144 fps");
 }
 
 //8. Flat-ride pitch-only RoadHandling::Damp (balance owns roll) and Turning() guard on shallow/vertical slopes

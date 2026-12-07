@@ -10,7 +10,7 @@ from validate_motorcycle_rider_kf import animation_pose, load_nif
 SEQUENCE = b"SpecialIdle_DrvChariotRider"
 VARIANT_SUFFIX = {"": b"", "left": b"Left", "right": b"Right"}
 NON_ACCUM = b"Bip01 NonAccum"
-IDLE_DURATION = 2.0
+IDLE_DURATION = 600.0
 ENGINE_BIND_OFFSET = 24.0
 
 

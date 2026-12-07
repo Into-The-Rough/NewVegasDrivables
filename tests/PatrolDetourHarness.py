@@ -383,13 +383,14 @@ namespace Drivables {
   void Drop(UInt32,const char*why){dropped=why;}
   bool Away(UInt32){return riding;}
   void Forget(UInt32,const char*why){forgot=why;}}
+ namespace TrafficLeftovers {std::vector<UInt32> noted;void NoteBlocking(UInt32 id){noted.push_back(id);}}
  //the trial pilot: off unless a case turns it on, then it drives the ride and reports where it stands
  namespace ArcPilot {struct Report {float along=0;UInt32 blocker=0;bool stuck=false,ask=false;UInt32 askOn=0;float askGap=0,askTo=0;Lanes::Point askFrom;float askHeading=0;bool clear=false;};
-  constexpr float kLane=85;bool on=false,asks=false,clear=false;unsigned drives=0,forgets=0;
+  constexpr float kLane=85;bool on=false,asks=false,clear=false,stuck=false;UInt32 askOn=0,blocker=0;unsigned drives=0,forgets=0;
   bool Enabled(){return on;}
   const Lanes::Road*drove=nullptr;UInt32 droveSerial=0;
   bool Controls(TESObjectREFR*,const Config&,const RoadBinding&bound,float along,float,float,float,float,bool,bool mayAsk,DriveActions&out,Report&report){++drives;drove=bound.road;droveSerial=bound.serial;out={};out.throttle=.7f;report.along=along+50;
-   report.ask=asks&&mayAsk;report.askTo=along+600;report.askFrom={1,2,3};report.askHeading=.5f;report.clear=clear;return true;}
+   report.ask=asks&&mayAsk;report.askOn=askOn;report.askTo=along+600;report.askFrom={1,2,3};report.askHeading=.5f;report.clear=clear;report.stuck=stuck;report.blocker=blocker;return true;}
   void Forget(UInt32){++forgets;}}
  namespace PatrolRoads {
   struct Bound {UInt32 vehID=0,serial=0,road=0;UInt8 direction=0;float along=0,cruise=-1;bool held=false,turnRound=false,away=false;};
@@ -432,11 +433,17 @@ int main(){using namespace Drivables;using namespace Drivables::PatrolRoads;
  assert(ArcPilot::drove==&s_lanes[0]&&ArcPilot::droveSerial==7);
  assert(Bindings(bound,kMaxBound)==1&&bound[0].away);
  //a static its pilot meets is asked a way round with its own lane, from where its pilot says the way starts and the way it faces there, a way round once found drives it before the pilot does
- const unsigned asksBefore=PatrolDetour::asks;ArcPilot::asks=true;
+ const unsigned asksBefore=PatrolDetour::asks;ArcPilot::asks=true;ArcPilot::askOn=0x55;TrafficLeftovers::noted.clear();
  assert(step()&&PatrolDetour::asks==asksBefore+1&&PatrolDetour::askedLane==ArcPilot::kLane&&PatrolDetour::askedPiloted&&PatrolDetour::askedAhead&&PatrolDetour::askedFrom.y==2&&PatrolDetour::askedHeading==.5f&&out.throttle==.7f);
+ assert(TrafficLeftovers::noted==std::vector<UInt32>({0x55}));
  //while its way is sought its pilot keeps it rolling, waiting so the unstick leaves it be
  PatrolDetour::seeking=true;assert(step()&&out.throttle==.7f&&out.brake==0&&s_bound[0].waiting);PatrolDetour::seeking=false;
- PatrolDetour::may=false;assert(step()&&PatrolDetour::asks==asksBefore+2);PatrolDetour::may=true;ArcPilot::asks=false;
+ PatrolDetour::may=false;assert(step()&&PatrolDetour::asks==asksBefore+2);PatrolDetour::may=true;ArcPilot::asks=false;ArcPilot::askOn=0;
+ //stuck behind a static without an ask, the blocker is noted once not held
+ TrafficLeftovers::noted.clear();ArcPilot::stuck=true;ArcPilot::blocker=0x66;
+ assert(step()&&TrafficLeftovers::noted==std::vector<UInt32>({0x66}));
+ TrafficLeftovers::noted.clear();ArcPilot::blocker=1;assert(step()&&TrafficLeftovers::noted.empty());
+ ArcPilot::stuck=false;ArcPilot::blocker=0;
  //its lane ahead swept clear, a search it asked as it rolled on is dropped
  assert(step()&&PatrolDetour::dropped.empty());ArcPilot::clear=true;assert(step()&&PatrolDetour::dropped=="its lane ahead runs clear");ArcPilot::clear=false;
  const unsigned drivesBefore=ArcPilot::drives;PatrolDetour::riding=true;PatrolDetour::own=4000;assert(step()&&ArcPilot::drives==drivesBefore&&s_bound[0].away&&out.throttle==.6f);

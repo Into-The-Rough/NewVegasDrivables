@@ -23,6 +23,7 @@
 namespace Drivables::DrivingPause
 {
 	static bool s_paused = false;
+	static bool s_holdAnchored = false;
 	static NiVector3 s_playerPosition = {};
 	static UInt32 s_playerCellID = 0;
 	static float s_travelDelay = 0;
@@ -75,6 +76,7 @@ namespace Drivables::DrivingPause
 	void ClearPause()
 	{
 		s_paused = false;
+		s_holdAnchored = false;
 		s_momentum = {};
 	}
 
@@ -120,13 +122,17 @@ namespace Drivables::DrivingPause
 			}
 			bool holdBegins = !s_paused;
 			if (holdBegins) {
+				s_holdAnchored = false;
 				s_momentum = {};
 				s_heldStep = 0;
 				if (ui && ui->pipBoyMode && !travelHold && !ride.livingMount)
 					CaptureMomentum(ride.vehicleID);
 			} else s_heldStep += WorldClock::Stepped();
 			//the pip-boy request and lower and a queued move leave the world running
-			if (!worldHeld) DrivingPauseAccess::HoldStill(holdBegins, dt);
+			if (!worldHeld) {
+				DrivingPauseAccess::HoldStill(holdBegins || !s_holdAnchored, dt);
+				s_holdAnchored = true;
+			}
 			fade.Pause();
 			VehicleRadio::DisarmInput();
 			if (!s_paused) {
@@ -146,6 +152,7 @@ namespace Drivables::DrivingPause
 			DrivingPauseAccess::Becalm(ResolveVehicleRef(ride.vehicleID));
 			if (!ride.ai) {
 				s_paused = false;
+				s_holdAnchored = false;
 				if (ride.livingMount) HorseFalls::SetRidden(ride.vehicleID);
 				VehicleRadio::DisarmInput();
 				float mdx = pc->position.x - s_playerPosition.x;

@@ -70,6 +70,7 @@ core = (root / "Drivables.cpp").read_text()
 
 before_balance = function_body(before_physics, "static void HkBalanceMotorcycle(float dt)")
 before_balance = before_balance.replace("HkBalanceMotorcycle", "BeforeBalance", 1).replace("SupportRide::", "BeforeSupport::")
+before_balance = before_balance.replace("\n\t\t\t|| s_cfg.handlingPreset == DrivingDynamics::kHandlingSim", "", 1)
 after_balance = function_body(after_physics, "static void HkBalanceMotorcycle(float dt)")
 after_balance = after_balance.replace("HkBalanceMotorcycle", "AfterBalance", 1)
 

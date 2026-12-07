@@ -82,9 +82,9 @@ namespace Drivables
 
 	void RetainForRetirement(TESObjectREFR* ref)
 	{
-		if (!ref || SaveLoadWindowOpen() || !ref->IsActor() || ref->IsDeleted() || (ref->refID >> 24) != kCreatedModIndex || ref->IsPersistent()) return;
+		if (!ref || SaveLoadWindowOpen() || ref->IsDeleted() || (ref->refID >> 24) != kCreatedModIndex || ref->IsPersistent()) return;
 		UInt32 id = ref->refID;
-		//updateprocesslevel can destroy nonpersistent actors before the retirement queue runs
+		//cell unload drops nonpersistent created refs from LookupForm into the save buffer, and updateprocesslevel destroys nonpersistent actors
 		ThisCall<void>(kSetRefPersists, ref, true);
 		Log("spawn retirement: retained %08X until controlled deletion", id);
 	}

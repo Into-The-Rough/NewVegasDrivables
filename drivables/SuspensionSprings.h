@@ -38,7 +38,7 @@ namespace Drivables::SuspensionSprings
 		const ChassisPresentation::State& chassis, SuspensionContactFrame& frame,
 		int wheel, bool authority, const WheelInput& input, const float (&deflate)[6]);
 	void PresentWheel(State& state, ChassisAttitude::State& attitude,
-		WheelSurfacePresentation::State& surface, int wheel, const WheelResult& result,
+		WheelSurfacePresentation::State& surface, const Config& config, int wheel, const WheelResult& result,
 		float dt, float verticalSpeed, const float& jumpGrace);
 	void SolveTandem(State& state, const ContactSampling::State& contacts,
 		const Config& config, const MountSuspension::State& mount,

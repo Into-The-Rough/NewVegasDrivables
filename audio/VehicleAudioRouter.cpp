@@ -79,8 +79,12 @@ namespace VehicleAudio
 			else Stop(slot, entry.lastGain);
 		}
 		const char* failed = entry.failedPath;
+		float retryCooldown = entry.retryCooldown;
+		unsigned char retryStage = entry.retryStage;
 		entry = Slot();
 		entry.failedPath = failed;
+		entry.retryCooldown = retryCooldown;
+		entry.retryStage = retryStage;
 		if (m_retainedSlot == slot) m_retainedSlot = -1;
 	}
 
@@ -195,20 +199,40 @@ namespace VehicleAudio
 			if (!voice.active || !voice.path) {
 				if (entry.live) Release(slot);
 				entry.failedPath = nullptr;
+				entry.retryCooldown = 0;
+				entry.retryStage = 0;
 				continue;
 			}
 			if (!entry.live || entry.path != voice.path) {
 				if (entry.live) Release(slot);
-				//a failed path is retried only when the mixer asks for a different node
-				if (entry.failedPath == voice.path) continue;
-				entry.failedPath = nullptr;
+				//quick first retry catches one-off blips, then slow capped backoff recovers longer outages
+				if (entry.failedPath == voice.path) {
+					entry.retryCooldown -= dt;
+					if (entry.retryCooldown > 0) continue;
+				} else {
+					entry.failedPath = nullptr;
+					entry.retryCooldown = 0;
+					entry.retryStage = 0;
+				}
 				if (!m_device.acquire || !m_device.acquire(m_device.context, slot, voice.path, true)) {
 					entry.failedPath = voice.path;
+					if (entry.retryStage == 0) {
+						entry.retryStage = 1;
+						entry.retryCooldown = kAcquireRetryFastSeconds;
+					} else if (entry.retryStage == 1) {
+						entry.retryStage = 2;
+						entry.retryCooldown = kAcquireRetrySlowSeconds;
+					} else {
+						entry.retryCooldown = kAcquireRetryMaxSeconds;
+					}
 					m_lastFailedPath = voice.path;
 					m_failures++;
 					m_continuousFailures++;
 					continue;
 				}
+				entry.failedPath = nullptr;
+				entry.retryCooldown = 0;
+				entry.retryStage = 0;
 				entry.live = true;
 				entry.fresh = true;
 				entry.path = voice.path;

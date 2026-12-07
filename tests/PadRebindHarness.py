@@ -147,6 +147,123 @@ int main(){
     auto saved=disk;writable=false;capture(kPadX);
     if(binding(Action::Horn,Mode::Riding)!=kPadR3||disk!=saved||!strstr(s_status,"SAVE"))++failures;
     writable=true;disk.clear();LoadPadOverrides();
+    //the second pass moves the game's ready-weapon control onto RB, where the rides keep Boost and Fire
+    for(bool shared:{false,true}){
+    if(shared){
+        for(UInt8* binds:{s_now.padBinds,game.controllerBinds}){binds[kReadyItem]=kPadRB;binds[kVATS]=kPadX;}
+        Layout car=DefaultLayout(Ride::Car,Mode::Riding);
+        if(FindPadCollision(Ride::Car,car,s_now.padBinds).second==Action::Count)++failures;
+    }
+    unsigned accepted=0,refused=0;
+    for(unsigned r=0;r<kRideCount;++r){
+        Ride ride=(Ride)r;
+        PadRow rows[kPadRowCapacity];
+        unsigned count=PadRows(ride,rows,kPadRowCapacity);
+        for(unsigned i=0;i<count;++i){
+            Action act=rows[i].action;
+            if(act==Action::UseSkateboard) continue;
+            for(UInt8 btn:kCapturablePad){
+                disk.clear();LoadPadOverrides();
+                Layout before[2]={BuildLayout(ride,Mode::Riding),BuildLayout(ride,Mode::WeaponDrawn)};
+                auto code=[&](const Layout& l,unsigned a){return l.present[a]?ResolvePad(l.pad[a],s_now.padBinds):(UInt8)kPadNone;};
+                auto sat=[&](unsigned a){return code(before[0],a)==btn||code(before[1],a)==btn;};
+                char reason[96]={};
+                bool ok=SetUserPadOverride(ride,act,btn,reason,sizeof(reason));
+                if(AxisOwned(ride,btn)){if(ok)++failures; continue;}
+                if(!ok){
+                    //a refusal names an action that sat on the button and changes nothing
+                    bool named=false;
+                    for(unsigned j=0;j<kActionCount;++j) named|=j!=(unsigned)act&&sat(j)&&strstr(reason,ActionLabel(ride,(Action)j));
+                    LoadPadOverrides();
+                    for(unsigned m=0;m<2;++m) for(unsigned j=0;j<kActionCount;++j) named&=code(BuildLayout(ride,(Mode)m),j)==code(before[m],j);
+                    if(!strstr(reason," WOULD LEAVE ")||!named||!disk.empty()){fprintf(stderr,"%s.%s -> %s failed: %s\n",kRideNames[r],kActionNames[(unsigned)act],PadCodeName(btn),reason);++failures;}
+                    ++refused;continue;
+                }
+                ++accepted;
+                LoadPadOverrides();
+                for(Mode mode:{Mode::Riding,Mode::WeaponDrawn}){
+                    Layout layout=BuildLayout(ride,mode),defaults=DefaultLayout(ride,mode);
+                    Collision clash=FindPadCollision(ride,layout,s_now.padBinds,shared?&defaults:nullptr);
+                    if(clash.second!=Action::Count){fprintf(stderr,"%s.%s -> %s clash in mode %d\n",kRideNames[r],kActionNames[(unsigned)act],PadCodeName(btn),(int)mode);++failures;}
+                    if(OverrideTargets(ride,act,mode) && ResolvePad(layout.pad[(unsigned)act],s_now.padBinds)!=btn){
+                        fprintf(stderr,"%s.%s -> %s lost on reload in mode %d\n",kRideNames[r],kActionNames[(unsigned)act],PadCodeName(btn),(int)mode);++failures;
+                    }
+                    //only an action that sat on the button moves, to the vacated button or its default, and none is left unbound
+                    unsigned m=(unsigned)mode;
+                    for(unsigned j=0;j<kActionCount;++j){
+                        if(j==(unsigned)act) continue;
+                        UInt8 was=code(before[m],j),now=code(layout,j);
+                        bool vacated=now==code(before[0],(unsigned)act)||now==code(before[1],(unsigned)act);
+                        bool moved=now!=was&&!(sat(j)&&(vacated||now==code(defaults,j)));
+                        if((was&&!now)||moved){
+                            fprintf(stderr,"%s.%s -> %s left %s on %s in mode %d\n",kRideNames[r],kActionNames[(unsigned)act],PadCodeName(btn),kActionNames[j],PadCodeName(now),(int)mode);++failures;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if(!accepted||!refused)++failures;
+    fprintf(stderr,"%s binds: %u rebinds accepted, %u refused to keep a button\n",shared?"shared":"default",accepted,refused);
+    }
+    DefaultPadBinds(s_now.padBinds);DefaultPadBinds(game.controllerBinds);
+    //Car Boost -> A would leave Get off on RB under Fire with the gun out, or on A under Boost, so it is refused
+    disk.clear();LoadPadOverrides();
+    assert(!SetUserPadOverride(Ride::Car,Action::Boost,kPadA,s_status,sizeof(s_status)));
+    assert(strstr(s_status,"WOULD LEAVE Get off UNBOUND") && disk.empty());
+    LoadPadOverrides();
+    assert(binding(Action::Exit,Mode::Riding)==kPadA && binding(Action::Exit,Mode::WeaponDrawn)==kPadA && binding(Action::Boost,Mode::Riding)==kPadRB);
+    //Exit -> RB swaps with Boost and Fire, each in its own mode
+    assert(SetUserPadOverride(Ride::Car,Action::Exit,kPadRB,s_status,sizeof(s_status)));
+    LoadPadOverrides();
+    assert(binding(Action::Boost,Mode::Riding)==kPadA && binding(Action::Fire,Mode::WeaponDrawn)==kPadA);
+    assert(binding(Action::Exit,Mode::Riding)==kPadRB && binding(Action::Exit,Mode::WeaponDrawn)==kPadRB);
+    //Horse Footwork -> RB would strand Gait up / sprint, LB is Aim with the gun out and RB is its own default
+    disk.clear();LoadPadOverrides();
+    assert(!SetUserPadOverride(Ride::Horse,Action::Footwork,kPadRB,s_status,sizeof(s_status)));
+    assert(strstr(s_status,"WOULD LEAVE Gait up / sprint UNBOUND") && disk.empty());
+    LoadPadOverrides();
+    {
+        Layout riding=BuildLayout(Ride::Horse,Mode::Riding),drawn=BuildLayout(Ride::Horse,Mode::WeaponDrawn);
+        assert(ResolvePad(riding.pad[(unsigned)Action::Boost],s_now.padBinds)==kPadRB && ResolvePad(drawn.pad[(unsigned)Action::Boost],s_now.padBinds)==kPadL3);
+        assert(ResolvePad(riding.pad[(unsigned)Action::Footwork],s_now.padBinds)==kPadLB);
+    }
+    //a displaced action falls back to its default when the vacated button clashes in the other mode
+    disk.clear();LoadPadOverrides();
+    assert(SetUserPadOverride(Ride::Car,Action::Horn,kPadY,s_status,sizeof(s_status)));
+    assert(SetUserPadOverride(Ride::Car,Action::Handbrake,kPadY,s_status,sizeof(s_status)));
+    LoadPadOverrides();
+    assert(binding(Action::Handbrake,Mode::Riding)==kPadY && binding(Action::Horn,Mode::Riding)==kPadL3 && binding(Action::Horn,Mode::WeaponDrawn)==kPadL3);
+    assert(!strstr(disk.c_str(),"Horn"));
+    //re-selecting the button an action already has displaces nothing, even beside a default-shared partner
+    for(UInt8* binds:{s_now.padBinds,game.controllerBinds}){binds[kReadyItem]=kPadRB;binds[kVATS]=kPadX;}
+    disk.clear();LoadPadOverrides();
+    assert(SetUserPadOverride(Ride::Car,Action::Boost,kPadRB,s_status,sizeof(s_status)));
+    assert(!strstr(disk.c_str(),"WeaponToggle"));
+    LoadPadOverrides();
+    assert(binding(Action::Boost,Mode::Riding)==kPadRB && binding(Action::WeaponToggle,Mode::Riding)==kPadRB);
+    DefaultPadBinds(s_now.padBinds);DefaultPadBinds(game.controllerBinds);
+    //a stale clash, Horn moved to Y before the game's Ready Weapon followed it, costs Horn its override only
+    disk.clear();LoadPadOverrides();
+    assert(SetUserPadOverride(Ride::Car,Action::Horn,kPadY,s_status,sizeof(s_status)));
+    assert(SetUserPadOverride(Ride::Car,Action::Lights,kPadDown,s_status,sizeof(s_status)));
+    for(UInt8* binds:{s_now.padBinds,game.controllerBinds}){binds[kReadyItem]=kPadY;binds[kJump]=kPadX;}
+    LoadPadOverrides();
+    assert(binding(Action::Horn,Mode::Riding)==kPadL3 && binding(Action::Horn,Mode::WeaponDrawn)==kPadL3);
+    assert(binding(Action::WeaponToggle,Mode::Riding)==kPadY && binding(Action::Lights,Mode::Riding)==kPadDown && binding(Action::Ignition,Mode::Riding)==kPadUp);
+    //and does not block a rebind it has no part in
+    s_status[0]=0;
+    if(!SetUserPadOverride(Ride::Car,Action::RadioPower,kPadRight,s_status,sizeof(s_status))){fprintf(stderr,"stale clash blocks RadioPower -> DRight: %s\n",s_status);++failures;}
+    LoadPadOverrides();
+    assert(binding(Action::RadioPower,Mode::Riding)==kPadRight && binding(Action::RadioNext,Mode::Riding)==kPadLeft);
+    assert(binding(Action::Lights,Mode::WeaponDrawn)==kPadDown && binding(Action::Horn,Mode::Riding)==kPadL3 && strstr(disk.c_str(),"Car.Horn=Y"));
+    DefaultPadBinds(s_now.padBinds);DefaultPadBinds(game.controllerBinds);
+    //Camera + Recover move together when Exit takes Back
+    disk.clear();LoadPadOverrides();
+    assert(SetUserPadOverride(Ride::Car,Action::Exit,kPadBack,s_status,sizeof(s_status)));
+    LoadPadOverrides();
+    assert(binding(Action::Exit,Mode::Riding)==kPadBack && binding(Action::Camera,Mode::Riding)==kPadA && binding(Action::Recover,Mode::Riding)==kPadA);
+    disk.clear();LoadPadOverrides();
     assert(!BoardShortcut::Get().key && !BoardShortcut::Get().first);
     s_boardCapture={true,true,false};s_padCapture=1;
     s_keys[35]=s_prevKeys[35]=128;UpdatePadCapture();assert(s_padCapture==1);

@@ -67,6 +67,10 @@ int main() {
 	assert(SafeDeleteSpawnedRef(&crate) && crate.deleted && events[1] == "persist:4278190081");
 	events.clear(); TESObjectREFR plain; plain.refID = 0xFF000002;
 	assert(SafeDeleteSpawnedRef(&plain) && plain.deleted && events.size() == 2);
+	events.clear(); TESObjectREFR bike; bike.refID = 0xFF000005;
+	RetainForRetirement(&bike); RetainForRetirement(&bike);
+	assert(bike.IsPersistent() && events.size() == 1 && events[0] == "retain:4278190085");
+	assert(SafeDeleteSpawnedRef(&bike) && bike.deleted && !bike.IsPersistent() && events[2] == "persist:4278190085");
 
 	Actor horse; horse.refID = 0xFF000003; horse.actor = true; horse.flags = 0x400; horse.baseForm = &base; horse.baseProcess = &process;
 	forms[horse.refID] = &horse; events.clear();

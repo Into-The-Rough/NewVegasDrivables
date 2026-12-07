@@ -123,10 +123,12 @@ namespace Drivables
 		bool worldSites = true; //vehicles created at another master's worldspace sites, NewVegasDrivables.ini [WorldSites]
 		bool horseFeedDrops = true;			//1 to 3 bags beside each hitching post, back after the cell respawn
 		bool wildHorses = true; //the wild herds, a tamed horse stays its owner's when they are off
-		bool vendorJerryCans = true;		//one jerry can per restock at the fuel vendors
-		bool vendorCoolant = true;			//one reactor coolant can per restock at knight torres and the boomer munitions manager
+		bool vendorJerryCans = true; //jerry cans per restock at mojave fuel vendors
+		bool vendorCoolant = true; //reactor coolant cans per restock at tech and military vendors
 		bool coolantLoot = true;			//reactor coolant entry in the vanilla toolbox, factory, military and fire house clutter lists
 		float coolantLootChance = 40.0f;	//percent of drawn coolant slots that hold a can, drives the DrvCoolantLootChance global
+		bool jerrycanLoot = true; //jerry can entry in the vanilla toolbox, factory, military and fire house clutter lists
+		float jerrycanLootChance = 60.0f; //percent of drawn jerry can slots that hold a can, drives the DrvJerrycanLootChance global
 		bool horseMapMarker = true;
 		bool crashMarker = true;	//locate marker on the ride a thrown player left, requires jip ln
 		float deliveryMarkerSeconds = 120.0f; //the same marker over a delivered vehicle until it is mounted, 0 for none
@@ -182,8 +184,10 @@ namespace Drivables
 		UInt32 stuntXP = 1;
 		bool deckTrickBanners = false; //a banner for every skateboard trick, landing and lost combo
 		UInt32 vehicleDust = 1;
+		UInt32 glassRain = 1;
 		UInt32 seatedPipBoyInstant = 0;
 		UInt32 drivingHeadingStrip = 1;
+		UInt32 drivingNativeCompass = 0;
 		bool fitShortDriver = false;
 		float stingerVolume = 0.8f;
 		UInt32 raceFlyby = 1;
@@ -339,6 +343,7 @@ namespace Drivables
 		bool combatDamage = true;			//direct combat hits wear down hull health
 		float combatDamageMult = 1.0f;
 		float hullHealth = 1600.0f;
+		float hullBurnRate = 0.03f;
 		float climbLift = 0;				//tank climb allowance in weights, 0 keeps fCarCrushClimbLift, monster tyres lift with their drive
 		float climbEntrySpeed = 0;			//car climb upward speed cap m/s, 0 keeps fCarCrushEntrySpeed
 		float climbForwardSpeed = 0;		//tank climb forward speed cap m/s, 0 keeps fCarCrushClimbSpeed

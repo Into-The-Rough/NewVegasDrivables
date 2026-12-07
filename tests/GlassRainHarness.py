@@ -47,7 +47,7 @@ assert 'PostFx::SetGlassRain(shown,s_seconds,s_run,air,GlassRainPolicy::Trail(ra
 assert 'PostFx::SetGlassRain(0,0,0,0,0);' in rain
 main=flat('Drivables.cpp')
 assert main.count('GlassRain::LoadTuning();')==2 and 'GlassRain::Reset();' in main
-assert 'GlassRain::Update(RidePresentationAllowed()&&!MissileCamera::Active()&&IsMotorized(s_playerSession.cfg)&&!HasExposedOccupants(s_playerSession.cfg),s_playerSession.dynamics.forward,dt);' in main
+assert 'GlassRain::Update(s_cfgGlobal.glassRain&&RidePresentationAllowed()&&!MissileCamera::Active()&&IsMotorized(s_playerSession.cfg)&&!HasExposedOccupants(s_playerSession.cfg),s_playerSession.dynamics.forward,dt);' in main
 #the presentation test is what keeps the rain off menus, transitions, the flyby and the console
 allowed=main[main.index('staticboolRidePresentationAllowed()'):main.index('staticboolMissileCameraAllowed()')]
 for need in ('ui->currentMode==1','!ConfigMenu::IsOpen()','s_playerSession.driving','!s_playerSession.transition.phase','!s_cameraTransition.active','director.active','!ConsoleIsOpen()'):assert need in allowed,need

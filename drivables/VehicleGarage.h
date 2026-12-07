@@ -29,6 +29,7 @@ namespace Drivables::VehicleGarage {
 	bool Retrieve(uint32_t refID, const char*& failure);
 	void Update(float dt);
 	void Forget(uint32_t refID);
+	void MarkDestroyed(uint32_t refID);
 	void Save(NVSESerializationInterface* ser);
 	void Load(NVSESerializationInterface* ser, uint32_t version, uint32_t length);
 	void PrepareLoad();

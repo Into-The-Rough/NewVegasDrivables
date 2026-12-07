@@ -30,6 +30,21 @@ static bool Near(float a, float b, float tol = 0.0001f)
 int main()
 {
 	Config global, ride;
+	Check(Near(ride.hullBurnRate, 0.03f) && ConfigValueValid("fHullBurnRate", "0.005")
+			&& ApplyKey(ride, "fHullBurnRate", "0.005", true) && Near(ride.hullBurnRate, 0.005f),
+		"armoured hulls override the standard fire drain");
+	for (const char* invalid : {"-0.01", "0", "0.0", "-0", "1.01", "nan", "0.005oops"}) {
+		Check(!ConfigValueValid("fHullBurnRate", invalid) && !ApplyKey(ride, "fHullBurnRate", invalid, true)
+				&& Near(ride.hullBurnRate, 0.005f),
+			"invalid fire drain preserves the configured rate");
+	}
+	{
+		Config edge;
+		Check(ConfigValueValid("fHullBurnRate", "0.0001") && ApplyKey(edge, "fHullBurnRate", "0.0001", true)
+				&& Near(edge.hullBurnRate, 0.0001f, 1e-7f) && ConfigValueValid("fHullBurnRate", "1")
+				&& ApplyKey(edge, "fHullBurnRate", "1", true) && Near(edge.hullBurnRate, 1.0f),
+			"any fire drain above zero up to the whole hull is accepted");
+	}
 	Check(!global.fitShortDriver && ApplyKey(global, "bFitShortDriver", "1", false)
 			&& global.fitShortDriver,
 		"short driver fit is opt-in");
@@ -178,6 +193,9 @@ int main()
 	Check(dust.vehicleDust, "vehicle dust defaults on");
 	Check(ApplyKey(dust, "bVehicleDust", "0", false) && !dust.vehicleDust, "vehicle dust can be switched off globally");
 	Check(!ApplyKey(dust, "bVehicleDust", "1", true) && !dust.vehicleDust, "vehicle profile cannot switch dust back on");
+	Check(dust.glassRain, "glass rain defaults on");
+	Check(ApplyKey(dust, "bGlassRain", "0", false) && !dust.glassRain, "glass rain can be switched off globally");
+	Check(!ApplyKey(dust, "bGlassRain", "1", true) && !dust.glassRain, "vehicle profile cannot switch glass rain back on");
 	Config pipBoy;
 	Check(!pipBoy.seatedPipBoyInstant, "seated pip-boy skip defaults off");
 	Check(ApplyKey(pipBoy, "bSeatedPipBoyInstant", "1", false) && pipBoy.seatedPipBoyInstant, "seated pip-boy skip can be switched on globally");
@@ -189,6 +207,13 @@ int main()
 	Config stripRide;
 	ApplyLivePresentationConfig(stripRide, strip);
 	Check(!stripRide.drivingHeadingStrip, "heading strip hot reloads into a mounted vehicle");
+	Config compass;
+	Check(!compass.drivingNativeCompass, "native compass defaults off");
+	Check(ApplyKey(compass, "bDrivingNativeCompass", "1", false) && compass.drivingNativeCompass, "native compass can be switched on globally");
+	Check(!ApplyKey(compass, "bDrivingNativeCompass", "0", true) && compass.drivingNativeCompass, "vehicle profile cannot switch native compass back off");
+	Config compassRide;
+	ApplyLivePresentationConfig(compassRide, compass);
+	Check(compassRide.drivingNativeCompass, "native compass hot reloads into a mounted vehicle");
 	{
 		Config steer;
 		Check(steer.mountViewSteer, "horse view steering defaults on");
@@ -1119,7 +1144,12 @@ int main()
 		unsigned before = unknown;
 		floating.section = "Vehicle1";
 		ApplyLoadedKey(c, floating, true, unknown, invalid);
-		Check(unknown == before + 1, "floating passenger keys are global only");
+		Check(unknown == before + 1, "the floating passenger skeleton list is global only");
+		height.section = "Vehicle1";
+		height.value = "22";
+		Check(ApplyLoadedKey(c, height, true, unknown, invalid) && Near(c.floatingPassengerZOffset, 22)
+				&& unknown == before + 1,
+			"a vehicle section carries its own floating passenger height");
 	}
 	{
 		Config c;

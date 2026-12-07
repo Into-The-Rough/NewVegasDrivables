@@ -53,7 +53,6 @@ namespace VehicleAudio
 
 	bool Running();
 	bool FadingOut();
-	bool Degraded();
 	bool Owning();
 	int ActiveVoices();
 	int PeakVoices();

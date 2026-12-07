@@ -449,6 +449,8 @@ namespace VehicleAudio
 	{
 		if (legacyShift) *legacyShift = kShift_None;
 		if (!s_mixer.Active()) return;
+		//UpdateInactive owns the clock of a session that is fading out
+		if (s_mixer.State() == kState_PostDriveFade || s_mixer.State() == kState_ShutdownWait) return;
 		s_router.RefreshPlaying();
 		Controls controls;
 		controls.dt = input.dt;
@@ -632,14 +634,6 @@ namespace VehicleAudio
 	bool FadingOut()
 	{
 		return s_mixer.FadingOut();
-	}
-
-	//every profile voice failed to acquire, the caller must hand the engine back to legacy audio
-	bool Degraded()
-	{
-		//a missing off-load file leaves a live on-load voice, so any continuous failure counts
-		return s_mixer.Active() && s_mixer.State() == kState_Running
-			&& s_router.ContinuousFailures() > 0;
 	}
 
 	bool Owning()

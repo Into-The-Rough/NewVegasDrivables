@@ -59,7 +59,7 @@ namespace Drivables {
 	UInt32 RideVehicleForDriver(UInt32 id) { auto it = riders.find(id); return it == riders.end() ? 0 : it->second; }
 	UInt32 GetPlayerVehicle() { return playerVehicle; }
 	namespace RideRequests { UInt32 pending = 0; bool Contains(UInt32 id) { return pending == id; } }
-	void RetainForRetirement(TESObjectREFR* ref) { if (ref && ref->actor) ref->persistent = true; }
+	void RetainForRetirement(TESObjectREFR* ref) { if (ref) ref->persistent = true; }
 	void ReleasePersistence(TESObjectREFR* ref) { Event("unpersist", ref->refID); }
 	namespace NativeOwnership { void Set(TESObjectREFR* ref, TESForm* owner) { ref->owner = owner; Event("owner", ref->refID); } }
 	std::map<UInt32, bool> claimed;
@@ -124,7 +124,7 @@ int main() {
 	TESObjectREFR& ride = refs[1];
 	TrafficLeftovers::Add(ride.refID, TrafficLeftovers::kRetiree, true, rider.refID);
 	TrafficLeftovers::Add(rider.refID, TrafficLeftovers::kRetiree, false, ride.refID);
-	assert(rider.persistent);
+	assert(rider.persistent && ride.persistent);
 	assert(TrafficLeftovers::RideOf(rider.refID) == ride.refID && TrafficLeftovers::RideOf(ride.refID) == 0);
 	Tick();
 	assert(Count("delete", rider.refID) == 1 && Count("release", ride.refID) == 1);
@@ -148,7 +148,7 @@ int main() {
 	rider.deleted = true; Tick();
 	assert(Restore(saved = SaveNow()) == 0);
 
-	Fresh(); ride.position.x = rider.position.x = 100; rider.actor = true;
+	Fresh(); ride.position.x = rider.position.x = 1500; rider.actor = true;
 	TrafficLeftovers::Add(ride.refID, TrafficLeftovers::kAbandoned, true, rider.refID);
 	TrafficLeftovers::Add(rider.refID, TrafficLeftovers::kLeftover, false, ride.refID);
 	TrafficLeftovers::LetGo(ride.refID);
@@ -170,7 +170,7 @@ int main() {
 	SpawnSafety::visible = rider.refID; claimed[ride.refID] = true; Tick(); assert(!ride.deleted);
 	claimed.clear(); Tick(); assert(ride.deleted);
 
-	Fresh(); ride.position.x = 100;
+	Fresh(); ride.position.x = 1500;
 	TrafficLeftovers::Add(ride.refID, TrafficLeftovers::kAbandoned, true);
 	TrafficLeftovers::LetGo(ride.refID);
 	TrafficLeftovers::NoteBlocking(ride.refID);
@@ -232,13 +232,65 @@ int main() {
 	TrafficLeftovers::Add(refs[6].refID, TrafficLeftovers::kRetiree, false, refs[7].refID);
 	{ NVSESerializationInterface restored = SaveNow(); TrafficLeftovers::Clear(); events.clear(); assert(Restore(restored) == 2); }
 	assert(Count("track", refs[7].refID) == 1 && Count("trackrider", refs[6].refID) == 1 && Count("track", refs[6].refID) == 0);
-	// a leftover blocking traffic goes the moment it is unseen however near, a wreck from a death keeps its days
-	Fresh(); refs[4].position.x = 100; refs[5].position.x = 100;
+	// a leftover blocking traffic goes the moment it is unseen inside the despawn distance, a wreck from a death keeps
+	// its days
+	Fresh(); refs[4].position.x = 1500; refs[5].position.x = 1500;
 	TrafficLeftovers::Add(refs[4].refID, TrafficLeftovers::kAbandoned, true);
 	TrafficLeftovers::Add(refs[5].refID, TrafficLeftovers::kLeftover, true);
 	Tick(); assert(Count("delete", refs[4].refID) == 0);
 	TrafficLeftovers::NoteBlocking(refs[4].refID); TrafficLeftovers::NoteBlocking(refs[5].refID);
 	Tick(); assert(Count("delete", refs[4].refID) == 1 && Count("delete", refs[5].refID) == 0);
+	// a dead driver's car blocking traffic stays unseen while the player is beside it looting the body, and goes once
+	// the player walks off
+	Fresh(); refs[4].position.x = 900; refs[5].position.x = 950; refs[5].actor = true; refs[5].typeID = kFormType_Character;
+	TrafficLeftovers::Add(refs[4].refID, TrafficLeftovers::kAbandoned, true, refs[5].refID);
+	TrafficLeftovers::Add(refs[5].refID, TrafficLeftovers::kLeftover, false, refs[4].refID);
+	TrafficLeftovers::NoteBlocking(refs[4].refID);
+	assert(TrafficLeftovers::Clearing(refs[4].refID));
+	for (unsigned second = 0; second < 40; ++second) Tick();
+	assert(Count("delete", refs[4].refID) == 0 && Count("delete", refs[5].refID) == 0);
+	pc.position.x = -150; Tick(); assert(Count("delete", refs[4].refID) == 1 && Count("delete", refs[5].refID) == 0);
+	// beside is measured to the ref itself and never past the despawn distance
+	Fresh(); refs[4].position.x = 1001;
+	TrafficLeftovers::Add(refs[4].refID, TrafficLeftovers::kAbandoned, true);
+	TrafficLeftovers::NoteBlocking(refs[4].refID);
+	Tick(); assert(Count("delete", refs[4].refID) == 1);
+	Fresh(); refs[4].position.x = 700;
+	TrafficLeftovers::Add(refs[4].refID, TrafficLeftovers::kAbandoned, true);
+	TrafficLeftovers::NoteBlocking(refs[4].refID);
+	TrafficLeftovers::Update(&pc, 1.0f, 500.0f); assert(Count("delete", refs[4].refID) == 1);
+	// a blocking pair waits while the player is beside either half, a rider stood by the player keeps its ride
+	Fresh(); refs[6].actor = true; refs[6].typeID = kFormType_Character; refs[6].position.x = 300; refs[7].position.x = 3000;
+	TrafficLeftovers::Add(refs[7].refID, TrafficLeftovers::kRetiree, true, refs[6].refID);
+	TrafficLeftovers::Add(refs[6].refID, TrafficLeftovers::kRetiree, false, refs[7].refID);
+	TrafficLeftovers::NoteBlocking(refs[7].refID); TrafficLeftovers::NoteBlocking(refs[6].refID);
+	Tick(); Tick(); assert(Count("delete", refs[6].refID) == 0 && Count("delete", refs[7].refID) == 0);
+	refs[6].position.x = 3000; Tick();
+	assert(Count("delete", refs[6].refID) == 1 && Count("delete", refs[7].refID) == 1);
+	// a blocking ride in view beside the player is never removed, out of view and beside it still waits
+	Fresh(); refs[4].position.x = 200;
+	TrafficLeftovers::Add(refs[4].refID, TrafficLeftovers::kAbandoned, true);
+	TrafficLeftovers::NoteBlocking(refs[4].refID);
+	SpawnSafety::visible = refs[4].refID; Tick(); SpawnSafety::visible = 0; Tick();
+	assert(Count("delete", refs[4].refID) == 0);
+	// a blocking ref carried over a load is restored urgent and goes however near
+	{ NVSESerializationInterface restored = SaveNow(); TrafficLeftovers::Clear(); assert(Restore(restored) == 1); }
+	events.clear(); Tick(); assert(Count("delete", refs[4].refID) == 1);
+	// a full list never hurries a ref already blocking, it still waits while the player is beside it
+	Fresh(); days.data = 5; refs[4].position.x = 100;
+	TrafficLeftovers::Add(refs[4].refID, TrafficLeftovers::kAbandoned, true);
+	TrafficLeftovers::NoteBlocking(refs[4].refID);
+	days.data = 10;
+	for (unsigned i = 10; i < 74; ++i) TrafficLeftovers::Add(refs[i].refID, TrafficLeftovers::kLeftover, true);
+	Tick(); assert(Count("delete", refs[4].refID) == 0 && Count("delete", refs[10].refID) == 1);
+	// a full list that hurries one half of a blocking pair takes both however near, urgent wins
+	Fresh(); days.data = 5; refs[6].actor = true; refs[6].typeID = kFormType_Character; refs[6].position.x = 100; refs[7].position.x = 100;
+	TrafficLeftovers::Add(refs[7].refID, TrafficLeftovers::kRetiree, true, refs[6].refID);
+	TrafficLeftovers::Add(refs[6].refID, TrafficLeftovers::kRetiree, false, refs[7].refID);
+	TrafficLeftovers::NoteBlocking(refs[7].refID);
+	days.data = 10;
+	for (unsigned i = 10; i < 73; ++i) TrafficLeftovers::Add(refs[i].refID, TrafficLeftovers::kLeftover, true);
+	Tick(); assert(Count("delete", refs[6].refID) == 1 && Count("delete", refs[7].refID) == 1);
 
 	// a pair its trip has just let go keeps a while to be ridden off, then clears like any abandoned ride
 	Fresh(); refs[3].position.x = 5500;
@@ -392,7 +444,7 @@ int main() {
 		TrafficLeftovers::Add(extra[i].refID, TrafficLeftovers::kLeftover, false);
 	TrafficLeftovers::Add(extra[128].refID, TrafficLeftovers::kLeftover, false);
 	assert(Count("unpersist", extra[128].refID) == 1);
-	puts("traffic leftovers: removal lifetime, save inside the fuse, refused delete, session hold, retention, away clock, DTLO v1/v2, v1 riders paired by owner, recycled ids forgotten, capacity, overflow unpersist, removal timeout and abandoned refs released passed");
+	puts("traffic leftovers: removal lifetime, blocking refs kept beside the player, urgent refs however near, save inside the fuse, refused delete, session hold, retention, away clock, DTLO v1/v2, v1 riders paired by owner, recycled ids forgotten, capacity, overflow unpersist, removal timeout and abandoned refs released passed");
 }
 '''
 

@@ -1,6 +1,6 @@
 {
 	"format": "DrivablesNVSE ESP manifest v1",
-	"record_count": 38133,
+	"record_count": 38178,
 	"header": {
 		"signature": "TES4",
 		"form_id": "00000000",
@@ -11,7 +11,7 @@
 		"subrecords": [
 			{
 				"type": "HEDR",
-				"hex": "1f85ab3ff5940000a7b44700"
+				"hex": "1f85ab3f22950000b6b44700"
 			},
 			{
 				"type": "CNAM",
@@ -1617,7 +1617,7 @@
 						},
 						{
 							"type": "DATA",
-							"hex": "002832325e010000000008030704030405"
+							"hex": "00283232bc020000000008030704030405"
 						},
 						{
 							"type": "RNAM",
@@ -1804,7 +1804,7 @@
 						},
 						{
 							"type": "DATA",
-							"hex": "002832325e010000000008030704030405"
+							"hex": "00283232bc020000000008030704030405"
 						},
 						{
 							"type": "RNAM",
@@ -1991,7 +1991,7 @@
 						},
 						{
 							"type": "DATA",
-							"hex": "002832325e010000000008030704030405"
+							"hex": "00283232bc020000000008030704030405"
 						},
 						{
 							"type": "RNAM",
@@ -2178,7 +2178,7 @@
 						},
 						{
 							"type": "DATA",
-							"hex": "002832325e010000000008030704030405"
+							"hex": "00283232bc020000000008030704030405"
 						},
 						{
 							"type": "RNAM",
@@ -2365,7 +2365,7 @@
 						},
 						{
 							"type": "DATA",
-							"hex": "002832325e010000000008030704030405"
+							"hex": "00283232bc020000000008030704030405"
 						},
 						{
 							"type": "RNAM",
@@ -2552,7 +2552,7 @@
 						},
 						{
 							"type": "DATA",
-							"hex": "002832325e010000000008030704030405"
+							"hex": "00283232bc020000000008030704030405"
 						},
 						{
 							"type": "RNAM",
@@ -2739,7 +2739,7 @@
 						},
 						{
 							"type": "DATA",
-							"hex": "002832325e010000000008030704030405"
+							"hex": "00283232bc020000000008030704030405"
 						},
 						{
 							"type": "RNAM",
@@ -2926,7 +2926,7 @@
 						},
 						{
 							"type": "DATA",
-							"hex": "002832325e010000000008030704030405"
+							"hex": "00283232bc020000000008030704030405"
 						},
 						{
 							"type": "RNAM",
@@ -3113,7 +3113,7 @@
 						},
 						{
 							"type": "DATA",
-							"hex": "002832325e010000000008030704030405"
+							"hex": "00283232bc020000000008030704030405"
 						},
 						{
 							"type": "RNAM",
@@ -3300,7 +3300,7 @@
 						},
 						{
 							"type": "DATA",
-							"hex": "002832325e010000000008030704030405"
+							"hex": "00283232bc020000000008030704030405"
 						},
 						{
 							"type": "RNAM",
@@ -3487,7 +3487,7 @@
 						},
 						{
 							"type": "DATA",
-							"hex": "002832325e010000000008030704030405"
+							"hex": "00283232bc020000000008030704030405"
 						},
 						{
 							"type": "RNAM",
@@ -3674,7 +3674,7 @@
 						},
 						{
 							"type": "DATA",
-							"hex": "002832325e010000000008030704030405"
+							"hex": "00283232bc020000000008030704030405"
 						},
 						{
 							"type": "RNAM",
@@ -3865,7 +3865,7 @@
 						},
 						{
 							"type": "DATA",
-							"hex": "002832320d020000000008030704030405"
+							"hex": "002832321a040000000008030704030405"
 						},
 						{
 							"type": "RNAM",
@@ -4056,7 +4056,7 @@
 						},
 						{
 							"type": "DATA",
-							"hex": "002832320d020000000008030704030405"
+							"hex": "002832321a040000000008030704030405"
 						},
 						{
 							"type": "RNAM",
@@ -4247,7 +4247,7 @@
 						},
 						{
 							"type": "DATA",
-							"hex": "002832320d020000000008030704030405"
+							"hex": "002832321a040000000008030704030405"
 						},
 						{
 							"type": "RNAM",
@@ -9088,7 +9088,7 @@
 						},
 						{
 							"type": "DATA",
-							"hex": "e803000000008040"
+							"hex": "2c01000000008040"
 						}
 					],
 					"editor_id": "DrvJerrycan"
@@ -13683,11 +13683,11 @@
 				{
 					"name": "repconn_arena",
 					"path": "dist/world_blobs/repconn_arena_STAT.bin",
-					"sha256": "df3fbce3f822adcf5549d32a8540075f4d1e7ec2c1766b996c636c847806d731",
-					"records": 4,
+					"sha256": "19ccc2217bd8ce7723f62abad47a865b2d922ecfa632eb7a9c5d7fa005eeb1bc",
+					"records": 19,
 					"low_range": [
-						2426881,
-						2427224
+						2426897,
+						2426991
 					]
 				},
 				{
@@ -31373,604 +31373,6 @@
 														},
 														{
 															"signature": "REFR",
-															"form_id": "01000D30",
-															"editor_id": "DrvJerrycanNovacStationAREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvJerrycanNovacStationAREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "e20a0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "0088af46002e09c7666ada45000000000000000000000000"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D31",
-															"editor_id": "DrvJerrycanNovacStationBREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvJerrycanNovacStationBREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "e20a0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "007cb04600e408c7666ada45000000000000000000000000"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D32",
-															"editor_id": "DrvJerrycanElDoradoREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvJerrycanElDoradoREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "e20a0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "00df1f470000bcc36682a745000000000000000000000000"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D33",
-															"editor_id": "DrvJerrycanGrubGulpREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvJerrycanGrubGulpREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "e20a0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "00b0ef450056684766c28345000000000000000000000000"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D34",
-															"editor_id": "DrvJerrycanTradingPost188REF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvJerrycanTradingPost188REF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "e20a0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "000ae84600f400470034ac45000000000000000000000000"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D35",
-															"editor_id": "DrvJerrycanQuarryJunctionAREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvJerrycanQuarryJunctionAREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "e20a0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "006603c7003482466642b245000000000000000000000000"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D36",
-															"editor_id": "DrvJerrycanQuarryJunctionBREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvJerrycanQuarryJunctionBREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "e20a0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "00ae05c7002484469a39b245000000000000000000000000"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D37",
-															"editor_id": "DrvJerrycanSloanREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvJerrycanSloanREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "e20a0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "00dce2c600700d466642c045000000000000000000000000"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D38",
-															"editor_id": "DrvJerrycanSamsonPlantAREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvJerrycanSamsonPlantAREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "e20a0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "3379efc69a4e3b4766de8545ac8acb3f7891d03e7b0c3cc0"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D39",
-															"editor_id": "DrvJerrycanSamsonPlantBREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvJerrycanSamsonPlantBREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "e20a0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "0011f0c633193e47008086450e03c8bfcbd7383fb1aa4340"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D3A",
-															"editor_id": "DrvJerrycanNellisFuelTankAREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvJerrycanNellisFuelTankAREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "e20a0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "00e00b47c0b70e4866da8745000000000000000000000000"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D3B",
-															"editor_id": "DrvJerrycanNellisFuelTankBREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvJerrycanNellisFuelTankBREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "e20a0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "00de0947c0d20e4866da8745000000000000000000000000"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D60",
-															"editor_id": "DrvReactorCoolantJunction15CorvegaREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvReactorCoolantJunction15CorvegaREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "9f0c0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "9a9f9ac60023da46006088459916e33fd63e8fbe8af34440"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D61",
-															"editor_id": "DrvReactorCoolantElDoradoCleanerREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvReactorCoolantElDoradoCleanerREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "9f0c0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "338901476644834633db8f45b425af3fb304c53f25793c40"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D62",
-															"editor_id": "DrvReactorCoolantQuarryNorthLoaderREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvReactorCoolantQuarryNorthLoaderREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "9f0c0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "66530bc79a2c9d4600c4c1453d8bc3bf6378dbbdb3103dc0"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D63",
-															"editor_id": "DrvReactorCoolantQuarryWestLoaderREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvReactorCoolantQuarryWestLoaderREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "9f0c0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "80b11fc79a3f79469a2db2455343c93ff366df3da97f4540"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D64",
-															"editor_id": "DrvReactorCoolantSloanEastLoaderREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvReactorCoolantSloanEastLoaderREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "9f0c0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "6659bac6cd74874666cab845b0d29b3f7922a0bcee0dd03f"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D65",
-															"editor_id": "DrvReactorCoolantHeliosGateREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvReactorCoolantHeliosGateREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "9f0c0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "6633ac4600d606c6cd38ab455df5e7bfbee9c13fc67d74be"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D66",
-															"editor_id": "DrvReactorCoolantHeliosEastLoaderREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvReactorCoolantHeliosEastLoaderREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "9f0c0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "4d570347334ff8c59af9bf453d552a406c1fb7bfc23a8cbf"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D67",
-															"editor_id": "DrvReactorCoolantGypsumLoaderREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvReactorCoolantGypsumLoaderREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "9f0c0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "33eb1a47cd76a14766c67f4500ebecbf6158a6bf66a53dc0"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D68",
-															"editor_id": "DrvReactorCoolantBlackMountainREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvReactorCoolantBlackMountainREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "9f0c0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "0078584500ace14500e20e467c5ac5bf36fcd73ee10b1c40"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D69",
-															"editor_id": "DrvReactorCoolantSearchlightREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvReactorCoolantSearchlightREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "9f0c0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "0088d546006ec2c7cd30d445000000000000000000000000"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D6A",
-															"editor_id": "DrvReactorCoolantSearchlightPatrolCarREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvReactorCoolantSearchlightPatrolCarREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "9f0c0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "0098e846001cbbc7cd64dc45000000000000000000000000"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D6B",
-															"editor_id": "DrvReactorCoolantHighwayPatrolCarREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvReactorCoolantHighwayPatrolCarREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "9f0c0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "e6787fc7e67d8fc7cd90a4455343c93f275ddcbe1e42093b"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D6C",
-															"editor_id": "DrvReactorCoolantHorowitzDeSotoREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvReactorCoolantHorowitzDeSotoREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "9f0c0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "4d0e37c7002ffd479a8192458aedc83f4f6995bd1e42093b"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
-															"form_id": "01000D6D",
-															"editor_id": "DrvReactorCoolantCrashedVertibirdREF",
-															"flags": "00000400",
-															"revision": "00000000",
-															"version": 15,
-															"unknown": 0,
-															"subrecords": [
-																{
-																	"type": "EDID",
-																	"text": "DrvReactorCoolantCrashedVertibirdREF\u0000"
-																},
-																{
-																	"type": "NAME",
-																	"hex": "9f0c0001"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "331396459a94efc7cdd8e845b2381540c23d0abf7b0f3a40"
-																}
-															]
-														},
-														{
-															"signature": "REFR",
 															"form_id": "01000DC8",
 															"editor_id": "DrvKhanDrugLabScramblerREF",
 															"flags": "00000400",
@@ -32616,6 +32018,765 @@
 																{
 																	"type": "DATA",
 																	"hex": "0090ec460010ef4600409d45db0fc93f0000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "0147B4AF",
+															"editor_id": "DrvJerrycanGoodspringsAREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanGoodspringsAREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "00e984c70080364500e00246000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "0147B4B0",
+															"editor_id": "DrvJerrycanGoodspringsBREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanGoodspringsBREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "80f485c700f8894500a00246000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "0147B4B1",
+															"editor_id": "DrvJerrycanJeanSkyDivingREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanJeanSkyDivingREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "000c50c700f884c600e0c945000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "0147B4B2",
+															"editor_id": "DrvJerrycanPrimmGasAREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanPrimmGasAREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "00b05bc700a449c700c0b545000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "0147B4B3",
+															"editor_id": "DrvJerrycanPrimmGasBREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanPrimmGasBREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "00745bc7006c4ac700c0b545000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "0147B4B4",
+															"editor_id": "DrvJerrycanMojaveOutpostREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanMojaveOutpostREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "00b6a3c7006ccac700202c46000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "0147B4B5",
+															"editor_id": "DrvJerrycanNiptonREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanNiptonREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "00e805c700aab9c70040d645000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D30",
+															"editor_id": "DrvJerrycanNovacStationAREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanNovacStationAREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "0088af46002e09c7666ada45000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D31",
+															"editor_id": "DrvJerrycanNovacStationBREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanNovacStationBREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "007cb04600e408c7666ada45000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D32",
+															"editor_id": "DrvJerrycanElDoradoREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanElDoradoREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "00df1f470000bcc36682a745000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D33",
+															"editor_id": "DrvJerrycanGrubGulpREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanGrubGulpREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "00b0ef450056684766c28345000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D34",
+															"editor_id": "DrvJerrycanTradingPost188REF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanTradingPost188REF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "000ae84600f400470034ac45000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D35",
+															"editor_id": "DrvJerrycanQuarryJunctionAREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanQuarryJunctionAREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "006603c7003482466642b245000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D36",
+															"editor_id": "DrvJerrycanQuarryJunctionBREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanQuarryJunctionBREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "00ae05c7002484469a39b245000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D37",
+															"editor_id": "DrvJerrycanSloanREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanSloanREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "00dce2c600700d466642c045000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D38",
+															"editor_id": "DrvJerrycanSamsonPlantAREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanSamsonPlantAREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "3379efc69a4e3b4766de8545ac8acb3f7891d03e7b0c3cc0"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D39",
+															"editor_id": "DrvJerrycanSamsonPlantBREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanSamsonPlantBREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "0011f0c633193e47008086450e03c8bfcbd7383fb1aa4340"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D3A",
+															"editor_id": "DrvJerrycanNellisFuelTankAREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanNellisFuelTankAREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "00e00b47c0b70e4866da8745000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D3B",
+															"editor_id": "DrvJerrycanNellisFuelTankBREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvJerrycanNellisFuelTankBREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "e20a0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "00de0947c0d20e4866da8745000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D60",
+															"editor_id": "DrvReactorCoolantJunction15CorvegaREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvReactorCoolantJunction15CorvegaREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "9f0c0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "9a9f9ac60023da46006088459916e33fd63e8fbe8af34440"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D61",
+															"editor_id": "DrvReactorCoolantElDoradoCleanerREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvReactorCoolantElDoradoCleanerREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "9f0c0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "338901476644834633db8f45b425af3fb304c53f25793c40"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D62",
+															"editor_id": "DrvReactorCoolantQuarryNorthLoaderREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvReactorCoolantQuarryNorthLoaderREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "9f0c0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "66530bc79a2c9d4600c4c1453d8bc3bf6378dbbdb3103dc0"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D63",
+															"editor_id": "DrvReactorCoolantQuarryWestLoaderREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvReactorCoolantQuarryWestLoaderREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "9f0c0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "80b11fc79a3f79469a2db2455343c93ff366df3da97f4540"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D64",
+															"editor_id": "DrvReactorCoolantSloanEastLoaderREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvReactorCoolantSloanEastLoaderREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "9f0c0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "6659bac6cd74874666cab845b0d29b3f7922a0bcee0dd03f"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D65",
+															"editor_id": "DrvReactorCoolantHeliosGateREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvReactorCoolantHeliosGateREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "9f0c0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "6633ac4600d606c6cd38ab455df5e7bfbee9c13fc67d74be"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D66",
+															"editor_id": "DrvReactorCoolantHeliosEastLoaderREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvReactorCoolantHeliosEastLoaderREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "9f0c0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "4d570347334ff8c59af9bf453d552a406c1fb7bfc23a8cbf"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D67",
+															"editor_id": "DrvReactorCoolantGypsumLoaderREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvReactorCoolantGypsumLoaderREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "9f0c0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "33eb1a47cd76a14766c67f4500ebecbf6158a6bf66a53dc0"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D68",
+															"editor_id": "DrvReactorCoolantBlackMountainREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvReactorCoolantBlackMountainREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "9f0c0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "0078584500ace14500e20e467c5ac5bf36fcd73ee10b1c40"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D69",
+															"editor_id": "DrvReactorCoolantSearchlightREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvReactorCoolantSearchlightREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "9f0c0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "0088d546006ec2c7cd30d445000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D6A",
+															"editor_id": "DrvReactorCoolantSearchlightPatrolCarREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvReactorCoolantSearchlightPatrolCarREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "9f0c0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "0098e846001cbbc7cd64dc45000000000000000000000000"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D6B",
+															"editor_id": "DrvReactorCoolantHighwayPatrolCarREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvReactorCoolantHighwayPatrolCarREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "9f0c0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "e6787fc7e67d8fc7cd90a4455343c93f275ddcbe1e42093b"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D6C",
+															"editor_id": "DrvReactorCoolantHorowitzDeSotoREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvReactorCoolantHorowitzDeSotoREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "9f0c0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "4d0e37c7002ffd479a8192458aedc83f4f6995bd1e42093b"
+																}
+															]
+														},
+														{
+															"signature": "REFR",
+															"form_id": "01000D6D",
+															"editor_id": "DrvReactorCoolantCrashedVertibirdREF",
+															"flags": "00000400",
+															"revision": "00000000",
+															"version": 15,
+															"unknown": 0,
+															"subrecords": [
+																{
+																	"type": "EDID",
+																	"text": "DrvReactorCoolantCrashedVertibirdREF\u0000"
+																},
+																{
+																	"type": "NAME",
+																	"hex": "9f0c0001"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "331396459a94efc7cdd8e845b2381540c23d0abf7b0f3a40"
 																}
 															]
 														}
@@ -33549,11 +33710,11 @@
 				{
 					"name": "repconn_arena",
 					"path": "dist/world_blobs/repconn_arena_WRLD.bin",
-					"sha256": "3271d0566d061cd99871f63d936934198922a3971e9568915a5f60ac7f929d61",
-					"records": 123,
+					"sha256": "960bd9cfa49ad4ee6fe73a755bafff11849f47b80dd4e0b1f7ae434630719407",
+					"records": 138,
 					"low_range": [
 						2426881,
-						2427224
+						2427223
 					]
 				},
 				{
@@ -34800,8 +34961,8 @@
 					"sha256": "c5219365fdb040bad8f15563b8337da26e35ce514757edba2fac8d7ad831a72c",
 					"records": 1,
 					"low_range": [
-						2426881,
-						2427224
+						2426900,
+						2426900
 					]
 				}
 			]
@@ -35035,11 +35196,11 @@
 				{
 					"name": "repconn_arena",
 					"path": "dist/world_blobs/repconn_arena_NAVI.bin",
-					"sha256": "410977a467a078eef7d060965d73ef8ccc9eac6590b89d87fd71f37bafda28fd",
+					"sha256": "360551b66281d85089adb6c53223fa91e05d193cb8e5212ca0773a8845ee1f9e",
 					"records": 1,
 					"low_range": [
 						2426881,
-						2427224
+						2427223
 					]
 				},
 				{
@@ -35310,6 +35471,124 @@
 						}
 					],
 					"editor_id": "DrvRecipeCarRepairTools2"
+				},
+				{
+					"signature": "RCPE",
+					"form_id": "0147B4AD",
+					"editor_id": "DrvRecipeJerrycanRefined",
+					"flags": "00000000",
+					"revision": "00000000",
+					"version": 15,
+					"unknown": 0,
+					"subrecords": [
+						{
+							"type": "EDID",
+							"text": "DrvRecipeJerrycanRefined\u0000"
+						},
+						{
+							"type": "FULL",
+							"text": "Jerry Can (Refined Fuel)\u0000"
+						},
+						{
+							"type": "DATA",
+							"hex": "270000001e000000c1b213001be11300"
+						},
+						{
+							"type": "RCIL",
+							"hex": "71930200"
+						},
+						{
+							"type": "RCQY",
+							"hex": "32000000"
+						},
+						{
+							"type": "RCIL",
+							"hex": "05210200"
+						},
+						{
+							"type": "RCQY",
+							"hex": "01000000"
+						},
+						{
+							"type": "RCIL",
+							"hex": "44190300"
+						},
+						{
+							"type": "RCQY",
+							"hex": "01000000"
+						},
+						{
+							"type": "RCOD",
+							"hex": "e20a0001"
+						},
+						{
+							"type": "RCQY",
+							"hex": "01000000"
+						}
+					]
+				},
+				{
+					"signature": "RCPE",
+					"form_id": "0147B4AE",
+					"editor_id": "DrvRecipeJerrycanBiofuel",
+					"flags": "00000000",
+					"revision": "00000000",
+					"version": 15,
+					"unknown": 0,
+					"subrecords": [
+						{
+							"type": "EDID",
+							"text": "DrvRecipeJerrycanBiofuel\u0000"
+						},
+						{
+							"type": "FULL",
+							"text": "Jerry Can (Biofuel)\u0000"
+						},
+						{
+							"type": "DATA",
+							"hex": "2c0000002d000000c0b213001be11300"
+						},
+						{
+							"type": "RCIL",
+							"hex": "d19a0e00"
+						},
+						{
+							"type": "RCQY",
+							"hex": "04000000"
+						},
+						{
+							"type": "RCIL",
+							"hex": "a3510100"
+						},
+						{
+							"type": "RCQY",
+							"hex": "02000000"
+						},
+						{
+							"type": "RCIL",
+							"hex": "05210200"
+						},
+						{
+							"type": "RCQY",
+							"hex": "01000000"
+						},
+						{
+							"type": "RCIL",
+							"hex": "44190300"
+						},
+						{
+							"type": "RCQY",
+							"hex": "01000000"
+						},
+						{
+							"type": "RCOD",
+							"hex": "e20a0001"
+						},
+						{
+							"type": "RCQY",
+							"hex": "01000000"
+						}
+					]
 				}
 			]
 		},
@@ -35603,6 +35882,75 @@
 							"hex": "00007042"
 						}
 					]
+				},
+				{
+					"signature": "GLOB",
+					"form_id": "0147B4AC",
+					"editor_id": "DrvJerrycanLootChance",
+					"flags": "00000000",
+					"revision": "00000000",
+					"version": 15,
+					"unknown": 0,
+					"subrecords": [
+						{
+							"type": "EDID",
+							"text": "DrvJerrycanLootChance\u0000"
+						},
+						{
+							"type": "FNAM",
+							"hex": "66"
+						},
+						{
+							"type": "FLTV",
+							"hex": "00002042"
+						}
+					]
+				},
+				{
+					"signature": "GLOB",
+					"form_id": "0147B4A8",
+					"editor_id": "DrvVendorJerrycanChance",
+					"flags": "00000000",
+					"revision": "00000000",
+					"version": 15,
+					"unknown": 0,
+					"subrecords": [
+						{
+							"type": "EDID",
+							"text": "DrvVendorJerrycanChance\u0000"
+						},
+						{
+							"type": "FNAM",
+							"hex": "66"
+						},
+						{
+							"type": "FLTV",
+							"hex": "00000000"
+						}
+					]
+				},
+				{
+					"signature": "GLOB",
+					"form_id": "0147B4AA",
+					"editor_id": "DrvVendorCoolantChance",
+					"flags": "00000000",
+					"revision": "00000000",
+					"version": 15,
+					"unknown": 0,
+					"subrecords": [
+						{
+							"type": "EDID",
+							"text": "DrvVendorCoolantChance\u0000"
+						},
+						{
+							"type": "FNAM",
+							"hex": "66"
+						},
+						{
+							"type": "FLTV",
+							"hex": "00000000"
+						}
+					]
 				}
 			],
 			"blobs": [
@@ -35865,6 +36213,111 @@
 							"hex": "010000009f0c000101000000"
 						}
 					]
+				},
+				{
+					"signature": "LVLI",
+					"form_id": "0147B4AB",
+					"editor_id": "DrvJerrycanLoot",
+					"flags": "00000000",
+					"revision": "00000000",
+					"version": 15,
+					"unknown": 0,
+					"subrecords": [
+						{
+							"type": "EDID",
+							"text": "DrvJerrycanLoot\u0000"
+						},
+						{
+							"type": "OBND",
+							"hex": "000000000000000000000000"
+						},
+						{
+							"type": "LVLD",
+							"hex": "28"
+						},
+						{
+							"type": "LVLF",
+							"hex": "00"
+						},
+						{
+							"type": "LVLG",
+							"hex": "acb44701"
+						},
+						{
+							"type": "LVLO",
+							"hex": "01000000e20a000101000000"
+						}
+					]
+				},
+				{
+					"signature": "LVLI",
+					"form_id": "0147B4A7",
+					"editor_id": "DrvVendorJerrycan",
+					"flags": "00000000",
+					"revision": "00000000",
+					"version": 15,
+					"unknown": 0,
+					"subrecords": [
+						{
+							"type": "EDID",
+							"text": "DrvVendorJerrycan\u0000"
+						},
+						{
+							"type": "OBND",
+							"hex": "000000000000000000000000"
+						},
+						{
+							"type": "LVLD",
+							"hex": "00"
+						},
+						{
+							"type": "LVLF",
+							"hex": "00"
+						},
+						{
+							"type": "LVLG",
+							"hex": "a8b44701"
+						},
+						{
+							"type": "LVLO",
+							"hex": "01000000e20a000101000000"
+						}
+					]
+				},
+				{
+					"signature": "LVLI",
+					"form_id": "0147B4A9",
+					"editor_id": "DrvVendorCoolant",
+					"flags": "00000000",
+					"revision": "00000000",
+					"version": 15,
+					"unknown": 0,
+					"subrecords": [
+						{
+							"type": "EDID",
+							"text": "DrvVendorCoolant\u0000"
+						},
+						{
+							"type": "OBND",
+							"hex": "000000000000000000000000"
+						},
+						{
+							"type": "LVLD",
+							"hex": "00"
+						},
+						{
+							"type": "LVLF",
+							"hex": "00"
+						},
+						{
+							"type": "LVLG",
+							"hex": "aab44701"
+						},
+						{
+							"type": "LVLO",
+							"hex": "010000009f0c000101000000"
+						}
+					]
 				}
 			]
 		},
@@ -36015,5 +36468,5 @@
 			]
 		}
 	],
-	"expected_sha256": "6f23391f9d42f39ba576f69891097b92dfb843075e2524517e71d5aee5d92564"
+	"expected_sha256": "fe995c34eb0230d78d46f5b8360b431cf6830a92d34fd6a592945a044fd3f714"
 }

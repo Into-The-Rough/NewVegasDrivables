@@ -1131,6 +1131,7 @@ namespace Drivables {
 			s_cur->springs.fSuspF[w] = s_cur->springs.fPlus[w] = 0;
 			s_cur->springs.fWheelGnd[w] = true;
 			s_cur->springs.fWheelSupport[w] = 1.0f;
+			s_cur->springs.wheelUnloaded[w] = false;
 		}
 		ResetTandemPresentation(veh->position.z - 35.0f);
 		RoadSupportRuntime::RequestSettledDatum(s_cur->roadSupport, s_cur->springs);

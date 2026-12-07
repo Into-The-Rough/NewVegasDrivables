@@ -353,7 +353,7 @@ namespace Drivables::DrivingCameraMotion
 			//aircraft keep their authored boom, their views are built around the plane look and the far view
 			bool orbitOwner = !frame.aiDriving && !config.fixedWing;
 			float framedBoom = 0;
-			bool framed = orbitOwner && !IsVtolAircraft(config) && frame.resolveVehicle
+			bool framed = !frame.aiDriving && RideViews::FramedChase(config) && frame.resolveVehicle
 				&& ChaseOrbit::FramedBoom(config, frame.resolveVehicle(frame.vehicleID), RideViews::Gap(config),
 					fabsf(frame.motion.speed) / config.topSpeed * cameraMotionScale, DrivingFov::DollyScale(), framedBoom);
 			float camTgt = framed ? framedBoom + stretch + CamTrim::Dist()

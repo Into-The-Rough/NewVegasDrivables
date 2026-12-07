@@ -21,6 +21,7 @@
 #include "drivables/SeatNodeEpoch.h"
 #include "drivables/RiderOverlayNodes.h"
 #include "drivables/SeatedRootPose.h"
+#include "drivables/DriverSeatScale.h"
 #include "drivables/SeatedBody.h"
 #include "drivables/SeatedBodyPolicy.h"
 #include "drivables/SeatFirePolicy.h"
@@ -72,6 +73,7 @@ namespace Drivables::SeatedBody {
 
 	void Begin(Pose& pose, Actor* actor, const NiVector3& seatLocal, float yaw, UInt32 idleFormID)
 	{
+		pose.seatScale.Release();
 		pose = Pose();
 		if (!actor) return;
 		pose.guard.Bind(actor);
@@ -411,7 +413,7 @@ namespace Drivables::SeatedBody {
 		SeatSights::Keep(pose.sights, actor, settled, pose.arms == (UInt8)SeatFirePolicy::Arms::Away, pose.aim.lined, dt);
 	}
 
-	void Present(Pose& pose, Actor* actor, TESObjectREFR* vehicle)
+	void Present(Pose& pose, Actor* actor, TESObjectREFR* vehicle, bool fitShort)
 	{
 		NiNode* root = actor ? actor->GetRefNiNode() : nullptr;
 		UInt8* vehicleRoot = vehicle ? GetVehicleNode(vehicle) : nullptr;
@@ -422,6 +424,7 @@ namespace Drivables::SeatedBody {
 		bool firstPerson = pose.player && !((PlayerCharacter*)actor)->IsThirdPerson();
 		if (pose.player) UpdateSceneObject((UInt8*)root);
 		if (root != pose.root) {
+			pose.seatScale.Release();
 			pose.root = root;
 			pose.pivot = nullptr;
 			pose.rootHeld = false;
@@ -447,6 +450,8 @@ namespace Drivables::SeatedBody {
 		pivot.translate = {local.translate[0], local.translate[1], local.translate[2]};
 		for (int row = 0; row < 3; row++)
 			for (int col = 0; col < 3; col++) pivot.rotate.cr[row][col] = local.rotate[row][col];
+		//GetActorType returns 0 for creatures, 1 for NPCs and 2 for the player
+		pose.seatScale.Apply(pose.pivot, fitShort && actor->GetActorType() != 0);
 		NiAVObject* nonAccum = FindObject(pose.pivot, "Bip01 NonAccum");
 		bool held = false;
 		if (nonAccum && pose.rootHeld) {
@@ -492,6 +497,7 @@ namespace Drivables::SeatedBody {
 	{
 		NiNode* root = actor ? actor->GetRefNiNode() : nullptr;
 		SeatAim::Clear(pose.aim, LivePivot(pose, actor));
+		pose.seatScale.Release();
 		if (root && root == pose.root) {
 			if (NiAVObject* pivot = FindObject(root, kRiderPivotName)) {
 				pivot->m_transformLocal.translate = {0, 0, 0};
@@ -529,6 +535,7 @@ namespace Drivables::SeatedBody {
 		if (pose.sealed) SealedCab::UnsealOccupant(pose.guard.RefID(), "left its seat");
 		pose.sealed = false;
 		pose.sealLogged = false;
+		pose.seatScale.Release();
 		if (pose.player && actor) PlayerSeat::Free(actor, "seat-suspended");
 		bool restrained = actor && !actor->GetDead() && actor->lifeState == Actor::kLifeState_Restrained;
 		if (pose.lifeApplied && restrained) SetLifeState(actor, Actor::kLifeState_Alive);
@@ -537,6 +544,7 @@ namespace Drivables::SeatedBody {
 
 	void Disarm(Pose& pose, Actor* actor)
 	{
+		pose.seatScale.Release();
 		if (pose.seatPart.laid || pose.armsPart.laid)
 			Log("npc passenger: %08X seat %u seat parts and aim dropped, the body is down", pose.guard.RefID(), pose.seat);
 		DropParts(pose, actor, 0);

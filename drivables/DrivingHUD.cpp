@@ -6,6 +6,7 @@
 #include "ConfigMenu.h"
 #include "EngineUI.h"
 #include "DrivingHudAccess.h"
+#include "HudApi.h"
 #include "Log.h"
 #include "Config.h"
 #include "DrivingHUD.h"
@@ -54,11 +55,16 @@ namespace Drivables
 
 		bool KeepsNativeCompass(const Config& config)
 		{
-			return config.boat || config.fixedWing || IsVtolAircraft(config);
+			return config.boat || config.fixedWing || IsVtolAircraft(config) || config.drivingNativeCompass != 0;
 		}
 
 		static UInt32 s_drivingHUDRestore = 0;
 		static bool s_drivingHUDHidden = false;
+
+		bool HidesHitPoints()
+		{
+			return s_drivingHUDHidden && !DrivingCompass::active;
+		}
 
 		void Hide(const Config& config)
 		{
@@ -81,6 +87,7 @@ namespace Drivables
 		void Restore()
 		{
 			DrivingCompass::active = false;
+			DrivingJVO::Restore();
 			if (!s_drivingHUDHidden) return;
 			HUDMainMenu* hud = HUDMainMenu::Get();
 			UInt32 restore = s_drivingHUDRestore;
@@ -90,6 +97,13 @@ namespace Drivables
 			hud->visibilityOverrides |= restore;
 			HUDMainMenu::UpdateVisibilityState();
 			Log("hud: driving mask restored %05X", restore);
+		}
+
+		void Refresh(const Config& config)
+		{
+			if (!s_drivingHUDHidden) return;
+			Restore();
+			Hide(config);
 		}
 	}
 
@@ -144,6 +158,93 @@ namespace Drivables
 			Log("hud: bicycle visibility refresh active %u state %u flags %05X overrides %05X", wanted,
 				hud->state, hud->visibilityFlags, hud->visibilityOverrides);
 			HUDMainMenu::UpdateVisibilityState();
+		}
+	}
+
+	namespace DrivingJVO {
+		using RenderMainFn = UInt32(__thiscall*)(void*);
+		static CallDetour s_render;
+		static RenderMainFn s_renderMain = nullptr;
+		static bool s_promoted = false;
+		static bool s_syncing = false;
+		static bool s_masked = false;
+		static UInt32 s_visibleTrait = kTileTraitMissing;
+
+		static bool WantsVisible(HUDMainMenu* hud)
+		{
+			if (!DrivingHUD::HidesHitPoints() || !hud || !hud->tile) return false;
+			InterfaceManager* ui = InterfaceManager::GetSingleton();
+			if (!ui || ui->currentMode != 1 || ui->pipBoyMode || ConsoleIsOpen() || ConfigMenu::IsOpen())
+				return false;
+			return hud->state == HUDMainMenu::kNormal
+				|| hud->state == HUDMainMenu::kPlayerDisabledControls
+				|| hud->state == HUDMainMenu::kAiming
+				|| hud->state == HUDMainMenu::kVanityCam;
+		}
+
+		//the hud xml registers _JVOVisible when it loads, so look again whenever the driving mask goes up
+		static bool ResolveTrait()
+		{
+			bool masked = DrivingHUD::HidesHitPoints();
+			if (masked && !s_masked && s_visibleTrait == kTileTraitMissing)
+				s_visibleTrait = TileTraitID("_JVOVisible");
+			s_masked = masked;
+			return s_visibleTrait != kTileTraitMissing;
+		}
+
+		//jvo xml treats _JVOVisible == -1 as visible regardless of vanilla hud tile state
+		static void Sync(bool forceRestore = false)
+		{
+			if (s_syncing || !ResolveTrait()) return;
+			s_syncing = true;
+			bool wasPromoted = s_promoted;
+			HUDMainMenu* hud = HUDMainMenu::Get();
+			bool want = !forceRestore && WantsVisible(hud);
+			float current = 0;
+			if (want || s_promoted) {
+				if (!want && !forceRestore && hud && hud->state == HUDMainMenu::kAimingScope) {
+					s_promoted = false;
+					s_syncing = false;
+					return;
+				}
+				UInt8* jvo = hud && hud->tile ? HudTileChild((UInt8*)hud->tile, "JVO") : nullptr;
+				if (!jvo || !TileGetFloat(jvo, s_visibleTrait, current)) {
+					s_promoted = false;
+				} else if (want) {
+					if (current == 1.0f) {
+						TileFloat(jvo, s_visibleTrait, -1.0f);
+						s_promoted = true;
+					} else if (current != -1.0f) {
+						s_promoted = false;
+					}
+				} else {
+					if (current == -1.0f)
+						TileFloat(jvo, s_visibleTrait, 1.0f);
+					s_promoted = false;
+				}
+			}
+			if (s_promoted != wasPromoted)
+				Log("hud: driving jvo %s state %u prev %.0f", s_promoted ? "shown" : "restored",
+					hud ? hud->state : 0, current);
+			s_syncing = false;
+		}
+
+		static UInt32 __fastcall RenderHook(void* self, void*)
+		{
+			Sync(false);
+			return s_renderMain(self);
+		}
+
+		void Restore() { Sync(true); }
+
+		void InitHooks()
+		{
+			if (s_renderMain) return;
+			//0x86EDE8 = call sub_86FF70 (Main::Render) in TESMain::OnIdle, before threaded ui update 0x713F00
+			if (s_render.ReplaceCall(0x86EDE8, (UInt32)RenderHook)) {
+				s_renderMain = (RenderMainFn)s_render.GetOverwrittenAddr();
+				Log("hud: driving jvo render hook chained %08X", s_render.GetOverwrittenAddr());
+			} else Log("hud: driving jvo render hook unavailable");
 		}
 	}
 }

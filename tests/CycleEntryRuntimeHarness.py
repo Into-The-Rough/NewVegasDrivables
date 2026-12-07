@@ -137,8 +137,9 @@ void SetAngleZ(PlayerCharacter* p,float x,float y,float z){p->rotation={x,y,z};}
 void TeleportActor(PlayerCharacter* p,NiVector3 to){++teleports;p->position=to;}
 namespace Drivables::RideTransition {
 struct State {unsigned phase=5,vehicleID=1;float timer=0;bool acted=false;};
-bool approachRight=false,approachWalk=true;float approachLastDistance=-1,approachStall=0,approachYaw=0;
+bool approachRight=false,approachWalk=true,approachInPlace=false;float approachLastDistance=-1,approachStall=0,approachYaw=0;
 unsigned approachFlags=0;NiVector3 approachFeet,approachRotation;
+namespace Access {void CullPlayer(PlayerCharacter*,bool){}}
 constexpr float kMountApproachTurn=4;
 bool IsCar(TESObjectREFR*){return car;}
 bool StandingPoint(TESObjectREFR*,NiVector3& feet,float& yaw){feet={};yaw=0;return true;}

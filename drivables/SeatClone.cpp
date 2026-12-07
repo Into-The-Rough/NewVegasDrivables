@@ -2,6 +2,7 @@
 #include "nvse/GameObjects.h"
 #include "nvse/GameProcess.h"
 #include "drivables/SceneApi.h"
+#include "drivables/DriverSeatScale.h"
 #include "drivables/Log.h"
 #include "drivables/SeatClone.h"
 #include <cfloat>
@@ -361,21 +362,24 @@ namespace Drivables::SeatClone {
 			data[stash.index[i]] = stash.sequence[i];
 	}
 
-	static float SeatScale(float worldScale, const NiNode* frame)
+	static float SeatScale(float worldScale, const NiNode* frame, bool fitShort)
 	{
 		float parentScale = frame->m_transformWorld.scale;
 		if (!(parentScale > 0) || !std::isfinite(parentScale)) return 0;
-		float local = worldScale / parentScale;
+		float target = FitShortWorldScale(worldScale, fitShort);
+		float local = target / parentScale;
 		return local > 0 && std::isfinite(local) ? local : 0;
 	}
 
 	bool Build(Visual& visual, Actor* actor, NiNode* frame, const char* sequenceName,
-		const NiVector3& seatLocal, float seatYawOffset)
+		const NiVector3& seatLocal, float seatYawOffset, bool fitShort)
 	{
 		NiNode* source = actor ? actor->GetRefNiNode() : nullptr;
 		if (!source || !frame) return false;
+		//GetActorType returns 0 for creatures, 1 for NPCs and 2 for the player
+		bool humanoid = actor->GetActorType() != 0;
 		float worldScale = source->m_transformWorld.scale;
-		float seatScale = SeatScale(worldScale, frame);
+		float seatScale = SeatScale(worldScale, frame, fitShort && humanoid);
 		if (!seatScale) return false;
 		BipedAnim* biped = actor->GetBipedAnim();
 		NiAVObject* weaponModel = biped ? biped->slotData[BipedAnim::kSlot_Weapon].object : nullptr;
@@ -430,16 +434,17 @@ namespace Drivables::SeatClone {
 		visual.sequence = cloneSequence;
 		visual.time = 0;
 		visual.updateFrame = DrivablesFrame();
+		visual.humanoid = humanoid;
 		visual.advanceLogged = false;
 		Log("passenger: %08X isolated seat visual published, actor scale %.3f seat scale %.3f", actor->refID, worldScale, seatScale);
 		return true;
 	}
 
-	bool Attach(Visual& visual, NiNode* frame, UInt32 refID)
+	bool Attach(Visual& visual, NiNode* frame, UInt32 refID, bool fitShort)
 	{
 		NiNode* seat = visual.seatRoot;
 		if (!seat || !frame) return false;
-		float scale = SeatScale(visual.worldScale, frame);
+		float scale = SeatScale(visual.worldScale, frame, fitShort && visual.humanoid);
 		if (scale) seat->m_transformLocal.scale = scale;
 		if (seat->m_parent != frame) {
 			if (seat->m_parent)

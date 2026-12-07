@@ -1113,11 +1113,12 @@ namespace Drivables
 					i++;
 					continue;
 				}
-				//a ride that ended in a death or a persistent encounter leaves its vehicle and bodies behind, anything
-				//else, a fight its rider lived through included, retires unseen
+				//a ride that ended in a wreck or a persistent encounter leaves its vehicle behind, an intact
+				//vehicle whose rider died is abandoned while the corpse keeps its days
 				TESObjectREFR* driver = ResolveRef(car.driverID);
 				bool driverDead = !driver || (driver->IsActor() && ((Actor*)driver)->GetDead());
-				bool dead = driverDead || !AiVehicleAlive(veh);
+				bool vehAlive = AiVehicleAlive(veh);
+				bool dead = driverDead || !vehAlive;
 				//a rider that stepped off for its package stays a traffic pair until it remounts, a
 				//hunting rider stays one however its ride ended, until it dies or is far. one that gave up is done riding
 				bool holds = !car.gaveUp && (RiderBrain::IsParked(car.driverID, car.vehID) || car.bailed || car.huntTargetID);
@@ -1138,7 +1139,7 @@ namespace Drivables
 				}
 				RiderBrain::ForgetParked(car.driverID);
 				if (car.questID && !car.leaderVehID && driverDead)
-					Encounters::NoteLeaderDead(car.questID, car.vehID, AiVehicleAlive(veh));
+					Encounters::NoteLeaderDead(car.questID, car.vehID, vehAlive);
 				if (car.borrowed) {
 					//a borrowed world vehicle is never a leftover, it waits unseen and goes home
 					if (!car.retiring) {
@@ -1161,20 +1162,24 @@ namespace Drivables
 				bool left = !insane && (car.persistent || dead);
 				//a ride that ended stuck on its road failed like one that gave up, its rider walks on
 				bool gaveUp = !insane && (car.gaveUp || PatrolRoads::EndedStuck(car.vehID));
-				auto kind = left ? TrafficLeftovers::kLeftover : gaveUp ? TrafficLeftovers::kAbandoned
-																		: TrafficLeftovers::kRetiree;
+				bool vehLeft = !insane && (car.persistent || !vehAlive);
+				bool vehAbandoned = !insane && !vehLeft && (gaveUp || driverDead);
+				auto kind = vehLeft ? TrafficLeftovers::kLeftover : vehAbandoned ? TrafficLeftovers::kAbandoned
+																				 : TrafficLeftovers::kRetiree;
+				auto driverKind = left ? TrafficLeftovers::kLeftover : gaveUp ? TrafficLeftovers::kAbandoned
+																			  : TrafficLeftovers::kRetiree;
 				TrafficLeftovers::Add(car.vehID, kind, true, driver ? car.driverID : 0);
-				if (driver) TrafficLeftovers::Add(car.driverID, kind, false, car.vehID);
+				if (driver) TrafficLeftovers::Add(car.driverID, driverKind, false, car.vehID);
 				TowedRigs::Leave(car.trailerID, car.vehID, kind);
-				RideCrews::Leave(car.vehID, kind);
+				RideCrews::Leave(car.vehID, driverKind);
 				//a pair whose ride never began stands where it was made, it goes the moment it is unseen
 				if ((!car.rode && !left) || insane) {
 					TrafficLeftovers::NoteBlocking(car.vehID);
 					TrafficLeftovers::NoteBlocking(car.driverID);
 				}
 				Log("traffic: %08X ride over, %s", car.vehID,
-					!left ? (gaveUp ? "abandoned" : "retiring") : car.persistent ? "left behind (persistent)"
-																				 : "left behind (death)");
+					!vehLeft ? (vehAbandoned ? "abandoned" : "retiring") : car.persistent ? "left behind (persistent)"
+																						  : "left behind (death)");
 				TrafficNotices::Ended(veh, driver, !left ? "despawned" : car.persistent ? "left behind"
 																						: "left behind, dead");
 				if (gaveUp && !driverDead) WalkOn(car, driver);

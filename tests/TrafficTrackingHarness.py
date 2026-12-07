@@ -184,10 +184,16 @@ int main() {
 	assert(added[0] == std::make_tuple(veh.refID, 1, true, rider.refID));
 	assert(added[1] == std::make_tuple(rider.refID, 1, false, veh.refID));
 
-	// a dead rider is never held as parked, both sides are left behind with partners
+	// a dead rider is never held as parked, its intact vehicle is abandoned while its corpse stays behind
 	Fresh(); parked[rider.refID] = true; rider.dead = true; Tick();
 	assert(Traffic::s_cars.empty() && added.size() == 2);
+	assert(added[0] == std::make_tuple(veh.refID, 2, true, rider.refID));
+	assert(added[1] == std::make_tuple(rider.refID, 0, false, veh.refID));
+	// a persistent encounter still leaves both vehicle and dead rider behind
+	Fresh(); Traffic::s_cars[0].persistent = true; rider.dead = true; Tick();
+	assert(Traffic::s_cars.empty() && added.size() == 2);
 	assert(added[0] == std::make_tuple(veh.refID, 0, true, rider.refID));
+	assert(added[1] == std::make_tuple(rider.refID, 0, false, veh.refID));
 
 	// a ride the player keeps hands its rider to the ledger with the ride as partner
 	Fresh(); retained[veh.refID] = true; parked[rider.refID] = true; Tick();

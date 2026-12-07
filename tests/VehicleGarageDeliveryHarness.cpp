@@ -56,8 +56,8 @@ namespace Drivables {
 		bool rotor = false;
 	} config;
 
-	unsigned world = 1, revision = 1, moves = 0, enables = 0, disables = 0, angles = 0, relocates = 0, settles = 0, queries = 0;
-	bool hullKnown = true;
+	unsigned world = 1, revision = 1, moves = 0, enables = 0, disables = 0, angles = 0, relocates = 0, settles = 0, queries = 0, adopts = 0;
+	bool hullKnown = true, adoptResult = true;
 	bool stored = true, ground = true, bodyClear = true, fleet = false, wet = false, shallow = false, readyNode = false, relocateResult = true;
 	float footprint = 50;
 	const char* refusal = nullptr;
@@ -89,7 +89,12 @@ namespace Drivables {
 	namespace OneBody {
 		unsigned WalkerProbeFilter() { return 37; }
 
-		bool IsHull(unsigned) { return hullKnown; }
+		bool EnsureHull(TESObjectREFR* ref)
+		{
+			if (hullKnown) return true;
+			++adopts;
+			return hullKnown = adoptResult && !ref->GetDisabled();
+		}
 
 		bool Relocate(TESObjectREFR* ref, const NiVector3& at, float, float, float)
 		{
@@ -186,8 +191,8 @@ void reset()
 {
 	callback = {};
 	world = revision = 1;
-	moves = enables = disables = angles = relocates = settles = queries = 0;
-	hullKnown = stored = ground = bodyClear = relocateResult = true;
+	moves = enables = disables = angles = relocates = settles = queries = adopts = 0;
+	hullKnown = adoptResult = stored = ground = bodyClear = relocateResult = true;
 	fleet = wet = shallow = readyNode = false;
 	footprint = 50;
 	refusal = nullptr;
@@ -293,6 +298,9 @@ int main()
 	assert(!VehicleDelivery::Retrieve(10, error) && !angles && !enables);
 	reset();
 	hullKnown = false;
-	assert(!VehicleDelivery::Retrieve(10, error) && !moves);
+	assert(VehicleDelivery::Retrieve(10, error) && !error && moves == 1 && enables == 1 && adopts == 1 && settles == 1 && !car.disabled);
+	reset();
+	hullKnown = adoptResult = false;
+	assert(!VehicleDelivery::Retrieve(10, error) && error && adopts == 1 && disables == 1 && car.disabled);
 	puts("PASS same-reference garage delivery, dry/water clearance, preserved state, callback boundaries and failure rollback");
 }

@@ -9,6 +9,8 @@ import numpy as np
 from PIL import Image
 from pyffi.formats.nif import NifFormat as N
 
+from repconn_arena_geometry import tile_files
+
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT/'build/repconn_materials_apply'
 
@@ -22,27 +24,31 @@ def read(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--baseline', type=Path)
+    parser.add_argument('--baseline', type=Path, help='a folder of unmodified arena tiles')
     parser.add_argument('--render-data', action='store_true')
     args = parser.parse_args()
     WORK.mkdir(parents=True, exist_ok=True)
-    data = read(ROOT/'mod/meshes/drivables/repconn_arena/repconn_arena.nif')
-    blocks = list(data.get_global_iterator())
-    shapes = [b for b in blocks if isinstance(b, N.NiTriShape)]
-    if args.baseline:
-        before = read(args.baseline)
-        old = list(before.get_global_iterator())
-        assert [type(b).__name__ for b in old] == [type(b).__name__ for b in blocks]
-        for a, b in zip(old, blocks):
-            if type(a).__name__.startswith('bhk'):
-                assert a.get_hash(before) == b.get_hash(data), type(a).__name__
-        previous = [b for b in old if isinstance(b, N.NiTriShape)]
-        for a, b in zip(previous, shapes):
-            assert a.name == b.name and a.flags == b.flags
-            assert a.get_transform().as_list() == b.get_transform().as_list()
-            for attribute in ('vertices', 'normals', 'triangles', 'center', 'radius', 'vertex_colors'):
-                av, bv = getattr(a.data, attribute), getattr(b.data, attribute)
-                assert (av.get_hash(before) == bv.get_hash(data)) if hasattr(av, 'get_hash') else av == bv, attribute
+    shapes = []
+    for path, _ in tile_files(ROOT/'mod/meshes/drivables/repconn_arena'):
+        data = read(path)
+        blocks = list(data.get_global_iterator())
+        tile = [b for b in blocks if isinstance(b, N.NiTriShape)]
+        shapes += tile
+        if args.baseline:
+            before = read(args.baseline/path.name)
+            old = list(before.get_global_iterator())
+            assert [type(b).__name__ for b in old] == [type(b).__name__ for b in blocks]
+            for a, b in zip(old, blocks):
+                if type(a).__name__.startswith('bhk'):
+                    assert a.get_hash(before) == b.get_hash(data), type(a).__name__
+            previous = [b for b in old if isinstance(b, N.NiTriShape)]
+            for a, b in zip(previous, tile):
+                assert a.name == b.name and a.flags == b.flags
+                assert a.get_transform().as_list() == b.get_transform().as_list()
+                for attribute in ('vertices', 'normals', 'triangles', 'center', 'radius', 'vertex_colors'):
+                    av, bv = getattr(a.data, attribute), getattr(b.data, attribute)
+                    assert (av.get_hash(before) == bv.get_hash(data)) if hasattr(av, 'get_hash') else av == bv, attribute
+    assert shapes
     textures = {}
     render = []
     for shape in shapes:

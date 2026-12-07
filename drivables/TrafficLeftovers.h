@@ -16,8 +16,7 @@ namespace Drivables::TrafficLeftovers
 		kRetiree = 1,
 		kAbandoned = 2
 	};
-	//partner is the rider of a vehicle entry or the ride of a rider entry, removing and its clock are never saved
-	//urgent entries, restored from a save or caught blocking traffic, go the moment they are unseen, never saved as such
+	//partner is the rider of a vehicle entry or the ride of a rider entry, removing, its clock, urgent and blocking are never saved
 	struct Entry {
 		UInt32 refID;
 		UInt8 kind;
@@ -26,7 +25,10 @@ namespace Drivables::TrafficLeftovers
 		UInt32 partner = 0;
 		bool removing = false;
 		double removingSince = 0;
+		//restored from a save or hurried by a full list, goes the moment it is unseen however near
 		bool urgent = false;
+		//caught blocking traffic, goes the moment it is unseen once the player is not beside it
+		bool blocking = false;
 		//the session clock when its rider's trip let the pair go, never saved
 		double letGo = -1.0e9;
 	};
@@ -38,7 +40,7 @@ namespace Drivables::TrafficLeftovers
 	bool Tracks(UInt32 refID);
 	//the rides or the riders on the books that are not on their way out, each with its partner
 	UInt32 List(bool vehicles, UInt32* ids, UInt32* partners, UInt32 capacity);
-	//a leftover standing in traffic's way is cleared as soon as it is unseen, wrecks and bodies from deaths keep their days
+	//a leftover standing in traffic's way is cleared as soon as it is unseen and the player is not beside it, wrecks and bodies from deaths keep their days
 	void NoteBlocking(UInt32 refID);
 	//a tracked ref its trip has just let go keeps a while to be ridden off before it may clear
 	void LetGo(UInt32 refID);

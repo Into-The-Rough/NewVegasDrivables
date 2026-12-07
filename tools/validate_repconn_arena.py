@@ -7,29 +7,34 @@ import sys
 import numpy as np
 from pyffi.formats.nif import NifFormat as N
 
-from repconn_arena_geometry import Circuit, SAMPLES, HALF_WIDTH, WALL_HEIGHT, CENTER
+from repconn_arena_geometry import Circuit, SAMPLES, HALF_WIDTH, WALL_HEIGHT, CENTER, tile_files, tile_origin
 
 ROOT=Path(__file__).resolve().parents[1]
 
 
 def main():
-    data=N.Data()
-    with (ROOT/'mod/meshes/drivables/repconn_arena/repconn_arena.nif').open('rb') as f: data.read(f)
-    blocks=list(data.get_global_iterator())
-    bodies=[b for b in blocks if isinstance(b,N.bhkRigidBody)]
-    assert len(bodies)==1
-    body=bodies[0]
-    assert int(body.havok_col_filter.layer)==1 and int(body.motion_system)==7 and body.mass==0
-    assert int(body.quality_type)==1 and isinstance(body.shape,N.bhkMoppBvTreeShape)
-    assert body.shape.mopp_data_size>0
-    assert all(abs(getattr(body.translation,a))<1e-5 for a in 'xyz')
-    assert all(abs(getattr(body.rotation,a))<1e-5 for a in 'xyz') and abs(body.rotation.w-1)<1e-5
-    collision=body.shape.shape.data
     scale=float(re.search(r'kGameUnitsPerPosition = ([\d.]+)f',
                           (ROOT/'dynamics/HavokUnits.h').read_text())[1])
-    vertices=np.array([v.as_list() for v in collision.vertices])*scale
-    faces=np.array([[t.triangle.v_1,t.triangle.v_2,t.triangle.v_3] for t in collision.triangles])
-    tri=vertices[faces];a=tri[:,0];ab=tri[:,1]-a;ac=tri[:,2]-a
+    blocks,parts,mopp=[],[],0
+    for path,key in tile_files(ROOT/'mod/meshes/drivables/repconn_arena'):
+        data=N.Data()
+        with path.open('rb') as f: data.read(f)
+        tile=list(data.get_global_iterator()); blocks+=tile
+        bodies=[b for b in tile if isinstance(b,N.bhkRigidBody)]
+        assert len(bodies)==1,path
+        body=bodies[0]
+        assert int(body.havok_col_filter.layer)==1 and int(body.motion_system)==7 and body.mass==0
+        assert int(body.quality_type)==1 and isinstance(body.shape,N.bhkMoppBvTreeShape)
+        assert body.shape.mopp_data_size>0
+        assert all(abs(getattr(body.translation,a))<1e-5 for a in 'xyz')
+        assert all(abs(getattr(body.rotation,a))<1e-5 for a in 'xyz') and abs(body.rotation.w-1)<1e-5
+        mopp+=body.shape.mopp_data_size
+        collision=body.shape.shape.data
+        vertices=np.array([v.as_list() for v in collision.vertices])*scale+tile_origin(key)-CENTER
+        parts.append(vertices[np.array([[t.triangle.v_1,t.triangle.v_2,t.triangle.v_3] for t in collision.triangles])])
+    assert len(parts)==16
+    tri=np.concatenate(parts)
+    a=tri[:,0];ab=tri[:,1]-a;ac=tri[:,2]-a
     cross=np.cross(ab,ac);area=np.linalg.norm(cross,axis=1)
     assert area.min()>.01,'degenerate collision triangle'
     normals=cross/area[:,None]
@@ -81,7 +86,7 @@ def main():
     result=dict(length_metres=c.length/70,elevation_metres=float(np.ptp(c.p[:,2]))/70,
                 max_grade_percent=float(np.max(abs(np.diff(c.p[:,2])))/(c.length/SAMPLES)*100),
                 bank_degrees=[float(np.degrees(c.bank).min()),float(np.degrees(c.bank).max())],
-                collision_triangles=len(faces),mopp_bytes=body.shape.mopp_data_size,
+                collision_triangles=len(tri),mopp_bytes=mopp,
                 floor_samples=SAMPLES*3,wall_samples=SAMPLES*2,max_floor_error=float(max_error),
                 min_inward_wall_dot=float(min_wall_dot),underpass_clearance=float(t+100))
     path=ROOT/'build/repconn_arena/validation.json'

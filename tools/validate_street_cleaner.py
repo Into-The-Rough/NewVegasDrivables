@@ -15,6 +15,7 @@ from pyffi.formats.nif import NifFormat
 from build_vehicle_onebody import load, scene_metrics, world_map, transform_point
 from build_fleet_punctures import process as punctures, SPECS
 from validate_motorcycle_rider_kf import animation_pose
+from encode_ogg_sounds import shipped_master
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / 'assets/work/street_cleaner'
@@ -138,7 +139,7 @@ def main():
     assert -130 < driver['pelvis'][0] < -100 and 4 < driver['pelvis_above_seat'] < 10
     audio_report = json.loads((WORK / 'audio_report.json').read_text())
     for name, expected in audio_report['files'].items():
-        with wave.open(str(ROOT / 'mod/sound/fx/drivables/street_cleaner' / name)) as sound:
+        with wave.open(str(shipped_master('sound/fx/drivables/street_cleaner/' + name))) as sound:
             assert (sound.getnchannels(), sound.getsampwidth(), sound.getframerate()) == (1, 2, 44100)
             samples = np.frombuffer(sound.readframes(sound.getnframes()), dtype='<i2') / 32767
         assert np.max(np.abs(samples)) < 0.95
@@ -152,7 +153,7 @@ def main():
     assert profile.getfloat('fMass') == body.mass
     assert profile.getint('iNumCompanions') == 0 and profile.getint('bGlassShatter') == 0
     assert profile.getint('bReactorCoolant') == 1 and profile.getint('bTyrePop') == 1
-    assert profile.getfloat('fHullHealth') == 800
+    assert profile.getfloat('fHullHealth') == 1600
     for key, index in [('fDriverSeatFwd', 0), ('fDriverSeatSide', 1), ('fDriverSeatZ', 2)]:
         assert profile.getfloat(key) == driver['driver_root'][index]
     preview(visual, driver)

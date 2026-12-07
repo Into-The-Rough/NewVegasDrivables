@@ -41,7 +41,7 @@ assert "CloseVia(" not in menu[:start] + menu[end:], "a player close skips the p
 assert flat.count("RequestClose(") == 11
 # rows that share a profile take a save unless they were edited apart from it
 loop = re.sub(r"\s+", "", menu[menu.index("for (UInt32 index = 0; index < s_vehicleRows.size(); index++) {\n\t\t\tVehicleRow& row = s_vehicleRows[index];\n\t\t\tif (row.formID != formID) continue;"):])
-loop = loop[:loop.index("strncpy_s(s_status,UsesHoverBikeThrusters(config)")]
+loop = loop[:loop.index("strncpy_s(s_status,ProfileSaveStatus(")]
 assert "editedAfterQueue=ValuesDiffer(row.draft,config)&&ValuesDiffer(row.draft,row.authored);" in loop and "break;" not in loop
 apply = re.sub(r"\s+", "", block("\t\tvoid ApplyCurrent()"))
 assert apply == "voidApplyCurrent(){StoreCurrentDraft();QueueRowApply(s_selectedVehicle);}"

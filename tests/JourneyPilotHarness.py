@@ -121,7 +121,7 @@ int main(){using namespace Drivables;using Phase=RoadSectionFollow::Phase;
  //stuck with no way round asked for its road is blocked, with one to ask for it asks as a patrol ride does and is not, nor while a way is sought
  fresh();ArcPilot::next.stuck=true;assert(step(1250,0)&&frame.phase==Phase::Blocked&&PatrolDetour::asks==0);
  fresh();ArcPilot::next.stuck=ArcPilot::next.ask=true;ArcPilot::next.askOn=0x500;ArcPilot::next.askGap=60;ArcPilot::next.askTo=1700;
- assert(step(1250,0)&&frame.phase==Phase::Driving&&PatrolDetour::asks==1&&PatrolDetour::askedLane==ArcPilot::kLane&&PatrolDetour::askedPiloted&&PatrolDetour::askedRoad==&trip.lanes[0].road);
+ assert(step(1250,0)&&frame.phase==Phase::Driving&&frame.askOn==0x500&&PatrolDetour::asks==1&&PatrolDetour::askedLane==ArcPilot::kLane&&PatrolDetour::askedPiloted&&PatrolDetour::askedRoad==&trip.lanes[0].road);
  assert(PatrolDetour::asked.ask&&PatrolDetour::asked.askOn==0x500&&PatrolDetour::asked.askGap==60&&PatrolDetour::asked.askTo==1700&&PatrolDetour::asked.along==1250);
  PatrolDetour::may=false;assert(step(1250,0)&&frame.phase==Phase::Blocked&&!ArcPilot::droveMayAsk);
  PatrolDetour::may=true;ArcPilot::next.ask=false;PatrolDetour::seeking=true;assert(step(1250,0)&&frame.phase==Phase::Driving&&frame.searching);

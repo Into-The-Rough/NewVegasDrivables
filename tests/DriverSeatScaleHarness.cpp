@@ -64,4 +64,8 @@ int main()
 		fit.Apply(&seat, true);
 		assert(seat.m_transformLocal.scale == 1 && seat.refs == 1);
 	}
+	assert(Drivables::FitShortWorldScale(.8f, false) == .8f);
+	assert(Drivables::FitShortWorldScale(.8f, true) == 1.f);
+	assert(Drivables::FitShortWorldScale(1.3f, true) == 1.3f);
+	assert(Drivables::FitShortWorldScale(0.f, true) == 0.f);
 }

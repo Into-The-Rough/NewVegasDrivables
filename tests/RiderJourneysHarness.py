@@ -73,7 +73,7 @@ namespace RiderOnFootTrace {void Update(State&,Actor*,unsigned,bool,bool,float){
  namespace MineHazards {enum User:unsigned{kJourneys=1,kLanes=2};unsigned gathers=0,resets=0;void Gather(float,unsigned user){assert(user==kJourneys);++gathers;}void Release(unsigned user){assert(user==kJourneys);++resets;}void Reset(){++resets;}}
  bool StartRide(const RideRequest&r,const char**){assert(((r.vehicle->refID==1&&r.driver->refID==3)||(r.vehicle->refID==11&&r.driver->refID==13))&&r.source==kRide_Journey);++starts;live=1;return true;}
  bool AiVehicleReady(TESObjectREFR*){return ready;}bool AiDriverReady(unsigned){return ready;}
- bool VehicleWrecked(unsigned){return false;}float VehicleSpeed(unsigned){return 0;}
+ bool bikeWrecked=false;bool VehicleWrecked(unsigned){return bikeWrecked;}float VehicleSpeed(unsigned){return 0;}
  Config profile;const Config*ProfileForForm(unsigned){return &profile;}
  namespace RideClaims {bool PlayerClaims(unsigned){return false;}}
  namespace VehicleAccess {bool IsRetained(unsigned){return retained;}}
@@ -337,6 +337,13 @@ int main(){using namespace Drivables;using JourneyLedger::Stage;
  {auto times=std::move(content.travelSeconds[0]);content.travelSeconds[0].clear();tick();content.travelSeconds[0]=std::move(times);}
  assert(JourneyLedger::Read(0,e)&&e.stage==Stage::Finished&&e.legs==3&&leftovers.size()==2);
  assert(kinds[0]==TrafficLeftovers::kLeftover&&kinds[1]==TrafficLeftovers::kLeftover&&letGo.empty()&&noted==0);
+ //a dead journey rider abandons its intact bike with no remount grace while its corpse keeps its days
+ seed(Stage::Riding);rider.dead=true;tick();rider.dead=false;
+ assert(JourneyLedger::Read(0,e)&&e.stage==Stage::Finished&&leftovers.size()==2&&leftovers[0]==bike.refID&&leftovers[1]==rider.refID);
+ assert(kinds[0]==TrafficLeftovers::kAbandoned&&kinds[1]==TrafficLeftovers::kLeftover&&remounts.empty()&&letGo.empty()&&noted==0);
+ //a wrecked bike leaves both behind with no remount grace
+ seed(Stage::Riding);bikeWrecked=true;tick();bikeWrecked=false;
+ assert(JourneyLedger::Read(0,e)&&e.stage==Stage::Finished&&leftovers.size()==2&&kinds[0]==TrafficLeftovers::kLeftover&&kinds[1]==TrafficLeftovers::kLeftover&&remounts.empty()&&letGo.empty());
  //a ride blocked on the road turns back by the trip's other road for the stop it left
  {Config ridden;seed(Stage::Riding);tick();JourneyNavigation::phase=RoadSectionFollow::Phase::Blocked;
   RiderJourneys::Controls(&bike,ridden,0,0,.1f,false,6);tick();
@@ -376,6 +383,9 @@ int main(){using namespace Drivables;using JourneyLedger::Stage;
   //behind a ride that is being cleared out of its lane it keeps its trip
   onRoad();JourneyPilot::next.phase=RoadSectionFollow::Phase::Blocked;JourneyPilot::next.blocker=77;clearing=77;noted=0;RiderJourneys::Controls(&bike,ridden,0,0,.1f,false,6);tick();
   assert(JourneyLedger::Read(0,e)&&e.stage==Stage::Riding&&e.direction==0&&noted==77);
+  //a static on its lane ahead that asked for a way round is noted blocking immediately
+  onRoad();JourneyPilot::next.askOn=88;noted=0;RiderJourneys::Controls(&bike,ridden,0,3,.1f,false,6);
+  assert(noted==88);
   //stood where no ground lies under its road ahead far from the player it is stopped in the saddle, near the player it rides on
   onRoad();player.position={0,12000,0};visible=true;JourneyPilot::next.edge=true;RiderJourneys::Controls(&bike,ridden,0,0,.016f,false,6);tick();
   assert(JourneyLedger::Read(0,e)&&e.suspended&&live);

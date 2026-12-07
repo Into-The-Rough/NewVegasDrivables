@@ -3,6 +3,11 @@
 #include <cmath>
 
 namespace Drivables {
+	inline float FitShortWorldScale(float worldScale, bool enabled)
+	{
+		return enabled && worldScale > 0 && worldScale < 1 ? 1.0f : worldScale;
+	}
+
 	class DriverSeatScale {
 		NiNode* pivot = nullptr;
 		float original = 1;

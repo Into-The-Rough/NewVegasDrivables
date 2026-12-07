@@ -1,14 +1,17 @@
 #include "nvse/GameAPI.h"
+#include "nvse/GameExtraData.h"
 #include "nvse/GameForms.h"
 #include "nvse/GameObjects.h"
 #include "nvse/GameData.h"
 #include "nvse/GameSettings.h"
 #include "nvse/PluginAPI.h"
+#include "nvse/GameUI.h"
 #include "WorldSupplies.h"
 #include "Config.h"
 #include "ReferenceMoveApi.h"
 #include "SceneApi.h"
 #include "VehicleServiceTransactions.h"
+#include "Log.h"
 #include <cmath>
 #include <cstdlib>
 #include <vector>
@@ -16,26 +19,67 @@
 namespace Drivables::WorldSupplies
 {
 	constexpr UInt32 kRecordType = 'DWSP';
-	constexpr UInt32 kRecordVersion = 2;
+	constexpr UInt32 kRecordVersion = 4;
 	constexpr UInt32 kSetRefPersists = 0x565480;
+	constexpr UInt32 kGameHeapSingleton = 0x11F6238;
+	constexpr UInt32 kTorresNpc = 0x000E27E5;
+	constexpr UInt32 kServiceMisc = 0x00000400;
+	constexpr UInt8 kContainerRespawns = 0x02;
+	constexpr UInt8 kKindJerry = 0x01;
+	constexpr UInt8 kKindCoolant = 0x02;
+	constexpr UInt8 kKindAll = kKindJerry | kKindCoolant;
+	constexpr UInt32 kSavedRowsMax = 64;
 	constexpr unsigned kFeedMax = 3;
 	constexpr float kPollSeconds = 2.0f;
 	constexpr float kFeedRadius = 70.0f;
 	constexpr double kDefaultRespawnHours = 72.0;
-	//merchant chests: old lady gibson, quartermaster mayes, dale barton, boomer munitions manager, knight torres
-	struct VendorStock { UInt32 chest; const char* item; bool Config::*enabled; };
+
+	struct VendorStock {
+		UInt32 chestRef;
+		UInt32 containerBase;
+		SInt32 count;
+		bool coolant;
+	};
+	//early, mid and faction merchants (all verified kService_Misc except HVTorres, synced from bVendorCoolant)
 	constexpr VendorStock kVendors[] = {
-		{ 0x0008EE77, "DrvJerrycan", &Config::vendorJerryCans }, { 0x00128FF4, "DrvJerrycan", &Config::vendorJerryCans },
-		{ 0x0011FC4C, "DrvJerrycan", &Config::vendorJerryCans }, { 0x001731AF, "DrvJerrycan", &Config::vendorJerryCans },
-		{ 0x001731AF, "DrvReactorCoolant", &Config::vendorCoolant }, { 0x000E3415, "DrvReactorCoolant", &Config::vendorCoolant } };
+		{0x00104C7A, 0x00104C7B, 2, false}, //chet
+		{0x000A23D6, 0x000A23D7, 2, false}, //johnson nash
+		{0x00146CBD, 0x00146CBE, 2, false}, //lacey
+		{0x00172678, 0x0008D21E, 2, false}, //cliff briscoe
+		{0x0008EE77, 0x000842D5, 3, false}, //old lady gibson
+		{0x000E605F, 0x000E605E, 2, false}, //alexander
+		{0x000FD56D, 0x000FD56C, 3, false}, //blake
+		{0x00113215, 0x00113212, 2, false}, //ralph
+		{0x0017B7E8, 0x00167C59, 2, false}, //miguel
+		{0x00128FF4, 0x00128FF3, 2, false}, //quartermaster mayes
+		{0x0011FC4C, 0x0011FC4B, 2, false}, //dale barton
+		{0x001731AF, 0x001731B8, 3, false}, //boomer munitions manager
+		{0x0015C54C, 0x0015C54B, 3, false}, //quartermaster bardon
+		{0x00158A1D, 0x00158A1C, 2, false}, //great khan armorer
+		{0x001731AF, 0x001731B8, 2, true}, //boomer munitions manager
+		{0x0011A2A1, 0x0011A29F, 2, true}, //gloria van graff
+		{0x000ED4CF, 0x000ED4D0, 2, true}, //vendortron
+		{0x0015C54C, 0x0015C54B, 1, true}, //quartermaster bardon
+		{0x000E3415, 0x000E3412, 2, true} //knight torres
+	};
 	constexpr unsigned kVendorCount = sizeof kVendors / sizeof *kVendors;
 
 	struct Post { UInt32 refID = 0; double dropped = 0; UInt32 feed[kFeedMax] = {}; };
-	struct Vendor { double stocked = 0; };
 	static std::vector<Post> s_posts;
-	static Vendor s_vendors[kVendorCount];
+	static double s_toppedUp[kVendorCount];
+	static bool s_injected;
 	static bool s_resolved;
+	static UInt8 s_vendorMigrated;
 	static float s_poll;
+	static TESGlobal* s_jerryChance;
+	static TESGlobal* s_coolantChance;
+	static TESNPC* s_torres;
+	static UInt32 s_torresServices;
+
+	static void* GameAlloc(UInt32 size)
+	{
+		return ThisCall<void*>(0xAA3E40, (void*)kGameHeapSingleton, size);
+	}
 
 	static double Now()
 	{
@@ -67,6 +111,110 @@ namespace Drivables::WorldSupplies
 	static TESForm* Base(const char* editorID)
 	{
 		return ((TESForm*(__cdecl*)(const char*))0x483A00)(editorID);
+	}
+
+	static void AppendContainerEntry(TESContainer& container, TESForm* item, SInt32 count)
+	{
+		//tail-append preserves existing LVLI indices tracked by InventoryChanges::4D1440
+		using Node = tList<TESContainer::FormCount>::Node;
+		Node* head = container.formCountList.Head();
+		Node* tail = head;
+		for (Node* node = head; node; node = node->next) {
+			if (node->data && node->data->form == item) return;
+			tail = node;
+		}
+		auto* entry = (TESContainer::FormCount*)GameAlloc(sizeof(TESContainer::FormCount));
+		if (!entry) return;
+		entry->count = count;
+		entry->form = item;
+		entry->contExtraData = nullptr;
+		if (!head->data) {
+			head->data = entry;
+			return;
+		}
+		auto* node = (Node*)GameAlloc(sizeof(Node));
+		if (!node) return;
+		node->data = entry;
+		node->next = nullptr;
+		tail->next = node;
+	}
+
+	static void SyncVendorGlobals(const Config& config)
+	{
+		if (s_jerryChance) {
+			float none = config.vendorJerryCans ? 0.0f : 100.0f;
+			if (s_jerryChance->data != none) s_jerryChance->data = none;
+		}
+		if (s_coolantChance) {
+			float none = config.vendorCoolant ? 0.0f : 100.0f;
+			if (s_coolantChance->data != none) s_coolantChance->data = none;
+		}
+		//HVTorres lacks kService_Misc so BarterMenu hides MISC coolant
+		if (s_torres) {
+			UInt32 services = config.vendorCoolant ? s_torresServices | kServiceMisc : s_torresServices;
+			if (s_torres->ai.buySellsAndServices != services) s_torres->ai.buySellsAndServices = services;
+		}
+	}
+
+	static void InjectVendors()
+	{
+		if (s_injected) return;
+		s_injected = true;
+		TESForm* jerryList = Base("DrvVendorJerrycan");
+		TESForm* jerryChance = Base("DrvVendorJerrycanChance");
+		TESForm* coolantList = Base("DrvVendorCoolant");
+		TESForm* coolantChance = Base("DrvVendorCoolantChance");
+		if (!jerryList || jerryList->typeID != kFormType_TESLevItem
+			|| !jerryChance || jerryChance->typeID != kFormType_TESGlobal
+			|| !coolantList || coolantList->typeID != kFormType_TESLevItem
+			|| !coolantChance || coolantChance->typeID != kFormType_TESGlobal) {
+			Log("world supplies: vendor LVLI/GLOB forms missing from ESM, vendor injection skipped");
+			return;
+		}
+		s_jerryChance = (TESGlobal*)jerryChance;
+		s_coolantChance = (TESGlobal*)coolantChance;
+
+		TESForm* torres = LookupForm(kTorresNpc);
+		if (torres && torres->typeID == kFormType_TESNPC) {
+			s_torres = (TESNPC*)torres;
+			s_torresServices = s_torres->ai.buySellsAndServices;
+		}
+
+		for (const VendorStock& stock : kVendors) {
+			TESForm* form = LookupForm(stock.containerBase);
+			if (!form || form->typeID != kFormType_TESObjectCONT) continue;
+			AppendContainerEntry(((TESObjectCONT*)form)->container, stock.coolant ? coolantList : jerryList, stock.count);
+		}
+	}
+
+	static bool Respawns(TESObjectREFR* chest)
+	{
+		TESForm* base = chest->baseForm;
+		return base && base->typeID == kFormType_TESObjectCONT && (((TESObjectCONT*)base)->flags & kContainerRespawns);
+	}
+
+	static void StockVendors(const Config& config, double now, double respawn)
+	{
+		TESForm* jerry = Base("DrvJerrycan");
+		TESForm* coolant = Base("DrvReactorCoolant");
+		UInt8 enabled = (config.vendorJerryCans && jerry ? kKindJerry : 0) | (config.vendorCoolant && coolant ? kKindCoolant : 0);
+		UInt8 migrate = enabled & ~s_vendorMigrated;
+		for (unsigned i = 0; i < kVendorCount; i++) {
+			const VendorStock& stock = kVendors[i];
+			UInt8 kind = stock.coolant ? kKindCoolant : kKindJerry;
+			TESForm* item = stock.coolant ? coolant : jerry;
+			TESObjectREFR* chest = (enabled & kind) ? Ref(stock.chestRef) : nullptr;
+			if (!chest || !chest->extraDataList.HasType(kXData_ExtraContainerChanges)) continue;
+			//the engine never restocks a chest without the respawns flag
+			bool topUp = now > 0 && !Respawns(chest);
+			double& last = s_toppedUp[i];
+			//a chest first seen resolved holds the engine's own roll, its interval starts there
+			bool fill = (migrate & kind) || (topUp && last > 0 && (now < last || now - last >= respawn));
+			if (!fill && !(topUp && last <= 0)) continue;
+			if (fill && RefItemCount(chest, item) <= 0) chest->AddItem(item, nullptr, stock.count);
+			if (topUp) last = now;
+		}
+		s_vendorMigrated |= migrate;
 	}
 
 	static void Resolve()
@@ -116,24 +264,16 @@ namespace Drivables::WorldSupplies
 		}
 	}
 
-	static void UpdateVendors(const Config& config, double now, double respawn)
+	void Init(const Config& config)
 	{
-		for (unsigned i = 0; i < kVendorCount; i++) {
-			const VendorStock& stock = kVendors[i];
-			Vendor& vendor = s_vendors[i];
-			if (!(config.*stock.enabled)) continue;
-			if (vendor.stocked > 0 && now - vendor.stocked < respawn) continue;
-			TESForm* item = Base(stock.item);
-			TESObjectREFR* chest = Ref(stock.chest);
-			if (!item || !chest) continue;
-			if (RefItemCount(chest, item) > 0) { vendor.stocked = now; continue; }
-			chest->AddItem(item, nullptr, 1);
-			vendor.stocked = now;
-		}
+		InjectVendors();
+		SyncVendorGlobals(config);
 	}
 
 	void Update(const Config& config, float dt)
 	{
+		if (!s_injected) InjectVendors();
+		SyncVendorGlobals(config);
 		if (!std::isfinite(dt)) return;
 		s_poll -= dt;
 		if (s_poll > 0) return;
@@ -142,44 +282,53 @@ namespace Drivables::WorldSupplies
 		if (!pc || !pc->parentCell) return;
 		Resolve();
 		double now = Now();
-		if (now <= 0) return;
+		InterfaceManager* ui = InterfaceManager::GetSingleton();
 		double respawn = RespawnDays();
+		if (ui && ui->currentMode == 1) StockVendors(config, now, respawn);
+		if (now <= 0) return;
 		if (config.horseFeedDrops) UpdatePosts(now, respawn);
-		UpdateVendors(config, now, respawn);
 	}
 
 	void Reset()
 	{
 		s_posts.clear();
-		for (Vendor& vendor : s_vendors) vendor = Vendor();
+		for (double& last : s_toppedUp) last = 0;
 		s_resolved = false;
+		s_vendorMigrated = 0;
 		s_poll = 0;
 	}
 
 	void Save(NVSESerializationInterface* ser)
 	{
-		if (s_posts.empty() || !ser->OpenRecord(kRecordType, kRecordVersion)) return;
+		UInt32 stamped = 0;
+		for (double last : s_toppedUp) stamped += last > 0;
+		if ((s_posts.empty() && !s_vendorMigrated && !stamped) || !ser->OpenRecord(kRecordType, kRecordVersion)) return;
 		ser->WriteRecord32((UInt32)s_posts.size());
 		for (const Post& post : s_posts) {
 			ser->WriteRecord32(post.refID);
 			ser->WriteRecordData(&post.dropped, sizeof post.dropped);
 			for (UInt32 refID : post.feed) ser->WriteRecord32(refID);
 		}
-		ser->WriteRecord32(kVendorCount);
+		ser->WriteRecordData(&s_vendorMigrated, sizeof s_vendorMigrated);
+		ser->WriteRecord32(stamped);
 		for (unsigned i = 0; i < kVendorCount; i++) {
-			TESForm* item = Base(kVendors[i].item);
-			ser->WriteRecord32(kVendors[i].chest);
-			ser->WriteRecord32(item ? item->refID : 0);
-			ser->WriteRecordData(&s_vendors[i].stocked, sizeof s_vendors[i].stocked);
+			if (s_toppedUp[i] <= 0) continue;
+			ser->WriteRecord32(kVendors[i].chestRef);
+			ser->WriteRecord32(kVendors[i].coolant ? 1 : 0);
+			ser->WriteRecordData(&s_toppedUp[i], sizeof s_toppedUp[i]);
 		}
 	}
 
 	void Load(NVSESerializationInterface* ser, UInt32 version, UInt32 length)
 	{
 		Reset();
-		if ((version != 1 && version != kRecordVersion) || length < sizeof(UInt32)) return;
+		if ((version < 1 || version > kRecordVersion) || length < sizeof(UInt32)) return;
 		UInt32 count = ser->ReadRecord32();
-		if (count > 64) return;
+		UInt32 postBytes = sizeof(UInt32) + sizeof(double) + kFeedMax * sizeof(UInt32);
+		if (count > 64 || length < sizeof(UInt32) + count * postBytes) return;
+		UInt32 consumed = sizeof(UInt32) + count * postBytes;
+		UInt32 rowBytes = 2 * sizeof(UInt32) + sizeof(double);
+		if (version >= 4 && length < consumed + sizeof(UInt8) + sizeof(UInt32)) return;
 		for (UInt32 i = 0; i < count; i++) {
 			Post post;
 			UInt32 saved = ser->ReadRecord32();
@@ -190,24 +339,29 @@ namespace Drivables::WorldSupplies
 			}
 			if (saved && ser->ResolveRefID(saved, &post.refID) && std::isfinite(post.dropped)) s_posts.push_back(post);
 		}
-		//version 1 rows carry no item and were all jerry cans
-		TESForm* jerry = Base("DrvJerrycan");
-		UInt32 vendors = ser->ReadRecord32();
-		if (vendors > 16) return;
-		for (UInt32 i = 0; i < vendors; i++) {
-			UInt32 chest = ser->ReadRecord32();
-			UInt32 item = jerry ? jerry->refID : 0;
-			if (version >= 2) {
-				UInt32 saved = ser->ReadRecord32();
-				item = 0;
-				if (saved) ser->ResolveRefID(saved, &item);
+		if (version == 3 && length >= consumed + sizeof(UInt8)) {
+			UInt8 migrated = 0;
+			ser->ReadRecordData(&migrated, sizeof migrated);
+			s_vendorMigrated = migrated ? kKindAll : 0;
+		}
+		if (version >= 4) {
+			UInt8 migrated = 0;
+			ser->ReadRecordData(&migrated, sizeof migrated);
+			UInt32 rows = ser->ReadRecord32();
+			consumed += sizeof(UInt8) + sizeof(UInt32);
+			if (rows > kSavedRowsMax || length != consumed + rows * rowBytes) {
+				Reset();
+				return;
 			}
-			double stocked = 0;
-			ser->ReadRecordData(&stocked, sizeof stocked);
-			if (!item || !std::isfinite(stocked)) continue;
-			for (unsigned j = 0; j < kVendorCount; j++) {
-				TESForm* base = kVendors[j].chest == chest ? Base(kVendors[j].item) : nullptr;
-				if (base && base->refID == item) s_vendors[j].stocked = stocked;
+			s_vendorMigrated = migrated & kKindAll;
+			for (UInt32 i = 0; i < rows; i++) {
+				UInt32 saved = ser->ReadRecord32(), chest = 0;
+				UInt32 coolant = ser->ReadRecord32();
+				double last = 0;
+				ser->ReadRecordData(&last, sizeof last);
+				if (!saved || !ser->ResolveRefID(saved, &chest) || coolant > 1 || !std::isfinite(last) || last <= 0) continue;
+				for (unsigned j = 0; j < kVendorCount; j++)
+					if (kVendors[j].chestRef == chest && kVendors[j].coolant == (coolant != 0)) s_toppedUp[j] = last;
 			}
 		}
 		s_resolved = true;

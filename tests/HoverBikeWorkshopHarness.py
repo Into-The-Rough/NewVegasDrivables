@@ -20,6 +20,7 @@ def block(marker, declaration=False):
 
 code = r'''
 #include "drivables/ConfigKeys.h"
+#include "camera/RideViews.h"
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -57,7 +58,7 @@ code += block('const GlobalSettingDef kHoverSettings[]', True)
 code += 'constexpr UInt32 kHoverSettingCount=sizeof(kHoverSettings)/sizeof(kHoverSettings[0]);\n'
 for marker in ['const GlobalSettingDef* ProfileSettings(', 'float GlobalValue(', 'void SetGlobalValue(',
                'bool GlobalSelected()', 'UInt32 ActiveCategoryCount()', 'bool ProfileSettingsSelected()',
-               'UInt32 ActiveSettingCount()', 'void ConfigToValues(', 'void ValuesToConfig(',
+               'UInt32 SettingCountIn(', 'UInt32 ActiveSettingCount()', 'void ConfigToValues(', 'void ValuesToConfig(',
                'bool ValuesDiffer(', 'bool PreviewModified()', 'const GlobalSettingDef* FindWeaponSetting(',
                'bool ManagedKey(', 'RawVehicleConfig* FindOverride(std::vector<RawVehicleConfig>& overrides,',
                'void SetOverrideKey(', 'bool SaveProfileOverride(']:

@@ -205,7 +205,6 @@ namespace Drivables::SuspensionSprings
 				- (front ? c.wheelRadF : c.wheelRadR) - RestingVehicle::Droop(c, w);
 		state.fWheelXl[w] = HavokBody::ClampWheelPresentationFloor(
 			state.fWheelXl[w], wheelUp);
-		float oldSupport = state.fWheelSupport[w];
 		float support = hit ? DrivingDynamics::ContactSupport(dist,
 			rayLen + (input.jumpGrace <= 0 ? kContactFullOvertravel : 0),
 			rayLen + (input.jumpGrace <= 0 ? kContactReleaseOvertravel : 0)) : 0;
@@ -216,12 +215,15 @@ namespace Drivables::SuspensionSprings
 		state.fWheelSupport[w] = support;
 		bool onGround = support > 0.0001f;
 		if (onGround && dist > rayLen) s_statistics.contactLeash++;
-		bool landed = support >= 0.9999f && oldSupport < 0.9999f;
+		//require a genuine loss of wheel support before arming a landing thud
+		if (support < 0.25f) state.wheelUnloaded[w] = true;
+		bool landed = state.wheelUnloaded[w] && support >= 0.9999f;
+		if (landed) state.wheelUnloaded[w] = false;
 		state.fWheelGnd[w] = onGround;
 		return { landed, onGround, kick };
 	}
 	void PresentWheel(State& state, ChassisAttitude::State& attitude,
-		WheelSurfacePresentation::State& surface, int w, const WheelResult& result,
+		WheelSurfacePresentation::State& surface, const Config& config, int w, const WheelResult& result,
 		float dt, float verticalSpeed, const float& jumpGrace)
 	{
 		if (result.kick) {
@@ -250,8 +252,12 @@ namespace Drivables::SuspensionSprings
 				volume > 0.5f ? kSuspension_HardBump : kSuspension_Bump);
 		}
 		state.suspThudCool[w] -= dt;
-		bool stopHit = state.fPlus[w] > 0 && !state.prevStopHit[w];
-		state.prevStopHit[w] = state.fPlus[w] > 0;
+		//rigid frames have minimal spring travel, so micro-jitter across minLen must not spam bump stops
+		float travel = w < 2 ? config.travelF : config.travelR;
+		bool rigid = config.rigidDeck || travel <= 2.5f;
+		bool stopNow = state.fPlus[w] > (rigid ? 4.0f : 0.0f);
+		bool stopHit = stopNow && !state.prevStopHit[w];
+		state.prevStopHit[w] = stopNow;
 		if (result.onGround && state.thudCooldown <= 0 && state.suspThudCool[w] <= 0
 			&& jumpGrace <= 0 && dt > 0.001f) {
 			float springStep = state.fLastLen[w] - state.fSpringLen[w];
@@ -266,8 +272,7 @@ namespace Drivables::SuspensionSprings
 				WheelSurfaceFx::TriggerPulse(surface.tireFxPulse[w],
 					state.fPlus[w] > 4.0f ? 0.85f : 0.60f);
 				DynamicsDiagnostics::NoteSuspensionStop();
-			}
-			else if (rate > 1.2f) {
+			} else if (!rigid && rate > 1.2f) {
 				state.thudCooldown = 0.18f;
 				state.suspThudCool[w] = 0.5f;
 				float volume = Remap(rate, 1.2f, 3.5f, 0.10f, 0.50f);

@@ -151,7 +151,8 @@ namespace VehicleDamageFx
 	//burns to the cook-off instead of dying out, and the shader is replayed with
 	//the remaining burn as its length whenever its own tail comes near
 	inline FlameBurnResult UpdateFlameBurn(FlameContactState& state,
-		unsigned int now, float dt, float health, float maxHealth)
+		unsigned int now, float dt, float health, float maxHealth,
+		float burnRate = kFlameBurnDamagePerSecond)
 	{
 		FlameBurnResult result;
 		if (!state.burning) return result;
@@ -188,12 +189,12 @@ namespace VehicleDamageFx
 		if (state.criticalFire) {
 			state.criticalSeconds -= dt;
 			result.cookOff = state.criticalSeconds <= 0;
-			float damage = maxHealth * kFlameBurnDamagePerSecond * dt;
+			float damage = maxHealth * burnRate * dt;
 			float allowed = health > 1.0f ? health - 1.0f : 0;
 			result.damage = damage < allowed ? damage : allowed;
 		}
 		else if (state.cookOffTick == 0) {
-			float damage = maxHealth * kFlameBurnDamagePerSecond * dt;
+			float damage = maxHealth * burnRate * dt;
 			if (damage >= health - 1.0f) {
 				damage = health > 1.0f ? health - 1.0f : 0;
 				state.cookOffTick = now + kFlameCookOffMs;

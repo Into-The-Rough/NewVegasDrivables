@@ -37,7 +37,6 @@ namespace Drivables
 	static UInt32 s_promptKeyFormID = 0;
 	static UInt32 s_promptKeyFrame = 0;
 	static bool s_promptKeyPresent = true;
-	static UInt32 s_robPromptRefID = 0;
 	constexpr float kRobReach = 260.0f;
 	static UInt32 s_robNearRiderID = 0;
 	static bool s_robNearPrompt = false;
@@ -272,37 +271,6 @@ namespace Drivables
 			&extra->activationPromptOverride, nullptr, 0);
 	}
 
-	void ClearRobPrompt(UInt32 refID)
-	{
-		if (!refID || s_robPromptRefID != refID) return;
-		s_robPromptRefID = 0;
-		TESForm* form = LookupForm(refID);
-		if (!form || !form->IsActor()) return;
-		BaseExtraList* xList = &((TESObjectREFR*)form)->extraDataList;
-		if (((ExtraActivateRef*(__thiscall*)(BaseExtraList*, UInt8))
-			kAddr_XListGetByType)(xList, kXData_ExtraActivateRef))
-			xList->RemoveByType(kXData_ExtraActivateRef);
-		auto hud = HUDMainMenu::Get();
-		auto ui = InterfaceManager::GetSingleton();
-		if (hud && hud->crosshairRef == form && ui && ui->crosshairRef == form)
-			((char(__cdecl*)(TESObjectREFR*, bool, bool))0x775A00)((TESObjectREFR*)form, false, true);
-	}
-
-	void UpdateRobPrompt(TESObjectREFR* xref)
-	{
-		bool onFoot = !Racing::Active() && !VehicleInteractionAccess::PlayerRideBlocksPrompt();
-		UInt32 refID = onFoot && xref && RobbableRider(xref, nullptr) ? xref->refID : 0;
-		if (s_robPromptRefID && s_robPromptRefID != refID) ClearRobPrompt(s_robPromptRefID);
-		if (!refID) return;
-		char text[64];
-		BuildActivatePromptText(text, sizeof(text), VehicleServicePolicy::kRob, "", "");
-		SetActivatePromptText(xref, text);
-		auto hud = HUDMainMenu::Get();
-		if (hud && hud->crosshairRef == xref) SetHudAction(hud->tile09C, text);
-		if (s_robPromptRefID != refID) Log("rob: prompt on rider %08X", refID);
-		s_robPromptRefID = refID;
-	}
-
 	static unsigned NearestRobbableRide(PlayerCharacter* pc, UInt32* outRiderID)
 	{
 		unsigned best = kMaxAiSessions;
@@ -361,9 +329,9 @@ namespace Drivables
 		}
 		UInt32 riderID = 0;
 		unsigned slot = NearestRobbableRide(pc, &riderID);
-		//a crosshair on anything else keeps its own activation, only an empty crosshair
-		//or the rider and bike themselves let the proximity press through
-		bool competing = xref && xref->refID != riderID && (slot == kMaxAiSessions || xref->refID != VehicleInteractionAccess::VehicleAt(slot));
+		//a crosshair on anything else keeps its own activation, the rider's is to be talked to. only an empty
+		//crosshair or the ride itself lets the proximity press through
+		bool competing = xref && (slot == kMaxAiSessions || xref->refID != VehicleInteractionAccess::VehicleAt(slot));
 		if (slot == kMaxAiSessions || competing || SeatBoarding::Offered(xref)) {
 			ClearRobNearPrompt();
 			return;
@@ -394,7 +362,6 @@ namespace Drivables
 
 	void ResetRobPrompts()
 	{
-		s_robPromptRefID = 0;
 		s_robNearRiderID = 0;
 		s_robNearPrompt = false;
 	}

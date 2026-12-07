@@ -1,8 +1,11 @@
 """Shared authored surfaces for The Repconn Arena: render, collision, route and navigation."""
 import math
+from pathlib import Path
+
 import numpy as np
 
 CENTER = np.array([12288., 12288., 0.])
+CELL = 4096.
 HALF_WIDTH = 360.
 WALL_HEIGHT = 210.
 WALL_THICKNESS = 36.
@@ -152,6 +155,32 @@ def geometry(c):
             rockets.append((verts,[(0,2,1),(3,4,5),(0,1,4,3),(1,2,5,4),(2,0,3,5)],[(0,0)]*6))
     return dict(asphalt=road, wall=walls, steel=join([rails,join(supports),join(rockets)]),
                 paint=join([paint,join(grid)]), stands=join(stands), sign=join(sign))
+
+
+def tile_origin(key):
+    return np.array([key[0]*CELL+CELL/2, key[1]*CELL+CELL/2, 0.])
+
+
+def tiles(mesh):
+    #a reference draws only while its own cell is loaded, so each face goes to the cell holding its centre
+    vertices, faces, uv = mesh
+    world = np.asarray(vertices, dtype=float)+CENTER
+    groups = {}
+    for face in faces:
+        x, y = world[list(face)].mean(axis=0)[:2]
+        groups.setdefault((int(x//CELL), int(y//CELL)), []).append(face)
+    out = {}
+    for key, group in groups.items():
+        used = sorted({i for f in group for i in f})
+        remap = {old: new for new, old in enumerate(used)}
+        out[key] = ((world[used]-tile_origin(key)).tolist(), [tuple(remap[i] for i in f) for f in group],
+                    [uv[i] for i in used])
+    return out
+
+
+def tile_files(folder):
+    #(path, cell) for every shipped track tile
+    return [(path, (int(path.stem[-2]), int(path.stem[-1]))) for path in sorted(Path(folder).glob('repconn_arena_[0-9][0-9].nif'))]
 
 
 def triangles(mesh):

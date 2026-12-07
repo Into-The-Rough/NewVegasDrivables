@@ -751,21 +751,84 @@ static bool AcquireFailureGate()
 	Mixer mixer;
 	mixer.Begin(&profile, false);
 	Frame frame;
-	for (int step = 0; step < 120; step++) {
+	for (int step = 0; step < 600; step++) {
 		mixer.Update(Steady(1500.0f), frame);
-		router.Apply(frame);
+		router.Apply(frame, 1.0f, 1.0f / 60.0f);
 	}
 	int attempts = fake.AcquireCount("Data\\Sound\\fx\\b.wav");
 	int good = fake.AcquireCount("Data\\Sound\\fx\\a.wav");
-	bool onlyOnce = attempts == 1;
+	bool bounded = attempts == 4;
 	bool othersUnaffected = good == 1;
 	//a partial failure must still raise the signal that hands the engine back to legacy audio
-	bool partialSignalled = router.ContinuousFailures() == 1 && router.ActiveVoices() > 0;
-	bool pass = onlyOnce && othersUnaffected && router.Failures() == 1 && partialSignalled;
-	printf("acquire failure: attempts %d over 120 frames, healthy voice %d, failures %u, "
-		"partial signal %s -> %s\n",
+	bool partialSignalled = router.ContinuousFailures() == (unsigned)attempts && router.ActiveVoices() > 0;
+
+	//a one-off transient blip recovers within half a second via the fast first retry
+	FakeDevice blip;
+	blip.failPath = "Data\\Sound\\fx\\a.wav";
+	VoiceRouter routerBlip;
+	routerBlip.Configure(MakeDevice(blip));
+	Mixer mixerBlip;
+	mixerBlip.Begin(&profile, false);
+	Frame frameBlip;
+	mixerBlip.Update(Steady(1000.0f), frameBlip);
+	routerBlip.Apply(frameBlip, 1.0f, 1.0f / 60.0f);
+	bool silentAfterBlip = routerBlip.ActiveVoices() == 0;
+	blip.failPath.clear();
+	for (int step = 0; step < 30; step++) {
+		mixerBlip.Update(Steady(1000.0f), frameBlip);
+		routerBlip.Apply(frameBlip, 1.0f, 1.0f / 60.0f);
+	}
+	bool recoveredBlip = silentAfterBlip && routerBlip.ActiveVoices() > 0
+		&& blip.AcquireCount("Data\\Sound\\fx\\a.wav") == 2;
+
+	//a two-second device outage recovers cleanly once the device returns
+	FakeDevice outage2s;
+	outage2s.failPath = "Data\\Sound\\fx\\a.wav";
+	VoiceRouter router2s;
+	router2s.Configure(MakeDevice(outage2s));
+	Mixer mixer2s;
+	mixer2s.Begin(&profile, false);
+	Frame frame2s;
+	for (int step = 0; step < 120; step++) {
+		mixer2s.Update(Steady(1000.0f), frame2s);
+		router2s.Apply(frame2s, 1.0f, 1.0f / 60.0f);
+	}
+	bool silentDuring2s = router2s.ActiveVoices() == 0;
+	outage2s.failPath.clear();
+	for (int step = 0; step < 600; step++) {
+		mixer2s.Update(Steady(1000.0f), frame2s);
+		router2s.Apply(frame2s, 1.0f, 1.0f / 60.0f);
+	}
+	bool recovered2s = silentDuring2s && router2s.ActiveVoices() > 0
+		&& outage2s.AcquireCount("Data\\Sound\\fx\\a.wav") == 3;
+
+	//a longer six-second outage spanning the slow backoff still recovers on the capped interval
+	FakeDevice outage6s;
+	outage6s.failPath = "Data\\Sound\\fx\\a.wav";
+	VoiceRouter router6s;
+	router6s.Configure(MakeDevice(outage6s));
+	Mixer mixer6s;
+	mixer6s.Begin(&profile, false);
+	Frame frame6s;
+	for (int step = 0; step < 360; step++) {
+		mixer6s.Update(Steady(1000.0f), frame6s);
+		router6s.Apply(frame6s, 1.0f, 1.0f / 60.0f);
+	}
+	bool silentDuring6s = router6s.ActiveVoices() == 0;
+	outage6s.failPath.clear();
+	for (int step = 0; step < 600; step++) {
+		mixer6s.Update(Steady(1000.0f), frame6s);
+		router6s.Apply(frame6s, 1.0f, 1.0f / 60.0f);
+	}
+	bool recovered6s = silentDuring6s && router6s.ActiveVoices() > 0
+		&& outage6s.AcquireCount("Data\\Sound\\fx\\a.wav") == 4;
+	bool pass = bounded && othersUnaffected && router.Failures() == (unsigned)attempts
+		&& partialSignalled && recoveredBlip && recovered2s && recovered6s;
+	printf("acquire failure: attempts %d over 600 frames, healthy voice %d, failures %u, "
+		   "partial signal %s, blip/2s/6s recovery %s/%s/%s -> %s\n",
 		attempts, good, router.Failures(), partialSignalled ? "raised" : "missing",
-		pass ? "PASS" : "FAIL");
+		recoveredBlip ? "ok" : "failed", recovered2s ? "ok" : "failed",
+		recovered6s ? "ok" : "failed", pass ? "PASS" : "FAIL");
 	return pass;
 }
 

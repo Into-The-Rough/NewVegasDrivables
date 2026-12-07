@@ -27,7 +27,7 @@ def validate_records(manifest,config):
     assert struct.unpack_from('<I',field(round,'DATA'),36)[0]==0x00014C06,'native mini-nuke explosion must remain fitted'
     assert c.getfloat('fGunInterval')==.02 and c['sAudioProfile']=='fighter_jet'
     assert c.getint('bFixedWing')==c.getint('bOneBody')==c.getint('bHavokDrive')==1
-    assert c.getint('iNumCompanions')==0 and c.getfloat('fHullHealth')==2400
+    assert c.getint('iNumCompanions')==0 and c.getfloat('fHullHealth')==4000
     assert c.getint('bFuel')==1 and c.getfloat('fFuelCap')==150 and c.getfloat('fFuelBase')==1.5
     assert not c.getint('bFuelCells',fallback=0) and not c.getint('bReactorCoolant',fallback=0)
     names=['DrvFighterJet','DrvFighterJetHulk','DrvFighterJetGearCollision','DrvNellisFighterJetREF',

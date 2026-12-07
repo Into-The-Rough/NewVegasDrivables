@@ -160,6 +160,7 @@ namespace Drivables::JourneyPilot {
 		frame.blocker = report.blocker;
 		//a static on its lane ahead, or one it pulled up short of, is asked a way round as a patrol ride's is
 		if (report.ask) {
+			frame.askOn = report.askOn;
 			LaneRuntime::Outcome asked;
 			asked.ask = true;
 			asked.along = report.along;

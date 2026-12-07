@@ -23,6 +23,7 @@
 #include "RideApi.h"
 
 #include "Config.h"
+#include "camera/RideViews.h"
 #include "ConfigKeys.h"
 #include "ConfigMenuRenderer.h"
 #include "RenderDevice.h"
@@ -114,7 +115,7 @@ namespace Drivables::ConfigMenu
 		constexpr UInt32 kWeaponsCategory = kCategoryCount;
 		//rows a page can hold, kSettingCounts is how many each vehicle page lists
 		constexpr UInt32 kSettingCount = 8;
-		constexpr UInt32 kSettingCounts[kCategoryCount] = {5, 5, 6, 8, 5, 5, 5};
+		constexpr UInt32 kSettingCounts[kCategoryCount] = {5, 5, 6, 8, 5, 5, 6};
 		constexpr UInt32 kVisibleVehicleRows = 7;
 		constexpr UInt32 kVisibleStableRows = 12;
 		constexpr UInt32 kHorseNameCapacity = 32;
@@ -253,11 +254,12 @@ namespace Drivables::ConfigMenu
 				{"High engine layer", "HIGH LAYER", "DB", "Authored gain for the high-load engine layer.", -40, 6, 1},
 				{"Road layer", "ROAD LAYER", "DB", "Authored gain for rolling and road texture.", -40, 6, 1},
 				{"Door gain", "DOOR GAIN", "%", "Volume multiplier for the entry door sound.", 0, 1, 0}},
-			{{"Chase distance", "CHASE DISTANCE", "UNITS", "Base third-person distance used by this vehicle profile.", 150, 900, 0},
-				{"Camera height", "HEIGHT OFFSET", "UNITS", "Vertical framing offset relative to the vehicle.", -250, 250, 0},
-				{"Speed pullback", "PULLBACK", "X", "Additional chase distance introduced as speed rises.", 0, 1, 2},
-				{"Yaw follow", "YAW FOLLOW", "HZ", "How quickly the chase camera follows changes in vehicle heading.", 1, 20, 1},
-				{"Speed FOV", "FOV RANGE", "DEG", "Maximum field-of-view increase from sustained speed.", 0, 25, 1}}};
+			{{"Chase distance", "CHASE DISTANCE", "UNITS", "Base third-person distance used by this vehicle profile. Applies immediately to the current ride.", 150, 900, 0},
+				{"Camera offset", "HEIGHT OFFSET", "UNITS", "Raises or lowers the third-person camera. Applies immediately to the current ride.", -250, 250, 0},
+				{"Speed pullback", "PULLBACK", "X", "Additional chase distance introduced as speed rises. Applies immediately to the current ride.", 0, 1, 2},
+				{"Yaw follow", "YAW FOLLOW", "HZ", "How quickly the chase camera follows changes in vehicle heading. Applies immediately to the current ride.", 1, 20, 1},
+				{"Speed FOV", "FOV RANGE", "DEG", "Maximum field-of-view increase from sustained speed. Applies immediately to the current ride.", 0, 25, 1},
+				{"Unarmed aim height", "AIM HEIGHT", "%", "Sets where the chase camera looks with your weapon holstered. 0% is the horse's feet and 100% is the rider's eyes. Applies immediately to the current ride.", 0, 1, 0}}};
 
 		const char* kCategories[kVehicleCategoryCount] = {
 			"POWERTRAIN", "CHASSIS", "HANDLING", "SUSPENSION", "DAMAGE", "AUDIO", "CAMERA", "WEAPONS"
@@ -277,7 +279,7 @@ namespace Drivables::ConfigMenu
 			{&Config::idleBase, &Config::lowBase, &Config::highBase,
 				&Config::roadBase, &Config::sndDoorEnterGain},
 			{&Config::camDistMin, &Config::camOffsetZ, &Config::camPullback,
-				&Config::camYawFollowRate, &Config::speedFov}};
+				&Config::camYawFollowRate, &Config::speedFov, &Config::camFrameAimHeight}};
 
 		const char* kOverrideKeys[kCategoryCount][kSettingCount] = {
 			{"fEngineTorque", "fTopSpeed", "fFinalDrive", "fEngineRedlineRPM", "fBrakeTorque"},
@@ -287,7 +289,39 @@ namespace Drivables::ConfigMenu
 				"damperStiffnessR", "springTravelF", "springTravelR"},
 			{"fCombatDamageMult", "fCrashDamageMult", "fDoorHealth", "fRunOverDamageMult", "fRolloverRecoveryChance"},
 			{"fIdleBase", "fLowBase", "fHighBase", "fRoadBase", "fSndDoorEnterGain"},
-			{"camDistMin", "camOffsetZ", "fCamPullback", "fCamYawFollowRate", "fSpeedFov"}};
+			{"camDistMin", "camOffsetZ", "fCamPullback", "fCamYawFollowRate", "fSpeedFov", "fCamFrameAimHeight"}};
+
+		constexpr UInt32 kVehicleCameraCategory = 6;
+
+		bool VehicleSettingApplies(UInt32 category, UInt32 setting, const Config& config)
+		{
+			if (category >= kCategoryCount || setting >= kSettingCounts[category]) return false;
+			if (category != kVehicleCameraCategory) return true;
+			if (kMembers[category][setting] == &Config::camFrameAimHeight) return config.livingMount;
+			if (kMembers[category][setting] == &Config::speedFov) return !config.livingMount;
+			if (kMembers[category][setting] == &Config::camDistMin) return !RideViews::FramedChase(config);
+			if (kMembers[category][setting] == &Config::camPullback)
+				return !config.livingMount && !RideViews::FramedChase(config);
+			return true;
+		}
+
+		UInt32 VehicleSettingCount(UInt32 category, const Config& config)
+		{
+			UInt32 count = 0;
+			for (UInt32 setting = 0; setting < kSettingCounts[category]; setting++)
+				if (VehicleSettingApplies(category, setting, config)) ++count;
+			return count;
+		}
+
+		UInt32 VehicleSettingSlot(UInt32 category, UInt32 visibleIndex, const Config& config)
+		{
+			UInt32 seen = 0;
+			for (UInt32 setting = 0; setting < kSettingCounts[category]; setting++) {
+				if (!VehicleSettingApplies(category, setting, config)) continue;
+				if (seen++ == visibleIndex) return setting;
+			}
+			return kSettingCount;
+		}
 
 		const char* const kHandlingChoices[] = { "ARCADE", "BALANCED", "SIM" };
 		const char* const kJumpAssistChoices[] = { "REALISTIC", "BALANCED", "FUN" };
@@ -351,6 +385,8 @@ namespace Drivables::ConfigMenu
 			{
 				UIntSetting({ "Dust", "DUST", "", "Cars and trucks gather dust on dirt and sand. Rain washes it off, or use Wash on the vehicle wheel. Off keeps every car clean.", 0, 1, 0 }, kGlobalToggle, &Config::vehicleDust, "Display", "bVehicleDust"),
 				UIntSetting({ "Heading strip", "HEADING", "", "A compass strip in the bottom-left corner on motorised rides that hide the game's compass. Boats and aircraft keep the game's compass.", 0, 1, 0 }, kGlobalToggle, &Config::drivingHeadingStrip, "Display", "bDrivingHeadingStrip"),
+				UIntSetting({ "Native compass", "COMPASS", "", "Keeps the game's bottom-left compass and quest markers on motorised land rides instead of the heading strip. Boats and aircraft always keep the game's compass.", 0, 1, 0 }, kGlobalToggle, &Config::drivingNativeCompass, "Display", "bDrivingNativeCompass"),
+				UIntSetting({ "Rain on the windscreen", "GLASS RAIN", "", "Rain drops on the glass in first person, in any ride that closes you in. Turn it off if another mod already draws drops on the screen.", 0, 1, 0 }, kGlobalToggle, &Config::glassRain, "Display", "bGlassRain"),
 				UIntSetting({ "Road dashboard", "DASHBOARD", "", "Full keeps all road instruments, Compact reduces them and Off hides them. Non-car UI is unchanged.", 0, 2, 0 }, kGlobalChoice, &Config::roadDashboardMode, "Display", "iRoadDashboardMode", kDashboardChoices, 3),
 				UIntSetting({ "Speed units", "UNITS", "", "Changes road speedometer faces and exact speed readouts. Vehicle physics is unchanged.", 0, 1, 0 }, kGlobalChoice, &Config::speedUnits, "Display", "iSpeedUnits", kUnitChoices, 2),
 				UIntSetting({ "Stunt XP", "STUNT XP", "", "Stunts, records, course finishes and race podiums give a little experience, at most 50 at once. The same stunt pays less each time, down to a tenth.", 0, 1, 0 }, kGlobalToggle, &Config::stuntXP, "Display", "bStuntXP")
@@ -358,7 +394,7 @@ namespace Drivables::ConfigMenu
 			{
 				BoolSetting({ "Automatic headlights", "AUTO LIGHTS", "", "Turns car headlights on in interiors and between local sunset and sunrise. Manual use overrides it until dismount.", 0, 1, 0 },
 					&Config::autoHeadlights, "Keys", "bAutoHeadlights"),
-				BoolSetting({ "Fit short driver to seat", "DRIVER SIZE", "", "Brings a shorter player up to normal size while driving a vehicle. Getting out restores their usual height.", 0, 1, 0 },
+				BoolSetting({ "Fit short driver to seat", "DRIVER SIZE", "", "Brings a shorter player or companion up to normal size while riding in a vehicle. Getting out restores their usual height.", 0, 1, 0 },
 					&Config::fitShortDriver, "Handling", "bFitShortDriver"),
 				UIntSetting({ "Handling preset", "HANDLING", "", "Sets assistance across the fleet. Planes: Arcade launches early over rough ground, Balanced softens bumps and helps when you pull up, Sim uses the original takeoff physics.", 0, 2, 0 }, kGlobalChoice, &Config::handlingPreset, "Handling", "iHandlingPreset", kHandlingChoices, 3),
 				BoolSetting({ "Horn NPC reactions", "HORN REACTIONS", "", "Allows nearby eligible NPCs to notice a horn. It never changes combat state or makes anyone flee.", 0, 1, 0 },
@@ -550,13 +586,17 @@ namespace Drivables::ConfigMenu
 			{
 				BoolSetting({ "Coolant in clutter", "COOLANT LOOT", "", "Reactor Coolant can turn up in toolboxes and in factory, military and fire house clutter.", 0, 1, 0 },
 					&Config::coolantLoot, "World", "bCoolantLoot"),
-				FloatSetting({ "Coolant loot chance", "LOOT CHANCE", "%", "Share of clutter draws that land on coolant and actually hold a can. Toolboxes draw it about one time in twelve.", 0.0f, 100.0f, 0 },
+				FloatSetting({ "Coolant loot chance", "COOLANT CHANCE", "%", "Share of clutter draws that land on coolant and actually hold a can. Toolboxes draw it about one time in twelve.", 0.0f, 100.0f, 0 },
 					&Config::coolantLootChance, "World", "fCoolantLootChance"),
 				BoolSetting({ "Horse feed at hitching posts", "HORSE FEED", "", "One to three bags of Horse Feed lie beside each hitching post and return after the cell respawns.", 0, 1, 0 },
 					&Config::horseFeedDrops, "Horses", "bHorseFeedDrops"),
-				BoolSetting({ "Vendor coolant", "COOLANT VENDORS", "", "Knight Torres at Hidden Valley and the Boomer munitions manager each stock one Reactor Coolant can per restock.", 0, 1, 0 },
+				BoolSetting({ "Jerry cans in clutter", "FUEL LOOT", "", "Jerry cans can turn up in toolboxes and in factory, military and fire house clutter.", 0, 1, 0 },
+					&Config::jerrycanLoot, "World", "bJerrycanLoot"),
+				FloatSetting({ "Jerry can loot chance", "FUEL CHANCE", "%", "Share of clutter draws that land on a jerry can and actually hold one. Toolboxes draw it about one time in twelve.", 0.0f, 100.0f, 0 },
+					&Config::jerrycanLootChance, "World", "fJerrycanLootChance"),
+				BoolSetting({ "Vendor coolant", "COOLANT VENDORS", "", "Tech and military vendors across the Mojave stock Reactor Coolant on their normal restock cycle.", 0, 1, 0 },
 					&Config::vendorCoolant, "World", "bVendorCoolant"),
-				BoolSetting({ "Vendor jerry cans", "FUEL VENDORS", "", "Old Lady Gibson, Quartermaster Mayes, Dale Barton and the Boomer munitions manager each stock one jerry can per restock.", 0, 1, 0 },
+				BoolSetting({ "Vendor jerry cans", "FUEL VENDORS", "", "General stores, caravan hubs and faction quartermasters across the Mojave stock jerry cans on their normal restock cycle.", 0, 1, 0 },
 					&Config::vendorJerryCans, "World", "bVendorJerryCans")
 			}
 		};
@@ -898,12 +938,21 @@ namespace Drivables::ConfigMenu
 				&& ActiveCategoryCount() == kVehicleCategoryCount;
 		}
 
+		UInt32 SettingCountIn(UInt32 category)
+		{
+			if (s_selectedVehicle >= s_vehicleRows.size()) return 0;
+			if (GlobalSelected()) return category < kGlobalCategoryCount ? kGlobalSettingCounts[category] : 0;
+			if (category == kWeaponsCategory && ActiveCategoryCount() == kVehicleCategoryCount) {
+				UInt32 count = 0;
+				ProfileSettings(s_vehicleRows[s_selectedVehicle].authored, count);
+				return count;
+			}
+			return category < kCategoryCount ? VehicleSettingCount(category, s_vehicleRows[s_selectedVehicle].authored) : 0;
+		}
+
 		UInt32 ActiveSettingCount()
 		{
-			if (GlobalSelected()) return kGlobalSettingCounts[s_selectedCategory];
-			UInt32 count = s_selectedCategory < kCategoryCount ? kSettingCounts[s_selectedCategory] : 0;
-			if (ProfileSettingsSelected()) ProfileSettings(s_vehicleRows[s_selectedVehicle].authored, count);
-			return count;
+			return SettingCountIn(s_selectedCategory);
 		}
 
 		const GlobalSettingDef* FindWeaponSetting(const char* key)
@@ -1135,7 +1184,9 @@ namespace Drivables::ConfigMenu
 		{
 			for (UInt32 category = 0; category < kCategoryCount; category++)
 				for (UInt32 setting = 0; setting < kSettingCounts[category]; setting++)
-					values[category][setting] = config.*kMembers[category][setting];
+					values[category][setting] = VehicleSettingApplies(category, setting, config)
+						? config.*kMembers[category][setting]
+						: 0;
 			UInt32 count;
 			const auto* defs = ProfileSettings(config, count);
 			for (UInt32 setting = 0; setting < kSettingCount; ++setting)
@@ -1146,7 +1197,8 @@ namespace Drivables::ConfigMenu
 		{
 			for (UInt32 category = 0; category < kCategoryCount; category++)
 				for (UInt32 setting = 0; setting < kSettingCounts[category]; setting++)
-					config.*kMembers[category][setting] = values[category][setting];
+					if (VehicleSettingApplies(category, setting, config))
+						config.*kMembers[category][setting] = values[category][setting];
 			UInt32 count;
 			const auto* defs = ProfileSettings(config, count);
 			for (UInt32 setting = 0; setting < count; ++setting)
@@ -1158,6 +1210,7 @@ namespace Drivables::ConfigMenu
 		{
 			for (UInt32 category = 0; category < kCategoryCount; category++)
 				for (UInt32 setting = 0; setting < kSettingCounts[category]; setting++) {
+					if (!VehicleSettingApplies(category, setting, config)) continue;
 					float range = kSettings[category][setting].maximum
 						- kSettings[category][setting].minimum;
 					if (fabsf(values[category][setting]
@@ -1171,22 +1224,66 @@ namespace Drivables::ConfigMenu
 			return false;
 		}
 
+		const char* ProfileSaveStatus(bool ridingThis, const Config& previous, const Config& saved)
+		{
+			float savedValues[kVehicleCategoryCount][kSettingCount] = {};
+			ConfigToValues(saved, savedValues);
+			if (!ValuesDiffer(savedValues, previous)) return "SAVED";
+			if (!ridingThis) return "SAVED - ACTIVE NEXT MOUNT";
+			Config liveOnly = previous;
+			bool liveCamera = false;
+			for (UInt32 setting = 0; setting < kSettingCounts[kVehicleCameraCategory]; setting++) {
+				if (!VehicleSettingApplies(kVehicleCameraCategory, setting, saved)) continue;
+				float range = kSettings[kVehicleCameraCategory][setting].maximum
+					- kSettings[kVehicleCameraCategory][setting].minimum;
+				float before = previous.*kMembers[kVehicleCameraCategory][setting];
+				float after = saved.*kMembers[kVehicleCameraCategory][setting];
+				if (fabsf(before - after) > range * 0.00001f) liveCamera = true;
+				liveOnly.*kMembers[kVehicleCameraCategory][setting] = after;
+			}
+			bool liveHover = UsesHoverBikeThrusters(saved)
+				&& (fabsf(previous.hoverHopHangTime - saved.hoverHopHangTime) > 0.0001f
+					|| fabsf(previous.hoverObstacleSpeed - saved.hoverObstacleSpeed) > 0.0001f
+					|| fabsf(previous.hoverDodgeDistance - saved.hoverDodgeDistance) > 0.0001f
+					|| fabsf(previous.hoverDodgeCooldown - saved.hoverDodgeCooldown) > 0.0001f);
+			bool liveWeapons = UsesRotorcraftPresentation(saved)
+				&& (previous.vertibirdGun != saved.vertibirdGun
+					|| previous.vertibirdPayload != saved.vertibirdPayload);
+			bool liveGunner = UsesTankTurret(saved)
+				&& previous.requireCompanionGunner != saved.requireCompanionGunner;
+			if (!liveCamera && !liveHover && !liveWeapons && !liveGunner)
+				return "SAVED - ACTIVE NEXT MOUNT";
+
+			if (UsesHoverBikeThrusters(saved)) {
+				liveOnly.hoverHopHangTime = saved.hoverHopHangTime;
+				liveOnly.hoverObstacleSpeed = saved.hoverObstacleSpeed;
+				liveOnly.hoverDodgeDistance = saved.hoverDodgeDistance;
+				liveOnly.hoverDodgeCooldown = saved.hoverDodgeCooldown;
+			}
+			if (UsesRotorcraftPresentation(saved)) {
+				liveOnly.vertibirdGun = saved.vertibirdGun;
+				liveOnly.vertibirdPayload = saved.vertibirdPayload;
+			}
+			if (UsesTankTurret(saved))
+				liveOnly.requireCompanionGunner = saved.requireCompanionGunner;
+
+			if (!ValuesDiffer(savedValues, liveOnly))
+				return "SAVED - APPLIED TO CURRENT RIDE";
+			if (liveHover)
+				return liveCamera ? "SAVED - HOVER & CAMERA LIVE. OTHER HANDLING NEXT MOUNT"
+								  : "SAVED - HOVER LIVE. OTHER HANDLING NEXT MOUNT";
+			if (liveWeapons)
+				return liveCamera ? "SAVED - WEAPONS & CAMERA LIVE. HANDLING NEXT MOUNT"
+								  : "SAVED - WEAPONS LIVE. HANDLING NEXT MOUNT";
+			if (liveGunner)
+				return liveCamera ? "SAVED - GUNNER & CAMERA LIVE. OTHER HANDLING NEXT MOUNT"
+								  : "SAVED - GUNNER LIVE. OTHER HANDLING NEXT MOUNT";
+			return "SAVED - CAMERA LIVE. OTHER HANDLING NEXT MOUNT";
+		}
+
 		bool PreviewModified()
 		{
-			for (UInt32 category = 0; category < kCategoryCount; category++)
-				for (UInt32 setting = 0; setting < kSettingCounts[category]; setting++) {
-					float range = kSettings[category][setting].maximum
-						- kSettings[category][setting].minimum;
-					if (fabsf(s_preview[category][setting]
-						- s_authored[category][setting]) > range * 0.00001f)
-						return true;
-				}
-			UInt32 count = 0;
-			if (s_selectedVehicle < s_vehicleRows.size())
-				ProfileSettings(s_vehicleRows[s_selectedVehicle].authored, count);
-			for (UInt32 setting = 0; setting < count; ++setting)
-				if (s_preview[kWeaponsCategory][setting] != s_authored[kWeaponsCategory][setting]) return true;
-			return false;
+			return s_selectedVehicle < s_vehicleRows.size() && ValuesDiffer(s_preview, s_vehicleRows[s_selectedVehicle].authored);
 		}
 
 		void LoadVehiclePreview(const VehicleRow& row)
@@ -1377,6 +1474,7 @@ namespace Drivables::ConfigMenu
 		{
 			for (UInt32 category = 0; category < kCategoryCount; category++)
 				for (UInt32 setting = 0; setting < kSettingCounts[category]; setting++) {
+					if (!VehicleSettingApplies(category, setting, config)) continue;
 					float value = config.*kMembers[category][setting];
 					SettingDef def = ResolveSetting(category, setting, config, shipped, saved);
 					if (!std::isfinite(value) || value < def.minimum || value > def.maximum) {
@@ -1765,6 +1863,7 @@ namespace Drivables::ConfigMenu
 			profile->keys.clear();
 			for (UInt32 category = 0; category < kCategoryCount; category++)
 				for (UInt32 setting = 0; setting < kSettingCounts[category]; setting++) {
+					if (!VehicleSettingApplies(category, setting, config)) continue;
 					char value[32];
 					snprintf(value, sizeof(value), "%.9g",
 						config.*kMembers[category][setting]);
@@ -2438,9 +2537,11 @@ namespace Drivables::ConfigMenu
 			}
 			row.def = GlobalSettingDef();
 			const VehicleRow& vehicle = s_vehicleRows[s_selectedVehicle];
-			row.def.setting = ResolveSetting(s_selectedCategory, index, previewConfig, vehicle.shipped, vehicle.authored);
-			row.value = &s_preview[s_selectedCategory][index];
-			row.authored = s_authored[s_selectedCategory][index];
+			UInt32 slot = VehicleSettingSlot(s_selectedCategory, index, vehicle.authored);
+			if (slot >= kSettingCounts[s_selectedCategory]) return false;
+			row.def.setting = ResolveSetting(s_selectedCategory, slot, previewConfig, vehicle.shipped, vehicle.authored);
+			row.value = &s_preview[s_selectedCategory][slot];
+			row.authored = s_authored[s_selectedCategory][slot];
 			return true;
 		}
 
@@ -2589,18 +2690,6 @@ namespace Drivables::ConfigMenu
 					MenuNav::Bound(MenuNav::Action::Accept).keyName);
 			}
 			else if (row.def.kind != kGlobalSlider) AdjustRow(row, 1);
-		}
-
-		UInt32 SettingCountIn(UInt32 category)
-		{
-			if (s_selectedVehicle >= s_vehicleRows.size()) return 0;
-			if (GlobalSelected()) return category < kGlobalCategoryCount ? kGlobalSettingCounts[category] : 0;
-			if (category == kWeaponsCategory && ActiveCategoryCount() == kVehicleCategoryCount) {
-				UInt32 count = 0;
-				ProfileSettings(s_vehicleRows[s_selectedVehicle].authored, count);
-				return count;
-			}
-			return category < kCategoryCount ? kSettingCounts[category] : 0;
 		}
 
 		constexpr UInt32 kSettingsPromptCount = 5;
@@ -3176,10 +3265,20 @@ namespace Drivables::ConfigMenu
 					!global && !ProfileSettingsSelected() && s_selectedCategory == 0);
 
 			bool modified = CurrentModified();
-			const char* fallback = modified ? (global ? "UNSAVED SETTINGS" : "UNSAVED TUNING")
-				: global ? "DISPLAY, CAMERA AND KEYS APPLY AT ONCE, DRIVING ON THE NEXT RIDE"
+			char cameraHint[96] = {};
+			UInt32 trimScan = !s_vehicleRows.empty() && s_vehicleRows[0].global
+				? s_vehicleRows[0].authored.keyTrimToggle
+				: vehicle.authored.keyTrimToggle;
+			if (!modified && !global && s_selectedCategory == kVehicleCameraCategory && trimScan) {
+				char trimKey[32] = {};
+				FormatKey(trimKey, sizeof(trimKey), trimScan);
+				snprintf(cameraHint, sizeof(cameraHint), "DISTANCE AND HEIGHT: TRIM WHILE RIDING, %s", trimKey);
+			}
+			const char* fallback = modified                    ? (global ? "UNSAVED SETTINGS" : "UNSAVED TUNING")
+				: global                                       ? "DISPLAY, CAMERA AND KEYS APPLY AT ONCE, DRIVING ON THE NEXT RIDE"
+				: s_selectedCategory == kVehicleCameraCategory ? cameraHint
 				: UsesRotorcraftPresentation(vehicle.authored) ? "WEAPONS APPLY AT ONCE, HANDLING ON THE NEXT RIDE"
-				: "SAVED TUNING APPLIES ON THE NEXT RIDE";
+															   : "SAVED TUNING APPLIES ON THE NEXT RIDE";
 			DrawStatus(draw, canvas, fallback, modified);
 			RowView focusedRow;
 			bool keyRow = SettingRow(s_activeSetting, config, focusedRow) && focusedRow.def.kind == kGlobalKey && global;
@@ -4917,18 +5016,20 @@ namespace Drivables::ConfigMenu
 			strncpy_s(s_status, "SAVED - RELOAD REQUIRED", _TRUNCATE);
 			return;
 		}
+		Config previous = config;
+		bool hadPrevious = false;
 		for (UInt32 index = 0; index < s_vehicleRows.size(); index++) {
 			VehicleRow& row = s_vehicleRows[index];
 			if (row.formID != formID) continue;
+			previous = row.authored;
+			hadPrevious = true;
 			bool editedAfterQueue = ValuesDiffer(row.draft, config) && ValuesDiffer(row.draft, row.authored);
 			row.authored = config;
 			if (!editedAfterQueue) ConfigToValues(config, row.draft);
 			if (index == s_selectedVehicle) LoadVehiclePreview(row);
 		}
-		strncpy_s(s_status, UsesHoverBikeThrusters(config)
-			? "SAVED - HOVER TUNING LIVE. OTHER HANDLING NEXT MOUNT"
-			: UsesRotorcraftPresentation(config)
-			? "SAVED - WEAPONS LIVE. HANDLING NEXT MOUNT" : "SAVED - ACTIVE NEXT MOUNT", _TRUNCATE);
+		bool ridingThis = hadPrevious && formID && GetRiddenProfile() == formID;
+		strncpy_s(s_status, ProfileSaveStatus(ridingThis, previous, config), _TRUNCATE);
 	}
 
 	void SetRaceResults(const RaceFinish::Board& board, bool visible)

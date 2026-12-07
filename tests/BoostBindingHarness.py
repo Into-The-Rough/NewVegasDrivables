@@ -38,6 +38,7 @@ struct PlayerCharacter {float killCamTimer=0;static PlayerCharacter* GetSingleto
 void Log(const char*,...) {}
 using namespace Drivables;
 namespace Drivables::BoardShortcut { void Reset(){} }
+namespace Drivables::DrivingHUD { void Refresh(const Config&){} }
 namespace Drivables::RideControls {
 bool inputOpen=true;
 bool InputOpen(){return inputOpen;}

@@ -2115,7 +2115,6 @@ namespace Drivables {
 		bool motorcycle = s_cfg.motorcycle && !s_cfg.hoverBike;
 		bool cycle = !motorcycle && SupportRide::Enabled() && SupportRide::SingleTrack();
 		if ((!motorcycle && !cycle) || s_cur->passiveMotion
-			|| (motorcycle && s_cfg.handlingPreset == DrivingDynamics::kHandlingSim)
 			|| s_airborne || s_rollover || s_hkRollover.active || s_jumpGrace > 0) return;
 		if (cycle && (!SupportRide::Touching() || DeckSlopeRuntime::AirHeld() || DeckSlopeRuntime::Turning())) return;
 		hkpRigidBody* body = (hkpRigidBody*)s_hkBody;
@@ -2134,8 +2133,9 @@ namespace Drivables {
 		SupportRide::QueryUp(surface);
 		float up[3] = {surface.x, surface.y, surface.z};
 		float strength = 1;
+		//at strength 1 the single-track tipping torque beats the upright hold on level ground
 		if (SupportRide::Engaged() && surface.z > 0.9f
-			&& s_cfg.handlingPreset != DrivingDynamics::kHandlingSim)
+			&& (motorcycle || s_cfg.handlingPreset != DrivingDynamics::kHandlingSim))
 			strength = s_cfg.handlingPreset == DrivingDynamics::kHandlingArcade ? 2.5f : 2.0f;
 		if (HavokBody::MotorcycleBalance(balanceMatrix, angular, support, dt, up, balanced, strength)) {
 			hkVector4 velocity(balanced[0], balanced[1], balanced[2], 0);

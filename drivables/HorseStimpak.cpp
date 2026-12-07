@@ -29,6 +29,13 @@ namespace Drivables::HorseStimpak
 		return form && form->typeID == kFormType_AlchemyItem ? form : nullptr;
 	}
 
+	static float HealFraction(float medicine)
+	{
+		if (!std::isfinite(medicine) || medicine < 1.0f) medicine = 1.0f;
+		if (medicine > 100.0f) medicine = 100.0f;
+		return 0.25f + (medicine - 1.0f) * (0.25f / 99.0f);
+	}
+
 	static bool Hurt(Actor* horse)
 	{
 		float current = VehicleCurrentHealth(horse), maximum = VehicleBaseHealth(horse);
@@ -84,18 +91,23 @@ namespace Drivables::HorseStimpak
 		SInt32 saddlebags = RefItemCount(horse, stimpak);
 		SInt32 carried = RefItemCount(player, stimpak);
 		float before = VehicleCurrentHealth(horse);
-		//Actor::UseAlchemyItem casts on a non-player and removes one from its own inventory
-		if (Hurt(horse)) ThisCall<bool>(0x8C1F80, horse, stimpak, nullptr, true);
+		bool fromSaddlebags = saddlebags > 0;
+		TESObjectREFR* source = fromSaddlebags ? (TESObjectREFR*)horse : player;
+		SInt32 sourceBefore = fromSaddlebags ? saddlebags : carried;
+		RefRemoveItem(source, stimpak, 1);
 		if (!current()) return false;
-		bool fromSaddlebags = RefItemCount(horse, stimpak) < saddlebags;
-		if (!fromSaddlebags) {
-			fromSaddlebags = carried <= 0;
-			RefRemoveItem(fromSaddlebags ? (TESObjectREFR*)horse : player, stimpak, 1);
-			if (!current()) return false;
-			if (RefItemCount(fromSaddlebags ? (TESObjectREFR*)horse : player, stimpak)
-				!= (fromSaddlebags ? saddlebags : carried) - 1) return false;
+		if (RefItemCount(source, stimpak) != sourceBefore - 1) return false;
+		float health = VehicleCurrentHealth(horse), maximum = VehicleBaseHealth(horse);
+		if (std::isfinite(health) && std::isfinite(maximum) && health < maximum - 0.5f) {
+			float missing = maximum - health;
+			float heal = maximum * HealFraction(player->avOwner.GetActorValue(kAVCode_Medicine));
+			if (heal > missing) heal = missing;
+			if (heal > 0) {
+				//0x88B740 restores an actor value by up to the amount
+				ThisCall<void>(0x88B740, horse, kAVCode_Health, heal);
+				if (!current()) return false;
+			}
 		}
-		//0x88B740 restores an actor value by up to the amount, the wheel's limb heal
 		for (UInt32 code = kAVCode_PerceptionCondition; code <= kAVCode_BrainCondition; code++) {
 			ThisCall<void>(0x88B740, horse, code, 1000.0f);
 			if (!current()) return false;

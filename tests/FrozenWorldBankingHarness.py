@@ -178,6 +178,51 @@ int main()
  assert(!DrivingPause::Prepare(kDt, &player, &ui, {true, false, 9}, fade));
  ui.pipBoyMode = 0; for (int i = 0; i < 10; ++i) Frame();
 
+ //second pip-boy 70m away entering directly at mode 2 (no action-13 stall) re-anchors on close instead of catapulting back
+ Settle();
+ Position().x = 70.0f;
+ ui.pipBoyMode = 2; for (int i = 0; i < 10; ++i) Frame();
+ ui.pipBoyMode = 3; ui.currentMode = 2; for (int i = 0; i < 60; ++i) Frame();
+ ui.pipBoyMode = 4; ui.currentMode = 1;
+ for (int i = 0; i < 15; ++i) {
+  Frame();
+  assert(std::fabs(Position().x - 70.0f) < 0.05f && std::fabs(Velocity().x) < 0.5f);
+ }
+ ui.pipBoyMode = 5;
+ for (int i = 0; i < 15; ++i) {
+  Frame();
+  assert(std::fabs(Position().x - 70.0f) < 0.05f && std::fabs(Velocity().x) < 0.5f);
+ }
+ ui.pipBoyMode = 0;
+ {
+  After after = Resume();
+  std::printf("pip-boy mode 2 (70m): rise %.5f m, vertical speed %.5f m/s after resume\n", after.rise, after.dv);
+  assert(after.rise < 0.002f && after.dv < 0.03f && Velocity().x == 5);
+ }
+
+ //high-fps (240 Hz) and micro-dt frames during pip-boy close stay damped against havok's fixed 1/60 step
+ Settle();
+ ui.pipBoyMode = 2; Frame(1.0f / 240);
+ ui.pipBoyMode = 3; ui.currentMode = 2; Frame(1.0f / 240);
+ ui.pipBoyMode = 4; ui.currentMode = 1;
+ Frame(0.0005f);
+ for (int i = 0; i < 120; ++i) {
+  Frame(1.0f / 240);
+  assert(std::fabs(Position().z - kRest) < 0.05f && std::fabs(Velocity().z) < 0.5f);
+ }
+ ui.pipBoyMode = 0;
+ {
+  After after;
+  for (int i = 0; i < 480; ++i) {
+   Frame(1.0f / 240);
+   after.rise = std::fmax(after.rise, Position().z - kRest);
+   after.dv = std::fmax(after.dv, std::fabs(Velocity().z));
+  }
+  std::printf("pip-boy 240Hz: rise %.5f m, vertical speed %.5f m/s after resume\n", after.rise, after.dv);
+  std::fflush(stdout);
+  assert(!DrivingPause::Paused() && after.rise < 0.01f && after.dv < 0.25f && Velocity().x == 5);
+ }
+
  //havok stalling with every gate live is caught after two frames and stores at most one frame
  Settle();
  engine.worldEnabled = false;

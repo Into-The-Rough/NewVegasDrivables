@@ -82,6 +82,8 @@ body = r'''
 		static TESObjectREFR* AsRef(TESForm* form) { return (TESObjectREFR*)form; }
 		static bool fighting = false;
 		static bool Fighting(Actor*) { return fighting; }
+		enum { kMenuType_Dialog };
+		static bool MENU_VISIBILITY[1];
 		static float lastReach = 0;
 		static bool TryMount(Actor* npc, TESObjectREFR* veh, const char*, float reach, bool = false)
 		{
@@ -124,6 +126,14 @@ int main() {
 	assert(RiderBrain::IsParked(npc.refID, horse.refID) && mounts.empty());
 	RiderBrain::fighting = false; mountWorks = true; Tick();
 	assert(mounts.size() == 1 && !RiderBrain::IsParked(npc.refID, horse.refID));
+
+	// nobody rides off while the player is in a conversation, the wait starts again when it ends
+	Fresh(); mountWorks = true; RiderBrain::MENU_VISIBILITY[RiderBrain::kMenuType_Dialog] = true;
+	Tick(); Tick(); Tick(); Tick(); Tick(); Tick();
+	assert(RiderBrain::IsParked(npc.refID, horse.refID) && mounts.empty());
+	RiderBrain::MENU_VISIBILITY[RiderBrain::kMenuType_Dialog] = false; Tick(); Tick(); Tick();
+	assert(RiderBrain::IsParked(npc.refID, horse.refID) && mounts.empty());
+	Tick(); assert(mounts.size() == 1 && !RiderBrain::IsParked(npc.refID, horse.refID));
 
 	// a dead horse, a wrecked hull, a deleted or a disabled ride ends the watch at once
 	Fresh(); horse.dead = true; wrecked[horse.refID] = true; Tick();

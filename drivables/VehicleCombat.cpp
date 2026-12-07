@@ -2028,7 +2028,8 @@ namespace Drivables {
 	static bool s_dbPrevToggleKey = false;
 	static float s_dbReadyItemTime = 0;
 	static bool s_dbReadyItemHandled = false;
-	static bool s_dbReloadRequested = false;
+	static UInt32 s_dbReloadWeaponID = 0;
+	static UInt32 s_dbReloadGeneration = 0;
 	static bool s_dbReloadActive = false;
 	static float s_dbReloadPendingTime = 0;
 	static int s_dbAmmoClip = -2, s_dbAmmoReserve = -2;
@@ -2043,7 +2044,8 @@ namespace Drivables {
 
 	static void ClearDriveByReload()
 	{
-		s_dbReloadRequested = false;
+		++s_dbReloadGeneration;
+		s_dbReloadWeaponID = 0;
 		s_dbReloadActive = false;
 		s_dbReloadPendingTime = 0;
 	}
@@ -2165,15 +2167,19 @@ namespace Drivables {
 	static bool RequestDriveByReload(PlayerCharacter* pc, TESObjectWEAP* weapon,
 		UInt8 extendedClip, const char* reason, int clip, int reserve, UInt32 capacity)
 	{
+		const UInt32 weaponID = weapon->refID;
+		const UInt32 generation = ++s_dbReloadGeneration;
 		if (!pc->Reload2(weapon, 1, extendedClip, false)) {
 			Log("driveby: %s reload refused, weap %08X clip %d/%u reserve %d",
-				reason, weapon->refID, clip, capacity, reserve);
+				reason, weaponID, clip, capacity, reserve);
 			return false;
 		}
-		s_dbReloadRequested = true;
+		//a native reload can reset the ride or start another request
+		if (generation != s_dbReloadGeneration) return true;
+		s_dbReloadWeaponID = weaponID;
 		s_dbReloadPendingTime = 0.5f;
 		Log("driveby: %s reload requested, weap %08X clip %d/%u reserve %d",
-			reason, weapon->refID, clip, capacity, reserve);
+			reason, weaponID, clip, capacity, reserve);
 		return true;
 	}
 
@@ -2511,7 +2517,7 @@ namespace Drivables {
 			|| MountInput::ControlState(eCtrlID_AimBlock, kKeyState_Held);
 		bool engineAiming = UpdateMountedAim(pc,
 			RiderGunMode() != HorseGunPose::kRiderNone && armed && ranged
-				&& !switchPending && !suppressAim && !s_dbReloadRequested
+				&& !switchPending && !suppressAim && !s_dbReloadWeaponID
 				&& !IsReloadAction(process->GetCurrentAction()) && aimHeld);
 		UpdateRiderGunPose(pc, armed, switchPending, dt, suppressAim);
 		bool showCrosshair = armed && !suppressAim && !pc->isUsingScope
@@ -2572,6 +2578,11 @@ namespace Drivables {
 			UpdateMountedSwing(pc, weap, suppressAim ? false : pressed, dt);
 			return;
 		}
+		UInt8 extendedClip = weapInfo->HasWeaponMod(
+			TESObjectWEAP::kWeaponModEffect_IncreaseClipCapacity);
+		UInt32 capacity = weap->GetClipCapacity(extendedClip);
+		const UInt32 weaponID = weap->refID;
+		if (s_dbReloadWeaponID && s_dbReloadWeaponID != weaponID) ClearDriveByReload();
 		SInt16 action = process->GetCurrentAction();
 		bool nativeReload = IsReloadAction(action);
 		if (nativeReload) {
@@ -2585,23 +2596,28 @@ namespace Drivables {
 		} else if (s_dbReloadActive) {
 			Log("driveby: reload action ended, clip %d reserve %d", clip, reserve);
 			ClearDriveByReload();
-		} else if (s_dbReloadRequested) {
+		} else if (s_dbReloadWeaponID) {
 			s_dbReloadPendingTime -= dt;
 			if (s_dbReloadPendingTime <= 0) {
-				Log("driveby: reload request refused or interrupted");
 				ClearDriveByReload();
+				//a queued reload clip that never starts loads no round into a loop reload weapon
+				if (clip >= 0 && (UInt32)clip < capacity && reserve > 0) {
+					bool weaponOut = process->IsWeaponOut();
+					bool filled = pc->Reload2(weap, 0, extendedClip, true);
+					Log("driveby: reload completed without a reload action, weap %08X clip %d/%u reserve %d out %d filled %d",
+						weaponID, clip, capacity, reserve, weaponOut ? 1 : 0, filled ? 1 : 0);
+					return;
+				}
+				Log("driveby: reload request ended without a reload action, clip %d reserve %d", clip, reserve);
 			}
 		}
-		UInt8 extendedClip = weapInfo->HasWeaponMod(
-			TESObjectWEAP::kWeaponModEffect_IncreaseClipCapacity);
-		UInt32 capacity = weap->GetClipCapacity(extendedClip);
 		bool reloadPressed = ReadyItemInput(input, kKeyState_Pressed);
 		if (reloadPressed && clip >= 0 && reserve > 0 && capacity > 0
-			&& (UInt32)clip < capacity && !nativeReload && !s_dbReloadRequested) {
+			&& (UInt32)clip < capacity && !nativeReload && !s_dbReloadWeaponID) {
 			RequestDriveByReload(pc, weap, extendedClip, "manual", clip, reserve, capacity);
 			return;
 		}
-		if (nativeReload || s_dbReloadRequested) return;
+		if (nativeReload || s_dbReloadWeaponID) return;
 		if (suppressAim || s_dbLookFireBlocked) return;
 		if (!mountedAimInArc) {
 			if (pressed) {
@@ -2617,7 +2633,7 @@ namespace Drivables {
 		//god mode never binds an ammo entry when the pouch is empty, the engine fires anyway
 		if (weap->ammo.ammo && !((bool(__cdecl*)())0x9526B0)()) { //IsGodMode
 			if (clip <= 0) {
-				if (reserve > 0 && !s_dbReloadRequested)
+				if (reserve > 0 && !s_dbReloadWeaponID)
 					RequestDriveByReload(pc, weap, extendedClip, "empty",
 						clip, reserve, capacity);
 				return;

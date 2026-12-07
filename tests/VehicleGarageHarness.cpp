@@ -142,7 +142,7 @@ namespace Drivables {
 	}
 	std::map<unsigned, TESForm*> forms;
 	std::function<void()> engineCallback, theftCallback, ownerCallback, deliveryCallback;
-	unsigned disables = 0, thefts = 0, assignments = 0, busy = 0, passenger = 0, coast = 0, bumped = 0, hitched = 0, burning = 0, wrecked = 0, active = 0, loan = 0;
+	unsigned disables = 0, thefts = 0, assignments = 0, busy = 0, passenger = 0, coast = 0, bumped = 0, hitched = 0, burning = 0, wrecked = 0, active = 0, loan = 0, unhulled = 0;
 	bool deliverSuccess = true;
 	const char* deliveryRefusal = nullptr;
 	constexpr unsigned kAddr_RefrDisable = 0x574400;
@@ -189,6 +189,8 @@ namespace Drivables {
 		unsigned ProfileFormForRef(TESObjectREFR* ref) { return ref->baseForm ? ref->baseForm->refID : 0; }
 
 		bool IsBumped(unsigned id) { return id == bumped; }
+
+		bool IsHull(unsigned id) { return id != unhulled; }
 	}
 
 	namespace Trailer {
@@ -271,7 +273,8 @@ void reset()
 	VehicleAccess::ClearPersistent(false);
 	VehicleGarage::ClearPersistent(false);
 	forms.clear();
-	disables = thefts = assignments = busy = passenger = coast = bumped = hitched = burning = wrecked = active = loan = 0;
+	disables = thefts = assignments = busy = passenger = coast = bumped = hitched = burning = wrecked = active = loan = unhulled = 0;
+	CarriedBoard::packed = 0;
 	deliveryRefusal = nullptr;
 	deliverSuccess = true;
 	playerBase.refID = 1;
@@ -292,6 +295,12 @@ void reset()
 }
 
 void tick() { VehicleGarage::Update(.25f); }
+
+bool refused(const char* reason)
+{
+	const char* refusal = VehicleGarage::Refusal(10);
+	return refusal && !strcmp(refusal, reason);
+}
 
 void detach()
 {
@@ -452,6 +461,14 @@ int main()
 	assert(row.status == VehicleGarage::Status::Unavailable);
 	reset();
 	own();
+	VehicleGarage::MarkDestroyed(10);
+	assert(VehicleGarage::Track(10));
+	VehicleGarage::GetOwnedRows(&row, 1);
+	assert(row.status == VehicleGarage::Status::Unavailable && VehicleGarage::Refusal(10));
+	detach();
+	assert(!disables);
+	reset();
+	own();
 	engineCallback = [] {
 		VehicleGarage::Forget(10);
 	};
@@ -566,5 +583,75 @@ int main()
 	assert(!VehicleGarage::Parked(10) && VehicleGarage::Refusal(10) == nullptr);
 	CarriedBoard::packed = 10;
 	assert(VehicleGarage::Refusal(10) != nullptr);
+	//a 1.0.3 save keeps a wreck as a world row whose hull is disabled with no record
+	reset();
+	own();
+	unhulled = 10;
+	car.disabled = true;
+	car.node = false;
+	VehicleGarage::Save(&save);
+	save.remaps.clear();
+	saveLoad(save);
+	assert(refused("This vehicle has been destroyed."));
+	assert(!VehicleGarage::Retrieve(10, failure) && !disables && car.disabled);
+	tick();
+	VehicleGarage::GetOwnedRows(&row, 1);
+	assert(row.status == VehicleGarage::Status::Unavailable && refused("This vehicle is unavailable."));
+	//a gift switched off before it was ever drawn has no record yet and is still delivered
+	reset();
+	unhulled = 10;
+	car.disabled = true;
+	car.node = false;
+	assert(VehicleAccess::GiveToPlayer(10));
+	tick();
+	assert(!VehicleGarage::IsStored(10) && VehicleGarage::Refusal(10) == nullptr && VehicleGarage::Retrieve(10, failure) && !car.disabled);
+	reset();
+	unhulled = 10;
+	car.disabled = true;
+	car.node = false;
+	VehicleAccess::GiveToPlayer(10);
+	assert(VehicleGarage::StoreAward(10) && VehicleGarage::IsStored(10));
+	//a stolen vehicle wrecked before the access scan files it is filed destroyed, the scan adds nothing
+	reset();
+	car.owner = &foreignBase;
+	VehicleAccess::Mounted(10);
+	assert(VehicleAccess::IsRetained(10) && !VehicleGarage::GetOwnedRows(nullptr, 0));
+	unhulled = 10;
+	VehicleGarage::MarkDestroyed(10);
+	car.disabled = true;
+	car.node = false;
+	VehicleAccess::Update();
+	assert(thefts == 1 && car.owner == &playerBase && VehicleGarage::GetOwnedRows(nullptr, 0) == 1);
+	VehicleGarage::GetOwnedRows(&row, 1);
+	assert(row.status == VehicleGarage::Status::Unavailable && !VehicleGarage::StoreAward(10));
+	assert(!VehicleGarage::Retrieve(10, failure) && !disables);
+	//a vehicle nobody retains is not filed by its wreck
+	reset();
+	VehicleGarage::MarkDestroyed(10);
+	assert(!VehicleGarage::GetOwnedRows(nullptr, 0));
+	//a stored hull the player never walked up to has no record and is still delivered
+	reset();
+	own();
+	detach();
+	unhulled = 10;
+	tick();
+	tick();
+	assert(VehicleGarage::IsStored(10) && VehicleGarage::Refusal(10) == nullptr);
+	assert(VehicleGarage::Retrieve(10, failure) && !car.disabled && disables == 1);
+	//a packed skateboard keeps its record and comes back usable
+	reset();
+	own();
+	CarriedBoard::packed = 10;
+	car.disabled = true;
+	car.node = false;
+	tick();
+	tick();
+	VehicleGarage::GetOwnedRows(&row, 1);
+	assert(row.status == VehicleGarage::Status::World && refused("This skateboard is packed."));
+	CarriedBoard::packed = 0;
+	car.disabled = false;
+	car.node = true;
+	tick();
+	assert(VehicleGarage::Parked(10) && refused("This vehicle is parked nearby."));
 	puts("PASS garage ownership, native callback boundaries, real unload gating, individual identity, retrieval, migration and save rollback");
 }

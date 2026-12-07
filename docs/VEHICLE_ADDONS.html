@@ -98,7 +98,7 @@ python tools\drivables_author.py new --template road-car-v1 --id yourname.cars -
     YourCars.esp
     meshes/yourname/coupe.nif
     textures/yourname/...
-    config/DrivablesNVSE/addons/yourname.cars/
+    config/NewVegasDrivables/addons/yourname.cars/
       pack.ini
       vehicles/coupe.ini
       parts/body.ini       ← optional
@@ -185,9 +185,9 @@ python tools\drivables_author.py package --pack MyCar --data "D:\SteamLibrary\st
 <section id="install">
 <h2>Install and update</h2>
 <p>Install the packaged ZIP as a separate mod and enable its ESP. Restart the game after changing a manifest, form, model, feature definition or animation. The workshop remains the live numeric-tuning path.</p>
-<p>The installed add-on INIs belong under <code>Data\config\DrivablesNVSE\addons\</code>. Do not add a numbered section to <code>DrivablesNVSE.ini</code>.</p>
+<p>The installed add-on INIs belong under <code>Data\config\NewVegasDrivables\addons\</code>. Do not add a numbered section to <code>NewVegasDrivables.ini</code>.</p>
 <p>Workshop values and camera trims use stable vehicle IDs. Existing numbered entries migrate through their section-to-form mapping; existing stable-ID values win. The first replacement preserves the old file as <code>.pre-addons.bak</code>, and writes replace the file atomically.</p>
-<p>For a rejected pack or model, read <code>drivables_nvse.log</code> in the game directory or the mod manager's overwrite output. Errors identify the source file/section where possible. Unrelated valid packs continue to load.</p>
+<p>For a rejected pack or model, read <code>new_vegas_drivables.log</code> in the game directory or the mod manager's overwrite output. Errors identify the source file/section where possible. Unrelated valid packs continue to load.</p>
 </section>
 <section id="limits">
 <h2>Current limits</h2>

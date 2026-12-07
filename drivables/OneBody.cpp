@@ -1,5 +1,6 @@
 #include "nvse/GameAPI.h"
 #include "VehicleProfiles.h"
+#include "HullPersistence.h"
 #include "SpawnRetirement.h"
 #include "nvse/GameForms.h"
 #include "nvse/GameObjects.h"
@@ -1075,7 +1076,10 @@ namespace Drivables
 		//an unknown profile form is recoverable from the hull's own base form
 		static UInt32 HealProfileForm(UInt32 hullID, UInt32 profileFormID)
 		{
-			if (profileFormID && LookupForm(profileFormID)) return profileFormID;
+			if (profileFormID && LookupForm(profileFormID)) {
+				UInt32 canonical = ProfileFormForHullBase(profileFormID);
+				return canonical ? canonical : profileFormID;
+			}
 			TESForm* hf = LookupForm(hullID);
 			TESObjectREFR* hull = hf && hf->typeID == kFormType_TESObjectREFR
 				? (TESObjectREFR*)hf : nullptr;
@@ -1084,7 +1088,7 @@ namespace Drivables
 			return profileFormID;
 		}
 
-		void ImportHull(UInt32 hullID, UInt32 profileFormID, float hp, UInt32 legacyActorID)
+		void ImportHull(UInt32 hullID, UInt32 profileFormID, float hp, UInt32 legacyActorID, UInt32 version)
 		{
 			if (!hullID) return;
 			auto old = s_hulls.find(hullID);
@@ -1092,6 +1096,8 @@ namespace Drivables
 				s_destroyPending--;
 			HullState st;
 			st.profileForm = HealProfileForm(hullID, profileFormID);
+			if (version < HullPersistence::kRecordVersion && ProfileForForm(st.profileForm))
+				hp = HullPersistence::UpgradeHealth(version, BuiltinVehicleLow(st.profileForm), hp, ProfileHealth(st.profileForm));
 			st.hp = hp;
 			st.groundOnConfigure = true;
 			st.destroyPending = hp >= 0 && hp < 1.0f;
@@ -1111,13 +1117,17 @@ namespace Drivables
 			if (old != s_hulls.end() && old->second.destroyPending && s_destroyPending)
 				s_destroyPending--;
 			HullState st;
+			float actorMax = 0;
 			TESForm* c = LookupForm(creatureID);
 			if (c && c->IsActor()) {
 				Actor* cr = (Actor*)c;
 				if (cr->baseForm) st.profileForm = cr->baseForm->refID;
-				st.hp = cr->avOwner.GetActorValue(16);
+				st.hp = cr->GetDead() ? 0 : cr->avOwner.GetActorValue(kAVCode_Health);
+				actorMax = cr->avOwner.GetBaseActorValue(kAVCode_Health);
 			}
 			st.profileForm = HealProfileForm(hullID, st.profileForm);
+			if (ProfileForForm(st.profileForm))
+				st.hp = HullPersistence::UpgradeHealth(1, BuiltinVehicleLow(st.profileForm), st.hp, ProfileHealth(st.profileForm), actorMax);
 			st.destroyPending = st.hp >= 0 && st.hp < 1.0f;
 			if (st.destroyPending) {
 				s_destroyPending++;

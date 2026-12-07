@@ -14,7 +14,7 @@ from validate_motorcycle_rider_kf import animation_pose, load_nif
 
 SEQUENCE = b"SpecialIdle_DrvPogoRider"
 NON_ACCUM = b"Bip01 NonAccum"
-IDLE_DURATION = 2.0
+IDLE_DURATION = 600.0
 RUNTIME_SEAT_HEIGHT = 31.0
 
 

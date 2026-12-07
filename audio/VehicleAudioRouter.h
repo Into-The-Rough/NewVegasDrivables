@@ -13,6 +13,9 @@ namespace VehicleAudio
 	constexpr float kAudibleCutGain = 0.02f;
 	constexpr float kDrainSeconds = 0.08f; //silent hold before DirectSound Stop
 	constexpr float kArrivalRampSeconds = 0.04f;
+	constexpr float kAcquireRetryFastSeconds = 0.25f;
+	constexpr float kAcquireRetrySlowSeconds = 2.5f;
+	constexpr float kAcquireRetryMaxSeconds = 5.0f;
 
 	//the router owns policy only, the device supplies the engine calls and the harness a fake
 	struct AudioDevice
@@ -65,6 +68,8 @@ namespace VehicleAudio
 			float lastSpeed = 1.0f;
 			float silentSeconds = 0;
 			float arrivalRamp = 1.0f;
+			float retryCooldown = 0;
+			unsigned char retryStage = 0;
 			bool live = false;
 			bool fresh = false;
 			bool wasAudible = false;

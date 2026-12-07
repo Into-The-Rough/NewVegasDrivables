@@ -103,12 +103,6 @@ namespace Drivables::VehicleAudioFrame
 			if (npcAudio) NpcEngineAudio::Update(state.npcEngine, source.vehicleID, config.audioProfile,
 				config.profileExhaust != 0, audio);
 			else VehicleAudio::Update(audio, &legacyShift);
-			if (!npcAudio && VehicleAudio::Degraded()) {
-				Log("audio: profile audio failed, reverting this vehicle to legacy audio");
-				VehicleAudio::HardStop();
-				VehicleAudio::ClearSelection();
-				SessionAudio::StartFallbackEngineLoops(state, config);
-			}
 			if (legacyShift == VehicleAudio::kShift_Up)
 				SoundPlayback::PlayAttachedVehicleSound(source, config.sndClutch, kClutchVolume);
 		}

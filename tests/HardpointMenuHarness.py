@@ -25,6 +25,7 @@ def function(signature, text=None):
 
 fixture = r'''
 #include "drivables/ConfigKeys.h"
+#include "camera/RideViews.h"
 #include "drivables/RideControlsPolicy.h"
 #include "tests/msvc_compat.h"
 #include "drivables/UserSettingsDocument.h"
@@ -75,9 +76,9 @@ for signature in [
     'float GlobalValue(', 'void SetGlobalValue(', 'void ConfigToGlobalValues(',
     'void GlobalValuesToConfig(', 'bool GlobalValuesDiffer(', 'bool GlobalPreviewModified(',
     'bool GlobalSelected()', 'UInt32 ActiveCategoryCount()', 'bool ProfileSettingsSelected()',
-    'UInt32 ActiveSettingCount()', 'const GlobalSettingDef* FindWeaponSetting(',
+    'UInt32 SettingCountIn(', 'UInt32 ActiveSettingCount()', 'const GlobalSettingDef* FindWeaponSetting(',
     'const GlobalSettingDef* FindGlobalSetting(', 'SettingDef ResolveSetting(',
-    'void ConfigToValues(', 'void ValuesToConfig(', 'bool ValuesDiffer(',
+    'void ConfigToValues(', 'void ValuesToConfig(', 'bool ValuesDiffer(', 'const char* ProfileSaveStatus(',
     'bool PreviewModified()', 'void LoadVehiclePreview(', 'void StoreCurrentDraft()',
     'SInt32 FilterPosition(', 'void KeepSelectionVisible()',
     '\t\tvoid SelectVehicle(UInt32 index)\n\t\t{', 'void SelectRiddenVehicle()',
@@ -214,6 +215,91 @@ int main(int argc,char**argv){
  Check(!Runtime::ConfigMenu::CommitProfileOverride(11,fitting),"profile Apply retains race gating");
  Runtime::Racing::active=false;
  Check(!Runtime::ConfigMenu::CommitProfileOverride(999,fitting),"missing profiles fail cleanly");
+ Config& horse = s_vehicleRows[3].authored;
+ horse.livingMount = 1;
+ horse.camFrameAimHeight = 0.42f;
+ ConfigToValues(horse, s_vehicleRows[3].draft);
+ SelectVehicle(3);
+ s_selectedCategory = kVehicleCameraCategory;
+ Check(ActiveSettingCount() == 4, "horses show only the four camera controls read by the horse camera");
+ UInt32 aimRow = 0, aimSlot = kSettingCount;
+ for (UInt32 row = 0; row < ActiveSettingCount(); ++row) {
+  UInt32 slot = VehicleSettingSlot(kVehicleCameraCategory, row, horse);
+  Check(std::strcmp(kOverrideKeys[kVehicleCameraCategory][slot], "fCamPullback") != 0
+   && std::strcmp(kOverrideKeys[kVehicleCameraCategory][slot], "fSpeedFov") != 0,
+   "horses hide inert speed pullback and speed FOV rows");
+  if (!std::strcmp(kOverrideKeys[kVehicleCameraCategory][slot], "fCamFrameAimHeight")) { aimRow = row; aimSlot = slot; }
+ }
+ Check(aimSlot < kSettingCount && aimRow == 3 && s_preview[kVehicleCameraCategory][aimSlot] == horse.camFrameAimHeight, "horse camera page maps the fourth visible row to authored aim height");
+ s_preview[kVehicleCameraCategory][aimSlot] = 0.83f;
+ Check(PreviewModified(), "an aim height edit marks the horse profile dirty");
+ SelectVehicle(1);
+ Check(ActiveSettingCount() == 3, "framed cars expose only the three camera controls read with a frame gap");
+ for (UInt32 row = 0; row < ActiveSettingCount(); ++row) {
+  const char* key = kOverrideKeys[kVehicleCameraCategory][VehicleSettingSlot(kVehicleCameraCategory, row, car)];
+  Check(std::strcmp(key, "fCamFrameAimHeight") != 0 && std::strcmp(key, "camDistMin") != 0 && std::strcmp(key, "fCamPullback") != 0,
+   "framed cars omit aim height, chase distance and speed pullback");
+ }
+ Check(SaveProfileOverride("VehicleCar", car), "saving a framed car succeeds");
+ auto carSaved = Read("workshop.ini");
+ auto carSection = carSaved.find("[VehicleCar]");
+ Check(carSection != std::string::npos && carSaved.substr(carSection).find("fCamFrameAimHeight=") == std::string::npos
+  && carSaved.substr(carSection).find("camDistMin=") == std::string::npos
+  && carSaved.substr(carSection).find("fCamPullback=") == std::string::npos,
+  "saving a framed car omits aim height, chase distance and speed pullback");
+ SelectVehicle(11);
+ Check(ActiveSettingCount() == 5, "VTOL aircraft keep all five vehicle camera controls");
+ for (UInt32 row = 0; row < ActiveSettingCount(); ++row)
+  Check(std::strcmp(kOverrideKeys[kVehicleCameraCategory][VehicleSettingSlot(kVehicleCameraCategory, row, bird)], "fCamFrameAimHeight") != 0, "aircraft omit the horse aim height control");
+ SelectVehicle(3);
+ Config horseDraft = horse;
+ ValuesToConfig(s_preview, horseDraft);
+ Check(horseDraft.camFrameAimHeight == 0.83f && horseDraft.camOffsetZ == horse.camOffsetZ, "switching rows retains the aim edit separately from camera offset");
+ Check(ManagedKey("fCamFrameAimHeight") && SaveProfileOverride("VehicleHorse", horseDraft), "the workshop writer accepts the horse aim height key");
+ auto horseSaved = Read("workshop.ini");
+ auto horseStart = horseSaved.find("[VehicleHorse]");
+ Check(horseStart != std::string::npos && horseSaved.substr(horseStart).find("fCamPullback=") == std::string::npos && horseSaved.substr(horseStart).find("fSpeedFov=") == std::string::npos, "saving a horse does not write inert vehicle pullback or speed FOV keys");
+ Config reloadedHorse = horse;
+ Check(ApplyOverride("VehicleHorse", reloadedHorse) && reloadedHorse.camFrameAimHeight == horseDraft.camFrameAimHeight, "workshop aim height loads into the horse profile on remount");
+ Runtime::s_playerSession.cfg = horse;
+ horseDraft.camDistMin = 420.0f;
+ horseDraft.camOffsetZ = -45.0f;
+ horseDraft.camYawFollowRate = 8.5f;
+ Runtime::ApplyRiddenProfileOverride(77, 88, horseDraft);
+ Check(Runtime::s_playerSession.cfg.camOffsetZ == horse.camOffsetZ && Runtime::s_playerSession.cfg.camFrameAimHeight == horse.camFrameAimHeight && Runtime::s_playerSession.cfg.camYawFollowRate == horse.camYawFollowRate, "camera overrides ignore other rides");
+ Runtime::ApplyRiddenProfileOverride(77, 77, horseDraft);
+ Check(Runtime::s_playerSession.cfg.camDistMin == 420.0f && Runtime::s_playerSession.cfg.camOffsetZ == -45.0f && Runtime::s_playerSession.cfg.camYawFollowRate == 8.5f && Runtime::s_playerSession.cfg.camFrameAimHeight == 0.83f, "camera overrides apply live to the ridden horse");
+ Config carDraft = car;
+ carDraft.camOffsetZ = -20.0f;
+ carDraft.camYawFollowRate = 8.5f;
+ carDraft.speedFov = 14.0f;
+ Runtime::s_playerSession.cfg = car;
+ Runtime::ApplyRiddenProfileOverride(78, 78, carDraft);
+ Check(Runtime::s_playerSession.cfg.camOffsetZ == -20.0f && Runtime::s_playerSession.cfg.camYawFollowRate == 8.5f && Runtime::s_playerSession.cfg.speedFov == 14.0f, "camera overrides apply live to a framed car");
+ Config carInertOnly = car;
+ carInertOnly.camDistMin = 500.0f;
+ carInertOnly.camPullback = 0.7f;
+ Check(std::string(ProfileSaveStatus(true, car, carInertOnly)) == "SAVED", "hidden framed-car camera fields do not report a live change");
+ Config birdCam = shipped;
+ birdCam.camDistMin = 450.0f;
+ birdCam.camPullback = 0.45f;
+ Check(std::string(ProfileSaveStatus(true, shipped, birdCam)) == "SAVED - APPLIED TO CURRENT RIDE", "unframed aircraft distance and pullback edits report immediate apply");
+ Check(std::string(ProfileSaveStatus(true, horse, horse)) == "SAVED", "saving with no changes does not claim next mount");
+ Check(std::string(ProfileSaveStatus(false, horse, horseDraft)) == "SAVED - ACTIVE NEXT MOUNT", "saving another vehicle profile reports next mount even for camera edits");
+ Check(std::string(ProfileSaveStatus(true, horse, horseDraft)) == "SAVED - APPLIED TO CURRENT RIDE", "saving only live camera edits on the current ride confirms immediate apply");
+ Check(std::string(ProfileSaveStatus(true, car, carDraft)) == "SAVED - APPLIED TO CURRENT RIDE", "saving live vehicle camera edits on the current car confirms immediate apply");
+ Config horseDeferred = horse;
+ horseDeferred.mass = horse.mass + 25.0f;
+ Check(std::string(ProfileSaveStatus(true, horse, horseDeferred)) == "SAVED - ACTIVE NEXT MOUNT", "saving only deferred handling edits on the current ride reports next mount");
+ Config horseMixed = horseDraft;
+ horseMixed.mass = horse.mass + 25.0f;
+ Check(std::string(ProfileSaveStatus(true, horse, horseMixed)) == "SAVED - CAMERA LIVE. OTHER HANDLING NEXT MOUNT", "saving camera and deferred handling edits reports both live and next mount");
+ Config birdWeapons = shipped;
+ birdWeapons.vertibirdGun = 0;
+ Check(std::string(ProfileSaveStatus(true, shipped, birdWeapons)) == "SAVED - APPLIED TO CURRENT RIDE", "saving only aircraft fittings on the ridden bird confirms immediate apply");
+ Config birdMixed = birdWeapons;
+ birdMixed.mass = shipped.mass + 50.0f;
+ Check(std::string(ProfileSaveStatus(true, shipped, birdMixed)) == "SAVED - WEAPONS LIVE. HANDLING NEXT MOUNT", "saving aircraft fittings with handling edits reports weapons live without false camera claim");
  std::printf("HardpointMenu: %u checks passed\n",checks);
 }
 '''
