@@ -18,6 +18,7 @@
 #include "HeadlightRuntime.h"
 #include "HoodDamageRuntime.h"
 #include "OneBody.h"
+#include "FormName.h"
 #include <cfloat>
 #include <cmath>
 
@@ -83,8 +84,8 @@ namespace Drivables
 		auto query = VehicleServiceQuery::Capture(vehicle);
 		VehicleServicePolicy::ServiceSnapshot snapshot;
 		const char* name = VehicleServicePolicy::ConfiguredVehicleName(config.promptText);
-		if (!name && vehicle && vehicle->baseForm) name = vehicle->baseForm->GetName();
-		if (!name && vehicle) name = vehicle->GetName();
+		if ((!name || !name[0]) && vehicle && vehicle->baseForm) name = FormFullName(vehicle->baseForm);
+		if ((!name || !name[0]) && vehicle) name = vehicle->GetName();
 		strncpy_s(snapshot.name, name && name[0] ? name : "Vehicle", _TRUNCATE);
 		if (const char* fault = VehicleAccess::Fault(vehicle->refID))
 			strncpy_s(snapshot.fault, fault, _TRUNCATE);
@@ -103,9 +104,10 @@ namespace Drivables
 			snapshot.restorationPart = partID;
 			snapshot.restorationRepair = requiredRepair;
 			snapshot.restorationCount = count;
-			const char* partName = part->GetName();
+			const char* partName = FormFullName(part);
 			snprintf(snapshot.restoration, sizeof(snapshot.restoration),
-				"%.60s: %u/%u (consumed)%s\nRepair %u: %s", partName ? partName : "Component",
+				"%.60s: %u/%u (consumed)%s\nRepair %u: %s",
+				partName && partName[0] ? partName : "Component",
 				held, count, partMet ? "" : " (missing)",
 				requiredRepair, repairMet ? "met" : "too low");
 		}

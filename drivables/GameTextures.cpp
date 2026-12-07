@@ -3,6 +3,7 @@
 #include <d3dx9.h>
 #include "GameTextures.h"
 #include "GameFiles.h"
+#include "TexturePool.h"
 #include "Log.h"
 
 #include <string>
@@ -46,8 +47,8 @@ namespace Drivables::GameTextures
 			if (GameFiles::Read(full.c_str(), GameFiles::kTextures, data)) {
 				D3DXIMAGE_INFO info = {};
 				HRESULT result = D3DXCreateTextureFromFileInMemoryEx(s_device, data.data(), (UINT)data.size(),
-					D3DX_DEFAULT_NONPOW2, D3DX_DEFAULT_NONPOW2, D3DX_FROM_FILE, 0, D3DFMT_UNKNOWN,
-					D3DPOOL_MANAGED, D3DX_FILTER_NONE, D3DX_FILTER_BOX, 0, &info, nullptr, &entry.texture);
+					D3DX_DEFAULT_NONPOW2, D3DX_DEFAULT_NONPOW2, D3DX_FROM_FILE, TextureUsage(), D3DFMT_UNKNOWN,
+					TexturePool(), D3DX_FILTER_NONE, D3DX_FILTER_BOX, 0, &info, nullptr, &entry.texture);
 				if (FAILED(result))
 					Log("game textures: decode failed: %s (%u bytes, HRESULT %08X)", full.c_str(),
 						(unsigned)data.size(), (unsigned)result);

@@ -52,6 +52,7 @@ struct Actor:TESObjectREFR {
  struct Values {Actor* owner=nullptr;float GetBaseActorValue(UInt32 id){Event("base-av",id);return owner->baseHealth;}float GetActorValue(UInt32 id){Event("av",id);return owner->health;}}avOwner;
 };
 constexpr UInt8 kFormType_TESObjectREFR=61;constexpr UInt32 kAVCode_Health=16;
+struct NiVector3;
 #include "drivables/RideApi.h"
 namespace Drivables {
 Actor refs[32];Config profiles[32];

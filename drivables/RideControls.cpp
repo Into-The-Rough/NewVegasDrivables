@@ -3,6 +3,7 @@
 #include "nvse/GameUI.h"
 #include "internal/xinput.h"
 #include "RideControls.h"
+#include "BoardShortcut.h"
 #include "Config.h"
 #include "ConfigMenu.h"
 #include "EngineUI.h"
@@ -110,6 +111,13 @@ namespace Drivables::RideControls
 		return ui && ui->currentMode == kGameMode && !ConsoleIsOpen() && !ConfigMenu::IsOpen();
 	}
 
+	static bool SkateboardInputOpen()
+	{
+		const auto& binding = BoardShortcut::Get();
+		if ((!binding.key && !binding.first) || s_ride != Ride::OnFoot || !InputOpen()) return false;
+		return !InterfaceManager::GetSingleton()->pipBoyMode && !MessageMenu::Get();
+	}
+
 	static void ChordOnFoot(bool both);
 	static bool ViewControlOwned();
 	//every ride but the parachute steps its chase views on the wheel
@@ -121,6 +129,7 @@ namespace Drivables::RideControls
 		s_before = s_now;
 		if (!input) {
 			s_now = {};
+			BoardShortcut::Reset();
 			CancelCameraInput();
 			return;
 		}
@@ -189,6 +198,19 @@ namespace Drivables::RideControls
 		}
 		else if (s_ride == Ride::OnFoot && InputOpen()) ChordOnFoot(both);
 		else s_chordSwallow = 0;
+		const auto used = BoardShortcut::Poll(SkateboardInputOpen() && !both
+				&& !KeyDown(s_now, s_cfgGlobal.keyConfigMenu),
+			input->currKeyStates, s_now.pad,
+			s_cfgGlobal.keyConfigMenu, s_cfgGlobal.padConfigMenu);
+		if (used.key) input->currKeyStates[used.key] = input->lastKeyStates[used.key] = 0;
+		if (used.buttons || used.leftTrigger || used.rightTrigger) {
+			for (UInt32 address : {kCurrentPad, kPreviousPad}) {
+				auto* stored = reinterpret_cast<XINPUT_GAMEPAD_EX*>(address);
+				stored->wButtons &= ~used.buttons;
+				if (used.leftTrigger) stored->bLeftTrigger = 0;
+				if (used.rightTrigger) stored->bRightTrigger = 0;
+			}
+		}
 		PadOwnership::SetConsumed(s_ride != Ride::OnFoot && InputOpen() ? ConsumedButtons(s_ride, s_layout) : 0);
 	}
 
@@ -313,6 +335,7 @@ namespace Drivables::RideControls
 
 	void ConsumeMenuInput(bool keyboard, bool mouse, bool pad)
 	{
+		BoardShortcut::Reset();
 		//capture precedes the menu; discard its clicks from both gameplay snapshots too
 		for (Snapshot* snap : {&s_now,&s_before}) {
 			if (keyboard) memset(snap->keys,0,sizeof snap->keys);
@@ -382,6 +405,7 @@ namespace Drivables::RideControls
 			char* equals = strchr(line, '=');
 			if (!equals || *line == ';') continue;
 			*equals = 0;
+			if (BoardShortcut::Read(line, equals + 1, &list == &s_userOverrides)) continue;
 			PadOverride entry;
 			if (ParsePadOverride(line, equals + 1, entry)) {
 				for (PadOverride& existing : list)
@@ -394,6 +418,7 @@ namespace Drivables::RideControls
 
 	void LoadPadOverrides()
 	{
+		BoardShortcut::Clear(true, true);
 		s_baseOverrides.clear();
 		s_userOverrides.clear();
 		ReadPadSection("NewVegasDrivables.ini", s_baseOverrides);
@@ -435,13 +460,46 @@ namespace Drivables::RideControls
 		}
 	}
 
+	static void SetPadButton(Ride ride, Action action, UInt8 code)
+	{
+		for (PadOverride& entry : s_userOverrides) {
+			if (entry.ride != ride || entry.action != action) continue;
+			entry.code = code;
+			return;
+		}
+		s_userOverrides.push_back({ride, action, code});
+	}
+
 	bool SetUserPadOverride(Ride ride, Action action, UInt8 code, char* reason, size_t reasonSize)
 	{
-		if (!PadEligible(ride, action)) return false;
+		if (action == Action::UseSkateboard || !PadEligible(ride, action)) return false;
+		if (AxisOwned(ride, code)) {
+			if (reason) snprintf(reason, reasonSize, "%s DRIVES THE %s", PadButtonLabel(code), kRideLabels[(unsigned)ride]);
+			return false;
+		}
+		const UInt8* binds = s_now.live ? s_now.padBinds : nullptr;
+		UInt8 exchange[kActionCount];
+		memset(exchange, 0xFF, sizeof(exchange));
+		for (Mode mode : {Mode::Riding, Mode::WeaponDrawn}) {
+			if (!code || !OverrideTargets(ride, action, mode)) continue;
+			Layout layout = BuildLayout(ride, mode);
+			UInt8 previous = ResolvePad(layout.pad[(unsigned)action], binds);
+			if (!previous || previous == code) continue;
+			for (unsigned i = 0; i < kActionCount; ++i) {
+				if (!layout.present[i] || ResolvePad(layout.pad[i], binds) != code) continue;
+				if ((action == Action::Camera && (Action)i == Action::Recover)
+					|| (action == Action::Recover && (Action)i == Action::Camera)) continue;
+				if (exchange[i] != 0xFF && exchange[i] != previous) {
+					if (reason) snprintf(reason, reasonSize, "UNBIND %s FIRST", ActionLabel(ride, (Action)i));
+					return false;
+				}
+				exchange[i] = previous;
+			}
+		}
 		std::vector<PadOverride> saved = s_userOverrides;
-		for (PadOverride& entry : s_userOverrides)
-			if (entry.ride == ride && entry.action == action) entry.ride = Ride::Count;
-		s_userOverrides.push_back({ ride, action, code });
+		for (unsigned i = 0; i < kActionCount; ++i)
+			if (exchange[i] != 0xFF) SetPadButton(ride, (Action)i, exchange[i]);
+		SetPadButton(ride, action, code);
 		std::vector<PadOverride> overrides;
 		Combined(overrides);
 		for (unsigned m = 0; m < (unsigned)Mode::Count; m++) {
@@ -455,7 +513,12 @@ namespace Drivables::RideControls
 						ActionLabel(ride, other), kRideLabels[(unsigned)ride]);
 				else snprintf(reason, reasonSize, "%s DRIVES THE %s", PadButtonLabel(clash.code), kRideLabels[(unsigned)ride]);
 			}
-			s_userOverrides = saved;
+			s_userOverrides.swap(saved);
+			return false;
+		}
+		if (!SaveUserPadOverrides()) {
+			s_userOverrides.swap(saved);
+			if (reason) snprintf(reason, reasonSize, "COULD NOT SAVE PAD BINDINGS");
 			return false;
 		}
 		s_layout = BuildLayout(s_ride, s_mode);
@@ -465,6 +528,7 @@ namespace Drivables::RideControls
 
 	void ClearUserPadOverrides(Ride ride)
 	{
+		if (ride == Ride::OnFoot) BoardShortcut::Clear(false, true);
 		for (PadOverride& entry : s_userOverrides)
 			if (entry.ride == ride) entry.ride = Ride::Count;
 		s_layout = BuildLayout(s_ride, s_mode);
@@ -473,9 +537,9 @@ namespace Drivables::RideControls
 
 	unsigned UserPadLines(char* out, size_t size)
 	{
-		unsigned lines = 0;
-		size_t used = 0;
-		if (size) out[0] = 0;
+		if (!size) return 0;
+		unsigned lines = BoardShortcut::Write(out, size);
+		size_t used = strlen(out);
 		for (const PadOverride& entry : s_userOverrides) {
 			if (entry.ride == Ride::Count || entry.action >= Action::Count) continue;
 			int written = snprintf(out + used, size - used, "%s.%s=%s\n", kRideNames[(unsigned)entry.ride],
@@ -538,6 +602,7 @@ namespace Drivables::RideControls
 		s_keys[(unsigned)Action::TrimOut] = FromKey((UInt8)global.keyTrimOut);
 		s_keys[(unsigned)Action::TrimReset] = FromKey((UInt8)global.keyTrimReset);
 		if (ride == s_ride && mode == s_mode) return;
+		BoardShortcut::Reset();
 		CancelCameraInput();
 		s_ride = ride;
 		s_mode = mode;
@@ -583,6 +648,13 @@ namespace Drivables::RideControls
 		if (input && s_now.live && WheelOwned() && InputOpen())
 			input->currMouseWheelScroll = input->lastMouseWheelScroll = 0;
 	}
+
+	bool TakeSkateboardPress()
+	{
+		return BoardShortcut::Take() && SkateboardInputOpen();
+	}
+
+	void ResetSkateboardPress() { BoardShortcut::Reset(); }
 
 	bool TakeCameraTap()
 	{

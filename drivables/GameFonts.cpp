@@ -3,6 +3,7 @@
 #include <d3dx9.h>
 #include "GameFonts.h"
 #include "GameFiles.h"
+#include "TexturePool.h"
 #include "Log.h"
 
 #include <cstdio>
@@ -89,7 +90,7 @@ namespace Drivables::GameFonts
 			return nullptr;
 		}
 		IDirect3DTexture9* texture = nullptr;
-		HRESULT result = s_device->CreateTexture(width, height, 0, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &texture, nullptr);
+		HRESULT result = s_device->CreateTexture(width, height, 0, TextureUsage(), D3DFMT_A8R8G8B8, TexturePool(), &texture, nullptr);
 		if (FAILED(result)) {
 			Log("game fonts: texture creation failed: %s (HRESULT %08X)", path, (unsigned)result);
 			return nullptr;

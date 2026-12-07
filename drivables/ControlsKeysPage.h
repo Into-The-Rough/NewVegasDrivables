@@ -31,7 +31,7 @@ namespace Drivables::ControlsKeysPage {
 	};
 
 	inline Cell DrawRow(ImDrawList* draw, const MenuDraw::Canvas& canvas, float x, float y, float right,
-		RideControls::Ride ride, const RideControls::PadRow& entry, const char* keyboard, bool selected, bool focused, bool capturing)
+		RideControls::Ride ride, const RideControls::PadRow& entry, const char* keyboard, bool selected, bool focused, bool capturing, const char* chord = nullptr)
 	{
 		using namespace NativeUI;
 		const float keyX = x + 340;
@@ -47,6 +47,7 @@ namespace Drivables::ControlsKeysPage {
 		TextFit(draw, canvas, GameFonts::kLarge, keyX + 12, y, 20, padX - keyX - 24, Hud(0.9f), keyboard);
 		char button[96];
 		if (!HasPadCell(entry.action)) strcpy_s(button, RideControls::IsTrim(entry.action) ? "KEYBOARD ONLY" : "RIDE MOVEMENT");
+		else if (chord) strcpy_s(button, chord);
 		else if (capturing) strcpy_s(button, "PRESS A PAD BUTTON");
 		else if (entry.binding.source == RideControls::Source::Control)
 			sprintf_s(button, "%s / %s", RideControls::PadButtonLabel(entry.code), RideControls::ControlLabel(entry.binding.code));

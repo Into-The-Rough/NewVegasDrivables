@@ -187,9 +187,6 @@ namespace Drivables
 		bool fitShortDriver = false;
 		float stingerVolume = 0.8f;
 		UInt32 raceFlyby = 1;
-		UInt32 loadingScreens = 1;
-		UInt32 loadingWheel = 1;
-		UInt32 mainMenuBackground = 1;
 		float topSpeed = 900.0f;
 		float reverseMax = 300.0f;
 		float boatSideGrip = 1.0f;
@@ -305,7 +302,7 @@ namespace Drivables
 		PassengerSeatConfig passengerSeats[kPassengerCapacity];
 		PassengerSeatConfig passengerCreatureSeats[kPassengerCapacity];
 		//creatures with these skeletons hover in any humanoid seat on their own idle, raised by the offset
-		char floatingPassengerSkeletons[256] = "Creatures\\Eyebot\\Skeleton.nif";
+		char floatingPassengerSkeletons[256] = "Creatures\\Eyebot\\Skeleton.nif,NVDLC04\\Creatures\\NVDLC04EdeClone\\skeleton.nif,NVDLC04\\Creatures\\NVDLC04EdeClone\\skeleton_Low.nif";
 		float floatingPassengerZOffset = 0;
 		float runOverMinSpeed = 210.0f;
 		float runOverDamageMinSpeed = 420.0f;

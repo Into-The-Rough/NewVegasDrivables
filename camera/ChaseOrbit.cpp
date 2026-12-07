@@ -3,6 +3,8 @@
 #include "nvse/GameProcess.h"
 #include "ChaseOrbit.h"
 #include "ChaseAim.h"
+#include "CameraMotionPolicy.h"
+#include "SteadyChasePolicy.h"
 #include "RiderFirstPerson.h"
 #include "drivables/Config.h"
 #include "drivables/FlightQuery.h"
@@ -39,14 +41,17 @@ namespace Drivables::ChaseOrbit {
 	constexpr float kAimClear = 30.0f;
 	//per camera frame share of the way the sighting lead's height follows the ride's, a bounce or a lagging anchor leaves the view alone
 	constexpr float kClearFollow = 0.02f;
+	//1/s, rate the smoothed rider eye height tracks animated head bob on horses and steady chase rides
+	constexpr float kEyeFollowRate = 1.2f;
 	//steepest the view tilts up from the lowest orbit
 	constexpr float kTiltLimit = 85.0f * kDegrees;
 
 	struct Armed {
 		UInt32 frame = 0, vehicle = 0, ride = 0;
 		bool valid = false, sighting = false, exposedRider = false, hopper = false;
+		bool steadyChase = false, livingMount = false, airborne = false;
 		float lowBoom = 1, highBoom = 1, lowDrop = 0, floor = 0, lowAngle = 0, highAngle = 0, topAngle = 0;
-		float pivotAbove = 0, aimHeight = 0.5f, heightOffset = 0;
+		float pivotAbove = 0, aimHeight = 0.5f, heightOffset = 0, dt = 0;
 	};
 
 	//hull shape bounds in the hull's own axes, x forward, game units
@@ -79,6 +84,13 @@ namespace Drivables::ChaseOrbit {
 	//the orbit as last planned: the boom's length before shaping, the pivot's height, the clear point's height over that pivot
 	static float s_boom = 0, s_pivotZ = 0, s_clearOver = 0;
 	static ChaseAim::State s_aim;
+	static SteadyChasePolicy::PivotState s_steadyPivot;
+	static SteadyChasePolicy::FloorState s_floor;
+	static NiVector3 s_steadyPivotPos(0, 0, 0), s_steadyRidePos(0, 0, 0);
+	static UInt32 s_steadyPivotRef = 0, s_steadyRideRef = 0;
+	static bool s_steadyPivotValid = false, s_steadyRideValid = false;
+	static float s_horseEyeOverFeet = 0;
+	static UInt32 s_horseEyeRide = 0, s_horseEyeFrame = 0;
 
 	static float Smooth(float t)
 	{
@@ -111,6 +123,12 @@ namespace Drivables::ChaseOrbit {
 
 	static float Finite(float value, float fallback) { return std::isfinite(value) ? value : fallback; }
 
+	static float EyeFollowAlpha(float dt)
+	{
+		float step = std::isfinite(dt) && dt > 0 ? (dt > SteadyChasePolicy::kLongFrame ? SteadyChasePolicy::kLongFrame : dt) : (1.0f / 60.0f);
+		return 1.0f - std::exp(-kEyeFollowRate * step);
+	}
+
 	static Armed FromConfig(const Config& c)
 	{
 		Armed a;
@@ -125,6 +143,8 @@ namespace Drivables::ChaseOrbit {
 		a.aimHeight = std::fmax(0.0f, std::fmin(1.0f, Finite(c.camFrameAimHeight, 0.5f)));
 		a.exposedRider = HasExposedOccupants(c);
 		a.hopper = c.hopper != 0;
+		a.steadyChase = CameraMotionPolicy::SteadyChase(c.cameraMotion) && !c.fixedWing && !IsVtolAircraft(c);
+		a.livingMount = c.livingMount != 0;
 		return a;
 	}
 
@@ -183,7 +203,8 @@ namespace Drivables::ChaseOrbit {
 		return process && process->GetWantsWeaponOut() && process->GetWeaponInfo();
 	}
 
-	void Arm(const Config& config, unsigned framedVehicleRefID, unsigned rideRefID, bool planeAim, float heightOffset)
+	void Arm(const Config& config, unsigned framedVehicleRefID, unsigned rideRefID, bool planeAim,
+		float heightOffset, bool airborne, float dt)
 	{
 		s_armed = FromConfig(config);
 		s_armed.frame = DrivablesFrame();
@@ -193,10 +214,20 @@ namespace Drivables::ChaseOrbit {
 		s_armed.ride = rideRefID;
 		s_armed.sighting = planeAim || WeaponDrawn();
 		s_armed.heightOffset = Finite(heightOffset, 0);
+		s_armed.airborne = airborne;
+		s_armed.dt = Finite(dt, 0);
 		s_armed.valid = true;
 	}
 
-	void Disarm() { s_armed.valid = false; }
+	void Disarm()
+	{
+		s_armed.valid = false;
+		s_steadyPivot = {};
+		s_floor = {};
+		s_steadyPivotValid = s_steadyRideValid = false;
+		s_steadyPivotRef = s_steadyRideRef = 0;
+		s_horseEyeRide = 0;
+	}
 
 	//the seated rider's eye, the first-person view's own, a closed cab's body is parked on the raised capsule
 	static bool RiderEye(NiVector3& eye)
@@ -234,14 +265,14 @@ namespace Drivables::ChaseOrbit {
 		}
 		t = root->m_transformWorld.translate;
 		m = root->m_transformWorld.rotate;
-		if (s_armed.hopper) {
+		if (s_armed.hopper || s_armed.steadyChase) {
 			float raw[3][3], flat[3][3];
 			for (int r = 0; r < 3; r++)
 				for (int c = 0; c < 3; c++) raw[r][c] = m.cr[r][c];
 			SteadyFrameCore::Flat(raw, flat);
 			for (int r = 0; r < 3; r++)
 				for (int c = 0; c < 3; c++) m.cr[r][c] = flat[r][c];
-			t.z += s_armed.heightOffset;
+			if (s_armed.hopper) t.z += s_armed.heightOffset;
 			return true;
 		}
 		return false;
@@ -280,7 +311,7 @@ namespace Drivables::ChaseOrbit {
 			Log("chase framing: %08X rider eye %.0f over the hull origin, top %.0f, size %.0f", s_armed.vehicle, headZ,
 				s_bounds.top, FrameSize(s_armed.vehicle));
 		} else if (head)
-			s_headZ += (headZ - s_headZ) * kAnchorFollow;
+			s_headZ += (headZ - s_headZ) * (s_armed.steadyChase ? EyeFollowAlpha(s_armed.dt) : kAnchorFollow);
 		float top = FrameTop();
 		//the hull's footprint from its centre along the camera's heading
 		float ux = m.cr[0][0] * d.x + m.cr[1][0] * d.y, uy = m.cr[0][1] * d.x + m.cr[1][1] * d.y;
@@ -310,25 +341,48 @@ namespace Drivables::ChaseOrbit {
 	static bool AimPoint(NiVector3& point, float over = 0)
 	{
 		if (s_armed.vehicle && s_armed.ride == s_armed.vehicle) {
-			NiAVObject* root = FramedRoot();
-			if (!root) return false;
-			NiMatrix33 m;
-			NiVector3 t;
-			HullFrame(root, t, m);
-			float lx = s_bounds.centreX, ly = s_bounds.centreY;
-			float lz = over > 0 ? FrameTop() + over : s_bounds.bottom + (FrameTop() - s_bounds.bottom) * s_armed.aimHeight;
-			point = NiVector3(t.x + m.cr[0][0] * lx + m.cr[0][1] * ly + m.cr[0][2] * lz,
-				t.y + m.cr[1][0] * lx + m.cr[1][1] * ly + m.cr[1][2] * lz,
-				t.z + m.cr[2][0] * lx + m.cr[2][1] * ly + m.cr[2][2] * lz);
+			float top = FrameTop();
+			float lz = over > 0 ? top + over : s_bounds.bottom + (top - s_bounds.bottom) * s_armed.aimHeight;
+			if (s_armed.steadyChase && s_steadyPivotValid && s_steadyPivotRef == s_armed.vehicle) {
+				point = NiVector3(s_steadyPivotPos.x, s_steadyPivotPos.y,
+					s_steadyPivotPos.z + (lz - (top + s_armed.pivotAbove)));
+			} else {
+				NiAVObject* root = FramedRoot();
+				if (!root) return false;
+				NiMatrix33 m;
+				NiVector3 t;
+				HullFrame(root, t, m);
+				float lx = s_bounds.centreX, ly = s_bounds.centreY;
+				point = NiVector3(t.x + m.cr[0][0] * lx + m.cr[0][1] * ly + m.cr[0][2] * lz,
+					t.y + m.cr[1][0] * lx + m.cr[1][1] * ly + m.cr[1][2] * lz,
+					t.z + m.cr[2][0] * lx + m.cr[2][1] * ly + m.cr[2][2] * lz);
+			}
 		} else {
-			//a ride without a hull, a horse, stands on its position and reaches to the rider's head
+			//a ride without a hull, a horse, stands on its position and reaches to the rider's head, eased in steady chase
 			TESForm* form = s_armed.ride ? LookupForm(s_armed.ride) : nullptr;
 			TESObjectREFR* ride = form && form->GetIsReference() ? (TESObjectREFR*)form : nullptr;
 			NiVector3 eye;
 			if (!ride || !RiderEye(eye)) return false;
-			float feet = ride->position.z, top = eye.z;
-			if (!(top > feet)) return false;
-			point = NiVector3(ride->position.x, ride->position.y, over > 0 ? top + over : feet + (top - feet) * s_armed.aimHeight);
+			float rawOverFeet = eye.z - ride->position.z;
+			if (!(rawOverFeet > 0) || !std::isfinite(rawOverFeet)) return false;
+			float overFeet = rawOverFeet;
+			UInt32 frame = DrivablesFrame();
+			if (!s_armed.steadyChase) s_horseEyeRide = 0;
+			else if (s_horseEyeRide != s_armed.ride || !std::isfinite(s_horseEyeOverFeet) || !(s_horseEyeOverFeet > 0)) {
+				s_horseEyeRide = s_armed.ride;
+				s_horseEyeOverFeet = rawOverFeet;
+				s_horseEyeFrame = frame;
+			} else {
+				if (s_horseEyeFrame != frame) {
+					s_horseEyeOverFeet += (rawOverFeet - s_horseEyeOverFeet) * EyeFollowAlpha(s_armed.dt);
+					s_horseEyeFrame = frame;
+				}
+				overFeet = s_horseEyeOverFeet;
+			}
+			NiVector3 base = s_armed.steadyChase && s_steadyRideValid && s_steadyRideRef == s_armed.ride
+				? s_steadyRidePos
+				: ride->position;
+			point = NiVector3(base.x, base.y, over > 0 ? base.z + overFeet + over : base.z + overFeet * s_armed.aimHeight);
 		}
 		return std::isfinite(point.x) && std::isfinite(point.y) && std::isfinite(point.z);
 	}
@@ -373,27 +427,61 @@ namespace Drivables::ChaseOrbit {
 		NiVector3 pivot = anchor;
 		float extent = 0;
 		framed = s_armed.vehicle && FramedPivot(anchor, d, pivot, extent);
-		if (!framed) {
+		if (framed) {
+			s_steadyRideValid = false;
+			if (s_armed.steadyChase) {
+				SteadyChasePolicy::Vec smoothed = SteadyChasePolicy::StepPivot(s_steadyPivot, s_armed.vehicle, frame,
+					{pivot.x, pivot.y, pivot.z}, s_armed.dt, s_armed.airborne);
+				pivot = NiVector3(smoothed.x, smoothed.y, smoothed.z);
+				s_steadyPivotPos = pivot;
+				s_steadyPivotRef = s_armed.vehicle;
+				s_steadyPivotValid = true;
+			} else s_steadyPivotValid = false;
+		} else {
 			pivot = anchor;
 			extent = 0;
-			float lift = 0;
-			if (SteadyFrame::AnchorLift(lift)) pivot.z += lift;
+			s_steadyPivotValid = false;
+			TESForm* form = s_armed.steadyChase && s_armed.livingMount && s_armed.ride ? LookupForm(s_armed.ride) : nullptr;
+			TESObjectREFR* ride = form && form->GetIsReference() ? (TESObjectREFR*)form : nullptr;
+			if (ride) {
+				SteadyChasePolicy::Vec smoothed = SteadyChasePolicy::StepPivot(s_steadyPivot, s_armed.ride, frame,
+					{ride->position.x, ride->position.y, ride->position.z}, s_armed.dt, s_armed.airborne);
+				s_steadyRidePos = NiVector3(smoothed.x, smoothed.y, smoothed.z);
+				s_steadyRideRef = s_armed.ride;
+				s_steadyRideValid = true;
+				pivot = NiVector3(anchor.x + (smoothed.x - ride->position.x),
+					anchor.y + (smoothed.y - ride->position.y),
+					anchor.z + (smoothed.z - ride->position.z));
+				//use the smoothed centre in native collision so 0x94a0c0 orbits it instead of raw anchor
+				framed = true;
+			} else {
+				s_steadyRideValid = false;
+				float lift = 0;
+				if (SteadyFrame::AnchorLift(lift)) pivot.z += lift;
+			}
 		}
 		centre = pivot;
 		Shape shape = Fitted(s_armed, elevation, std::sqrt(d.x * d.x + d.y * d.y), extent);
 		NiVector3 shaped(pivot.x + d.x * shape.boom, pivot.y + d.y * shape.boom,
 			pivot.z + d.z * shape.boom - shape.drop);
-		if (s_armed.floor > 0 && shaped.z < pivot.z) {
-			UInt32 filter = 0;
-			if (pc) ((UInt32 * (__thiscall*)(Actor*, UInt32*)) kAddr_GetActorFilterInfo)(pc, &filter);
-			filter = (filter & 0xFFFF0000) | 37;
+		if (s_armed.floor > 0) {
 			float ground = 0;
-			//from the pivot height so a camera planned underground still finds the surface above it
-			if (ProbeGround(shaped.x, shaped.y, pivot.z, filter, &ground, nullptr, nullptr, nullptr,
-					nullptr, nullptr, nullptr, nullptr, nullptr)
-				&& std::isfinite(ground) && shaped.z < ground + s_armed.floor) {
-				shaped.z = ground + s_armed.floor;
-				if (!s_floorLogged) {
+			bool hasGround = false;
+			if (shaped.z < pivot.z) {
+				UInt32 filter = 0;
+				if (pc) ((UInt32 * (__thiscall*)(Actor*, UInt32*)) kAddr_GetActorFilterInfo)(pc, &filter);
+				filter = (filter & 0xFFFF0000) | 37;
+				//from the pivot height so a camera planned underground still finds the surface above it
+				hasGround = ProbeGround(shaped.x, shaped.y, pivot.z, filter, &ground, nullptr, nullptr, nullptr,
+								nullptr, nullptr, nullptr, nullptr, nullptr)
+					&& std::isfinite(ground);
+			}
+			UInt32 floorOwner = s_armed.ride ? s_armed.ride : s_armed.vehicle;
+			float lift = SteadyChasePolicy::StepFloor(s_floor, floorOwner, frame, shaped.z, ground, hasGround,
+				s_armed.floor, s_armed.dt, s_armed.steadyChase);
+			if (lift > 0) {
+				shaped.z += lift;
+				if (!s_floorLogged && hasGround) {
 					s_floorLogged = true;
 					Log("chase orbit: floor holds the camera at %.1f over ground %.1f, elevation %.1f",
 						shaped.z, ground, elevation / kDegrees);

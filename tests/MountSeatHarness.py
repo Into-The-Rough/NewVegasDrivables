@@ -10,6 +10,7 @@ fixture = r'''
 #include <cmath>
 #include <cstdio>
 #include <vector>
+#include "camera/CameraMotionPolicy.h"
 #include "drivables/Config.h"
 struct NiVector3 {float x=0,y=0,z=0;};
 struct TESForm {unsigned refID=1;};

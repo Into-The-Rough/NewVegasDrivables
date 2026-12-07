@@ -5,6 +5,7 @@
 #include "HorseMount.h"
 #include "Config.h"
 #include "Log.h"
+#include "../camera/CameraMotionPolicy.h"
 #include <cmath>
 namespace Drivables
 {
@@ -48,7 +49,20 @@ namespace Drivables::MountSeat
 		float heading, bool firstPerson, float dt)
 	{
 		float seatForward = firstPerson ? config.seat1stFwd : config.seatFwdOffset;
-		float seatHeight = Height(config, firstPerson, HorseMount::SaddleHeight());
+		float saddle = HorseMount::SaddleHeight();
+		//the steady camera rides a saddle height with the stride eased out, the other camera motions sit on the saddle
+		if (!CameraMotionPolicy::SteadyChase(config.cameraMotion) || !(saddle > 0) || !std::isfinite(saddle)) state.smoothedSaddleHeight = 0;
+		else {
+			if (state.smoothedSaddleHeight <= 0 || !std::isfinite(state.smoothedSaddleHeight)
+				|| std::fabs(saddle - state.smoothedSaddleHeight) > 40.0f)
+				state.smoothedSaddleHeight = saddle;
+			else if (dt > 0 && std::isfinite(dt)) {
+				float step = dt > 0.1f ? 0.1f : dt;
+				state.smoothedSaddleHeight += (saddle - state.smoothedSaddleHeight) * (1.0f - expf(-step * 1.2f));
+			}
+			saddle = state.smoothedSaddleHeight;
+		}
+		float seatHeight = Height(config, firstPerson, saddle);
 		if (config.mountLowSeat) MountProxyPair::Bind(pc, mount);
 		NiVector3 seat = mount->position;
 		seat.x += sinf(heading) * seatForward;

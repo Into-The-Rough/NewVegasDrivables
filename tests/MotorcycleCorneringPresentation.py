@@ -36,7 +36,7 @@ using UInt8=unsigned char;
 struct NiVector3 {float x=0,y=0,z=0;};
 struct NiAVObject {struct {struct {float cr[3][3];} rotate;} m_transformWorld;};
 struct Config {
- bool motorcycle=true,hoverBike=false,deckPropulsion=false,rotorcraftPresentation=false,fixedWing=false,vtol=false,hopper=false;
+ bool motorcycle=true,hoverBike=false,deckPropulsion=false,balanceSteering=false,rotorcraftPresentation=false,fixedWing=false,vtol=false,hopper=false;
  float hoverPitchScale=1,hoverBankScale=1,hoverBankCap=25,hoverWobble=0;struct{float swingPivot=0;}balloonParams;
  bool actionWheelie=true,hoverRigidFlight=false;unsigned keyAction=1,keyBoost=2,keyBack=3;
  float idleRock=0,speedWobble=0,topSpeed=5000,hoverHeight=0,wheelieMax=.7f,dynamicsRearDistance=50,dynamicsFrontDistance=71,mass=300,dynamicsCGHeight=42,wheelieRiderPull=.9f,stoppieRiderPush=.72f,wheelieYank=.9f;
@@ -191,6 +191,21 @@ int main(){
   float out[9];Present(identity,identity,true,out);Near(out,identity);
  }
  s_cfg={};session={};s_rollover=false;s_hkRollover.active=false;
+ s_cfg.motorcycle=false;s_cfg.deckPropulsion=s_cfg.balanceSteering=true;
+ {
+  float deck[9];
+  for(float lean:{-.7f,-.1f,0.f,.1f,.7f}){
+   s_bicycleLean=lean;Present(identity,identity,true,deck);
+   float bank=atan2f(deck[7],deck[4]);
+   assert(fabsf(bank-std::clamp(lean*.25f,-.08f,.08f))<.00001f);
+   assert(fabsf(deck[7]*6.26f)<.51f);
+  }
+  session.passiveMotion=true;Present(identity,identity,true,deck);Near(deck,identity);
+  session.passiveMotion=false;s_cfg.balanceSteering=false;Present(identity,identity,true,deck);Near(deck,identity);
+  s_cfg.balanceSteering=true;s_bicycleLean=NAN;Present(identity,identity,true,deck);Near(deck,identity);
+  puts("PASS deck and wheel bank into the carve, limit tread displacement, and clear when the rider leaves");
+ }
+ s_cfg={};s_bicycleLean=0;
  DrivingDynamics::Parameters p;p.motorcycle=true;DrivingDynamics::State state;
  auto preset=DrivingDynamics::ResolveMotorcycleControlPreset(DrivingDynamics::kHandlingBalanced,true);
  state.contactAccelerationLat=9.81f*.5f;

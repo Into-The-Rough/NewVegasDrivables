@@ -4,6 +4,7 @@
 #include "nvse/GameObjects.h"
 #include "nvse/PluginAPI.h"
 #include "VehicleAccess.h"
+#include "CarriedBoard.h"
 #include "VehicleDelivery.h"
 #include "SceneApi.h"
 #include "RideApi.h"
@@ -158,6 +159,7 @@ namespace Drivables::VehicleGarage {
 	const char* Refusal(uint32_t refID)
 	{
 		if (s_loading || s_busy) return "The garage is busy.";
+		if (CarriedBoard::IsPacked(refID)) return "This skateboard is packed.";
 		uint32_t slot = Find(refID);
 		if (slot == kCapacity) return "You do not own this vehicle.";
 		Row row = s_entries[slot].row;

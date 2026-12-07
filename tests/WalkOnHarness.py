@@ -15,7 +15,8 @@ header = squash((ROOT / 'drivables/JourneyPackages.h').read_text(encoding='utf-8
 leftovers = squash((ROOT / 'drivables/TrafficLeftovers.cpp').read_text(encoding='utf-8'))
 main = squash((ROOT / 'Drivables.cpp').read_text(encoding='utf-8'))
 
-assert 'boolgaveUp=car.gaveUp||PatrolRoads::EndedStuck(car.vehID);' in traffic, 'a ride that ended stuck on its road gave up'
+assert 'boolinsane=car.questID==InsaneMode::kQuestTag;boolleft=!insane&&(car.persistent||dead);' in traffic
+assert 'boolgaveUp=!insane&&(car.gaveUp||PatrolRoads::EndedStuck(car.vehID));' in traffic, 'a ride that ended stuck on its road gave up, an insane mode ride never walks on'
 assert 'if(gaveUp&&!driverDead)WalkOn(car,driver);PatrolRoads::Unbind(car.vehID);' in traffic, 'only a living rider that gave up walks on'
 assert 'RiderWalks::Start(car.driverID,driver->baseForm->refID,car.destination.refID,car.destination.x,car.destination.y,' in traffic
 walks = squash((ROOT / 'drivables/RiderWalks.cpp').read_text(encoding='utf-8'))

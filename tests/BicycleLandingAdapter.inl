@@ -115,6 +115,8 @@ int main()
 				s_mountPhase = frame < hz ? 1 : 0;
 				beforeQueries = queries;
 				beforeUpdates = updates;
+				//the riding pose is compared from the same drawn history the mounting pose started from
+				const auto history = state;
 				assert(call() && trace.applied && queries - beforeQueries <= 156);
 				assert(updates == beforeUpdates + 4);
 				assert(front.m_transformWorld.translate.z - 24.5f - groundF >= 0.079f);
@@ -125,6 +127,7 @@ int main()
 				lean.m_transformLocal = uncorrected;
 				UpdateSceneObject((uint8_t*)&lean);
 				s_mountPhase = 0;
+				state = history;
 				assert(call());
 				assert(!std::memcmp(&mounted, &lean.m_transformWorld, sizeof(mounted)));
 			}

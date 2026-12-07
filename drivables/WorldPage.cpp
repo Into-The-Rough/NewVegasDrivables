@@ -1,6 +1,8 @@
 #include "nvse/GameAPI.h"
 #include "WorldPage.h"
 #include "JourneyContent.h"
+#include "RideMixPage.h"
+#include "RideShares.h"
 #include "Traffic.h"
 #include "TravellerPage.h"
 #include "TravellerSettings.h"
@@ -33,7 +35,8 @@ namespace Drivables::WorldPage {
 	enum View : unsigned {
 		kMain,
 		kList,
-		kRiders
+		kRiders,
+		kMix
 	};
 
 	constexpr const char* kFuelKeys[] = {"bVendorJerryCans", "bVendorCoolant", "bCoolantLoot"};
@@ -48,6 +51,7 @@ namespace Drivables::WorldPage {
 
 	void Reset()
 	{
+		RideMixPage::Reset();
 		s_row = 0;
 		s_view = kMain;
 		s_choice = kCustom;
@@ -56,6 +60,7 @@ namespace Drivables::WorldPage {
 	bool Back()
 	{
 		if (s_view == kMain) return false;
+		if (s_view == kMix) RideMixPage::Reset();
 		s_view = kMain;
 		return true;
 	}
@@ -230,7 +235,13 @@ namespace Drivables::WorldPage {
 				SetTraffic(level);
 				break;
 			}
-			case kRides: SetRides((Traffic::Rides() + kRidesCount + (step ? step : 1)) % kRidesCount); break;
+			case kRides:
+				if (step) SetRides((Traffic::Rides() + kRidesCount + step) % kRidesCount);
+				else {
+					s_view = kMix;
+					RideMixPage::Reset();
+				}
+				break;
 			case kJourneys: SetJourneys(!JourneyContent::Enabled()); break;
 			case kTravellers:
 				if (step) SetTravellers(step > 0);
@@ -270,6 +281,10 @@ namespace Drivables::WorldPage {
 	{
 		if (s_view == kRiders) {
 			TravellerPage::Input(vertical, horizontal, activate);
+			return;
+		}
+		if (s_view == kMix) {
+			RideMixPage::Input(vertical, horizontal, activate);
 			return;
 		}
 		if (s_view == kList) {
@@ -312,7 +327,11 @@ namespace Drivables::WorldPage {
 				break;
 			}
 			case kTraffic: snprintf(text, size, "%s", kTrafficNames[TrafficLevel()]); break;
-			case kRides: snprintf(text, size, "%s", kRideNames[Traffic::Rides() < kRidesCount ? Traffic::Rides() : 0]); break;
+			case kRides: {
+				bool mixed = RideShares::Format(RideShares::PlayerTable()) != RideShares::Format(RideShares::ShippedTable());
+				snprintf(text, size, "%s", Traffic::Rides() == RideShares::kRidesAll && mixed ? "CUSTOM MIX" : kRideNames[Traffic::Rides() < kRidesCount ? Traffic::Rides() : 0]);
+				break;
+			}
 			case kJourneys: onOff(JourneyContent::Enabled()); break;
 			case kTravellers: onOff(TravellerSettings::Requested().enabled); break;
 			case kWildHorses: onOff(On(host, Switches, "bWildHorses")); break;
@@ -347,7 +366,7 @@ namespace Drivables::WorldPage {
 				return s_choice < kPresetCount && s_choice != Current(host) ? "Enter sets every row below to this choice."
 																			: "Everything, or horses only with nobody on the roads. Changing a row below makes it custom.";
 			case kTraffic: return quiet ? "Off. Nobody rides the roads, mounted travellers and hostile encounters stay away too." : "How many riders use the roads near you. Your level sets the number, this scales it.";
-			case kRides: return "What road riders and squads ride. Horses leaves out every vehicle, a squad or boss that needs one stays away.";
+			case kRides: return "What road riders and squads ride. Enter sets the mix. Horses leaves out every vehicle, a squad or boss that needs one stays away.";
 			case kJourneys: return "Bicycle riders who follow the roads between settlements, stop, and ride on.";
 			case kTravellers: return quiet ? "Needs road traffic. Enter lists who may ride." : "Some travelling groups have a horse. Enter lists who may ride and how often.";
 			case kWildHorses: return "Five wild herds to find and tame. A horse you have tamed stays yours when this is off.";
@@ -409,6 +428,17 @@ namespace Drivables::WorldPage {
 
 	void Draw(ImDrawList* draw, const Canvas& canvas, const Host& host)
 	{
+		if (s_view == kMix) {
+			RideMixPage::Draw(draw, canvas);
+			Prompt prompts[] = {{"a", "ENTER", RideMixPage::ActionLabel()}, host.back};
+			int clicked = Prompts(draw, canvas, 1496, kPromptY, prompts, 2);
+			if (clicked == 0) RideMixPage::Input(0, 0, true);
+			else if (clicked == 1) {
+				RideMixPage::Reset();
+				s_view = kMain;
+			}
+			return;
+		}
 		if (s_view == kRiders) {
 			TravellerPage::Draw(draw, canvas);
 			Prompt prompts[] = {host.back};
@@ -434,7 +464,7 @@ namespace Drivables::WorldPage {
 																		 : nullptr;
 		};
 		auto opens = [](unsigned row) {
-			return row == kTravellers || row == kCarts || row == kFinds || row == kHostile || row == kFuel;
+			return row == kRides || row == kTravellers || row == kCarts || row == kFinds || row == kHostile || row == kFuel;
 		};
 		float y = kTop;
 		unsigned rows = Rows(host);

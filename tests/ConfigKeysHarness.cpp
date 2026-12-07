@@ -1095,8 +1095,8 @@ int main()
 	{
 		Config c;
 		UInt32 unknown = 0, invalid = 0;
-		Check(!strcmp(c.floatingPassengerSkeletons, "Creatures\\Eyebot\\Skeleton.nif") && c.floatingPassengerZOffset == 0,
-			"floating passengers default to the eyebot at seat height");
+		Check(!strcmp(c.floatingPassengerSkeletons, "Creatures\\Eyebot\\Skeleton.nif,NVDLC04\\Creatures\\NVDLC04EdeClone\\skeleton.nif,NVDLC04\\Creatures\\NVDLC04EdeClone\\skeleton_Low.nif") && c.floatingPassengerZOffset == 0,
+			"floating passengers default to the eyebot and both lonesome road ed-e skeletons at seat height");
 		RawConfigKey floating = {"Config", "sFloatingPassengerSkeletons", "Creatures\\Eyebot\\Skeleton.nif,Creatures\\Robobrain\\Skeleton.nif"};
 		Check(ApplyLoadedKey(c, floating, false, unknown, invalid)
 				&& !strcmp(c.floatingPassengerSkeletons, "Creatures\\Eyebot\\Skeleton.nif,Creatures\\Robobrain\\Skeleton.nif"),

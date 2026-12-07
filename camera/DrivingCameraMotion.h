@@ -72,6 +72,8 @@ namespace Drivables::DrivingCameraMotion
 		NiVector3 cameraPosition = {};
 		//pitch is the road surface's, which carries no suspension bounce
 		bool roadPitch = false;
+		//heading already comes from SteadyFrame's smoothed travel line
+		bool steadyHeading = false;
 	};
 
 	struct Frame
@@ -92,7 +94,7 @@ namespace Drivables::DrivingCameraMotion
 	void SeatPlaced(float seatLift);
 	void FollowMount(PlayerCharacter* player, const Config& config, float heading,
 		float dt, bool freeLook, bool lookKey, bool viewSteer, bool viewAims);
-	void MountBoom(const Config& config, float dt, float seatHeight, bool firstPerson);
+	void MountBoom(const Config& config, float dt, float seatHeight, bool firstPerson, bool airborne = false);
 	void InitializeMount(PlayerCharacter* player, const Config& config, float heading);
 	void ResetFollow();
 	void ResetInitialization();

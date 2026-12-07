@@ -83,6 +83,7 @@
 #include "drivables/OneBody.h"
 #include "drivables/SeatArmedPose.h"
 #include "drivables/SeatNodeEpoch.h"
+#include "drivables/RiderOverlayNodes.h"
 #include "drivables/SeatedRootPose.h"
 #include "drivables/PlayerSeat.h"
 #include "drivables/VehicleRefApi.h"
@@ -705,6 +706,8 @@ namespace Drivables
 	static NiVector3 s_driverExitRestPelvis = {};
 	static NiVector3 s_driverExitFullPelvis = {};
 	static float s_driverAlignmentWeight = 0;
+	static DWORD s_driverExitStart = 0;
+	constexpr float kDriverExitFadeSeconds = 1.5f;
 
 	static void ClearSeatedRiderRest()
 	{
@@ -806,6 +809,7 @@ namespace Drivables
 		s_driverExitAnchor = pivot->m_transformWorld;
 		s_driverExitRoot = root;
 		s_driverAlignmentWeight = 1;
+		s_driverExitStart = GetTickCount();
 		Log("car transition exit alignment follows sampled pelvis %.3f/%.3f/%.3f -> %.3f/%.3f/%.3f",
 			s_driverExitFullPelvis.x, s_driverExitFullPelvis.y, s_driverExitFullPelvis.z,
 			s_driverExitRestPelvis.x, s_driverExitRestPelvis.y, s_driverExitRestPelvis.z);
@@ -833,9 +837,14 @@ namespace Drivables
 		//measure that displacement; never clear the pivot because a sequence lookup failed
 		float weight = RiderAlignment::PoseWeight(pelvis->m_transformLocal.translate,
 			s_driverExitRestPelvis, s_driverExitFullPelvis, s_driverAlignmentWeight);
+		//a later pose such as prone moves the pelvis too, so the weight only falls and the fade ends it
+		float fade = 1.0f - (GetTickCount() - s_driverExitStart) * .001f / kDriverExitFadeSeconds;
+		if (weight > s_driverAlignmentWeight) weight = s_driverAlignmentWeight;
+		if (weight > fade) weight = fade;
 		if (weight <= 0) {
 			ClearDriverExitBlend(pc);
-			Log("car transition exit alignment released at neutral sampled pelvis");
+			Log("car transition exit alignment released at %s",
+				fade <= 0 ? "the end of its fade" : "neutral sampled pelvis");
 			return;
 		}
 		NiVector3 delta = RiderAlignment::WeightedDelta(s_driverExitAnchor.translate,
@@ -1117,6 +1126,7 @@ namespace Drivables
 				parentInverse.cr[row][col] = parent->m_transformWorld.rotate.cr[col][row];
 		((void(__thiscall*)(NiMatrix33*, NiMatrix33*, NiMatrix33*))kAddr_MatrixMultiply)(
 			&parentInverse, &r.visualPivot->m_transformLocal.rotate, &bodyRotation);
+		if (IsPlayerRider(actor)) RiderOverlayNodes::Neutralize(r.visualPivot);
 		UpdateSceneObject((UInt8*)r.visualPivot);
 		r.visualActive = true;
 		CycleMountEntry::Apply(actor, root, r.visualPivot);
@@ -1262,6 +1272,7 @@ namespace Drivables
 					SeatedRootPose::Share(seat), nonAccum->m_transformLocal.translate.z, pc->refID);
 			}
 		}
+		if (IsPlayerRider(pc)) RiderOverlayNodes::Neutralize(s_seatedRiderVisualPivot);
 		UpdateSceneObject((UInt8*)s_seatedRiderVisualPivot);
 		if (s_seatedRiderBaseLow == kFormID_HoverBikeBaseLow
 			&& s_seatedRiderIdleActive && s_seatedRiderVehicleFrame) {

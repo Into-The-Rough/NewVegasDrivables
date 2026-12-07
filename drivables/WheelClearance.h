@@ -17,6 +17,8 @@ namespace Drivables::WheelClearance
 		float visualGroundLift = 0;
 		float wheelClearanceLift = 0;
 		float wheelClipLogCooldown = 0;
+		float bicycleFitPitch = 0, bicycleFitLift = 0;
+		bool bicycleFitShown = false;
 		HavokBody::WheelClipTelemetry wheelClipTelemetry[6];
 		HavokBody::WheelGapTelemetry wheelGapTelemetry[6];
 	};

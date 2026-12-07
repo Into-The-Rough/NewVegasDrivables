@@ -12,6 +12,7 @@ static TESForm sensorModule, repairTools;
 static TESQuest volare;
 static UInt32 busyVehicle;
 static std::set<UInt32> retained, stored, wrecked;
+static UInt32 packedBoard;
 static bool giftsSucceed;
 static unsigned gifts;
 static std::map<unsigned, unsigned> notices;
@@ -105,6 +106,9 @@ namespace Drivables
 	bool HasVehicleHistory(UInt32 id) { return fuel.count(id) != 0; }
 	bool VehicleBusy(UInt32 id) { return id == busyVehicle; }
 	bool VehicleWrecked(UInt32 id) { return wrecked.count(id) != 0; }
+	namespace CarriedBoard {
+		bool IsPacked(UInt32 id) { return id == packedBoard; }
+	}
 	namespace VehicleGarage {
 		bool IsStored(uint32_t id) { return stored.count(id) != 0; }
 	}
@@ -342,6 +346,11 @@ int main()
 		for (unsigned i = 0; i < 5; ++i)
 			assert(refs[loadPrefix | kParentIDs[i + 3]].disabled == (i == selected));
 	}
+	packedBoard = loadPrefix | 0xC45;
+	config.worldSkateboardNorth = false;
+	W::Update(config);
+	assert(!refs[loadPrefix | 0xC46].disabled);
+	packedBoard = 0;
 	W::Claim(loadPrefix | 0xC45);
 	config.worldPlacements = false;
 	W::Update(config);

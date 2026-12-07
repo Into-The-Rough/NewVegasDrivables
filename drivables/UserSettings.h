@@ -23,6 +23,8 @@ namespace Drivables::UserSettings {
 	constexpr Key kTrafficDensity = {"Traffic", "iDensity", kTrafficFile, "1"};
 	constexpr Key kTrafficEnabled = {"Traffic", "bTraffic", kTrafficFile, "1"};
 	constexpr Key kTrafficRides = {"Traffic", "iRides", kTrafficFile, "0"};
+	//empty falls back to the shipped [Traffic] sRideShares, which RideShares reads with its own default
+	constexpr Key kTrafficShares = {"Traffic", "sRideShares", kTrafficFile, ""};
 	constexpr Key kJourneys = {"Journeys", "bJourneys", kTrafficFile, "1"};
 
 	//the F10 keys older versions wrote into the shipped DrivablesTraffic.ini

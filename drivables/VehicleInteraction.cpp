@@ -7,6 +7,7 @@
 #include "VehicleInteraction.h"
 #include "VehicleInteractionAccess.h"
 #include "SeatBoarding.h"
+#include "BoardPickup.h"
 #include "VehicleServiceAccess.h"
 #include "VehicleProfiles.h"
 #include "SceneApi.h"
@@ -190,6 +191,8 @@ namespace Drivables
 			&& (VehicleAccess::Fault(refID) || interaction != VehicleServicePolicy::kService))
 			BuildActivatePromptText(action, sizeof(action), VehicleServicePolicy::kMount,
 				accessPrompt, ref->GetName());
+		if (interaction == VehicleServicePolicy::kMount && !accessPrompt && BoardPickup::Available(ref))
+			strncat_s(action, " (hold to pick up)", _TRUNCATE);
 		SetHudAction(hud->tile09C, action);
 		ClearPromptKeyPrefix(hud->tile09C);
 		float emptyVisible = hud->tile0B0

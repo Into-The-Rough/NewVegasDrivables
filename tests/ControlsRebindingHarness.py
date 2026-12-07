@@ -30,6 +30,7 @@ program = r'''
 template<size_t N> void strcpy_s(char (&out)[N], const char* s) { std::snprintf(out,N,"%s",s); }
 template<size_t N,class... A> void sprintf_s(char (&out)[N], const char* s, A... args) { std::snprintf(out,N,s,args...); }
 #include "drivables/ControlsKeysPage.h"
+#include "drivables/BoardShortcut.h"
 using namespace Drivables;
 using namespace RideControls;
 using ControlsKeysPage::Cell;
@@ -64,6 +65,8 @@ SInt32 s_keyCaptureSetting=-1,s_padCapture=-1,s_dragSetting=-1;
 MenuNav::Zone s_zone=MenuNav::Zone::List;
 char s_status[128]{};
 float s_globalPreview[1][40]{};
+BoardShortcut::Capture s_boardCapture;
+UInt32 s_toggleKey=0x44;
 static int pressed=-1,bound=-1;
 static bool back=false,padGlyphs=false;
 bool KeyPressed(UInt32 code){return (int)code==pressed;}
@@ -77,7 +80,7 @@ void BeginPadCapture(UInt32 row){s_padCapture=row;}
 void BindPadRow(UInt8 code){bound=code;s_padCapture=-1;}
 void RequestClose(Via){}
 namespace Hints { bool Enabled(){return true;} void SetEnabled(bool){} void Reset(){} }
-namespace Drivables::RideControls { void ClearUserPadOverrides(Ride){} bool SaveUserPadOverrides(){return true;} }
+namespace Drivables::RideControls { unsigned MenuChord(){return 0;} void ClearUserPadOverrides(Ride){} bool SaveUserPadOverrides(){return true;} }
 ''' + '\n'.join(function(sig) for sig in (
     'UInt32 CurrentPadRows(', 'SInt32 RideKeyRow(', 'void UnbindSetting(', 'void BeginKeyCapture(',
     'void EditRideBinding(', 'UInt32 ControlsPromptCount()', 'void ControlsPrompt(', 'void UpdateKeyCapture()'
@@ -108,6 +111,14 @@ int main(){
   };
   assert(click(12)==Cell::Action && click(339)==Cell::Action && click(340)==Cell::Keyboard);
   assert(click(769)==Cell::Keyboard && click(770)==Cell::Pad && click(1100)==Cell::None);
+  s_padRide=(UInt32)Ride::OnFoot;
+  count=CurrentPadRows(rows);s_padRow=0;
+  while(s_padRow<count && rows[s_padRow].action!=Action::UseSkateboard) ++s_padRow;
+  assert(s_padRow<count);
+  ControlsPrompt(0,Via::Keyboard);assert(s_section==kSectionControls && s_boardCapture.active && s_boardCapture.keyboard);
+  s_padCapture=-1;ControlsPrompt(0,Via::Pad);assert(s_boardCapture.active && !s_boardCapture.keyboard);
+  s_padCapture=-1;s_padRide=(UInt32)Ride::Car;count=CurrentPadRows(rows);s_padRow=0;
+  while(s_padRow<count && rows[s_padRow].action!=Action::Horn) ++s_padRow;
   auto horn=RideKeyRow(Action::Horn);
   assert(kGlobalSettings[0][horn].uintMember==&Config::keyHorn);
   ControlsPrompt(0,Via::Keyboard);
@@ -146,6 +157,6 @@ with tempfile.TemporaryDirectory() as directory:
     cpp = Path(directory) / 'controls.cpp'
     cpp.write_text(program)
     exe = cpp.with_suffix('')
-    subprocess.run(['g++', '-std=c++17', '-O1', '-I', str(root), str(cpp), '-o', str(exe)], check=True)
+    subprocess.run(['g++', '-std=c++17', '-O1', '-I', str(root), str(cpp), str(root/'drivables/BoardShortcut.cpp'), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
 print('PASS controls row hit targets, keyboard/pad capture, cancel, unbind and ride coverage')

@@ -14,9 +14,10 @@ fixture = fixture[:fixture.index("Signals signals=")]
 source = (ROOT / "drivables/HorseMount.cpp").read_text()
 block = scope["block"]
 fixture += "\nnamespace HorseMount {\n" + block(source, "static bool TakeJumpLaunchRider(") + "\n}\n"
+assert fixture.count("float lastScaledTime=0,beginKeyTime=0,endKeyTime=1;") == 1
 fixture = fixture.replace(
     "float lastScaledTime=0,beginKeyTime=0,endKeyTime=1;",
-    "float lastScaledTime=0,beginKeyTime=0,endKeyTime=1,weightedLastTime=0,frequency=1;",
+    "float lastScaledTime=0,beginKeyTime=0,endKeyTime=1,weightedLastTime=0;",
 )
 fixture = fixture.replace(
     'void SetSequenceFrequency(BSAnimGroupSequence*,float){Event("sequence frequency");}',

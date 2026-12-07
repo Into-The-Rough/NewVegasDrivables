@@ -31,6 +31,9 @@ namespace Drivables::SteadyFrame {
 
 	static SteadyFrameCore::State s_state;
 	static SteadyFrameCore::Output s_out;
+	static SteadyFrameCore::Track s_rootCameraHeight;
+	static float s_rootZ = 0;
+	static bool s_rootCameraValid = false;
 	static uint32_t s_vehicle = 0, s_frame = 0, s_riderFrame = 0;
 	static bool s_valid = false, s_riderOn = false, s_cameraOn = false;
 	static float s_body[9];
@@ -132,6 +135,8 @@ namespace Drivables::SteadyFrame {
 		}
 		if (vehicle->refID != s_vehicle || DrivablesFrame() - s_frame > 1) {
 			s_state = SteadyFrameCore::State();
+			s_rootCameraHeight = SteadyFrameCore::Track();
+			s_rootCameraValid = false;
 			s_trace = Trace();
 			s_riderApplied = s_cameraApplied = false;
 		}
@@ -150,6 +155,28 @@ namespace Drivables::SteadyFrame {
 		in.airborne = airborne;
 		in.dt = dt;
 		s_valid = SteadyFrameCore::Step(s_state, in, s_out);
+		if (s_valid) {
+			//track root z directly so dynamic RotControl heave is never inverted into the camera offset
+			float rootZ = root->m_transformWorld.translate.z;
+			if (std::isfinite(rootZ)) {
+				if (!s_rootCameraValid || s_out.snapped || !std::isfinite(s_rootZ)) {
+					SteadyFrameCore::Reset(s_rootCameraHeight, rootZ);
+					s_rootCameraValid = true;
+				} else {
+					int steps = (int)std::ceil(dt / SteadyFrameCore::kSubStep);
+					float h = dt / steps;
+					float freq = airborne ? SteadyFrameCore::kCameraAirHeightFrequency : SteadyFrameCore::kCameraHeightFrequency;
+					float settle = 1.0f - std::exp(-h / SteadyFrameCore::kSettle);
+					float dz = rootZ - s_rootZ;
+					for (int i = 1; i <= steps; i++) {
+						float z = s_rootZ + dz * ((float)i / steps);
+						SteadyFrameCore::Advance(s_rootCameraHeight, z, freq, settle, h);
+						SteadyFrameCore::Hold(s_rootCameraHeight, z, SteadyFrameCore::kCameraHeightReach);
+					}
+				}
+				s_rootZ = rootZ;
+			} else s_rootCameraValid = false;
+		}
 		if constexpr (Drivables::BuildMode::Developer)
 			if (s_valid) Record(in, dt);
 	}
@@ -181,7 +208,7 @@ namespace Drivables::SteadyFrame {
 		SteadyFrameCore::Levelled(raw, s_out.heading, steady);
 		ToMatrix(steady, outRotation);
 		outPosition = position;
-		outPosition.z += s_out.cameraLift;
+		outPosition.z += s_rootCameraValid && std::isfinite(s_rootZ) ? s_rootCameraHeight.settled - s_rootZ : s_out.cameraLift;
 		if constexpr (Drivables::BuildMode::Developer) {
 			s_cameraApplied = true;
 			s_appliedCamera = ToVec(outPosition);

@@ -37,11 +37,9 @@ namespace Drivables::DeckSlopeRuntime {
 		return asinf(noseZ) * 57.2958f;
 	}
 
-	//a cycle with a tyre down has stalled on its surface's slope along the nose, a front wheel hanging in the air
-	//is not one. clear of the surface it is the nose's own climb, the top of an air
-	static float CycleClimb()
+	static float RideClimb()
 	{
-		if (!SupportRide::Touching()) return NoseZ();
+		if (!SupportRide::Touching()) return s_cfg.deckPropulsion && SupportRide::Enabled() ? 0.0f : NoseZ();
 		NiVector3 up;
 		SupportRide::QueryUp(up);
 		const NiMatrix33& r = s_hkRoot->m_transformWorld.rotate;
@@ -56,7 +54,7 @@ namespace Drivables::DeckSlopeRuntime {
 	{
 		if (!s_cfg.deckPropulsion || !HkActive() || !s_hkRoot || s_airborne || s_rollover || s_hkRollover.active) return 0;
 		float pump = s_cur == &s_playerSession && DrivablesFrame() - s_frame <= 1 ? s_pump : 0;
-		return DeckSlope::Acceleration(NoseZ()) + pump;
+		return DeckSlope::Acceleration(RideClimb()) + pump;
 	}
 
 	static void EndPump()
@@ -100,10 +98,10 @@ namespace Drivables::DeckSlopeRuntime {
 		}
 		s_frame = DrivablesFrame();
 		DeckSlope::TurnInput in;
-		in.noseZ = s_cfg.deckPropulsion ? NoseZ() : CycleClimb();
+		in.noseZ = RideClimb();
+		in.automatic = !s_cfg.deckPropulsion;
 		if (!s_cfg.deckPropulsion) in.slope = DeckSlope::kCycleTurnSlope;
-		in.steer = (RideControls::Held(RideControls::Action::MoveRight) ? 1.0f : 0.0f)
-			- (RideControls::Held(RideControls::Action::MoveLeft) ? 1.0f : 0.0f);
+		in.steer = s_cfg.deckPropulsion ? s_actions.steer : (RideControls::Held(RideControls::Action::MoveRight) ? 1.0f : 0.0f) - (RideControls::Held(RideControls::Action::MoveLeft) ? 1.0f : 0.0f);
 		hkpRigidBody* body = (hkpRigidBody*)s_hkBody;
 		const auto& rotation = body->motion.motionState.transform.rotation;
 		const hkVector4& angular = body->motion.angVelocity;
@@ -133,8 +131,7 @@ namespace Drivables::DeckSlopeRuntime {
 		if (out.started) {
 			Log("%s slope: kickturn %s at %.1f m/s, nose %.0f deg up the slope", s_cfg.deckPropulsion ? "deck" : "cycle",
 				out.yawRate < 0 ? "right" : "left", in.speed, NoseDegrees(in.noseZ));
-			//the card is about choosing the way, a turn left to itself teaches nothing
-			if (s_cfg.deckPropulsion && fabsf(in.steer) >= 0.5f) Hints::Used("deck.turnround");
+			if (s_cfg.deckPropulsion) Hints::Used("deck.turnround");
 		}
 		if (out.finished || out.interrupted)
 			Log("%s slope: kickturn %s, nose %.0f deg", s_cfg.deckPropulsion ? "deck" : "cycle", out.finished ? "done" : "interrupted",

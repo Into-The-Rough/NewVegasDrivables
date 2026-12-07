@@ -93,7 +93,7 @@ int main()
 		};
 		Check(starts(0.2f, 0.5f, 1.0f, true, false), "a stalled board on a slope pivots");
 		Check(starts(-1.0f, 0.5f, 1.0f, true, false), "so does one that has begun to roll back");
-		Check(starts(0.2f, 0.5f, 0.0f, true, false), "with no steer key held as well");
+		Check(!starts(0.2f, 0.5f, 0.0f, true, false), "neutral steering lets the board roll back");
 		Check(!starts(3.0f, 0.5f, 1.0f, true, false), "a board still climbing steers, it does not pivot");
 		Check(!starts(-3.0f, 0.5f, 1.0f, true, false), "nor one rolling back at speed");
 		Check(!starts(0.2f, 0.05f, 1.0f, true, false), "nor a stalled board on the flat");
@@ -119,20 +119,21 @@ int main()
 		Check(out.interrupted && !t.active, "a bad frame ends one too");
 	}
 	{
-		auto way = [](float steer, float spin) {
+		auto way = [](float steer, float spin, bool cycle = false) {
 			Turn t;
 			TurnInput in;
 			in.speed = 0.2f;
 			in.noseZ = 0.5f;
 			in.steer = steer;
 			in.spin = spin;
+			in.automatic = cycle;
 			in.grounded = true;
 			in.dt = 1.0f / 75.0f;
 			return Advance(t, in).yawRate;
 		};
 		Check(way(1.0f, 2.0f) < 0 && way(-1.0f, -2.0f) > 0, "a steer key picks the way round, whatever the board was doing");
-		Check(way(0, 0.4f) > 0 && way(0, -0.4f) < 0, "with none the board carries on the way it was already turning");
-		Check(way(0, 0) < 0, "and a board not turning goes round to the right");
+		Check(way(0, 0.4f) == 0 && way(0.1f, -0.4f) == 0, "board spin and stick drift cannot initiate a kickturn");
+		Check(way(0, 0.4f, true) > 0 && way(0, -0.4f, true) < 0 && way(0, 0, true) < 0, "pedal cycles keep their automatic turn");
 	}
 	{
 		Check(Pump(6.0f, 2.0f, false) == 0, "a rider standing through a curve gains nothing");
@@ -168,6 +169,8 @@ int main()
 			in.speed = 0.6f;
 			in.noseZ = std::sin(degrees * 0.01745329f);
 			in.slope = slope;
+			in.automatic = slope == kCycleTurnSlope;
+			in.steer = in.automatic ? 0.0f : 1.0f;
 			in.grounded = true;
 			in.dt = 1.0f / 75.0f;
 			return Advance(t, in).started;

@@ -25,13 +25,16 @@ TOKEN
 }''')
 PREFIX=PREFIX.replace('HELPERS','void ResetHorseSlope(Rider&r){Event("reset slope");r.slopeWritten=false;}\nHELPERS')
 PREFIX=PREFIX.replace('return route==2||route==3?s_ai[0]:s_player;', 'return s_ai[0];')
+INERTIA='namespace HorseInertia{void Clear(unsigned){}}';assert PREFIX.count(INERTIA)==1
+PREFIX=PREFIX.replace(INERTIA,'void InertiaClear();namespace HorseInertia{void Clear(unsigned){InertiaClear();}}')
 MAIN=r'''
-bool result=false;unsigned tailCalls=0;
+bool result=false;unsigned tailCalls=0;bool inertiaBump=false;
+void InertiaClear(){if(inertiaBump)++s_cycleAPGeneration;}
 void CoreFrame(){Actor*mount=&horse;Actor*npc=&rider;unsigned index=0;float dt=.1f;
 CORE_BLOCK
 ++tailCalls;Event("frame tail");}
 void Run(){auto&r=Selected();switch(route){case 0:result=AiSceneReady(r,&rider,&horse);break;case 1:result=StoredAiSceneReady(r);break;case 2:result=AiReady(0,&rider,&horse);break;case 3:CoreFrame();break;default:abort();}}
-void Setup(unsigned which,unsigned mode=0){Reset(0,which);Selected().suspended=true;tailCalls=0;result=false;
+void Setup(unsigned which,unsigned mode=0){Reset(0,which);Selected().suspended=true;tailCalls=0;result=false;inertiaBump=false;
  if(mode==1)veto=true;if(mode==2)riderSequence.state=horseSequence.state=2;if(mode==3)riderSequence.state=horseSequence.state=5;
  if(mode==4){riderData.queuedIdleAnim=&queuedRider;horseData.queuedIdleAnim=&queuedHorse;}
  if(mode==5)riderData.idleAnim=nullptr;if(mode==6)horseData.idleAnim=nullptr;
@@ -44,6 +47,7 @@ void Check(bool okay,const char*s){++checks;if(!okay){++failures;printf("FAIL %s
 void Valid(){for(unsigned route=0;route<4;++route)for(unsigned mode=0;mode<12;++mode){Setup(route,mode);Run();auto&r=Selected();printf("state %u %u %u %u %u %lu %u %u\n",route,mode,unsigned(result),unsigned(r.suspended),unsigned(r.slopeWritten),(unsigned long)r.requests,unsigned(r.currentClip),tailCalls);for(auto&e:events)printf(" %s\n",e.c_str());}}
 void Reentry(){for(bool v:{false,true})for(unsigned r=0;r<4;++r)for(unsigned edge=1;edge<=2;++edge)for(unsigned m=1;m<=18;++m){Setup(r);veto=v;eventAt=edge;mutation=m;Run();Check(!result&&!tailCalls&&Same(),"replacement pair preserved");Check(eventCount==edge&&events.size()==postEventIndex,"no stale resume work");}
  for(unsigned which:{19u,20u})for(unsigned r=0;r<4;++r){Setup(r);mutation=which;allocated=new AnimData(which==19?riderData:horseData);if(which==19)riderProcess.data=allocated;else horseProcess.data=allocated;Run();Check(freed&&!result&&!tailCalls&&Same()&&events.size()==postEventIndex,"freed pair data protected");}
+ for(bool bump:{false,true}){Setup(0,8);SeedHold();inertiaBump=bump;Run();Check(!result&&HoldReleased()&&(Selected().requests==5)==bump,"suspend releases the reload seat hold on every return");}
  printf("readiness: %u checks, %u failures\n",checks,failures);}
 int main(int argc,char**argv){assert(argc==2);if(!strcmp(argv[1],"valid"))Valid();else if(!strcmp(argv[1],"reentry"))Reentry();else if(!strcmp(argv[1],"red")){Setup(0);mutation=18;Run();Check(Same(),"same bank resume clobbers replacement");}else if(!strcmp(argv[1],"uaf")){Setup(0);mutation=20;allocated=new AnimData(horseData);horseProcess.data=allocated;Run();}else abort();return failures?1:0;}
 '''
@@ -54,8 +58,9 @@ def make(old):
  tokens=['RideContinuation::Token RideContinuation::Capture(','bool RideContinuation::Current(']
  if not old:tokens+=['RideContinuation::PlayerToken RideContinuation::CapturePlayer(','bool RideContinuation::CurrentPlayer(']
  s=s.replace('TOKEN','\n'.join(block(core,m)for m in tokens))
+ s=s.replace('RELOAD','void SeedHold(){}bool HoldReleased(){return true;}' if old else 'void SeedHold(){heldSeat={};heldSeat.m_uiRefCount=2;Selected().reloadSeat=&heldSeat;Selected().reloadHold=true;}bool HoldReleased(){return heldSeat.m_uiRefCount==1&&!Selected().reloadSeat&&!Selected().reloadHold;}')
  s=s.replace('TYPES','\n'.join(block(source,m)+';'for m in ['enum Clip :','enum Action :','enum DeathClip :','enum HitClip :','enum TetherClip :','struct Entry\n','struct MountedPat\n','struct Rider\n','static const Entry kEntries[kClipCount]']))
- helpers='\n'.join(block(source,m)for m in ['static AnimData* StableActorAnimData(','static bool StableAiPair(','static bool IsOurs(','static bool IsHorseAction(','static void ForgetHorseSlope(','static void ForgetVisual(','static void ClearCurrentActionState(','static void ResetActionState(','static void ClearHitState('])
+ helpers='\n'.join(block(source,m)for m in ['static AnimData* StableActorAnimData(','static bool StableAiPair(','static bool IsOurs(','static bool IsHorseAction(','static void ForgetHorseSlope(','static void ForgetVisual(','static void ClearCurrentActionState(','static void ResetActionState(','static void ClearHitState(']+([] if old else ['static void EndReloadHold(']))
  helpers+='\n'+block(source,'struct PairContinuation')+';\n'+block(source,'static PairContinuation CapturePair(AnimData*')+'\n'
  helpers+='\n'.join(block(source,m)for m in ['static void SuspendRider(','static bool AiSceneReady(','static Rider* AiRider(','static bool StoredAiSceneReady(','bool AiReady('])
  caller=block(block(core,'static void UpdateAiLivingMount('),'if (s_cur->rideSource == kRide_Companion && index < kMaxAiSessions)')

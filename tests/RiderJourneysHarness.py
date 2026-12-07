@@ -79,6 +79,7 @@ namespace RiderOnFootTrace {void Update(State&,Actor*,unsigned,bool,bool,float){
  namespace VehicleAccess {bool IsRetained(unsigned){return retained;}}
  namespace RiderBrain {bool Fighting(Actor*){return combat;}void ForgetParked(unsigned){}void NoteUnseated(unsigned rider,unsigned){remounts.push_back(rider);}}
  namespace Traffic {bool Enabled(){return true;}bool SpawnBudget(){return true;}}
+ namespace RideShares {bool RideAllowed(unsigned){return true;}}
  namespace TrafficOwnership {void Assign(TESObjectREFR*,Actor*){}void Release(unsigned,Actor*,bool){}}
  namespace TrafficNotices {unsigned notices=0;void Journey(const NiVector3&,const char*){++notices;}}
  namespace CensusKinds {constexpr int kUnrecognised=-1;const char*kind="";const char*listed="";int Of(Actor*,unsigned){return *kind?0:kUnrecognised;}int Count(){return 2;}const char*Name(int row){return row?listed:kind;}}
@@ -322,10 +323,20 @@ int main(){using namespace Drivables;using JourneyLedger::Stage;
  seed(Stage::Riding);JourneyLedger::saved[0].progress=3000;bike.position={0,3000,0};rider.position=bike.position;tick();
  StopRideByVehicle(1,false);bike.position={400,3600,0};rider.position=bike.position;tick();tick();
  assert(JourneyLedger::Read(0,e)&&e.progress==3000);
- //the last leg ends the journey at the settlement, the pair retires through the leftovers
+ auto checkCompleted=[&](){
+  assert(JourneyLedger::Read(0,e)&&e.stage==Stage::Finished&&e.legs==0&&starts==0);
+  assert(leftovers.size()==2&&leftovers[0]==bike.refID&&leftovers[1]==rider.refID);
+  assert(kinds[0]==TrafficLeftovers::kAbandoned&&kinds[1]==TrafficLeftovers::kLeftover);
+  assert(remounts.empty()&&letGo.size()==1&&letGo[0]==bike.refID&&noted==bike.refID);
+ };
  seed(Stage::WalkToBike);JourneyLedger::saved[0].legs=1;bike.position={0,3500,0};rider.position=bike.position;tick();
- assert(JourneyLedger::Read(0,e)&&e.stage==Stage::Finished&&e.legs==0&&starts==0&&leftovers.size()==2);
- assert(kinds[0]==TrafficLeftovers::kLeftover&&kinds[1]==TrafficLeftovers::kLeftover&&remounts.empty()&&letGo.empty());
+ checkCompleted();
+ seed(Stage::Activity);JourneyLedger::saved[0].suspended=true;JourneyLedger::saved[0].legs=1;JourneyLedger::saved[0].seconds=90;
+ tick();checkCompleted();
+ seed(Stage::Activity);JourneyLedger::saved[0].suspended=true;
+ {auto times=std::move(content.travelSeconds[0]);content.travelSeconds[0].clear();tick();content.travelSeconds[0]=std::move(times);}
+ assert(JourneyLedger::Read(0,e)&&e.stage==Stage::Finished&&e.legs==3&&leftovers.size()==2);
+ assert(kinds[0]==TrafficLeftovers::kLeftover&&kinds[1]==TrafficLeftovers::kLeftover&&letGo.empty()&&noted==0);
  //a ride blocked on the road turns back by the trip's other road for the stop it left
  {Config ridden;seed(Stage::Riding);tick();JourneyNavigation::phase=RoadSectionFollow::Phase::Blocked;
   RiderJourneys::Controls(&bike,ridden,0,0,.1f,false,6);tick();

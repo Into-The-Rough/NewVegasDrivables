@@ -38,6 +38,7 @@ def block(source, signature):
     return source[start:end]
 
 
+eye_alpha = block(orbit, '\tstatic float EyeFollowAlpha(')
 hull_frame = block(orbit, '\tstatic bool HullFrame(')
 framed_pivot = block(orbit, '\tstatic bool FramedPivot(')
 aim_point = block(orbit, '\tstatic bool AimPoint(')
@@ -47,6 +48,7 @@ driver = f'''
 #include <cmath>
 #include <cstdio>
 #include "{(ROOT / 'camera/HopperRideHeight.h').as_posix()}"
+#include "{(ROOT / 'camera/SteadyChasePolicy.h').as_posix()}"
 #include "{(ROOT / 'dynamics/SteadyFrameCore.h').as_posix()}"
 
 using UInt32 = unsigned;
@@ -73,10 +75,12 @@ namespace SteadyFrame {{
 }}
 
 constexpr float kAnchorFollow = 0.1f;
+constexpr float kEyeFollowRate = 1.2f;
 struct Armed {{
 \tUInt32 frame = 0, vehicle = 1, ride = 1;
 \tbool valid = true, sighting = false, exposedRider = true, hopper = false;
-\tfloat pivotAbove = 30.0f, aimHeight = 0.5f, heightOffset = 0;
+\tbool steadyChase = false, livingMount = false, airborne = false;
+\tfloat pivotAbove = 30.0f, aimHeight = 0.5f, heightOffset = 0, dt = 1.0f / 60.0f;
 }} s_armed;
 struct Bounds {{
 \tfloat centreX = 0, centreY = 0, top = 73.0f, bottom = 0.0f, rear = 28.0f, side = 28.0f;
@@ -84,9 +88,15 @@ struct Bounds {{
 
 static NiAVObject s_root;
 static NiVector3 s_anchorLocal;
+static NiVector3 s_steadyPivotPos(0, 0, 0), s_steadyRidePos(0, 0, 0);
+static UInt32 s_steadyPivotRef = 0, s_steadyRideRef = 0;
+static bool s_steadyPivotValid = false, s_steadyRideValid = false;
+static float s_horseEyeOverFeet = 0;
+static UInt32 s_horseEyeRide = 0, s_horseEyeFrame = 0;
 static float s_headZ = 56.0f;
 static bool s_headValid = true, s_pivotLogged = true;
 static UInt32 s_anchorVehicle = 0;
+static UInt32 DrivablesFrame() {{ return 1; }}
 static NiAVObject* FramedRoot() {{ return &s_root; }}
 static float FrameTop() {{ return s_bounds.top; }}
 static float FrameSize(UInt32) {{ return 92.0f; }}
@@ -94,6 +104,7 @@ static bool HeadHeight(const NiMatrix33&, const NiVector3&, float& z) {{ z = 56.
 static bool RiderEye(NiVector3&) {{ return false; }}
 static TESForm* LookupForm(UInt32) {{ return nullptr; }}
 
+{eye_alpha}
 {hull_frame}
 {framed_pivot}
 {aim_point}

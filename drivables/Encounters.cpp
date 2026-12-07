@@ -382,7 +382,7 @@ namespace Drivables
 		{
 			TESForm* pool = poolID ? LookupForm(poolID) : nullptr;
 			if (!pool) return nullptr;
-			if (pool->typeID != kFormType_BGSListForm) return pool;
+			if (pool->typeID != kFormType_BGSListForm) return RideShares::RideAllowed(pool->refID) ? pool : nullptr;
 			BGSListForm* list = (BGSListForm*)pool;
 			if (rides) {
 				std::vector<UInt32> members;
@@ -393,11 +393,11 @@ namespace Drivables
 			}
 			UInt32 count = 0;
 			for (auto node = list->list.Head(); node; node = node->next)
-				if (node->data) count++;
+				if (node->data && RideShares::RideAllowed(node->data->refID)) count++;
 			if (!count) return nullptr;
 			UInt32 pick = (UInt32)rand() % count;
 			for (auto node = list->list.Head(); node; node = node->next) {
-				if (!node->data) continue;
+				if (!node->data || !RideShares::RideAllowed(node->data->refID)) continue;
 				if (!pick--) return node->data;
 			}
 			return nullptr;
@@ -883,7 +883,7 @@ namespace Drivables
 			}
 			UInt32 vehPool = i && escortsID ? escortsID : vehiclesID;
 			UInt32 driverPool = i && escortDriversID ? escortDriversID : driversID;
-			TESForm* vehBase = roadCount           ? LookupForm(roadGroup.forms[i])
+			TESForm* vehBase = roadCount           ? (RideShares::RideAllowed(roadGroup.forms[i]) ? LookupForm(roadGroup.forms[i]) : nullptr)
 				: i == 0 && leaderBase             ? leaderBase
 				: fromCensus && census.vehicles[i] ? census.vehicles[i]
 												   : PickFrom(vehPool, shares);

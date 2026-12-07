@@ -13,6 +13,11 @@ controls = (root / 'drivables/RideControls.cpp').read_text()
 ride_suppress = controls[controls.index('\tvoid Suppress(OSInputGlobals* input)'):controls.index('\tvoid ConsumeMenuInput(')]
 assert 'for (Control control : kWithheld) SuppressMappedControlDevices(input, (ControlCode)control, true, true, true);' in ride_suppress, 'a ride withholds VATS, wait and auto move on every device'
 assert '*(UInt8*)kVatsWaiting = 0;' in ride_suppress and 'constexpr UInt32 kVatsWaiting = 0x11E0780;' in controls, 'a waiting vats request is dropped on a ride'
+cam = (root / 'drivables/CamTrim.cpp').read_text()
+install = cam[cam.index('\tvoid InstallHook()'):cam.index('\tbool InputHookLive()')]
+assert 's_fightingControlDetour.ReplaceCall(0x941F18, (UInt32)PlayerFightingControlHook)' in install, 'fighting control gate call detour at 0x941F18'
+fight_hook = cam[cam.index('\tstatic bool __fastcall PlayerFightingControlHook('):cam.index('\t//0x86e760 =')]
+fight_hook = fight_hook.replace('__fastcall ', '').replace('((bool(__thiscall*)(void*, UInt32))s_fightingControlDetour.GetOverwrittenAddr())', 'NativeFightingControl')
 core = (root / 'drivables/HorsePetting.cpp').read_text()
 start = core.index('\tvoid SuppressMappedControlDevices(')
 end = core.index('\n\tvoid InjectHorsePettingInput(', start)
@@ -93,6 +98,12 @@ namespace Drivables {
  bool ConsoleIsOpen(){return console;}
  namespace ConfigMenu {bool IsOpen(){return config;}}
 }
+struct PlayerCharacter { static PlayerCharacter* GetSingleton(); } playerStub, otherActorStub;
+PlayerCharacter* PlayerCharacter::GetSingleton(){return &playerStub;}
+unsigned nativeFightCalls=0; UInt32 nativeFightFlag=0; void* nativeFightPlayer=nullptr; bool nativeFightResult=false;
+bool NativeFightingControl(void* player, UInt32 flag){
+ ++nativeFightCalls; nativeFightPlayer=player; nativeFightFlag=flag; return nativeFightResult;
+}
 '''
 # The remaining xinput declarations use Windows-only types and are not exercised.
 fixture = fixture.replace('#include "internal/xinput.h"',
@@ -160,7 +171,16 @@ int main() {
  assert(ControlState(eCtrlID_ReadyItem,kKeyState_Pressed)&&rawControlReads==1);
  input.currKeyStates[19]=0;input.controller=true;
  assert(!KeyHeld(256)&&!MouseHeld(8)&&!ControlState(MAX_CONTROL_BIND,kKeyState_Held)&&rawKeyReads==1&&rawMouseReads==1&&rawControlReads==1);
- Begin();assert(KeyHeld(32)&&!input.currKeyStates[32]&&rawKeyReads==1);Reset();
+ Begin();assert(Active()&&KeyHeld(32)&&!input.currKeyStates[32]&&rawKeyReads==1);
+ //0x941f18 fighting-control gate is withheld only for the player while MountInput is active,
+ //so native aim-cancel (0x94208b/0x9420bd) never fights UpdateMountedAim or Aim Transition Patch
+ assert(Drivables::PlayerFightingControlHook(&playerStub,nullptr,8)&&nativeFightCalls==0);
+ nativeFightResult=false;
+ assert(!Drivables::PlayerFightingControlHook(&otherActorStub,nullptr,8)&&nativeFightCalls==1&&nativeFightPlayer==&otherActorStub&&nativeFightFlag==8);
+ Reset();assert(!Active());
+ assert(!Drivables::PlayerFightingControlHook(&playerStub,nullptr,8)&&nativeFightCalls==2&&nativeFightPlayer==&playerStub&&nativeFightFlag==8);
+ nativeFightResult=true;
+ assert(Drivables::PlayerFightingControlHook(&playerStub,nullptr,8)&&nativeFightCalls==3);
  //IDA 0x8a04b2 gates combat on bit 1. The horse path must leave external flags alone.
  for(unsigned flags=0;flags<256;++flags) {
   bool nativeStops=(flags&1)!=0;
@@ -174,7 +194,7 @@ int main() {
 '''
 with TemporaryDirectory() as temp:
     path = Path(temp) / 'input.cpp'
-    path.write_text(fixture + '\nnamespace Drivables {\n' + suppress + '\n}\n' + source + tests)
+    path.write_text(fixture + '\nnamespace Drivables {\n' + suppress + '\n}\n' + source + '\nnamespace Drivables {\n' + fight_hook + '\n}\n' + tests)
     exe = Path(temp) / 'input'
     subprocess.run(['g++', '-std=c++17', '-g', '-fsanitize=address,undefined', '-fno-pie', '-no-pie',
                     '-I', str(root), str(path), '-o', str(exe)], check=True)

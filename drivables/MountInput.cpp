@@ -43,6 +43,8 @@ namespace Drivables::MountInput
 		CaptureInput();
 	}
 
+	bool Active() { return s_active; }
+
 	void CaptureInput()
 	{
 		if (!s_active) return;

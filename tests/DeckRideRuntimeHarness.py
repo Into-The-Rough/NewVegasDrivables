@@ -19,7 +19,7 @@ def slices(text):
  landing=block(text,'static VehicleStepLanding AdvanceVehicleStepLanding(')
  marker='if (landedThisFrame && s_cfg.deckPropulsion && !s_aiDriving && s_hkRoot)'
  start=landing.index(marker)
- grade=block(landing,marker) if 'DeckRideRuntime::GradeLanding(' not in landing else landing[start:landing.index('\n\n',start)]
+ grade=block(landing,marker)
  return '\n'.join(['Motion Move(Actor* actor,float dt,float throttle,float serviceBrake,float handbrake,float inclineAccX,bool boost,bool dynamicsOk,float velX,float velY,float weaponAccel){const Config& c=s_cfg;Actor* veh=actor;',motion,'return {bodyForward,bodyLeft};}',
  'void Land(bool landedThisFrame){'+grade+'}'])
 def migrate(text):
@@ -28,8 +28,10 @@ def migrate(text):
  back='dp, throttle > 0.05f, boost,';assert text.count(back)<=1
  #the frozen baseline has no back key
  text=text.replace(back,'dp, throttle > 0.05f, false, boost,')
+ text=text.replace('s_cur->deckRide.motion.velocity *= 0.72f;', 's_cur->deckRide.motion.velocity *= 0.72f; s_cur->deckRide.motion.sketchyLanding = true;')
  return text.replace('((UInt32(__thiscall*)(UInt8*))kAddr_CharCtrlState)(cc)','ThisCall<UInt32>(0x5C0880,(bhkCharacterController*)cc)')
 legacy=migrate(slices(old));adapter=slices(core)
+projection=block(core,'if (c.deckPropulsion && contactEvent == DrivingDynamics::kLandingContactCandidate')
 owner=(ROOT/'drivables/DeckRideRuntime.cpp').read_text();assert 'CoreState' not in owner and 's_cur' not in owner
 owner='\n'.join(line for line in owner.splitlines() if not line.startswith('#include'))
 fixture=r'''
@@ -64,6 +66,12 @@ Bank banks[2][3];Bank* s_cur=nullptr;
 #define s_fVertVel (s_cur->fall)
 #define s_balanceBailoutPending (s_cur->balanceBailout)
 #define s_impactBailoutPending (s_cur->impactBailout)
+struct {float vertical=0;} s_landImpact;
+struct NiVector3 {float x,y,z;};
+namespace SupportRide {bool engaged=true,touching=true;NiVector3 normal{0,-.6f,.8f};
+bool Engaged(){return engaged;}bool Touching(){return touching;}void QueryUp(NiVector3& out){out=normal;}
+float alignment=-2;float Up(float worldUp){return alignment == -2 ? worldUp : alignment;}}
+namespace DeckTricksRuntime {float up=0,impact=0;void Landed(float u,float i){up=u;impact=i;}}
 std::vector<std::string> records;unsigned tick=0,telemetry=0,manual=0,bad=0,sketch=0,shakes=0,thuds=0;bool allowMutation=false;
 void Note(const char* tag){char buf[256];std::snprintf(buf,sizeof(buf),"%s|%.9g|%.9g|%.9g|%d|%d",tag,s_cur->deckRide.motion.velocity,s_cur->deckRide.manualTime,s_dynamics.forward,s_balanceBailoutPending,s_impactBailoutPending);records.emplace_back(buf);}
 UInt8* GetCharCtrl(Actor* actor){Note("controller");return actor->hasController?(UInt8*)&controller:nullptr;}
@@ -77,7 +85,11 @@ namespace Drivables::DeckGrindRuntime {bool Active(){return false;}}
 namespace Drivables::DeckSlopeRuntime {float Grade(){return 0;}bool Turning(){return false;}}
 namespace Drivables::Legacy {static float s_deckTelem=0;LEGACY}
 OWNER
-namespace Drivables::Actual {ADAPTER}
+namespace Drivables::Actual {ADAPTER
+float ContactSpeed(const Config& c,DrivingDynamics::LandingContactEvent contactEvent,float s_trueWX,float s_trueWY,float vzMS){
+ float landingVz=vzMS;PROJECTION
+ return landingVz;
+}}
 void Same(float a,float b){assert(a==b||(std::isnan(a)&&std::isnan(b)));}
 void Compare(const Drivables::Bank& a,const Drivables::Bank& b){
  Same(a.deckRide.motion.velocity,b.deckRide.motion.velocity);Same(a.deckRide.motion.kickPhase,b.deckRide.motion.kickPhase);assert(a.deckRide.motion.kickActive==b.deckRide.motion.kickActive);
@@ -92,7 +104,7 @@ int main(){using namespace Drivables;Actor actor;NiAVObject root;unsigned calls=
   if(tick%997==0){for(unsigned side=0;side<2;++side)banks[side][slot]=Bank{};}
   std::vector<std::string> expected;Motion motion[2];
   for(unsigned side=0;side<2;++side){s_cur=&banks[side][slot];Config& c=s_cfg;c.deckPropulsion=tick%257!=0;c.riddenMass=80.f+tick%30;c.kickForce=600.f+tick%41;c.kickTopSpeed=11;c.kickDriveTime=.3f;c.kickCadence=.85f;c.kickSprintScale=1.6f;c.deckDrag=.46f;c.deckRollingHard=12;c.deckRollingSoft=60;c.deckBrake=320;c.wheelRadF=tick%101==0?.01f:.12f;c.wheelRadR=tick%103==0?-.01f:.15f;
-   s_airborne=tick%101<4;s_rollover=tick%103==0;s_aiDriving=tick%107==0;s_cur->wheelSurfaceRuntime.surface=tick%4;s_cur->fall=tick%5==0?-12.1f:(tick%5==1?-9.f:4.f);s_hkRoot=tick%13==0?nullptr:&root;s_balanceBailoutPending=s_impactBailoutPending=false;
+   s_airborne=tick%101<4;s_rollover=tick%103==0;s_aiDriving=tick%107==0;s_cur->wheelSurfaceRuntime.surface=tick%4;s_cur->fall=tick%5==0?-12.1f:(tick%5==1?-9.f:4.f);s_landImpact.vertical=std::fabs(s_cur->fall);s_hkRoot=tick%13==0?nullptr:&root;s_balanceBailoutPending=s_impactBailoutPending=false;
    if(tick%83==0)s_cur->deckRide.flipTime=.45f;
    if(tick%67==0)s_cur->deckRide.manualTime=2.499f;
    s_dynamics.forward=5.f+(int(tick%9)-4)*.1f;s_dynamics.left=tick%5==0?2.4f:3.2f;for(unsigned w=0;w<4;++w){s_dynamics.patch[w].velocityLong=s_dynamics.forward+w*.2f;s_dynamics.patch[w].wheelOmega=33+w;}
@@ -108,10 +120,19 @@ int main(){using namespace Drivables;Actor actor;NiAVObject root;unsigned calls=
   d.forward=5;
   DeckRideRuntime::Advance(rail,d,c,nullptr,{1.f/60,0,0,0,0,false,false,0,false},balance);
   assert(!rail.grinding&&std::fabs(rail.motion.velocity-5)<.1f);}
+ {s_cur=&banks[0][0];s_cur->cfg.deckPropulsion=true;s_cur->aiDriving=false;s_cur->root=&root;
+  root.m_transformWorld.rotate.cr[2][2]=.80f;s_cur->fall=-11;s_landImpact.vertical=.7f;SupportRide::alignment=1;
+  auto event=DrivingDynamics::kLandingContactCandidate;
+  assert(std::fabs(Actual::ContactSpeed(s_cfg,event,0,8,6))<.00001f);
+  assert(std::fabs(Actual::ContactSpeed(s_cfg,event,0,11,2)+5)<.00001f);
+  SupportRide::touching=false;assert(Actual::ContactSpeed(s_cfg,event,0,11,2)==2);SupportRide::touching=true;
+  unsigned shaken=shakes; s_impactBailoutPending=false;Actual::Land(true);
+  assert(!s_impactBailoutPending && shakes==shaken && DeckTricksRuntime::up==1 && DeckTricksRuntime::impact==.7f);
+  SupportRide::alignment=.68f;Actual::Land(true);assert(s_impactBailoutPending && DeckTricksRuntime::up==.68f);}
  printf("PASS deck runtime: 12000 frames, %u ordered records, %u telemetry, %u manual, %u bad and %u sketchy landings; exact bank copies/shared cadence/live wheel reads, a rail holds the model\n",calls,telemetry,manual,bad,sketch);
 }
 '''
-for key,value in [('LEGACY',legacy),('OWNER',owner),('ADAPTER',adapter)]:fixture=fixture.replace(key,value)
+for key,value in [('LEGACY',legacy),('OWNER',owner),('ADAPTER',adapter),('PROJECTION',projection)]:fixture=fixture.replace(key,value)
 work=ROOT/'build/core_to_5000/deck_ride';work.mkdir(parents=True,exist_ok=True);(work/'replay.cpp').write_text(fixture)
 with tempfile.TemporaryDirectory(prefix='replay-',dir=work if args.native else None) as tmp:
  cpp=Path(tmp)/'replay.cpp';cpp.write_text(fixture)

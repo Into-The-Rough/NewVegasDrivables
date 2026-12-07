@@ -2,6 +2,7 @@
 #include <d3d9.h>
 
 #include "ConfigMenuRenderer.h"
+#include "TexturePool.h"
 #include "Log.h"
 #include "../third_party/imgui/imgui.h"
 
@@ -30,8 +31,8 @@ namespace Drivables::ConfigMenuRenderer
 		bool InitFailed(IDirect3DDevice9* device, const char* step, HRESULT result, int width, int height)
 		{
 			LogScope scope;
-			Log("config ui: %s failed hr=0x%08lX atlas=%dx%d cooperative=0x%08lX",
-				step, (DWORD)result, width, height, (DWORD)device->TestCooperativeLevel());
+			Log("config ui: %s failed hr=0x%08lX atlas=%dx%d cooperative=0x%08lX d3d9ex %d",
+				step, (DWORD)result, width, height, (DWORD)device->TestCooperativeLevel(), RenderDeviceEx());
 			Release();
 			return false;
 		}
@@ -104,8 +105,8 @@ namespace Drivables::ConfigMenuRenderer
 			return false;
 		}
 		Release();
-		HRESULT hr = device->CreateTexture(width, height, 1, 0, D3DFMT_A8R8G8B8,
-			D3DPOOL_MANAGED, &s_fontTexture, nullptr);
+		HRESULT hr = device->CreateTexture(width, height, 1, TextureUsage(), D3DFMT_A8R8G8B8,
+			TexturePool(), &s_fontTexture, nullptr);
 		if (FAILED(hr)) return InitFailed(device, "CreateTexture", hr, width, height);
 		D3DLOCKED_RECT locked = {};
 		hr = s_fontTexture->LockRect(0, &locked, nullptr, 0);

@@ -2,6 +2,7 @@
 #include <d3d9.h>
 #include "RacePodiumTexture.h"
 #include "RacePodiumPolicy.h"
+#include "TexturePool.h"
 
 namespace Drivables::RacePodiumTexture {
 	void* Bound(void* device)
@@ -37,7 +38,7 @@ namespace Drivables::RacePodiumTexture {
 			&& SUCCEEDED(copy->LockRect(&from, nullptr, D3DLOCK_READONLY));
 		if (read) {
 			if (RacePodiumPolicy::Drawn((const unsigned*)from.pBits, size, size, (unsigned)from.Pitch, clear)
-				&& SUCCEEDED(device->CreateTexture(size, size, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &texture, nullptr))) {
+				&& SUCCEEDED(device->CreateTexture(size, size, 1, TextureUsage(), D3DFMT_A8R8G8B8, TexturePool(), &texture, nullptr))) {
 				if (SUCCEEDED(texture->LockRect(0, &to, nullptr, 0))) {
 					Copy(from, to, size);
 					texture->UnlockRect(0);

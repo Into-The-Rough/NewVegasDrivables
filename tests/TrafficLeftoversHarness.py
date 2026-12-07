@@ -58,7 +58,7 @@ namespace Drivables {
 	UInt32 RideStateForVehicle(UInt32 id) { return sessions.count(id) ? kState_Wander : kState_None; }
 	UInt32 RideVehicleForDriver(UInt32 id) { auto it = riders.find(id); return it == riders.end() ? 0 : it->second; }
 	UInt32 GetPlayerVehicle() { return playerVehicle; }
-	namespace RideRequests { bool Contains(UInt32) { return false; } }
+	namespace RideRequests { UInt32 pending = 0; bool Contains(UInt32 id) { return pending == id; } }
 	void RetainForRetirement(TESObjectREFR* ref) { if (ref && ref->actor) ref->persistent = true; }
 	void ReleasePersistence(TESObjectREFR* ref) { Event("unpersist", ref->refID); }
 	namespace NativeOwnership { void Set(TESObjectREFR* ref, TESForm* owner) { ref->owner = owner; Event("owner", ref->refID); } }
@@ -67,7 +67,7 @@ namespace Drivables {
 	namespace OneBody { void ForgetHull(UInt32 id) { Event("hull", id); } }
 	namespace HeapWatch { unsigned expected = 0; void Expect(unsigned id) { expected = id; } }
 	namespace JourneyPackages { enum class Pool { Journey, Hold, Walk }; void End(unsigned id, Pool) { Event("walkend", id); } }
-	namespace SpawnSafety { bool InView(TESObjectREFR*) { return false; } }
+	namespace SpawnSafety { UInt32 visible = 0; bool InView(TESObjectREFR* ref) { return ref && ref->refID == visible; } }
 	namespace Traffic { bool gridEdge = false; template <class T> bool NearGridEdge(const T&) { return gridEdge; } }
 	namespace TrafficGates { bool DespawnHeld() { return false; } }
 	std::map<UInt32, bool> retained;
@@ -93,6 +93,7 @@ static TESObjectCELL cell; static TESWorldSpace world; static PlayerCharacter pc
 static TESObjectREFR refs[80];
 static void Fresh() {
 	TrafficLeftovers::Clear(); TrafficLeftovers::Configure(3.0f);
+	SpawnSafety::visible = RideRequests::pending = 0;
 	forms.clear(); events.clear(); sessions.clear(); riders.clear(); retained.clear(); claimed.clear(); playerVehicle = 0; refuse = false;
 	days.data = 10; cell.worldSpace = &world; pc.parentCell = &cell; pc.position = {};
 	for (unsigned i = 0; i < 80; ++i) {
@@ -146,6 +147,37 @@ int main() {
 	assert(Count("delete", rider.refID) == 1);
 	rider.deleted = true; Tick();
 	assert(Restore(saved = SaveNow()) == 0);
+
+	Fresh(); ride.position.x = rider.position.x = 100; rider.actor = true;
+	TrafficLeftovers::Add(ride.refID, TrafficLeftovers::kAbandoned, true, rider.refID);
+	TrafficLeftovers::Add(rider.refID, TrafficLeftovers::kLeftover, false, ride.refID);
+	TrafficLeftovers::LetGo(ride.refID);
+	TrafficLeftovers::NoteBlocking(ride.refID);
+	auto duringGrace = SaveNow();
+	SpawnSafety::visible = rider.refID;
+	for (unsigned second = 0; second < 29; ++second) Tick();
+	assert(!ride.deleted);
+	SpawnSafety::visible = ride.refID; Tick(); Tick();
+	assert(!ride.deleted);
+	SpawnSafety::visible = rider.refID; RideRequests::pending = ride.refID; Tick();
+	assert(!ride.deleted);
+	RideRequests::pending = 0; Tick();
+	assert(ride.deleted && Count("delete", rider.refID) == 0);
+
+	Fresh(); ride.position.x = rider.position.x = 100; rider.actor = true;
+	assert(Restore(duringGrace) == 2);
+	SpawnSafety::visible = ride.refID; Tick(); assert(!ride.deleted);
+	SpawnSafety::visible = rider.refID; claimed[ride.refID] = true; Tick(); assert(!ride.deleted);
+	claimed.clear(); Tick(); assert(ride.deleted);
+
+	Fresh(); ride.position.x = 100;
+	TrafficLeftovers::Add(ride.refID, TrafficLeftovers::kAbandoned, true);
+	TrafficLeftovers::LetGo(ride.refID);
+	TrafficLeftovers::NoteBlocking(ride.refID);
+	TrafficLeftovers::Add(ride.refID, TrafficLeftovers::kLeftover, true);
+	for (unsigned second = 0; second < 29; ++second) Tick();
+	assert(!ride.deleted);
+	Tick(); assert(ride.deleted);
 
 	// an abandoned ride stays inside the despawn distance as a retiree does and clears once unseen past it
 	Fresh(); refs[3].position.x = 4000; refs[4].position.x = 4000;

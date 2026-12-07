@@ -27,7 +27,9 @@ namespace DeckDynamics
 		float kickPhase = -1.0f;	//negative idle, else 0..cadence
 		bool backWasHeld = false;
 		bool reversing = false; //the back key is pushing backwards, not braking
-		float velocity = 0;			//m/s, the model owns it and the body follows
+		float velocity = 0; //last commanded speed along the board
+		bool groundedLastStep = false;
+		bool sketchyLanding = false;
 		bool kickActive = false;	//true through the drive window, anim and audio read it
 	};
 
@@ -45,16 +47,23 @@ namespace DeckDynamics
 	//m/s of forward roll under which a fresh press of the back key pushes backwards, over it the key is the foot brake
 	constexpr float kReverseHandover = 0.3f;
 
-	//m/s^2 a turning board trades between the speed along it and its sideways slide.
-	//the back wheels roll along the board, so only their own sideways speed is turned out of it
-	inline float TurnExchange(float yawRate, float left, float rearDistance)
+	constexpr float kSketchySpeedScale = 0.72f;
+
+	inline float RollingSpeed(const State& s, float seed, float solved, float left, float dt)
 	{
-		if (!std::isfinite(yawRate) || !std::isfinite(left) || !std::isfinite(rearDistance)) return 0;
-		return yawRate * (left - yawRate * rearDistance);
+		if (!s.groundedLastStep || s.sketchyLanding || !(dt > 0 && dt <= 0.2f)
+			|| !std::isfinite(seed) || !std::isfinite(left) || !std::isfinite(s.velocity)
+			|| seed * s.velocity <= 0 || solved * s.velocity <= 0) return solved;
+		//a small change between the last command and the body's next readback is taken back out either way: contact
+		//friction's nibble, and a slope's pull on the body, which the grade term carries
+		float drift = std::fabs(seed) - std::fabs(s.velocity), size = std::fabs(drift);
+		float frictionStep = 9.81f * dt;
+		float undo = std::fmin(size, 3 * frictionStep - size);
+		undo = std::fmin(undo, frictionStep - std::fabs(left));
+		undo = std::fmin(undo, drift > 0 ? std::fabs(solved) : std::fabs(seed));
+		return undo > 0 ? solved - std::copysign(undo, drift > 0 ? s.velocity : -s.velocity) : solved;
 	}
 
-	//measuredSpeed re-seeds the model when the world overrules it, a collision or a
-	//physics event is truth, contact friction nibbling at a crawl is not
 	inline Output Advance(State& s, const Params& p, bool kickHeld, bool backHeld, bool sprintHeld,
 		bool brakeHeld, bool grounded, float measuredSpeed, bool softSurface,
 		float outsideAccel, float dt)
@@ -62,9 +71,9 @@ namespace DeckDynamics
 		Output out;
 		if (!(dt > 0) || dt > 0.2f || !std::isfinite(measuredSpeed)
 			|| !std::isfinite(outsideAccel)) return out;
-		if (!std::isfinite(s.velocity)
-			|| std::fabs(measuredSpeed - s.velocity) > 2.0f)
-			s.velocity = measuredSpeed;
+		s.velocity = s.sketchyLanding ? measuredSpeed * kSketchySpeedScale : measuredSpeed;
+		s.sketchyLanding = false;
+		s.groundedLastStep = grounded;
 		float forwardSpeed = s.velocity;
 		float mass = p.mass > 1.0f ? p.mass : 1.0f;
 		//braking to a stop stays a stop, the key pressed again from there pushes backwards

@@ -20,6 +20,8 @@ namespace Drivables
 		void LoadPadOverrides();
 		void CancelCameraInput();
 		bool TakeCameraTap();
+		bool TakeSkateboardPress();
+		void ResetSkateboardPress();
 		//wheel notches since the last take, up positive, the engine never sees them on a ride that owns the view
 		int TakeWheelSteps();
 		int TakeWeaponWheelSteps();

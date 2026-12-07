@@ -71,8 +71,8 @@ with tempfile.TemporaryDirectory(prefix='race-preparation-hooks-') as temporary:
                     str(cpp), '-o', str(binary)], check=True)
     for allowed in range(4):
         subprocess.run([str(binary), str(allowed)], check=True)
-options = (root / 'drivables/LoadingOptions.cpp').read_text()
-assert 'RacePreparation::InitHooks();' in options
+plugin = (root / 'main.cpp').read_text()
+assert 'Drivables::RacePreparation::InitHooks();' in plugin
 project = (root / 'DrivablesNVSE.vcxproj').read_text()
 for suffix in ('cpp', 'h'):
     assert project.count('Include="drivables\\RacePreparation.' + suffix + '"') == 1

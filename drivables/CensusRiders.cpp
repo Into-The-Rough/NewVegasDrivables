@@ -8,6 +8,7 @@
 #include "SceneApi.h"
 #include "SpawnRetirement.h"
 #include "Traffic.h"
+#include "RideShares.h"
 #include "Log.h"
 #include <cstdio>
 #include <cstdlib>
@@ -121,7 +122,9 @@ namespace Drivables::CensusRiders {
 	static TESForm* VehicleFor(int kind)
 	{
 		if (kind < 0 || kind >= (int)s_pools.size()) return nullptr;
-		const auto& forms = TierForms(s_pools[kind], Traffic::PlayerTier());
+		std::vector<UInt32> forms;
+		for (UInt32 form : TierForms(s_pools[kind], Traffic::PlayerTier()))
+			if (RideShares::RideAllowed(form)) forms.push_back(form);
 		return forms.empty() ? nullptr : LookupForm(forms[rand() % forms.size()]);
 	}
 
@@ -157,6 +160,11 @@ namespace Drivables::CensusRiders {
 		//a civilian draw rides from the encounter's own curated rider pool, every other kind as the placement itself
 		plan.drivers[0] = civilian ? nullptr : leadBase;
 		plan.vehicles[0] = VehicleFor(lead.kind);
+		//a faction whose every ride the mix turns off stays on foot, the road gets an ordinary rider instead
+		if (!plan.vehicles[0] && !civilian) {
+			Log("census riders: %s has no ride left in the mix, it walks", CensusKinds::Name(lead.kind));
+			return false;
+		}
 		//gangs and faction patrols ride out together from tier 2, civilians always alone
 		UInt32 tier = Traffic::PlayerTier();
 		unsigned size = tier >= 4 ? 3 : 2;

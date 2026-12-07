@@ -96,13 +96,15 @@ namespace Drivables::NativeUI
 
 	bool Hovered(const Rect& screen)
 	{
-		return s_live && screen.Contains(s_pointer.x, s_pointer.y);
+		return s_live && !s_padGlyphs && screen.Contains(s_pointer.x, s_pointer.y);
 	}
 
 	bool Clicked(const Rect& screen)
 	{
 		return Hovered(screen) && s_pointer.pressed;
 	}
+
+	const Pointer& CurrentPointer() { return s_pointer; }
 
 	static bool GameFace(Face face)
 	{
@@ -341,6 +343,7 @@ namespace Drivables::NativeUI
 
 	void Cursor(ImDrawList* draw, float x, float y, float scale)
 	{
+		if (s_padGlyphs) return;
 		GameTextures::Texture image = GameTextures::Get(kCursor);
 		if (image) {
 			float s = scale * 1.1f;

@@ -23,7 +23,7 @@ def block(text, signature):
 
 
 flat = squash(source)
-assert 'constauto&forms=TierForms(s_pools[kind],Traffic::PlayerTier());' in flat
+assert 'for(UInt32form:TierForms(s_pools[kind],Traffic::PlayerTier()))if(RideShares::RideAllowed(form))forms.push_back(form);' in flat
 assert 'if(tier)key+=std::to_string(tier);' in flat
 assert 'for(unsignedtier=0;tier<=kTiers;tier++)Traffic::ResolveVehicles(pool.specs[tier].c_str(),pool.forms[tier]);' in flat
 

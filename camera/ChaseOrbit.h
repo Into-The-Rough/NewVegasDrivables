@@ -15,7 +15,7 @@ namespace Drivables::ChaseOrbit {
 	//the ride's third-person camera owns the next engine placement, a framed ride orbits its own top,
 	//the view looks at the ride, or over its top while the rider has a weapon drawn or a plane's aim is held
 	void Arm(const Config& config, unsigned framedVehicleRefID, unsigned rideRefID, bool planeAim,
-		float heightOffset = 0);
+		float heightOffset = 0, bool airborne = false, float dt = 0);
 	void Disarm();
 	//reshapes the engine's planned camera before its collision sweep, the look-at point moves with it,
 	//a framed ride's sweep runs from the orbit centre over its top

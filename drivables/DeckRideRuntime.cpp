@@ -28,25 +28,22 @@ namespace Drivables::DeckRideRuntime
 		dp.reverseSpeed = c.kickReverseSpeed;
 		float acceleration = 0;
 		state.grinding = command.grinding;
-		if (command.grinding) {
-			state.motion.velocity = dynamics.forward;
-			state.motion.kickPhase = -1.0f;
-			state.motion.kickActive = false;
-		} else if (command.turning) {
-			state.motion.velocity = 0;
+		if (command.grinding || command.turning) {
+			state.motion.groundedLastStep = false;
+			state.motion.sketchyLanding = false;
+			state.motion.velocity = command.grinding ? dynamics.forward : 0;
 			state.motion.kickPhase = -1.0f;
 			state.motion.kickActive = false;
 		} else {
-			//the model's speed lies along the nose, a sideways slide keeps its own heading as the board turns
-			float exchange = command.airborne ? 0
-											  : DeckDynamics::TurnExchange(dynamics.yawRate, dynamics.left, EffectiveDynamicsRearDistance(c) / 70.0f);
+			float forward = command.airborne ? dynamics.forward
+											 : DeckDynamics::RollingSpeed(state.motion, command.seedForward, dynamics.forward,
+												   dynamics.left, command.dt);
 			acceleration = DeckDynamics::Advance(state.motion, dp,
 				command.throttle > 0.05f, command.throttle < -0.05f, command.boost, command.brake > 0.05f,
-				!command.airborne, dynamics.forward, command.surface == 0,
-				command.gradeAcceleration + exchange, command.dt)
+				!command.airborne, forward, command.surface == 0,
+				command.gradeAcceleration, command.dt)
 							   .accel;
 		}
-		//absolute model velocity keeps contact friction from consuming each kick
 		dynamics.forward = state.motion.velocity;
 		//low ollies can land without ever tripping the long wheel probes' airborne latch
 		if (state.flipTime > 0) {
@@ -98,7 +95,8 @@ namespace Drivables::DeckRideRuntime
 			impactBailout = true;
 			Log("deck: bad landing up %.2f fall %.1f, bailing", upDot, fall);
 		} else if (landing == Landing::Sketchy) {
-			state.motion.velocity *= 0.72f;
+			state.motion.velocity *= DeckDynamics::kSketchySpeedScale;
+			state.motion.sketchyLanding = true;
 			//the full envelope initializer prevents a zero-duration shake from producing nan
 			TriggerCameraShake(0.6f, 0.30f, -0.6f, 0);
 			PlaySuspensionThud(0.85f, kSuspension_Landing);

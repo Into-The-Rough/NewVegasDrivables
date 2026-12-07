@@ -1529,7 +1529,7 @@ def validate_native_menu():
         "Horses:bRiderLanterns", "Horses:bHorseLantern", "Horses:bHorseSaddleGuns",
         "Horses:iHorseAffinityFeedback", "Horses:fHorseAffinityVolume", "Horses:bHorseAffinityReducedMotion",
         "Audio:bStingers", "Audio:fStingerVolume", "Camera:bRaceFlyby", "Keys:iKeyBoost",
-        "Display:bLoadingScreens", "Display:bLoadingWheel", "Display:bMainMenuBackground", "Display:bStuntXP",
+        "Display:bStuntXP",
         "World:bWorldPlacements", "World:bWorldSites", "World:bWorldBicycle", "World:bWorldMotorbike", "World:bWorldPlane",
         "World:bWorldSkateboardNorth", "World:bWorldSkateboardEast", "World:bWorldSkateboardNellis",
         "World:bWorldPogo", "World:bWorldUnicycle",

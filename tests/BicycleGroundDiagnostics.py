@@ -7,8 +7,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 adapter = (ROOT / 'tests/BicycleGroundFitAdapter.inl').read_text().split('//PRODUCTION')[0]
 adapter = '#include <cstdarg>\n#include <string>\n#include <vector>\n' + adapter
-adapter = adapter.replace('uint32_t filterInfo, refID;',
-                          'uint32_t filterInfo, refID; float dt = 1.0f / 60;')
+adapter = adapter.replace('float dt = 1.0f / 72;', 'float dt = 1.0f / 60;')
 adapter = adapter.replace('struct Motion {', '''struct Motion {
         float horizontalSpeed = 3, verticalSpeed = 0, sinHeading = 1, cosHeading = 0;''')
 adapter = adapter.replace('namespace Drivables {', '''namespace Drivables {

@@ -35,6 +35,7 @@ struct OSInputGlobals {
  UInt8 keyBinds[28]{},mouseBinds[28]{},controllerBinds[28]{};
  int currMouseWheelScroll=0,lastMouseWheelScroll=0;bool ltrtButtonState=false;
 };
+namespace Drivables::BoardShortcut { void Reset(){} }
 namespace Drivables { namespace RideControls {
 static bool open=true;static unsigned clockMs=0, owner=1;
 

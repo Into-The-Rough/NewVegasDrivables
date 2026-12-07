@@ -252,6 +252,11 @@ namespace Drivables {
 
 #define VEHICLE_ACCESS_TEST
 #include "drivables/VehicleAccess.cpp"
+namespace Drivables::CarriedBoard {
+	static unsigned packed;
+	bool IsPacked(unsigned id) { return id && id == packed; }
+}
+
 #define VEHICLE_GARAGE_TEST
 #include "drivables/VehicleGarage.cpp"
 using namespace Drivables;
@@ -559,5 +564,7 @@ int main()
 	own();
 	car.disabled = true;
 	assert(!VehicleGarage::Parked(10) && VehicleGarage::Refusal(10) == nullptr);
+	CarriedBoard::packed = 10;
+	assert(VehicleGarage::Refusal(10) != nullptr);
 	puts("PASS garage ownership, native callback boundaries, real unload gating, individual identity, retrieval, migration and save rollback");
 }

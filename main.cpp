@@ -10,6 +10,7 @@
 #include "drivables/JourneyContent.h"
 #include "drivables/RiderFitness.h"
 #include "drivables/RideControls.h"
+#include "drivables/CarriedBoard.h"
 #include "drivables/ViewAudit.h"
 #include "drivables/HorseGunfire.h"
 #include "drivables/MountLineOfSight.h"
@@ -31,6 +32,7 @@
 #include "drivables/HorsePresence.h"
 #include "drivables/HitchingRails.h"
 #include "drivables/MapIcons.h"
+#include "drivables/RacePreparation.h"
 #include "drivables/CompanionPositionCompat.h"
 #include "drivables/Trailer.h"
 #include "drivables/HorseGateTransit.h"
@@ -52,9 +54,6 @@
 #include "commands/DrvCommands.h"
 #include "commands/ModderCommands.h"
 #include "drivables/ConfigMenu.h"
-#include "drivables/LoadingCapture.h"
-#include "drivables/LoadingOptions.h"
-#include "drivables/LoadingScreenPairing.h"
 #include "drivables/HorseCommandMenu.h"
 #include "drivables/HorseOwnership.h"
 #include "drivables/BodyDeformation.h"
@@ -228,13 +227,12 @@ static void MessageHandler(NVSEMessagingInterface::Message* msg)
 		Drivables::MapIcons::InitHooks();
 		Drivables::SceneRootGuard::InitHooks();
 		Drivables::PackageLoadWatch::InitHooks();
-		Drivables::LoadingScreenPairing::InitHooks();
-		Drivables::LoadingOptions::Update();
 		Drivables::MountDialogue::InitHooks();
 		Drivables::HorseFriendlyFire::InitHooks();
 		Drivables::HorseCommandMenu::InitHooks();
 		Drivables::HorseOwnership::InitDisplayNameHooks();
 		Drivables::HorseOwnership::InstallConditionCommands(g_commandTableInterface);
+		Drivables::CarriedBoard::Register(g_eventInterface);
 		if (g_eventInterface) {
 			if (!g_hitEventRegistered) {
 				g_hitEventRegistered = g_eventInterface->SetNativeEventHandler("onhit", OnHit);
@@ -279,7 +277,6 @@ static void MessageHandler(NVSEMessagingInterface::Message* msg)
 		Drivables::GrassShield::Update();
 		Drivables::CreosoteCrush::Update();
 		Drivables::CarCrush::Update();
-		Drivables::LoadingOptions::Update();
 		Drivables::ViewAudit::Update();
 		Drivables::MapIcons::Update();
 		Drivables::VehiclePathing::Report();
@@ -288,7 +285,6 @@ static void MessageHandler(NVSEMessagingInterface::Message* msg)
 	else if (msg->type == NVSEMessagingInterface::kMessage_OnFramePresent) {
 		bool loading = msg->data && *(int*)msg->data != 0;
 		Drivables::ConfigMenu::QueueRender(loading);
-		Drivables::LoadingCapture::OnFramePresent(loading);
 	}
 	else if (msg->type == NVSEMessagingInterface::kMessage_PreLoadGame) {
 		HorseAnimationPreparation::CancelFrame();
@@ -435,7 +431,7 @@ __declspec(dllexport) bool NVSEPlugin_Load(const NVSEInterface* nvse)
 	if (!Drivables::RegisterJourneyCommands(nvse)) Log("journey debug command registration failed");
 #endif
 	Drivables::ViewAudit::Init(nvse);
-	Drivables::LoadingOptions::InitHooks();
+	Drivables::RacePreparation::InitHooks();
 	g_messagingInterface = (NVSEMessagingInterface*)nvse->QueryInterface(kInterface_Messaging);
 	if (!g_messagingInterface) return false;
 	g_messagingInterface->RegisterListener(g_pluginHandle, "NVSE", MessageHandler);

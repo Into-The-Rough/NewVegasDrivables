@@ -50,10 +50,13 @@ std::vector<std::string> events;
 void Event(const char*s){events.push_back(s);}void Log(const char*,...){Event("log");}
 LONG InterlockedExchange(volatile LONG*p,LONG x){LONG old=*p;*p=x;return old;}
 LONG InterlockedCompareExchange(volatile LONG*p,LONG x,LONG expected){LONG old=*p;if(old==expected)*p=x;return old;}
+LONG InterlockedIncrement(volatile LONG*p){return ++*p;}
 class Actor;struct AnimData;
 uintptr_t NativeAddress(uintptr_t);
 template<class R=void,class... A>R ThisCall(uintptr_t address,void*self,A...args){return ((R(__thiscall*)(void*,A...))NativeAddress(address))(self,args...);}
-struct NiControllerSequence{enum{kState_Inactive,kState_Animating,kState_EaseIn,kState_EaseOut,kState_TransSource,kState_TransDest};UInt32 state=kState_Animating;const char*sequenceName="horse_pack/seat";};
+struct NiControllerSequence{enum{kState_Inactive,kState_Animating,kState_EaseIn,kState_EaseOut,kState_TransSource,kState_TransDest};UInt32 state=kState_Animating;const char*sequenceName="horse_pack/seat";LONG m_uiRefCount=0;};
+using BSAnimGroupSequence=NiControllerSequence;
+void NiReleaseObject(NiControllerSequence*s){assert(s->m_uiRefCount>0);--s->m_uiRefCount;}
 template<class T>struct NiTArray{T*data=nullptr;UInt16 firstFreeEntry=0;};
 struct NiControllerManager{NiTArray<NiControllerSequence*>sequences;};
 class TESForm{public:UInt32 refID=0;bool actorType=false;bool IsActor(){return actorType;}};
@@ -135,6 +138,8 @@ AnimData*allocated=nullptr;unsigned mutation=0,eventAt=1,eventCount=0,postEventI
 bool veto=false,freed=false,captured=false;
 Rider sentinels[kMaxAiSessions+1];UInt32 rootSentinels[kMaxAiSessions+1];
 Rider&Selected(){return route==2||route==3?s_ai[0]:s_player;}
+NiControllerSequence heldSeat;
+RELOAD
 void Mark(){
  auto seed=[](Rider&r){r.active=true;r.riderRefID=20;r.horseRefID=77;r.requests=91;r.retry=9;r.current=&foreign;r.currentClip=kGallop;r.desiredClip=kTrot;r.poseEverActive=true;r.visualActive=true;r.hitActive=true;r.hitClip=kHitRight;r.deathActive=true;r.action.id=kRear;r.action.elapsed=9;r.mountHold=7;r.suspended=true;r.swingHold=8;r.pat.active=true;r.lastPOV=2;};
  seed(s_player);for(auto&r:s_ai)seed(r);
@@ -203,8 +208,8 @@ void Valid(){
  Reset(2);EndRider(s_player,nullptr);Dump();Reset(2);AiEnd(99);Dump();puts("valid controls pass");
 }
 void Reentry(){
- for(unsigned m=1;m<=18;++m){Reset(2);careCallback=true;mutation=m;Run();Check(Same()&&events.size()==postEventIndex,"moving care detach callback invalidates mounted teardown");}
- for(bool refuse:{false,true})for(unsigned r=0;r<5;++r)for(unsigned b=0;b<3;++b)for(unsigned edge=1;edge<=2;++edge)for(unsigned m=1;m<=18;++m){Reset(b,r);veto=refuse;mutation=m;eventAt=edge;Run();Check(Same(),"pair sentinel preserved");Check(eventCount==edge&&events.size()==postEventIndex,"no subsequent work");}
+ for(unsigned m=1;m<=18;++m){Reset(2);careCallback=true;mutation=m;SeedHold();Run();Check(Same()&&events.size()==postEventIndex,"moving care detach callback invalidates mounted teardown");Check(HoldReleased(),"early teardown return releases the reload seat hold");}
+ for(bool refuse:{false,true})for(unsigned r=0;r<5;++r)for(unsigned b=0;b<3;++b)for(unsigned edge=1;edge<=2;++edge)for(unsigned m=1;m<=18;++m){Reset(b,r);veto=refuse;mutation=m;eventAt=edge;SeedHold();Run();Check(Same(),"pair sentinel preserved");Check(HoldReleased(),"early teardown return releases the reload seat hold");Check(eventCount==edge&&events.size()==postEventIndex,"no subsequent work");}
  for(unsigned m:{10u,11u,14u,15u}){Reset(0);rider.animData1stPerson=&riderData;mutation=m;Run();Check(Same()&&events.size()==postEventIndex,"null body getter still protects actor");}
  for(unsigned which:{19u,20u})for(unsigned b=0;b<3;++b){Reset(b);mutation=which;allocated=new AnimData(which==19?riderData:horseData);if(which==19)riderProcess.data=allocated;else horseProcess.data=allocated;Run();Check(freed&&Same()&&events.size()==postEventIndex,"freed pair data");}
  printf("HorseRiderEndLifetime %u checks, %u failures\n",checks,failures);
@@ -220,7 +225,9 @@ def make(old):
     output=output.replace('TOKEN','\n'.join(block(core,x) for x in tokens))
     types='\n'.join(block(source,x)+';' for x in ['enum Clip :','enum Action :','enum DeathClip :','enum HitClip :','enum TetherClip :','struct Entry\n','struct MountedPat\n','struct Rider\n','static const Entry kEntries[kClipCount]'])
     output=output.replace('TYPES',types)
+    output=output.replace('RELOAD','void SeedHold(){}bool HoldReleased(){return true;}' if old else 'void SeedHold(){heldSeat={};heldSeat.m_uiRefCount=2;Selected().reloadSeat=&heldSeat;Selected().reloadHold=true;}bool HoldReleased(){return heldSeat.m_uiRefCount==1&&!Selected().reloadSeat&&!Selected().reloadHold;}')
     symbols=['static AnimData* StableActorAnimData(','static bool StableAiPair(','static AnimData* BodyAnimData(','static AnimData* HorseAnimData(','static bool IsOurs(','static bool IsHorseAction(','static void ForgetHorseSlope(','static void ForgetVisual(','static void ClearCurrentActionState(','static void ResetActionState(','static bool FormOwned(','static void ClearHitState(','static bool SetDeathHold(']
+    if not old:symbols.append('static void EndReloadHold(')
     helpers='\n'.join(block(source,x) for x in symbols)
     if 'struct PairContinuation' in source:
         helpers+='\n'+block(source,'struct PairContinuation')+';\n'+block(source,'static PairContinuation CapturePair(')

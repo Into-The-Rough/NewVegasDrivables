@@ -12,6 +12,7 @@
 #include "../camera/RideViews.h"
 
 #include "../nvse/GameAPI.h"
+#include "../nvse/GameObjects.h"
 #include "../nvse/nvse/SafeWrite.h"
 #include "../internal/xinput.h"
 
@@ -53,10 +54,18 @@ namespace Drivables::CamTrim
 	constexpr UInt16 kSuppressPadMask = 0x80CF;	//dpad + stick clicks + Y
 	static CallDetour s_pollDetour;
 	static CallDetour s_playerIdleDetour;
+	static CallDetour s_fightingControlDetour;
 	static bool s_hookLive = false;
 	static bool s_suppress = false;
 	static UInt8 s_snapKeys[6];
 	static UInt16 s_snapPad = 0;
+
+	//0x941f18 = playercharacter::update fighting gate (0x5a03f0(8)), keeps alarms/pursuit live (0x8ecf78, 0x91815d)
+	static bool __fastcall PlayerFightingControlHook(void* player, void*, UInt32 flag)
+	{
+		if (MountInput::Active() && player == PlayerCharacter::GetSingleton()) return true;
+		return ((bool(__thiscall*)(void*, UInt32))s_fightingControlDetour.GetOverwrittenAddr())(player, flag);
+	}
 
 	//0x86e760 = main::onidle_updateplayer call, clear script wheel writes before 0x86f39e polls
 	static void __fastcall PlayerIdleUpdateHook(void* main, void* edx)
@@ -106,7 +115,9 @@ namespace Drivables::CamTrim
 		s_hookLive = *(UInt8*)0x86F39E == 0xE8
 			&& s_pollDetour.ReplaceCall(0x86F39E, (UInt32)PollDevicesHook);
 		bool idleLive = s_playerIdleDetour.ReplaceCall(0x86E760, (UInt32)PlayerIdleUpdateHook);
-		Log("camtrim: input poll hook %u player idle hook %u installed", s_hookLive ? 1u : 0u, idleLive ? 1u : 0u);
+		bool fightLive = s_fightingControlDetour.ReplaceCall(0x941F18, (UInt32)PlayerFightingControlHook);
+		Log("camtrim: input poll hook %u player idle hook %u fighting control hook %u installed",
+			s_hookLive ? 1u : 0u, idleLive ? 1u : 0u, fightLive ? 1u : 0u);
 	}
 
 	bool InputHookLive() { return s_hookLive; }

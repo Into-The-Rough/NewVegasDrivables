@@ -47,6 +47,11 @@ NiVector3 WorldDeltaToLocal(NiAVObject* parent,NiVector3 v){auto q=Transpose(par
  float s=parent->m_transformWorld.scale;return {q.x/s,q.y/s,q.z/s};}
 void UpdateSceneObject(UInt8*){}
 struct Rider {NiVector3 world;NiMatrix33 rotation;bool motorcycle=true;NiAVObject *motorcycleNonAccum,*visualPivot;};
+struct Actor {};
+Actor player;unsigned neutralized=0;NiAVObject* neutralizedPivot=nullptr;
+bool IsPlayerRider(Actor* a){return a==&player;}
+//the stand-in skeleton has no overlay nodes, so the real walk would touch nothing
+namespace RiderOverlayNodes {unsigned Neutralize(NiAVObject* pivot){++neutralized;neutralizedPivot=pivot;return 0;}}
 '''
 main = r'''
 void Read(NiTransform& t){for(auto& row:t.rotate.cr)for(auto& v:row)assert(scanf("%f",&v)==1);
@@ -58,8 +63,10 @@ int main(){int count;assert(scanf("%d",&count)==1);
   native.m_parent=&pivot;pivot.m_parent=&ancestor;
   auto before=native.m_transformLocal;auto parent=&ancestor;auto root=&actorRoot;
   Rider r{wanted.translate,wanted.rotate,true,&native,&pivot};NiMatrix33 bodyRotation=r.rotation;
+  Actor* actor=&player;neutralized=0;neutralizedPivot=nullptr;
 '''+placement+r'''
   assert(!memcmp(&before,&native.m_transformLocal,sizeof(before)));
+  assert(neutralized==1&&neutralizedPivot==&pivot);
   auto& t=pivot.m_transformLocal;
   for(auto& row:t.rotate.cr)for(float v:row)printf("%.9g ",v);
   printf("%.9g %.9g %.9g %.9g\n",t.translate.x,t.translate.y,t.translate.z,t.scale);

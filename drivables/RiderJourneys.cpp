@@ -25,6 +25,7 @@
 #include "SpawnRetirement.h"
 #include "SpawnSafety.h"
 #include "Traffic.h"
+#include "RideShares.h"
 #include "TrafficOwnership.h"
 #include "TrafficLeftovers.h"
 #include "TrafficNotices.h"
@@ -234,7 +235,8 @@ namespace Drivables::RiderJourneys
 	enum class Ending : UInt8 {
 		RidesOn,
 		Clears,
-		Stays
+		Stays,
+		Completed
 	};
 	static void Finish(Journey& j, const char* why, Ending ending = Ending::RidesOn)
 	{
@@ -257,9 +259,12 @@ namespace Drivables::RiderJourneys
 		TrafficLeftovers::Kind kind = ending == Ending::Stays ? TrafficLeftovers::kLeftover : TrafficLeftovers::kAbandoned;
 		bool free = Bike(j) && !VehicleAccess::IsRetained(old.vehicle) && !RideClaims::PlayerClaims(old.vehicle);
 		if (free) TrafficLeftovers::Add(old.vehicle, kind, true, old.rider);
-		if (Rider(j)) TrafficLeftovers::Add(old.rider, kind, false, old.vehicle);
+		if (Rider(j)) TrafficLeftovers::Add(old.rider, ending == Ending::Completed ? TrafficLeftovers::kLeftover : kind, false, old.vehicle);
 		if (generation != s_generation) return;
-		if (ending == Ending::RidesOn && free && Rider(j)) {
+		if (ending == Ending::Completed && free) {
+			TrafficLeftovers::LetGo(old.vehicle);
+			TrafficLeftovers::NoteBlocking(old.vehicle);
+		} else if (ending == Ending::RidesOn && free && Rider(j)) {
 			TrafficLeftovers::LetGo(old.vehicle);
 			TrafficLeftovers::LetGo(old.rider);
 			RiderBrain::NoteUnseated(old.rider, old.vehicle);
@@ -769,7 +774,7 @@ namespace Drivables::RiderJourneys
 			JourneySchedule::Advance(j.trip, provider, elapsed);
 			if (j.trip.stage == Stage::Finished) {
 				j.trip.stage = Stage::Riding;
-				Finish(j, "journey complete", Ending::Stays);
+				Finish(j, "journey complete", j.trip.legs == 0 ? Ending::Completed : Ending::Stays);
 				return;
 			}
 		}
@@ -982,7 +987,7 @@ namespace Drivables::RiderJourneys
 			unsigned cameBy = j.trip.trip, cameBack = j.trip.direction ^ 1;
 			if (!JourneySchedule::NextLeg(j.trip, provider, standing)) {
 				j.trip.stage = Stage::WalkToBike;
-				Finish(j, "journey complete", Ending::Stays);
+				Finish(j, "journey complete", j.trip.legs == 0 ? Ending::Completed : Ending::Stays);
 				return;
 			}
 			if (!Current(j, generation)) return;
@@ -1157,6 +1162,7 @@ namespace Drivables::RiderJourneys
 		if (!development && !Room(&full)) return refuse(kCapacity, full);
 		if (!FreeSlot()) return refuse(kCapacity, "Every journey slot is taken.");
 		if (!Takes(vehicleBase)) return refuse(kTransient, "The selected vehicle is not a supported bicycle, motorcycle or horse.");
+		if (!RideShares::RideAllowed(vehicleBase->refID)) return refuse(kSession, "Its ride is turned off in the F10 ride mix.");
 		if (riderBase->typeID != kFormType_TESNPC && riderBase->typeID != kFormType_TESLevCharacter)
 			return refuse(kTransient, "The rider pool must supply an NPC or a leveled NPC list.");
 		if (catalogue.world != world) return refuse(kPlace, "The player is outside this journey's world.");

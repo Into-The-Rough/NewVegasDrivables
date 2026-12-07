@@ -19,6 +19,7 @@
 #include "drivables/CoreState.h"
 #include "drivables/SceneApi.h"
 #include "drivables/SeatNodeEpoch.h"
+#include "drivables/RiderOverlayNodes.h"
 #include "drivables/SeatedRootPose.h"
 #include "drivables/SeatedBody.h"
 #include "drivables/SeatedBodyPolicy.h"
@@ -472,6 +473,7 @@ namespace Drivables::SeatedBody {
 				pose.rootHeld = held = true;
 			}
 		}
+		if (pose.player) RiderOverlayNodes::Neutralize(pose.pivot);
 		UpdateSceneObject((UInt8*)pose.pivot);
 		if (pose.rootHeld && pose.rootHidden) {
 			root->SetHidden(firstPerson);

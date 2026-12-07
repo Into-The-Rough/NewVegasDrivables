@@ -36,6 +36,11 @@ static NiVector3 s_driverExitRestPelvis,s_driverExitFullPelvis,s_seatedRiderRest
 static NiNode* s_seatedRiderRestRoot=nullptr;
 static bool s_seatedRiderRestValid=false;
 static float s_driverAlignmentWeight=0;
+typedef unsigned long DWORD;
+static DWORD s_tick=0;
+DWORD GetTickCount(){return s_tick;}
+static DWORD s_driverExitStart=0;
+constexpr float kDriverExitFadeSeconds=1.5f;
 '''
 source = (root / 'drivables/RiderAnim.cpp').read_text()
 fixture += '\n'.join(function(source, name) for name in ('ClearSeatedRiderRest', 'CaptureSeatedRiderRest',
@@ -68,7 +73,17 @@ int main(){
  s_driverExitRoot=&root;pc->root=nullptr;ApplySeatedRiderExitBlend(pc);assert(!s_driverExitRoot);
  pc->root=&root;s_seatedRiderRestValid=false;CycleAnim::active=true;
  BeginSeatedRiderExitBlend(pc);assert(!s_driverExitRoot);
- puts("PASS bicycle exit anchor survives capsule teleport and rider teardown, fades with native pelvis and rejects lost roots/baselines");
+ //a later pose that moves the pelvis back toward the seat (prone) cannot raise the hold, the fade ends it
+ pelvis.m_transformLocal.translate={};CaptureSeatedRiderRest(pc);assert(s_seatedRiderRestValid);
+ pelvis.m_transformLocal.translate={-14,-.26f,-6};s_player.visualActive=true;s_tick=5000;
+ BeginSeatedRiderExitBlend(pc);assert(s_driverExitRoot==&root);
+ pelvis.m_transformLocal.translate={-7,-.13f,-3};ApplySeatedRiderExitBlend(pc);
+ assert(std::fabs(s_driverAlignmentWeight-.5f)<.001f);
+ pelvis.m_transformLocal.translate={-14,-.26f,-6};ApplySeatedRiderExitBlend(pc);
+ assert(std::fabs(s_driverAlignmentWeight-.5f)<.001f);
+ s_tick=5000+1200;ApplySeatedRiderExitBlend(pc);assert(s_driverExitRoot&&s_driverAlignmentWeight<.21f);
+ s_tick=5000+1500;ApplySeatedRiderExitBlend(pc);assert(!s_driverExitRoot);Near(pivot.m_transformLocal.translate,{});
+ puts("PASS bicycle exit anchor survives capsule teleport and rider teardown, fades with native pelvis, only falls, ends with its fade and rejects lost roots/baselines");
 }
 '''
 with tempfile.TemporaryDirectory(prefix='cycle-exit-alignment-') as directory:

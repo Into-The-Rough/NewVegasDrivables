@@ -163,7 +163,9 @@ assert 'constchar*own=podium[i].player?PlayerName():nullptr;strncpy_s(s_slots[i]
 texture=flat('drivables/RacePodiumTexture.cpp')
 #only a square render target of the asked size is read, into a texture a device reset leaves alone, opaque
 assert 'desc.Width==size&&desc.Height==size&&(desc.Usage&D3DUSAGE_RENDERTARGET)&&desc.MultiSampleType==D3DMULTISAMPLE_NONE' in texture
-assert 'RacePodiumPolicy::Drawn((constunsigned*)from.pBits,size,size,(unsigned)from.Pitch,clear)&&SUCCEEDED(device->CreateTexture(size,size,1,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,&texture,nullptr))' in texture
+assert 'RacePodiumPolicy::Drawn((constunsigned*)from.pBits,size,size,(unsigned)from.Pitch,clear)&&SUCCEEDED(device->CreateTexture(size,size,1,TextureUsage(),D3DFMT_A8R8G8B8,TexturePool(),&texture,nullptr))' in texture
+assert 'staticboolOnDeviceReset(boolbefore,void*){if(before&&RenderDeviceEx())for(Slot&slot:s_slots){RacePodiumTexture::Free(slot.texture);slot.texture=nullptr;}returntrue;}' in podium
+assert 'if(renderer!=s_resetOwner){ThisCall<UInt32>(0x86BAE0,renderer,OnDeviceReset,(void*)nullptr);s_resetOwner=renderer;}' in podium
 assert 'target[x]=source[x]|0xFF000000;' in texture and 'D3DPOOL_DEFAULT' not in texture
 assert 'if(copy)copy->Release();if(target)target->Release();returntexture;' in texture
 

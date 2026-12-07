@@ -273,6 +273,9 @@ namespace Drivables::DrivingCameraMotion
 			float yawFollowRate = DrivingDynamics::Finite(config.camYawFollowRate)
 				&& config.camYawFollowRate > 0
 				? DrivingDynamics::Clamp(config.camYawFollowRate, 1.0f, 20.0f) : 4.0f;
+			if (CameraMotionPolicy::SteadyChase(config.cameraMotion) && !frame.presentation.steadyHeading
+				&& !config.fixedWing && !Drivables::IsVtolAircraft(config))
+				yawFollowRate = CameraMotionPolicy::SteadyYawRate(yawFollowRate);
 			float cr = yawFollowRate * dt; if (cr > 1.0f) cr = 1.0f;
 			state.smoothYaw += d * cr;
 			while (state.smoothYaw > 6.2831853f) state.smoothYaw -= 6.2831853f;
@@ -372,7 +375,9 @@ namespace Drivables::DrivingCameraMotion
 				: 0;
 			if (!config.hopper) state.hopperRide = HopperRideHeight::State();
 			if (orbitOwner) ChaseOrbit::Arm(config, framed ? frame.vehicleID : 0, framed ? frame.vehicleID : 0,
-				config.fixedWing && Plane::AimHeld(), config.hopper && framed ? -hopperOffset : 0);
+				config.fixedWing && Plane::AimHeld(), config.hopper && framed ? -hopperOffset : 0,
+				frame.motion.airborne, dt);
+			if (cameraMotionScale <= 0) state.shakeX = state.shakeZ = 0;
 			//lateral lean, shake and vertical lag use camera-space shoulder offsets
 			//rather than moving the player capsule away from its fixed safe height
 			float swingFrac = fabsf(frame.motion.speed) / config.topSpeed;
@@ -454,6 +459,8 @@ namespace Drivables::DrivingCameraMotion
 		float yawFollowRate = std::isfinite(config.camYawFollowRate)
 			&& config.camYawFollowRate > 0
 			? DrivingDynamics::Clamp(config.camYawFollowRate, 1.0f, 20.0f) : 4.0f;
+		if (CameraMotionPolicy::SteadyChase(config.cameraMotion))
+			yawFollowRate = CameraMotionPolicy::SteadyYawRate(yawFollowRate);
 		if (!viewSteer) HorseLook::state.EndReturn();
 		if (!state.initialized) {
 			state.initialized = true;
@@ -524,7 +531,7 @@ namespace Drivables::DrivingCameraMotion
 		state.seatLift = seatLift;
 	}
 
-	void MountBoom(const Config& config, float dt, float seatHeight, bool firstPerson)
+	void MountBoom(const Config& config, float dt, float seatHeight, bool firstPerson, bool airborne)
 	{
 		State& state = s_state;
 		float cameraStep = 6.5f * dt;
@@ -541,7 +548,7 @@ namespace Drivables::DrivingCameraMotion
 		//it back so the framing and every saved trim stay where the high seat had them
 		float seatLift = config.mountLowSeat && !firstPerson ? config.seatZOffset - seatHeight : 0;
 		*(float*)(kSetting_OverShoulderPosZ + 4) = config.camOffsetZ + CamTrim::Height() + seatLift;
-		if (!firstPerson) ChaseOrbit::Arm(config, 0, GetPlayerVehicle(), false);
+		if (!firstPerson) ChaseOrbit::Arm(config, 0, GetPlayerVehicle(), false, 0, airborne, dt);
 	}
 
 	void InitializeMount(PlayerCharacter* pc, const Config& config, float heading)
@@ -607,6 +614,7 @@ namespace Drivables::DrivingCameraMotion
 	{
 		s_state.lookBack = false;
 		s_state.initialized = false;
+		ChaseOrbit::Disarm();
 	}
 
 	void SetSwingScale(const Config& config)

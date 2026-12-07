@@ -436,9 +436,6 @@ namespace Drivables
 		if (!vehicleSection && key == "bDrivingHeadingStrip") { c.drivingHeadingStrip = strtoul(val.c_str(), nullptr, 0); return true; }
 		if (!vehicleSection && key == "fStingerVolume") { c.stingerVolume = (float)atof(val.c_str()); return true; }
 		if (!vehicleSection && key == "bRaceFlyby") { c.raceFlyby = strtoul(val.c_str(), nullptr, 0); return true; }
-		if (!vehicleSection && key == "bLoadingScreens") { c.loadingScreens = strtoul(val.c_str(), nullptr, 0); return true; }
-		if (!vehicleSection && key == "bLoadingWheel") { c.loadingWheel = strtoul(val.c_str(), nullptr, 0); return true; }
-		if (!vehicleSection && key == "bMainMenuBackground") { c.mainMenuBackground = strtoul(val.c_str(), nullptr, 0); return true; }
 		if (key == "bBalanceSteering") {
 			c.balanceSteering = strtoul(val.c_str(), nullptr, 0);
 			return true;

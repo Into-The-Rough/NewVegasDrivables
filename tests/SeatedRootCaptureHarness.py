@@ -64,7 +64,14 @@ unsigned s_seatedRiderIdleFormID=10, s_seatedRiderBaseLow=0xAF3;
 Vec s_seatedRiderRootRef;
 NiMatrix33 s_seatedRiderRootRefRotation;
 void Log(const char*, ...) {}
-void Apply(Actor* pc, Node* nonAccum) { BODY }
+Actor* s_playerActor=nullptr;
+Node s_pivot;
+Node* s_seatedRiderVisualPivot=&s_pivot;
+unsigned s_neutralized=0;
+bool IsPlayerRider(Actor* actor) { return actor && actor==s_playerActor; }
+//the stand-in pivot has no overlay nodes below it, so the real walk would touch nothing
+namespace RiderOverlayNodes { UInt32 Neutralize(Node* pivot) { assert(pivot==s_seatedRiderVisualPivot); ++s_neutralized; return 0; } }
+void Apply(Actor* pc, Node* nonAccum) { unsigned before=s_neutralized; BODY assert(s_neutralized==before+(IsPlayerRider(pc)?1:0)); }
 int main() {
     TESIdleForm entry{1}, drive{2}, foreign{3}, generic{10};
     NiTransformInterpolator interpolator;
@@ -74,7 +81,7 @@ int main() {
     Blend blend{items,2,2,nullptr};
     Block block{&interpolator,&blend,0}; Tag tag{{"Bip01 NonAccum"}};
     BSAnimGroupSequence sequence; sequence.controlledBlocks=&block; sequence.idTags=&tag;
-    AnimIdle idle{&entry,&sequence}; AnimData data{&idle}; Process process{&data}; Actor actor{&process};
+    AnimIdle idle{&entry,&sequence}; AnimData data{&idle}; Process process{&data}; Actor actor{&process}; s_playerActor=&actor;
     Node root; root.m_transformLocal.translate.z=19.4f; root.m_transformLocal.rotate=NiMatrix33(interpolator.transformValue.rotate);
     s_carAnim.current=&entry;
     Apply(&actor,&root);
@@ -150,6 +157,7 @@ int main() {
     process.data=nullptr; Apply(&actor,&root); assert(!s_seatedRiderRootRefValid);
     actor.baseProcess=nullptr; Apply(&actor,&root); Apply(&actor,nullptr);
     assert(!s_seatedRiderRootRefValid);
+    assert(s_neutralized>0);
     std::puts("PASS captured 34.2-unit blended root is rejected; only the owned, fully contributing, evaluated driving pose latches; a generic seat waits for its clip's share of the root to finish and then holds the clip's own root over a displaced bone, a clip out of the root's blend latches the standing root; held poses remain supported");
 }
 '''

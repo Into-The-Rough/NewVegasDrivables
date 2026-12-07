@@ -9,6 +9,7 @@ namespace Drivables::MountSeat
 	{
 		TESObjectCELL* livingMountCellSeen = nullptr;
 		float livingMountRehomeCooldown = 0;
+		float smoothedSaddleHeight = 0;
 	};
 	void SyncHome(State& state, Actor* mount);
 	float Height(const Config& config, bool firstPerson, float saddleHeight);

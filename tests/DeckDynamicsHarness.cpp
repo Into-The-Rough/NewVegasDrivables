@@ -1,4 +1,5 @@
 #include "../dynamics/DeckDynamics.h"
+#include "../dynamics/DynamicsCore.h"
 
 #include <cmath>
 #include <cstdio>
@@ -89,7 +90,9 @@ int main()
 
 		State nibble;
 		nibble.velocity = 0.25f;
-		Advance(nibble, p, true, false, false, false, true, 0.0f, false, 0, 0.0133f);
+		nibble.groundedLastStep = true;
+		float recovered = RollingSpeed(nibble, .1f, .1f, 0, .0133f);
+		Advance(nibble, p, true, false, false, false, true, recovered, false, 0, 0.0133f);
 		Check(nibble.velocity > 0.2f, "contact friction nibbling a crawl is ignored");
 	}
 
@@ -137,32 +140,135 @@ int main()
 		Check(braked.velocity < free.velocity - 0.5f, "back at speed slows the board more than coasting");
 	}
 
-	//a turning board trades speed between its nose and its sideways slide
-	{
-		float rear = 0.208f;
-		Check(std::fabs(TurnExchange(2.5f, 2.5f * rear, rear)) < 0.0001f, "a rolling turn with no slide at the back wheels changes no speed");
-		Check(TurnExchange(2.9f, -4.0f, rear) < -10.0f, "a slide to the outside of a turn takes speed off the nose");
-		Check(TurnExchange(-2.9f, 4.0f, rear) < -10.0f, "the same slide in the other turn takes the same speed off");
-		Check(TurnExchange(-1.5f, -3.0f, rear) > 3.0f, "turning back into the slide hands the speed back");
-		Check(TurnExchange(0.0f / 0.0f, 1, rear) == 0 && TurnExchange(1, 0.0f / 0.0f, rear) == 0, "bad readings change nothing");
-		//a board spinning over ground it has no grip on keeps its real speed, no more
-		State s;
-		s.velocity = 5.0f;
-		Params none;
-		none.rollingHard = none.aeroDrag = 0;
-		float worldX = 5.0f, worldY = 0, heading = 0, yawRate = 2.9f, dt = 1.0f / 75.0f, most = 0, error = 0;
-		for (int i = 0; i < 75; i++) {
-			heading += yawRate * dt;
-			float left = -std::sin(heading) * worldX + std::cos(heading) * worldY;
-			float forward = std::cos(heading) * worldX + std::sin(heading) * worldY;
-			Advance(s, none, false, false, false, false, true, s.velocity, false, TurnExchange(yawRate, left, 0), dt);
-			float speed = std::sqrt(s.velocity * s.velocity + left * left);
-			if (speed > most) most = speed;
-			if (std::fabs(s.velocity - forward) > error) error = std::fabs(s.velocity - forward);
+	for (int fps : {30, 75, 144}) {
+		float dt = 1.0f / fps;
+		for (bool contact : {false, true}) {
+			DrivingDynamics::Parameters board;
+			board.mass = 95;
+			board.frontDistance = board.rearDistance = 14.585f / 70;
+			board.cornerStiffnessF = 12000;
+			board.cornerStiffnessR = 13000;
+			board.friction = 1.15f;
+			DrivingDynamics::State body;
+			DrivingDynamics::Reset(body, board);
+			body.forward = 3.2f;
+			body.left = -9;
+			body.yawRate = 3.41f;
+			DrivingDynamics::FrameInput input;
+			input.integrate = true;
+			input.steering = contact ? .22f : 0;
+			input.dt = dt;
+			for (int w = 0; w < DrivingDynamics::kPatchCount; ++w) {
+				input.hit[w] = input.supported[w] = contact;
+				input.support[w] = contact ? 1 : 0;
+			}
+			State deck;
+			deck.velocity = 8.95f;
+			deck.groundedLastStep = true;
+			Params free;
+			free.rollingHard = free.aeroDrag = 0;
+			float heading = 0, error = 0, contactForce = 0;
+			for (int i = 0; i < 2 * fps; ++i) {
+				float seed = body.forward;
+				body.heading = 0;
+				if (!DrivingDynamics::StepFrame(body, board, input)) {
+					++failures;
+					break;
+				}
+				float solved = body.forward;
+				float roll = RollingSpeed(deck, seed, solved, body.left, dt);
+				Advance(deck, free, false, false, false, false, true, roll, false, 0, dt);
+				body.forward = deck.velocity;
+				error = std::fmax(error, std::fabs(body.forward - solved));
+				contactForce = std::fmax(contactForce, std::fabs(body.sumLeft));
+				heading += body.headingDelta;
+				if (!contact) {
+					float x = std::cos(heading) * body.forward - std::sin(heading) * body.left;
+					float y = std::sin(heading) * body.forward + std::cos(heading) * body.left;
+					error = std::fmax(error, std::hypot(x - 3.2f, y + 9.0f));
+				}
+			}
+			printf("%d FPS, tyre contact %d: max speed error %.6f m/s, heading %.3f, max side force %.1f N\n",
+				fps, contact, error, heading, contactForce);
+			Check(error < .001f && std::fabs(heading) > .2f && (!contact || contactForce > 100),
+				contact ? "a sliding board recovering into a tight carve keeps the solved tyre impulses"
+						: "a rotating board preserves its world velocity through a full turn");
 		}
-		printf("measured spin: most speed %.3f from 5, nose speed off by %.3f at worst\n", most, error);
-		Check(most < 5.15f, "a spinning board never gains speed from its own turning");
-		Check(error < 0.25f, "the nose speed follows the travel as the board turns under it");
+	}
+	{
+		State s;
+		s.velocity = .25f;
+		s.groundedLastStep = true;
+		Check(RollingSpeed(s, 0, 0, 0, .0133f) == 0, "a stopped coasting board stays stopped");
+		s.velocity = 5;
+		float stopped = RollingSpeed(s, 0, 0, 0, .0133f);
+		Advance(s, p, true, false, false, false, true, stopped, false, 0, .0133f);
+		Check(s.velocity > 0 && s.velocity <= p.kickForce / p.mass * .0133f,
+			"a fresh push against a stopped board delivers only that kick");
+		s.velocity = 5;
+		Check(RollingSpeed(s, 4.95f, 4.8f, 0, .0133f) > 4.84f, "a straight coast keeps a small friction loss between frame samples");
+		s.groundedLastStep = false;
+		Check(RollingSpeed(s, 4.95f, 4.8f, 0, .0133f) == 4.8f, "touchdown starts from the solved speed");
+		State landed;
+		landed.sketchyLanding = true;
+		Params free;
+		free.rollingHard = free.aeroDrag = 0;
+		Advance(landed, free, false, false, false, false, true, 9, false, 0, .0133f);
+		float landing = landed.velocity;
+		Advance(landed, free, false, false, false, false, true, landing, false, 0, .0133f);
+		Check(landing == 9 * kSketchySpeedScale && landed.velocity == landing, "a sketchy landing reduces the current roll exactly once");
+	}
+
+	{
+		State board;
+		State clean;
+		float dt = 1.0f / 75;
+		float peak = 0, error = 0;
+		for (int i = 0; i < 75 * 10; i++) {
+			bool kicking = i < 75 * 5;
+			float seed = std::fmax(0, board.velocity - .03f);
+			float roll = RollingSpeed(board, seed, seed, 0, dt);
+			Advance(board, p, kicking, false, false, false, true, roll, false, 0, dt);
+			Advance(clean, p, kicking, false, false, false, true, clean.velocity, false, 0, dt);
+			error = std::fmax(error, std::fabs(clean.velocity - board.velocity));
+			peak = std::fmax(peak, board.velocity);
+		}
+		Check(peak > 4 && board.velocity > 2 && board.velocity < peak && error < .001f,
+			"repeated straight kicks and the following coast survive small contact losses between frames");
+	}
+
+	{
+		State s;
+		s.velocity = 5;
+		s.groundedLastStep = true;
+		Check(std::fabs(RollingSpeed(s, 5.05f, 5.05f, 0, .0133f) - 5) < 1e-5f, "a small gain between frame samples is taken back out like a small loss");
+		Check(RollingSpeed(s, 5.05f, 5.05f, 3, .0133f) == 5.05f, "a sideways slide keeps what the body gained");
+		Check(RollingSpeed(s, 6.5f, 6.5f, 0, .0133f) == 6.5f, "a push from the world is truth");
+		Check(RollingSpeed(s, 5.05f, .02f, 0, .0133f) >= 0, "taking a gain back out never turns the board round");
+	}
+
+	//the body feels the slope between frames and the model is told the grade: down a ramp and back up it the pull counts once each way
+	for (int fps : {30, 60, 144}) {
+		float dt = 1.0f / fps;
+		const float sine = .5f, cosine = .8660254f, pull = 19.62f;
+		Params free;
+		free.rollingHard = free.aeroDrag = 0;
+		State board;
+		board.groundedLastStep = true;
+		board.velocity = 4;
+		float bottom = 0;
+		for (int leg = 0; leg < 2; ++leg) {
+			float noseZ = leg ? sine : -sine;
+			for (int i = 0; i < fps / 2; ++i) {
+				float seed = board.velocity - pull * noseZ * cosine * dt;
+				float roll = RollingSpeed(board, seed, seed, 0, dt);
+				Advance(board, free, false, false, false, false, true, roll, false, -pull * noseZ, dt);
+			}
+			if (!leg) bottom = board.velocity;
+		}
+		printf("%d FPS ramp: 4.00 m/s in, %.2f at the bottom, %.2f back at the top\n", fps, bottom, board.velocity);
+		Check(std::fabs(bottom - (4 + pull * sine * .5f)) < .05f, "down a ramp the slope's pull counts once");
+		Check(std::fabs(board.velocity - 4) < .05f, "a board rolled down a ramp and back up it ends at the speed it began with");
 	}
 
 	if (failures) {

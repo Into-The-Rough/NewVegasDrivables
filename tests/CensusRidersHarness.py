@@ -44,6 +44,10 @@ namespace Drivables {
   Budgets LevelBudgets(){return {};}
   bool SessionBudget(unsigned){return true;}
  }
+ namespace RideShares {
+  bool allowed=true;
+  bool RideAllowed(unsigned){return allowed;}
+ }
  namespace PlacementCensus {
   bool Draw(const NiVector3&,float,int,double,Pick*out){
    ++drawCalls;if(!draws)return false;*out={placement,1,kind};return true;
@@ -95,6 +99,9 @@ int main(){
  enabled=false;CensusRiders::ReadSettings("");assert(!choose(held)&&!held.world);
  havePlayer=false;assert(!choose(held)&&!held.world);assert(!CensusRiders::Choose(3,nullptr));
  reset();assert(!CensusRiders::Choose(0,&held)&&!held.world);
+ //a faction whose rides the mix turns off walks, a civilian still rides from the encounter pool
+ reset();RideShares::allowed=false;assert(!choose(held));
+ kind=kCivilianKind;assert(choose(held)&&!held.vehicles[0]);RideShares::allowed=true;
  //a faction-heavy neighbourhood cannot crowd out the civilian pool
  reset();unsigned last[6]={},factions=0,lastFaction=0;
  for(unsigned i=0;i<1200;++i){

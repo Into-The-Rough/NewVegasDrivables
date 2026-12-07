@@ -7,11 +7,24 @@ namespace CameraMotionPolicy
 		kFull = 0,
 		kReduced = 1,
 		kOff = 2,
+		kSteady = kOff,
 	};
 
 	inline Mode Resolve(unsigned value)
 	{
 		return value <= kOff ? (Mode)value : kFull;
+	}
+
+	inline bool SteadyChase(unsigned mode)
+	{
+		return Resolve(mode) == kOff;
+	}
+
+	inline float SteadyYawRate(float rate)
+	{
+		float soft = rate * 0.65f;
+		if (soft < 0.75f) return 0.75f;
+		return soft > 3.0f ? 3.0f : soft;
 	}
 
 	inline float MotionScale(unsigned mode)

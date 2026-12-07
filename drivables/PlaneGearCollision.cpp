@@ -47,7 +47,9 @@ namespace Drivables::PlaneGearCollision
 	static TESObjectREFR* Resolve(UInt32 refID)
 	{
 		TESForm* form = refID ? LookupForm(refID) : nullptr;
-		return form && form->typeID == kFormType_TESObjectREFR ? (TESObjectREFR*)form : nullptr;
+		return form && form->typeID == kFormType_TESObjectREFR && !((TESObjectREFR*)form)->IsDeleted()
+			? (TESObjectREFR*)form
+			: nullptr;
 	}
 
 	void Want(UInt32 hullID, TESObjectREFR* hull, const Config& profile, bool wanted)

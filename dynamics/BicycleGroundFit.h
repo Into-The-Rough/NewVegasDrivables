@@ -9,6 +9,11 @@ namespace BicycleGroundFit {
 	constexpr float kSkin = 0.08f;
 	constexpr float kPitchGap = 4.0f;
 	constexpr float kPitchDepth = 6.0f;
+	//per-second rates the drawn fit closes on each solve at, a buried tyre is lifted clear at once whatever they are
+	constexpr float kLiftRise = 40.0f;
+	constexpr float kLiftFall = 12.0f;
+	constexpr float kPitchRate = 15.0f;
+	constexpr float kPitchSettled = 0.01f;
 
 	struct Vector {
 		float x, y, z;
@@ -51,6 +56,16 @@ namespace BicycleGroundFit {
 		uint32_t attempted = 0, measured = 0, predicted = 0;
 		bool valid = false;
 	};
+
+	inline bool Hinge(Vector front, Vector rear, Fit& fit)
+	{
+		Vector delta = Sub(front, rear);
+		float horizontal = std::sqrt(delta.x * delta.x + delta.y * delta.y);
+		if (!HavokBody::Finite(horizontal) || horizontal < 20.0f) return false;
+		fit.pivot = Scale(Add(front, rear), 0.5f);
+		fit.axis = {delta.y / horizontal, -delta.x / horizontal, 0};
+		return true;
+	}
 
 	//prospective geometry must be sampled without mutating the live scene
 	inline Vector Rotate(Vector v, const Fit& fit)
@@ -120,9 +135,13 @@ namespace BicycleGroundFit {
 										 : share;
 	}
 
+	struct AskedPitch {
+		float operator()(float pitch, float) const { return pitch; }
+	};
+
 	//a buried wheel rises clear and a floating one is never lowered: pitch carries the difference while both tyres are near the road, lift the rest
-	template<typename Probe>
-	Fit Solve(const Wheel (&wheels)[2], Probe probe)
+	template<typename Probe, typename Shape = AskedPitch>
+	Fit Solve(const Wheel (&wheels)[2], Probe probe, Shape shape = Shape())
 	{
 		Fit fit;
 		float rise[2] = {}, gap = 0, depth = 0;
@@ -136,32 +155,40 @@ namespace BicycleGroundFit {
 		}
 		fit.after[0] = fit.before[0];
 		fit.after[1] = fit.before[1];
-		if (rise[0] == 0 && rise[1] == 0) {
+		Vector delta = Sub(wheels[0].centre, wheels[1].centre);
+		float horizontal = std::sqrt(delta.x * delta.x + delta.y * delta.y);
+		float wanted = 0, target = 0;
+		bool clear = rise[0] == 0 && rise[1] == 0;
+		if (!clear) {
+			float authority = Fade(gap, 0, kPitchGap) * Fade(depth, kPitchDepth, kMaxLift);
+			float most = rise[0] > rise[1] ? rise[0] : rise[1];
+			if (authority <= 0) rise[0] = rise[1] = most;
+			else
+				for (float& wheel : rise) wheel += (1 - authority) * (most - wheel);
+			wanted = (rise[0] + rise[1]) * 0.5f;
+			if (rise[0] != rise[1]) {
+				float length = std::sqrt(Dot(delta, delta));
+				fit.status = Fit::Status::Geometry;
+				if (!HavokBody::Finite(length) || !Hinge(wheels[0].centre, wheels[1].centre, fit)) return fit;
+				float sine = (delta.z + rise[0] - rise[1]) / length;
+				fit.status = Fit::Status::Pitch;
+				if (std::fabs(sine) >= 1) return fit;
+				target = std::asin(sine) - std::atan2(delta.z, horizontal);
+				if (target > kMaxPitch) target = kMaxPitch;
+				else if (target < -kMaxPitch) target = -kMaxPitch;
+			}
+		}
+		float pitch = shape(target, 0.5f * horizontal);
+		if (clear && pitch == 0) {
 			fit.status = Fit::Status::Clear;
 			fit.valid = true;
 			return fit;
 		}
-		float authority = Fade(gap, 0, kPitchGap) * Fade(depth, kPitchDepth, kMaxLift);
-		float most = rise[0] > rise[1] ? rise[0] : rise[1];
-		if (authority <= 0) rise[0] = rise[1] = most;
-		else
-			for (float& wheel : rise) wheel += (1 - authority) * (most - wheel);
-		float wanted = (rise[0] + rise[1]) * 0.5f;
 		float extra = 0;
-		if (rise[0] != rise[1]) {
-			Vector delta = Sub(wheels[0].centre, wheels[1].centre);
-			float horizontal = std::sqrt(delta.x * delta.x + delta.y * delta.y);
-			float length = std::sqrt(Dot(delta, delta));
+		if (pitch != 0 || rise[0] != rise[1]) {
 			fit.status = Fit::Status::Geometry;
-			if (!HavokBody::Finite(length) || horizontal < 20.0f) return fit;
-			fit.pivot = Scale(Add(wheels[0].centre, wheels[1].centre), 0.5f);
-			fit.axis = {delta.y / horizontal, -delta.x / horizontal, 0};
-			float target = (delta.z + rise[0] - rise[1]) / length;
-			fit.status = Fit::Status::Pitch;
-			if (std::fabs(target) >= 1) return fit;
-			fit.pitch = std::asin(target) - std::atan2(delta.z, horizontal);
-			if (fit.pitch > kMaxPitch) fit.pitch = kMaxPitch;
-			else if (fit.pitch < -kMaxPitch) fit.pitch = -kMaxPitch;
+			if (!Hinge(wheels[0].centre, wheels[1].centre, fit)) return fit;
+			fit.pitch = pitch;
 			fit.lift = wanted;
 			fit.status = Fit::Status::Resample;
 			for (int i = 0; i < 2; ++i) {
@@ -188,12 +215,42 @@ namespace BicycleGroundFit {
 		return fit;
 	}
 
-	template<typename Probe>
-	Fit Resolve(const Wheel (&wheels)[2], uint32_t supported, Probe probe)
+	//a road seam or a clear to applied switch moves the asked pitch in one frame, the drawn pitch eases after it
+	inline float Eased(float shown, float target, float halfBase, float dt)
+	{
+		if (!HavokBody::Finite(shown) || !HavokBody::Finite(dt) || dt <= 0) return target;
+		float next = shown + (target - shown) * (1 - std::exp(-kPitchRate * dt));
+		return std::fabs(next - target) * halfBase < kPitchSettled ? target : next;
+	}
+
+	//the drawn lift never leaves a tyre buried and above that only settles back gently
+	inline void Settle(Fit& fit, float& lift, bool fresh, float dt)
+	{
+		if (!fit.valid) return;
+		uint32_t known = fit.predicted ? fit.predicted : fit.measured;
+		float floor = 0, ground[2] = {};
+		for (int i = 0; i < 2; ++i)
+			if (known & (1u << i)) {
+				ground[i] = fit.after[i] - fit.lift;
+				if (ground[i] < 0 && kSkin - ground[i] > floor) floor = kSkin - ground[i];
+			}
+		float next = fit.lift;
+		if (!fresh && HavokBody::Finite(lift) && HavokBody::Finite(dt) && dt > 0) {
+			next = lift + (fit.lift - lift) * (1 - std::exp(-(fit.lift > lift ? kLiftRise : kLiftFall) * dt));
+			if (next < floor) next = floor;
+			next = HavokBody::BumpStopPresentationLift(-next, true, false, false);
+		}
+		for (int i = 0; i < 2; ++i)
+			if (known & (1u << i)) fit.after[i] = ground[i] + next;
+		fit.lift = lift = next;
+	}
+
+	template<typename Probe, typename Shape = AskedPitch>
+	Fit Resolve(const Wheel (&wheels)[2], uint32_t supported, Probe probe, Shape shape = Shape())
 	{
 		Fit fit;
 		if (supported == 3) {
-			fit = Solve(wheels, probe);
+			fit = Solve(wheels, probe, shape);
 			if (fit.valid) return fit;
 		}
 		for (int i = 0; i < 2; ++i) {

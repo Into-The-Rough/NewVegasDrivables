@@ -28,13 +28,12 @@ tree=ast.parse((ROOT/'tests/HorseRiderEndLifetimeHarness.py').read_text())
 BASE=ast.literal_eval(next(n.value for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='PREFIX' for t in n.targets)))
 COMMON=BASE[:BASE.index('using namespace HorseMount;')]
 COMMON=COMMON.replace('#include <cassert>', '#include <cassert>\n#include <atomic>')
-COMMON=COMMON.replace('struct NiControllerSequence{','struct NiControllerSequence{enum{kSequence_Movement=0};float lastScaledTime=0,beginKeyTime=0,endKeyTime=1;float weight=1,startTime=0,endTime=0;')
-COMMON=COMMON.replace('template<class T>struct NiTArray','using BSAnimGroupSequence=NiControllerSequence;\ntemplate<class T>struct NiTArray')
+COMMON=COMMON.replace('struct NiControllerSequence{','struct NiControllerSequence{enum{kSequence_Movement=0};enum{kCycle_Loop,kCycle_Reverse,kCycle_Clamp};float lastScaledTime=0,beginKeyTime=0,endKeyTime=1;float weight=1,startTime=0,endTime=0;UInt32 cycleType=kCycle_Loop;float frequency=1;')
 COMMON=COMMON.replace('class TESIdleForm:public TESForm{};','class TESIdleForm:public TESForm{public:struct{unsigned groupFlags=7;}data;struct{struct{const char*m_data="fixture.kf";}nifPath;}anim;};')
 COMMON=COMMON.replace('SDK_STOP','SDK_STOP\nSDK_PLAY')
 COMMON=COMMON.replace('struct AnimData{Actor*actor', 'struct AnimData{enum{kSequence_Movement=0};float timePassed=0;Actor*actor')
 COMMON=COMMON.replace('class BaseProcess{public:', 'class BaseProcess{public:void*queuedEquipList=nullptr;bool IsWeaponOut(){return false;}bool GetWantsWeaponOut(){return false;}')
-COMMON=COMMON.replace('class BaseProcess{public:', 'using SInt16=short;enum{kAnimAction_Equip_Weapon=1,kAnimAction_Unequip_Weapon=2};\nclass BaseProcess{public:SInt16 GetCurrentAction(){return 0;}')
+COMMON=COMMON.replace('class BaseProcess{public:', 'using SInt16=short;enum{kAnimAction_Equip_Weapon=1,kAnimAction_Unequip_Weapon=2,kAnimAction_Reload=9,kAnimAction_ReloadLoopStart=15,kAnimAction_ReloadLoopEnd=16,kAnimAction_ReloadLoop=17};\nclass BaseProcess{public:SInt16 GetCurrentAction(){return 0;}')
 COMMON=COMMON.replace('class Actor:public TESObjectREFR', 'using MiddleHighProcess=BaseProcess;\nnamespace HorseGunPose{bool WeaponChangeQueued(const BaseProcess*){return false;}}\nclass Actor:public TESObjectREFR')
 COMMON=COMMON.replace('class BaseProcess{public:', 'class BaseProcess;void TraceGetter(BaseProcess*);\nclass BaseProcess{public:').replace('AnimData*GetAnimData(){return data;}', 'AnimData*GetAnimData(){TraceGetter(this);return data;}')
 COMMON=COMMON.replace('#include "drivables/HorseSlope.h"','#include "drivables/HorseSlope.h"\n#include "drivables/LivingMount.h"\n#include "drivables/HorseMount.h"\n#include "drivables/HorseRearJump.h"\n#include "drivables/HorseRearJumpAssets.h"')
@@ -82,6 +81,8 @@ COMMON=COMMON.replace('void UpdateSlope(Rider&', 'void ReleaseSwing(uint32_t){}D
 COMMON=COMMON.replace('void UpdateSlope(Rider&', 'void UpdateMotion(Rider&,Actor*,TESObjectREFR*,const Signals&,float){}\nvoid UpdateSlope(Rider&')
 
 DRIVER=BASE[BASE.index('using namespace HorseMount;'):BASE.index('void Run()')]
+assert DRIVER.count('RELOAD\n')==1
+DRIVER=DRIVER.replace('RELOAD\n','')
 DRIVER=DRIVER.replace('using namespace HorseMount;using namespace Drivables;', 'using namespace HorseMount;using namespace Drivables;\nbool traceGetters=false;std::vector<char>getterOrder;void TraceGetter(BaseProcess*p){if(traceGetters)getterOrder.push_back(p==&riderProcess?\'R\':p==&horseProcess?\'H\':\'X\');}')
 DRIVER=DRIVER.replace('return route==2||route==3?s_ai[0]:s_player;', 'return route==8||route==9||route==11?s_ai[0]:s_player;')
 DRIVER=DRIVER.replace('if(route==3){s_ai[1].active=true;s_ai[1].horseRefID=77;s_ai[1].riderRefID=20;}','')
@@ -136,6 +137,9 @@ def make(old):
     output=output.replace('TYPES','\n'.join(block(source,x)+';' for x in types))
     symbols=['static AnimData* StableActorAnimData(','static bool StableAiPair(','static AnimData* BodyAnimData(','static AnimData* HorseAnimData(','static bool IsOurs(','static bool IsHorseAction(','static void ForgetHorseSlope(','static void ForgetVisual(','static void ClearCurrentActionState(','static void ResetActionState(','static bool FormOwned(','static void ClearHitState(','static bool SetDeathHold(','static bool CanRequest(','static bool HitAvailable(','static bool DeathAvailable(','static UInt8 SelectDeathClip(','static bool IsJumpAction(','static bool IsRearAction(','static UInt8 RearActionForSide(','static UInt8 JumpActionForGroup(','static UInt8 ClipForGroup(']
     helpers='\n'.join(block(source,x) for x in symbols)
+    if not old:
+        helpers+='\n'+'\n'.join(re.search(x,source)[0] for x in [r'constexpr float kReloadSeatReleaseMax = [^;]+;',r'static UInt32 s_reloadSeatLogFrame = [^;]+;'])
+        helpers+='\n'+'\n'.join(block(source,x) for x in ['static bool NativeReloadAction(','static void EndReloadHold(','static float AdvanceSeatTime('])
     helpers+='\n'+block(source,'struct PairContinuation')+';\n'+block(source,'static PairContinuation CapturePair(AnimData*')
     if not old:helpers+='\n'+block(source,'static PairContinuation CapturePair(Actor*')
     if not old:

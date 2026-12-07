@@ -68,6 +68,7 @@ namespace DeckSlope {
 		//the nose's climb from which a stall turns the ride round
 		float slope = kTurnSlope;
 		bool grounded = false;
+		bool automatic = false;
 		//a grind, a flip or a manual has the board
 		bool blocked = false;
 	};
@@ -95,10 +96,10 @@ namespace DeckSlope {
 			return out;
 		}
 		if (!t.active) {
-			if (!in.grounded || in.blocked || !(in.noseZ >= in.slope) || in.speed > kStallSpeed || in.speed < -kRollBack) return out;
+			if ((!in.automatic && std::fabs(in.steer) < 0.5f) || !in.grounded || in.blocked || !(in.noseZ >= in.slope) || in.speed > kStallSpeed || in.speed < -kRollBack) return out;
 			t.active = true;
 			t.time = 0;
-			//the way a steer key asks, else the way the board is already coming round
+			//an unsteered cycle follows its existing spin
 			t.direction = std::fabs(in.steer) >= 0.5f ? (in.steer > 0 ? 1.0f : -1.0f) : (in.spin > 0 ? -1.0f : 1.0f);
 			out.started = true;
 		}

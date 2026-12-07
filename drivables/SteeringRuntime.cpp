@@ -70,7 +70,12 @@ namespace Drivables::SteeringRuntime
 		float differentialCommand = 0;
 		float rackInputRate = c.rackInputRate * steeringEnvelope.inputRateScale;
 		float motorcycleRiderCommand = 0;
-		if (balanceSteering) {
+		if (c.deckPropulsion && c.balanceSteering) {
+			state.motorcycleIntent = state.motorcycleControl = steerInput;
+			motorcycleRiderCommand = -steerInput;
+			steer = -motion.frontSteer;
+			state.fSteerDeg = steer * 57.2957795f;
+		} else if (balanceSteering) {
 			DrivingDynamics::MotorcycleControlPreset riderPreset =
 				DrivingDynamics::ResolveMotorcycleControlPreset(c.handlingPreset, c.motorcycle != 0);
 			if (request.plannedBicycle && c.bicycle && !c.motorcycle) {
@@ -95,8 +100,7 @@ namespace Drivables::SteeringRuntime
 				state.motorcycleIntent, riderPreset);
 			state.fSteerDeg = steer * 57.2957795f;
 			motorcycleRiderCommand = -state.motorcycleControl;
-		}
-		else if (differentialMode) {
+		} else if (differentialMode) {
 			differentialCommand = DrivingDynamics::Clamp(solverSteerInput - request.pull, -1.0f, 1.0f) * response;
 			if (!request.analogue)
 				state.fSteerDeg = DrivingDynamics::AdvanceDigitalSteering(state.fSteerDeg,
@@ -107,8 +111,7 @@ namespace Drivables::SteeringRuntime
 			else if (state.fSteerDeg < -c.steerMax) state.fSteerDeg = -c.steerMax;
 			state.steerCapDeg = state.steerBaseCap = c.steerMax;
 			state.steerAlignAngle = 0;
-		}
-		else {
+		} else {
 			float stabilityLimit = steerMaxAngle
 				+ state.stability.steeringLimit * 57.2957795f;
 			if (stabilityLimit > c.steerMax) stabilityLimit = c.steerMax;

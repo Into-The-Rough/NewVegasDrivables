@@ -43,6 +43,8 @@ namespace Drivables::NativeUI
 
 	bool Hovered(const Rect& screen);
 	bool Clicked(const Rect& screen);
+	//the pointer as BeginFrame got it, for a drag that outlives the hover
+	const Pointer& CurrentPointer();
 
 	float TextWidth(Face face, float size, const char* text);
 	float Text(ImDrawList* draw, const Canvas& canvas, Face face, float x, float y, float size, ImU32 color,

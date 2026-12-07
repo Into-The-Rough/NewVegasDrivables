@@ -148,7 +148,7 @@ namespace Drivables::HintsPolicy
 		{"deck.spin", R(Ride::Skateboard), Kind::Trick, State::Moving, "In the air, hold {MoveLeft} or {MoveRight} to spin the board. Half a turn or more scores.", kEvent, false},
 		{"deck.grab", R(Ride::Skateboard), Kind::Trick, State::Moving, "In the air, hold {Handbrake} to grab the board. No grabbing mid-kickflip, so jump without {MoveForward}.", kEvent, false},
 		{"deck.manual", R(Ride::Skateboard), Kind::Trick, State::Moving, "Hold {Handbrake} to balance on the rear wheels. Hold too long and you fall.", kEvent, false},
-		{"deck.turnround", R(Ride::Skateboard), Kind::Trick, State::Moving, "Run out of speed up a ramp and the board turns round by itself. Hold {MoveLeft} or {MoveRight} to pick the way.", kEvent, false},
+		{"deck.turnround", R(Ride::Skateboard), Kind::Trick, State::Moving, "As you stall going up a ramp, hold {MoveLeft} or {MoveRight} to kickturn. Leave steering centered to roll back down.", kEvent, false},
 		{"deck.combo", R(Ride::Skateboard), Kind::Trick, State::Moving, "String tricks together and the score multiplies. Fall off and you lose the lot.", kEvent, false},
 		{"hop.drive", R(Ride::Hopper), Kind::Basic, State::OnRide, "{MoveForward} Bounce. {MoveLeft} / {MoveRight} Steer.", Action::MoveForward, false},
 		{"hop.charge", R(Ride::Hopper), Kind::Trick, State::Moving, "Hold {Jump} to charge a jump. Release to jump.", kEvent, false},

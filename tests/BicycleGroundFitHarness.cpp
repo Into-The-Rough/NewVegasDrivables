@@ -173,5 +173,96 @@ int main()
 			assert(fit.valid && fit.lift < 3.2f);
 		}
 	}
-	std::puts("PASS bicycle rigid fit: front/rear/both, slopes, lip dense check, floating and buried wheels, continuity across clearances, invalid geometry, 10000 profiles, 30/60/144 Hz, query budget");
+	//drawn fit, as the presentation runs it: tyres clear at the drawn pitch and lift every frame, the drawn pitch never jumps
+	float asked = 0;
+	auto present = [&](float& pitch, float& lift, bool& shown, float dt) {
+		bool fresh = !shown;
+		auto fit = Solve(wheels, ground, [&](float target, float halfBase) {
+			asked = target;
+			return fresh ? target : Eased(pitch, target, halfBase, dt);
+		});
+		if (fit.valid) {
+			Settle(fit, lift, fresh, dt);
+			pitch = fit.pitch;
+			shown = true;
+		}
+		return fit;
+	};
+	auto drawnClear = [&](const Fit& fit) {
+		for (int i = 0; i < 2; ++i) {
+			Wheel moved = wheels[i];
+			moved.centre = Point(moved.centre, fit);
+			moved.axis = Rotate(moved.axis, fit);
+			float clearance;
+			assert(Clearance(moved, ground, clearance, true) && clearance >= -0.002f);
+		}
+	};
+	{
+		float pitch = 0, lift = 0;
+		bool shown = false;
+		front = 6;
+		rear = 0;
+		auto fit = present(pitch, lift, shown, 1.0f / 72);
+		assert(shown && fit.pitch == asked && fit.lift > 2.9f);
+		float before = fit.lift, beforePitch = fit.pitch;
+		//the road falls away under the front tyre: the frame settles back and its pitch eases out over several frames
+		front = 0;
+		fit = present(pitch, lift, shown, 1.0f / 72);
+		assert(asked == 0 && fit.lift < before && fit.lift > 0.5f * before && fit.pitch < beforePitch && fit.pitch > 0.5f * beforePitch);
+		drawnClear(fit);
+		for (int frame = 0; frame < 144; ++frame) {
+			float last = fit.lift;
+			fit = present(pitch, lift, shown, 1.0f / 72);
+			assert(fit.lift <= last + 0.0001f);
+			drawnClear(fit);
+		}
+		assert(fit.status == Fit::Status::Clear && fit.lift < 0.01f && fit.pitch == 0);
+		//a buried tyre is lifted clear on its first frame
+		front = 6;
+		fit = present(pitch, lift, shown, 1.0f / 72);
+		drawnClear(fit);
+		assert(fit.lift > 1.0f && std::fabs(fit.pitch) < std::fabs(asked));
+	}
+	{
+		std::mt19937 rng(7);
+		std::uniform_real_distribution<float> height(-1.0f, 8.0f);
+		std::uniform_int_distribution<int> step(0, 9);
+		float pitch = 0, lift = 0;
+		bool shown = false;
+		int eased = 0;
+		for (int frame = 0; frame < 4000; ++frame) {
+			if (!step(rng)) front = height(rng);
+			if (!step(rng)) rear = height(rng);
+			float last = pitch;
+			queries = 0;
+			auto fit = present(pitch, lift, shown, 1.0f / 60);
+			assert(fit.valid && queries <= 156);
+			drawnClear(fit);
+			assert(!frame || std::fabs(fit.pitch - last) <= std::fabs(asked - last) + 0.0001f);
+			eased += fit.pitch != asked;
+		}
+		assert(eased > 0);
+	}
+	{
+		float settled[3];
+		int rates[3] = {30, 60, 144};
+		for (int r = 0; r < 3; ++r) {
+			float pitch = 0, lift = 0;
+			bool shown = false;
+			front = 6;
+			rear = 0;
+			present(pitch, lift, shown, 1.0f / rates[r]);
+			front = 0;
+			for (int frame = 0; frame < rates[r] / 10; ++frame) present(pitch, lift, shown, 1.0f / rates[r]);
+			settled[r] = pitch;
+		}
+		assert(std::fabs(settled[2]) > 0.01f && std::fabs(settled[0] - settled[2]) < 0.004f && std::fabs(settled[1] - settled[2]) < 0.004f);
+		float pitch = std::nanf(""), lift = 1;
+		bool shown = true;
+		front = 6;
+		auto fit = present(pitch, lift, shown, 1.0f / 60);
+		assert(fit.valid && fit.pitch == asked && std::isfinite(lift));
+		drawnClear(fit);
+	}
+	std::puts("PASS bicycle rigid fit: front/rear/both, slopes, lip dense check, floating and buried wheels, continuity across clearances, invalid geometry, 10000 profiles, 30/60/144 Hz, query budget, drawn fit clear every frame, eased pitch, gentle settle, rate-independent");
 }

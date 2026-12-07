@@ -65,6 +65,9 @@
 #include "dynamics/RoadsideContact.h"
 #include "drivables/VehicleServiceRuntime.h"
 #include "drivables/VehicleIntroduction.h"
+#include "drivables/BoardPickup.h"
+#include "drivables/BoardPlacement.h"
+#include "drivables/CarriedBoard.h"
 #include "drivables/VehicleServiceAccess.h"
 #include "drivables/VehicleInteraction.h"
 #include "drivables/VehicleInteractionAccess.h"
@@ -7110,6 +7113,7 @@ namespace Drivables {
 		}
 		if (interaction == VehicleServicePolicy::kMount
 			|| interaction == VehicleServicePolicy::kRob) {
+			if (interaction == VehicleServicePolicy::kMount && BoardPickup::Begin(hull)) return 1;
 			if (interaction == VehicleServicePolicy::kMount
 				&& VehicleIntroduction::Defer(hull, VehicleIntroduction::Action::Board)) return 1;
 			BeginMount(hull);
@@ -8232,6 +8236,11 @@ namespace Drivables {
 				  s_landingGate, landingContact, landingBothAxles, landingSupport, dt);
 		bool freshPlane = ph[0] && ph[1] && ph[2] && ph[3];
 		float landingVz = freshPlane ? DrivingDynamics::SurfaceNormalSpeed(vzMS, velX, velY, contactPitch, contactRoll) : vzMS;
+		if (c.deckPropulsion && contactEvent == DrivingDynamics::kLandingContactCandidate && SupportRide::Engaged() && SupportRide::Touching()) {
+			NiVector3 n;
+			SupportRide::QueryUp(n);
+			landingVz = s_trueWX * n.x + s_trueWY * n.y + vzMS * n.z;
+		}
 		LandingDamage::Result landingDamage = TrackLandingDamage(veh, contactEvent, landingVz, dt, landingContact);
 		bool landedThisFrame = false;
 		if (contactEvent == DrivingDynamics::kLandingContactTakeoff) {
@@ -8435,13 +8444,12 @@ namespace Drivables {
 				Log("hopper: off-vertical landing up %.2f, bailing", upDot);
 			}
 		}
-		if (landedThisFrame && s_cfg.deckPropulsion && !s_aiDriving && s_hkRoot)
-			DeckRideRuntime::GradeLanding(s_cur->deckRide,
-				s_hkRoot->m_transformWorld.rotate.cr[2][2], fabsf(s_fVertVel),
-				s_impactBailoutPending);
-
-		if (landedThisFrame && s_cfg.deckPropulsion && !s_aiDriving && s_hkRoot)
-			DeckTricksRuntime::Landed(s_hkRoot->m_transformWorld.rotate.cr[2][2], fabsf(s_fVertVel));
+		if (landedThisFrame && s_cfg.deckPropulsion && !s_aiDriving && s_hkRoot) {
+			float up = SupportRide::Up(s_hkRoot->m_transformWorld.rotate.cr[2][2]);
+			float impact = s_landImpact.vertical;
+			DeckRideRuntime::GradeLanding(s_cur->deckRide, up, impact, s_impactBailoutPending);
+			DeckTricksRuntime::Landed(up, impact);
+		}
 
 		//short, violent drops still carry real landing energy even below the fall-time gate
 		if (landedThisFrame) {
@@ -9146,7 +9154,7 @@ namespace Drivables {
 			//back is the foot on the ground while the board rolls and a backward push from a standstill
 			deckAccel = DeckRideRuntime::Advance(s_cur->deckRide, s_dynamics, c, actor,
 				{dt, throttle, serviceBrake, handbrake, inclineAccX + DeckSlopeRuntime::Grade(), boost,
-					s_airborne, s_cur->wheelSurfaceRuntime.surface, DeckGrindRuntime::Active(), DeckSlopeRuntime::Turning()},
+					s_airborne, s_cur->wheelSurfaceRuntime.surface, DeckGrindRuntime::Active(), DeckSlopeRuntime::Turning(), velX},
 				s_balanceBailoutPending);
 		float bodyForward = (dynamicsOk ? s_dynamics.forward : velX)
 			+ (c.deckPropulsion ? weaponAccel : weaponAccel + deckAccel) * dt;
@@ -10156,7 +10164,7 @@ namespace Drivables {
 		MountedPlayerController::Hold(pc);
 		if (const char* message = CamTrim::UpdateInput(dt, s_mountPhase == 0))
 			CornerMessage(message);
-		DrivingCameraMotion::MountBoom(s_cfg, dt, seatHeight, firstPerson);
+		DrivingCameraMotion::MountBoom(s_cfg, dt, seatHeight, firstPerson, inAir);
 		if (!HorseMount::PatActive()) UpdateDriveByFire(pc, dt, lookKey);
 		else if (MountedMelee::Active()) MountedMelee::Reset(HorseMount::SwingAdapter());
 		if (!currentMount() || GetCharCtrl(mount) != (UInt8*)controller) return;
@@ -11564,7 +11572,10 @@ namespace Drivables {
 			CameraHeading::Follow(camera.motion.body, 0, false, camera.motion.heading);
 		}
 		//the steadied view takes a slope at its own pace, a loop's fast follow is the road camera's
-		if (SteadyFrame::CameraMotion(camera.motion)) camera.presentation.roadPitch = false;
+		if (SteadyFrame::CameraMotion(camera.motion)) {
+			camera.presentation.roadPitch = false;
+			camera.presentation.steadyHeading = true;
+		}
 		return DrivingCameraMotion::Update(s_cfg, camera);
 	}
 
@@ -12348,6 +12359,8 @@ namespace Drivables {
 			s_playerSession.engineDemand.running, s_playerSession.engineDemand.startTimer);
 		performance.Next(HordePerformance::UpdatePhase::Interaction);
 		DrivingMap::Update();
+		BoardPickup::Update();
+		if (RideControls::TakeSkateboardPress()) CarriedBoard::Use();
 		VehicleIntroduction::Update();
 		UpdateVehicleServiceMenu();
 		TimeGlobal* campTime = TimeGlobal::Get();
@@ -12485,6 +12498,8 @@ namespace Drivables {
 		ProcessPendingDetonate();
 		performance.Next(HordePerformance::UpdatePhase::Race);
 		Racing::Update(dt);
+		CarriedBoard::Update();
+		BoardPlacement::Update();
 		VehicleGarage::Update(dt);
 		VehicleAwards::Update(dt);
 		AwardNotification::Update(dt, ui && ui->currentMode == 1 && !ui->pipBoyMode && !ConfigMenu::IsOpen() && !ConsoleIsOpen());
@@ -12876,6 +12891,7 @@ namespace Drivables {
 		WildHorses::OnWorldReset(loadingSave);
 		VehicleAccess::OnWorldReset(loadingSave);
 		VehicleGarage::OnWorldReset(loadingSave);
+		CarriedBoard::OnWorldReset(loadingSave);
 		VehicleAwards::OnWorldReset(loadingSave);
 		WorldDistribution::OnWorldReset(loadingSave);
 		IndustrialDiscovery::OnWorldReset(loadingSave);
@@ -12891,6 +12907,9 @@ namespace Drivables {
 		HorseStaminaRuntime::Reset();
 		HorseStaminaRuntime::HideHUD();
 		HorseTethers::OnWorldReset(loadingSave);
+		BoardPickup::Reset();
+		RideControls::ResetSkateboardPress();
+		BoardPlacement::Reset();
 		VehicleIntroduction::Cancel();
 		ClearVehicleServiceSession("world-reset");
 		DrivingPause::CancelTravel();
@@ -13151,6 +13170,7 @@ namespace Drivables {
 		HorseDroppings::Save(ser);
 		VehicleAccess::Save(ser);
 		VehicleGarage::Save(ser);
+		CarriedBoard::Save(ser);
 		VehicleAwards::Save(ser);
 		WorldDistribution::Save(ser);
 		IndustrialDiscovery::Save(ser);
@@ -13268,6 +13288,7 @@ namespace Drivables {
 		HorseFalls::PrepareLoad();
 		VehicleAccess::PrepareLoad();
 		VehicleGarage::PrepareLoad();
+		CarriedBoard::PrepareLoad();
 		VehicleAwards::PrepareLoad();
 		WorldDistribution::PrepareLoad();
 		IndustrialDiscovery::PrepareLoad();
@@ -13325,6 +13346,7 @@ namespace Drivables {
 			else if (type == TravellerLedger::kRecordType) TravellerLedger::Load(ser, version, length);
 			else if (type == JourneyLedger::kRecordType) JourneyLedger::Load(ser, version, length);
 			else if (type == TrafficLeftovers::kRecordType) TrafficLeftovers::Load(ser, version, length);
+			else if (type == CarriedBoard::kRecordType) CarriedBoard::Load(ser, version, length);
 			else if (type == VehicleGarage::kRecordType) VehicleGarage::Load(ser, version, length);
 			else if (type == VehicleAwards::kRecordType) VehicleAwards::Load(ser, version, length);
 			else if (type == ArenaVehicleAccess::kRecordType) ArenaVehicleAccess::Load(ser, version, length);
@@ -13421,6 +13443,7 @@ namespace Drivables {
 		HorseFalls::ClearPersistent(loadingSave);
 		VehicleAccess::ClearPersistent(loadingSave);
 		VehicleGarage::ClearPersistent(loadingSave);
+		CarriedBoard::ClearPersistent(loadingSave);
 		VehicleAwards::ClearPersistent(loadingSave);
 		WorldDistribution::ClearPersistent(loadingSave);
 		IndustrialDiscovery::ClearPersistent(loadingSave);
@@ -13522,6 +13545,7 @@ namespace Drivables {
 		Racing::OnPostLoad(succeeded);
 		VehicleAccess::OnPostLoad(succeeded);
 		VehicleGarage::OnPostLoad(succeeded);
+		CarriedBoard::OnPostLoad(succeeded);
 		VehicleAwards::OnPostLoad(succeeded);
 		WorldDistribution::OnPostLoad(succeeded);
 		IndustrialDiscovery::OnPostLoad(succeeded);

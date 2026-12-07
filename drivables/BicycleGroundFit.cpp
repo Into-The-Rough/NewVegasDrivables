@@ -22,13 +22,18 @@ namespace Drivables::BicyclePresentation {
 		const SuspensionWheelVisualFrame& wheels, const float* radius,
 		BicycleGroundDiagnostics::Result* trace)
 	{
+		auto drop = [&]() {
+			history.bicycleFitPitch = history.bicycleFitLift = 0;
+			history.bicycleFitShown = false;
+			return false;
+		};
 		if (!scene.vehicle || !scene.root || !config.bicycleGroundFit
 			|| !config.bicycle || config.motorcycle || !config.oneBody
 			|| s_cur != &s_playerSession || s_cur->passiveMotion || !HkActive()
 			|| (s_mountPhase && s_mountPhase != kMountingPhase)
 			|| s_jumpGrace > 0 || s_cur->cyclePresentation.wheelieTime > 0
 			|| motion.airborne || motion.flight || motion.rollover || motion.rolloverActive
-			|| motion.havokRollover || wheels.count < 3) return false;
+			|| motion.havokRollover || wheels.count < 3) return drop();
 		BicycleGroundFit::Wheel sampled[2] = {};
 		uint32_t supported = 0;
 		for (int i = 0; i < 2; ++i) {
@@ -49,22 +54,30 @@ namespace Drivables::BicyclePresentation {
 			sample.halfWidth = PuncturedTyre::HalfWidth(PuncturedTyre::Find(wheel));
 			supported |= 1u << i;
 		}
-		if (!supported) return false;
+		if (!supported) return drop();
 		BicycleGroundSurface::Probe surface(scene);
-		auto fit = BicycleGroundFit::Resolve(sampled, supported,
-			[&](float x, float y, float z, float& ground) { return surface(x, y, z, ground); });
+		//a landing or a fresh ride has no drawn fit to ease from and takes the solve whole
+		bool fresh = !history.bicycleFitShown;
+		auto fit = BicycleGroundFit::Resolve(
+			sampled, supported, [&](float x, float y, float z, float& ground) { return surface(x, y, z, ground); },
+			[&](float target, float halfBase) { return fresh ? target : BicycleGroundFit::Eased(history.bicycleFitPitch, target, halfBase, scene.dt); });
+		if (fit.valid) {
+			BicycleGroundFit::Settle(fit, history.bicycleFitLift, fresh, scene.dt);
+			history.bicycleFitPitch = fit.pitch;
+			history.bicycleFitShown = true;
+		}
 		if (trace) {
 			trace->stage = "fit";
 			trace->wheel = -1;
 			trace->solved = true;
 			trace->fit = fit;
 		}
-		if (!fit.valid) return false;
+		if (!fit.valid) return drop();
 		if (fit.pitch != 0 || fit.lift != 0) {
 			auto* lean = (NiAVObject*)FindWheelNode(scene.root, "##DrvLean");
 			if (trace) trace->stage = "lean";
 			if (!lean || !lean->m_parent
-				|| fabsf(lean->m_parent->m_transformWorld.scale) < 0.001f) return false;
+				|| fabsf(lean->m_parent->m_transformWorld.scale) < 0.001f) return drop();
 			NiMatrix33 world(lean->m_transformWorld.rotate);
 			for (int column = 0; column < 3; ++column) {
 				auto v = BicycleGroundFit::Rotate({world.cr[0][column], world.cr[1][column], world.cr[2][column]}, fit);

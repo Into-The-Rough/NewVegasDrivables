@@ -39,6 +39,7 @@ namespace Drivables
 			Work,
 			Thermal,
 			Footwork,
+			UseSkateboard,
 			Count
 		};
 
@@ -339,6 +340,7 @@ namespace Drivables
 			Layout layout{};
 			bool drawn = mode == Mode::WeaponDrawn;
 			if (ride == Ride::OnFoot) {
+				KeyOnly(layout, Action::UseSkateboard);
 				Put(layout, Action::HorseCare, PadButton(kPadDown));
 				layout.hold[(unsigned)Action::HorseCare] = true;
 				return layout;
@@ -534,7 +536,7 @@ namespace Drivables
 			"Handbrake", "Horn", "Lights", "RadioPower", "RadioNext", "LookBack", "Ignition", "Recover",
 			"WeaponToggle", "Reload", "Fire", "Aim", "Payload", "LandingGear", "Cruise", "FreeLook", "Map",
 			"HorseCare", "RudderLeft", "RudderRight", "TrimToggle", "TrimUp", "TrimDown", "TrimIn",
-			"TrimOut", "TrimReset", "Kick", "Throw", "Flare", "Camera", "Work", "Thermal", "Footwork"};
+			"TrimOut", "TrimReset", "Kick", "Throw", "Flare", "Camera", "Work", "Thermal", "Footwork", "UseSkateboard"};
 
 		struct PadOverride
 		{
@@ -557,7 +559,7 @@ namespace Drivables
 			PadOverride parsed;
 			for (unsigned i = 0; i < kRideCount; i++) if (SameName(ride, kRideNames[i])) parsed.ride = (Ride)i;
 			for (unsigned i = 0; i < kActionCount; i++) if (SameName(dot + 1, kActionNames[i])) parsed.action = (Action)i;
-			if (parsed.ride == Ride::Count || parsed.action == Action::Count || IsMove(parsed.action)) return false;
+			if (parsed.ride == Ride::Count || parsed.action == Action::Count || parsed.action == Action::UseSkateboard || IsMove(parsed.action)) return false;
 			if (!ParsePadCode(value, parsed.code)) return false;
 			out = parsed;
 			return true;
@@ -648,6 +650,7 @@ namespace Drivables
 			case Action::FreeLook: return "Free look / view";
 			case Action::Map: return "Map";
 			case Action::HorseCare: return ride == Ride::OnFoot ? "Whistle / pet (hold)" : "Reassure / pat";
+			case Action::UseSkateboard: return "Use skateboard";
 			case Action::Footwork: return "Piaffe / sidestep (hold)";
 			case Action::RudderLeft: return "Rudder left";
 			case Action::RudderRight: return "Rudder right";

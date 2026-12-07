@@ -2126,17 +2126,26 @@ namespace Drivables {
 		return HorseGunPosePolicy::MountedAimWithinFireArc(yaw);
 	}
 
+	static bool ReadyItemInput(OSInputGlobals* input, unsigned state)
+	{
+		using namespace RideControls;
+		if (PadCode(Action::Reload) == ResolvePad(PadControl(kReadyItem), input->controllerBinds))
+			return MountInput::ControlState(eCtrlID_ReadyItem, state);
+		if (state == kKeyState_Held) return Held(Action::Reload);
+		if (state == kKeyState_Depressed) return Released(Action::Reload);
+		return Pressed(Action::Reload);
+	}
+
 	static bool UpdateMountedReadyItem(PlayerCharacter* pc, OSInputGlobals* input, float dt)
 	{
 		if (s_mountPhase) {
 			ClearMountedReadyItem();
 			return false;
 		}
-		bool down = MountInput::ControlState(eCtrlID_ReadyItem, kKeyState_Pressed)
-			|| MountInput::ControlState(eCtrlID_ReadyItem, kKeyState_Held);
+		bool down = ReadyItemInput(input, kKeyState_Held);
 		if (!down) {
 			//vanilla keeps the latch through the depressed frame
-			if (!MountInput::ControlState(eCtrlID_ReadyItem, kKeyState_Depressed))
+			if (!ReadyItemInput(input, kKeyState_Depressed))
 				ClearMountedReadyItem();
 			return false;
 		}
@@ -2586,7 +2595,7 @@ namespace Drivables {
 		UInt8 extendedClip = weapInfo->HasWeaponMod(
 			TESObjectWEAP::kWeaponModEffect_IncreaseClipCapacity);
 		UInt32 capacity = weap->GetClipCapacity(extendedClip);
-		bool reloadPressed = MountInput::ControlState(eCtrlID_ReadyItem, kKeyState_Pressed);
+		bool reloadPressed = ReadyItemInput(input, kKeyState_Pressed);
 		if (reloadPressed && clip >= 0 && reserve > 0 && capacity > 0
 			&& (UInt32)clip < capacity && !nativeReload && !s_dbReloadRequested) {
 			RequestDriveByReload(pc, weap, extendedClip, "manual", clip, reserve, capacity);

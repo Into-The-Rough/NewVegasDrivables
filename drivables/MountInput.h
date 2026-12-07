@@ -6,6 +6,7 @@ namespace Drivables::MountInput
 {
 	void Begin();
 	void Reset();
+	bool Active();
 	void CaptureInput();
 	bool KeyHeld(unsigned key);
 	bool MouseHeld(unsigned button);

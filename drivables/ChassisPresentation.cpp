@@ -86,6 +86,12 @@ namespace Drivables::ChassisPresentation
 		float corneringRoll = motorcyclePose && std::isfinite(rider.bicycleLean)
 			? rider.bicycleLean * (1 - 0.75f * MotorcyclePitch::Amount(rider.motorcyclePitch))
 				* (1 - 0.5f * MotorcyclePitch::StoppieAmount(rider.motorcyclePitch)) : 0;
+		if (config.deckPropulsion && config.balanceSteering && !rider.passive && !rider.flight
+			&& !rider.rollover && !rider.physicalRollover && std::isfinite(rider.bicycleLean)) {
+			//the deck and both axles share this pivot, limiting bank to half a unit at the tread
+			constexpr float kMaxDeckBank = 0.08f;
+			corneringRoll = DrivingDynamics::Clamp(rider.bicycleLean * 0.25f, -kMaxDeckBank, kMaxDeckBank);
+		}
 		float tailYaw = (motorcyclePose ? MotorcyclePitch::TailYaw(rider.motorcyclePitch) + rider.whipYaw : 0) + rider.spinYaw;
 		if (motorcyclePose) corneringRoll += MotorcyclePitch::BalanceRoll(rider.motorcyclePitch)
 			+ MotorcyclePitch::TailRoll(rider.motorcyclePitch);

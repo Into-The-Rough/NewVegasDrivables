@@ -58,6 +58,9 @@ struct PlayerCharacter:Actor {
  static PlayerCharacter* GetSingleton(){static PlayerCharacter pc;return &pc;}
 };
 struct NiNode {};struct NiAVObject {};struct NiVector3 {};struct NiMatrix33 {};
+struct NiControllerSequence {int m_uiRefCount=0;};
+struct BSAnimGroupSequence:NiControllerSequence {};
+void NiReleaseObject(NiControllerSequence* s){assert(s->m_uiRefCount>0);--s->m_uiRefCount;}
 void Log(const char*,...){}
 void InterlockedExchange(volatile LONG* slot,LONG value){*slot=value;}
 namespace Drivables {
@@ -88,7 +91,7 @@ void ClearHitState(Rider& r){r.hitActive=false;}
 void ResetActionState(Rider& r){r.action=HorseAction::State();}
 void ResetVisual(Rider&,Actor*){}
 '''
-for signature in ("static bool BeginRider(", "bool Begin(PlayerCharacter* pc,",
+for signature in ("static void EndReloadHold(", "static bool BeginRider(", "bool Begin(PlayerCharacter* pc,",
                   "void PlayerRevealed()", "static float BeginDismountClipFor("):
     fixture += block(horse, signature) + "\n"
 fixture += r'''
@@ -101,7 +104,9 @@ void Check(){
   s_player=Rider();s_player.player=true;s_mountFromRight=side;
   //a load must also discard a previous entry interrupted before its reveal.
   s_player.mountArmed=true;s_player.mountHold=0.7f;s_player.currentClip=kMountLeft;
+  BSAnimGroupSequence seat;seat.m_uiRefCount=2;s_player.reloadSeat=&seat;s_player.reloadHold=true;
   assert(Begin(pc,&mount,animate));
+  assert(!s_player.reloadSeat&&!s_player.reloadHold&&seat.m_uiRefCount==1);
   assert(s_player.active&&s_activeSnapshot&&Drivables::rootMotionID==mount.refID);
   assert(s_player.riderRefID==pc->refID&&s_player.horseRefID==mount.refID);
   assert(!s_player.mountArmed&&!s_player.mountClipRunning);

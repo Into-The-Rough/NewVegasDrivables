@@ -484,12 +484,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
 	<ClCompile Include="drivables\RacePresentation.cpp" />
 	<ClCompile Include="drivables\RaceLapRecords.cpp" />
 	<ClCompile Include="drivables\RaceAnnouncer.cpp" />
-	<ClCompile Include="drivables\LoadingScreenPairing.cpp" />
-	<ClCompile Include="drivables\LoadingOptions.cpp" />
 	<ClCompile Include="drivables\RacePreparation.cpp" />
-	<ClCompile Include="drivables\LoadingCapture.cpp">
-      <ForcedIncludeFiles></ForcedIncludeFiles>
-    </ClCompile>
 	<ClCompile Include="drivables\PadOwnership.cpp" />
 	<ClCompile Include="drivables\HorseFriendlyFire.cpp" />
 	<ClCompile Include="drivables\SealedCab.cpp" />
@@ -611,6 +606,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClCompile Include="drivables\SeatClone.cpp" />
     <ClCompile Include="drivables\TandemStoker.cpp" />
     <ClCompile Include="drivables\SeatedBody.cpp" />
+    <ClCompile Include="drivables\RiderOverlayNodes.cpp" />
     <ClCompile Include="drivables\SeatArmedPose.cpp" />
     <ClCompile Include="drivables\SeatAim.cpp" />
     <ClCompile Include="drivables\SeatSights.cpp" />
@@ -656,6 +652,10 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClCompile Include="drivables\SuspensionRuntime.cpp" />
     <ClCompile Include="drivables\VehicleServiceRuntime.cpp" />
     <ClCompile Include="drivables\VehicleIntroduction.cpp" />
+    <ClCompile Include="drivables\BoardPickup.cpp" />
+    <ClCompile Include="drivables\BoardShortcut.cpp" />
+    <ClCompile Include="drivables\CarriedBoard.cpp" />
+    <ClCompile Include="drivables\BoardPlacement.cpp" />
     <ClCompile Include="drivables\VehicleInspectionSummary.cpp" />
     <ClCompile Include="drivables\VehicleRepairTools.cpp" />
     <ClCompile Include="drivables\VehicleServiceTransactions.cpp" />
@@ -857,6 +857,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClCompile Include="drivables\RiderPackageRefs.cpp" />
     <ClCompile Include="drivables\TravellerEligibility.cpp" />
     <ClCompile Include="drivables\TravellerSettings.cpp" />
+    <ClCompile Include="drivables\RideMixPage.cpp" />
     <ClCompile Include="drivables\TravellerPage.cpp" />
     <ClCompile Include="drivables\WorldPage.cpp" />
     <ClCompile Include="drivables\JourneyContent.cpp" />
@@ -1068,6 +1069,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClInclude Include="drivables\ConfigMenuRenderer.h" />
     <ClInclude Include="drivables\EngineUI.h" />
     <ClInclude Include="drivables\RenderDevice.h" />
+    <ClInclude Include="drivables\TexturePool.h" />
     <ClInclude Include="drivables\VehicleBailout.h" />
     <ClInclude Include="drivables\VehicleRadio.h" />
     <ClInclude Include="drivables\ParkedVehicles.h" />
@@ -1272,9 +1274,6 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
 	<ClInclude Include="drivables\RaceAnnouncer.h" />
 	<ClInclude Include="dynamics\RaceAnnouncerCore.h" />
 	<ClInclude Include="dynamics\RaceAnnouncerLines.h" />
-	<ClInclude Include="drivables\LoadingCapture.h" />
-	<ClInclude Include="drivables\LoadingScreenPairing.h" />
-	<ClInclude Include="drivables\LoadingOptions.h" />
 	<ClInclude Include="drivables\RacePreparation.h" />
 	<ClInclude Include="drivables\RecordsPolicy.h" />
 	<ClInclude Include="drivables\RaceFlybyPolicy.h" />
@@ -1336,6 +1335,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClInclude Include="drivables\SeatClone.h" />
     <ClInclude Include="drivables\TandemStoker.h" />
     <ClInclude Include="drivables\SeatedBody.h" />
+    <ClInclude Include="drivables\RiderOverlayNodes.h" />
     <ClInclude Include="drivables\SeatedBodyPolicy.h" />
     <ClInclude Include="drivables\SeatArmedPose.h" />
     <ClInclude Include="drivables\SeatAim.h" />
@@ -1580,6 +1580,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClInclude Include="drivables\RiderPackageRefs.h" />
     <ClInclude Include="drivables\TravellerEligibility.h" />
     <ClInclude Include="drivables\TravellerSettings.h" />
+    <ClInclude Include="drivables\RideMixPage.h" />
     <ClInclude Include="drivables\TravellerPage.h" />
     <ClInclude Include="drivables\WorldPage.h" />
     <ClInclude Include="drivables\WorldPresetPolicy.h" />
@@ -1743,6 +1744,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClInclude Include="audio\FnvImpactBackend.h" />
     <ClInclude Include="audio\SoundSourcePolicy.h" />
     <ClInclude Include="camera\CameraMotionPolicy.h" />
+    <ClInclude Include="camera\SteadyChasePolicy.h" />
     <ClInclude Include="camera\LookRecentrePolicy.h" />
     <ClInclude Include="camera\HopperRideHeight.h" />
     <ClInclude Include="camera\VehicleCameraState.h" />

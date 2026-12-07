@@ -75,9 +75,10 @@ namespace Drivables
 		p.bicycle = config.bicycle != 0;
 		p.motorcycle = config.motorcycle != 0;
 		p.balanceSteering = config.balanceSteering != 0;
+		p.deckCarve = config.deckPropulsion && p.balanceSteering;
 		p.motorcycleBalanceSpeed = config.balanceSpeed;
 		p.motorcycleBalanceFloor = config.balanceFloor;
-		if (p.motorcycle) p.motorcycleSteerLimit = config.steerMax * 0.0174532925f;
+		if (p.motorcycle || p.deckCarve) p.motorcycleSteerLimit = config.steerMax * 0.0174532925f;
 		p.differentialSteering = config.differentialSteering != 0
 			&& !p.bicycle && !p.motorcycle;
 		p.tracked = p.differentialSteering && config.tracked;

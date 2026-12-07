@@ -4,6 +4,7 @@
 #include "drivables/Log.h"
 #include "drivables/RideShares.h"
 #include "drivables/SceneApi.h"
+#include "drivables/UserSettings.h"
 #include "drivables/VehicleProfiles.h"
 #include <cstdio>
 #include <cstdlib>
@@ -15,8 +16,8 @@ namespace Drivables
 		constexpr const char* kDefaultShares = "Bicycle:76,Horse:22,Comedy:2,Wheelchair:0.5";
 		constexpr double kDefaultUngroupedShare = 1.0;
 
-		static Table s_table;
-		//the player's worldspace profile, null rides the [Traffic] table
+		static Table s_table, s_player, s_world;
+		//the player's worldspace profile, null rides the player's [Traffic] table
 		static const Table* s_worldTable = nullptr;
 		static Rides s_rides = kRidesAll;
 
@@ -51,17 +52,54 @@ namespace Drivables
 				Log("traffic: warning, sRideShares names group %s that no profile uses", group.c_str());
 			for (const std::string& group : audit.unlisted)
 				Log("traffic: warning, profile group %s is missing from sRideShares, it weighs as ungrouped", group.c_str());
+			std::string mine = UserSettings::Read(UserSettings::kTrafficShares);
+			Table player;
+			if (!mine.empty() && (Parse(mine, player) || player.groups.empty())) {
+				Log("traffic: F10 ride mix %s unreadable, the shipped mix applies", mine.c_str());
+				player = s_table;
+			}
+			s_player = Merged(s_table, player);
+			if (Format(s_player) != Format(s_table)) Log("traffic: F10 ride mix %s", Format(s_player).c_str());
+			SetWorldTable(s_worldTable);
 		}
 
-		static const Table& Active() { return s_worldTable ? *s_worldTable : s_table; }
+		static const Table& Active() { return s_worldTable ? s_world : s_player; }
 
-		void SetWorldTable(const Table* table) { s_worldTable = table; }
+		void SetWorldTable(const Table* table)
+		{
+			s_worldTable = table;
+			if (table) s_world = Scaled(*table, s_table, s_player);
+		}
+
+		const Table& ShippedTable() { return s_table; }
+
+		const Table& PlayerTable() { return s_player; }
+
+		bool WorldTableActive() { return s_worldTable != nullptr; }
+
+		bool SetPlayerTable(const Table& table, bool save)
+		{
+			s_player = Merged(s_table, table);
+			SetWorldTable(s_worldTable);
+			if (!save) return true;
+			std::string text = Format(s_player);
+			UserSettings::Set(UserSettings::kTrafficShares, text.c_str());
+			bool saved = UserSettings::Flush();
+			Log("traffic: F10 ride mix %s%s", text.c_str(), saved ? "" : ", not saved");
+			return saved;
+		}
 
 		void SetRides(UInt32 rides) { s_rides = rides < kRidesCount ? (Rides)rides : kRidesAll; }
 
 		UInt32 CurrentRides() { return s_rides; }
 
 		bool GroupEnabled(const char* group) { return ShareOf(Active(), group ? group : "", s_rides) > 0; }
+
+		bool RideAllowed(UInt32 baseFormID)
+		{
+			Config* profile = baseFormID ? ProfileForForm(baseFormID) : nullptr;
+			return !profile || GroupEnabled(profile->trafficGroup);
+		}
 
 		UInt32 PickRide(const std::vector<UInt32>& pool, const char* source)
 		{

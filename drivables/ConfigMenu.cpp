@@ -3,6 +3,7 @@
 #include "UserConfigFile.h"
 #include "ConfigMenu.h"
 #include "ControlsKeysPage.h"
+#include "BoardShortcut.h"
 #include "WorldPage.h"
 #include "InsaneMode.h"
 #include "MountedTravellers.h"
@@ -24,6 +25,7 @@
 #include "Config.h"
 #include "ConfigKeys.h"
 #include "ConfigMenuRenderer.h"
+#include "RenderDevice.h"
 #include "DashboardPolicy.h"
 #include "RaceTravel.h"
 #include "RaceLapRecords.h"
@@ -58,6 +60,7 @@
 #include "ConfigClosePrompt.h"
 #include "ConfigResetPrompt.h"
 #include "TravellerSettings.h"
+#include "RideShares.h"
 #include "JourneyContent.h"
 #include "Traffic.h"
 #include "../nvse/GameOSDepend.h"
@@ -95,9 +98,9 @@ namespace Drivables::ConfigMenu
 		constexpr float kCanvasWidth = 1600.0f;
 		constexpr float kCanvasHeight = 900.0f;
 		constexpr UInt32 kCategoryCount = 7;
-		constexpr UInt32 kGlobalCategoryCount = 13;
+		constexpr UInt32 kGlobalCategoryCount = 12;
 		//the SETTINGS tab lists the first of these, the WORLD tab draws the rest
-		constexpr UInt32 kGlobalMenuCategories = 8;
+		constexpr UInt32 kGlobalMenuCategories = 7;
 		constexpr UInt32 kGlobalRows = 46;
 		constexpr UInt32 kKeysCategory = 6;
 		enum WorldCategory : UInt32 {
@@ -288,7 +291,7 @@ namespace Drivables::ConfigMenu
 
 		const char* const kHandlingChoices[] = { "ARCADE", "BALANCED", "SIM" };
 		const char* const kJumpAssistChoices[] = { "REALISTIC", "BALANCED", "FUN" };
-		const char* const kMotionChoices[] = { "FULL", "REDUCED", "OFF" };
+		const char* const kMotionChoices[] = {"FULL", "REDUCED", "STEADY"};
 		const char* const kUnitChoices[] = { "MPH", "KM/H" };
 		const char* const kMenuChordChoices[] = {"L3 + R3", "LB + RB", "BACK + START", "BACK + L3", "BACK + R3", "OFF"};
 		const char* const kGunChoices[] = { "GATLING", "PLASMA" };
@@ -297,7 +300,7 @@ namespace Drivables::ConfigMenu
 		const char* const kAffinityChoices[] = { "OFF", "MILESTONES", "FULL" };
 
 		const char* kGlobalCategories[kGlobalCategoryCount] = {
-			"AUDIO", "CAMERA", "DAMAGE", "DISPLAY", "DRIVING", "HORSES", "KEYS", "LOADING SCREENS", "WORLD", "VEHICLES TO FIND", "HORSE CARTS", "HOSTILE ENCOUNTERS", "SUPPLIES"};
+			"AUDIO", "CAMERA", "DAMAGE", "DISPLAY", "DRIVING", "HORSES", "KEYS", "WORLD", "VEHICLES TO FIND", "HORSE CARTS", "HOSTILE ENCOUNTERS", "SUPPLIES"};
 
 		// clang-format off
 		const GlobalSettingDef kGlobalSettings[kGlobalCategoryCount][kGlobalRows] = {
@@ -312,9 +315,9 @@ namespace Drivables::ConfigMenu
 				UIntSetting({ "Surface rolling", "ROLLING AUDIO", "", "User-wide gate for road, wind and skid loops on vehicles that support them.", 0, 1, 0 }, kGlobalToggle, &Config::sndRoll, "Audio", "bSndRoll")
 			},
 			{
-				UIntSetting({ "Camera motion", "MOTION", "", "Full keeps the authored chase experience. Reduced softens it. Off removes automatic recentering and decorative motion.", 0, 2, 0 }, kGlobalChoice, &Config::cameraMotion, "Camera", "iCameraMotion", kMotionChoices, 3),
+				UIntSetting({ "Camera motion", "MOTION", "", "Full keeps the authored chase experience. Reduced softens it. Steady uses a smooth, level third-person chase camera that glides over bumps, suspension bounce and horse strides.", 0, 2, 0 }, kGlobalChoice, &Config::cameraMotion, "Camera", "iCameraMotion", kMotionChoices, 3),
 				UIntSetting({ "Camera tilt / roll", "CAMERA TILT", "", "Off removes chase-camera tilt from steering and vehicle lean. Collision effects controls impact shake separately.", 0, 1, 0 }, kGlobalToggle, &Config::cameraRollEnabled, "Camera", "bCameraRoll"),
-				FloatSetting({ "Chase pullback", "PULLBACK", "X", "Additional chase distance at speed. Reduced retains it. Off disables it.", 0, 0.60f, 2 },
+				FloatSetting({ "Chase pullback", "PULLBACK", "X", "Additional chase distance at speed. Reduced retains it. Steady disables it.", 0, 0.60f, 2 },
 					&Config::camPullback, "Camera", "fCamPullback"),
 				UIntSetting({ "Collision effects", "COLLISION FX", "", "Allows collision shake and blur. This never changes crash damage or rider ejection.", 0, 1, 0 }, kGlobalToggle, &Config::cameraImpactEffectsEnabled, "Camera", "bCameraImpactEffects"),
 				UIntSetting({ "Crash director", "DIRECTOR", "", "Allows cinematic crash framing in Full mode. Aiming and armed built-in weapons always suppress it.", 0, 1, 0 }, kGlobalToggle, &Config::cameraDirectorEnabled, "Camera", "bCameraDirector"),
@@ -411,11 +414,6 @@ namespace Drivables::ConfigMenu
 				UIntSetting({ "Move ride camera back", "TRIM OUT", "", "Moves the camera farther away in trim mode.", 0, 255, 0 }, kGlobalKey, &Config::keyTrimOut, "Keys", "iKeyTrimOut"),
 				UIntSetting({ "Reset camera trim", "TRIM RESET", "", "Restores the default camera trim.", 0, 255, 0 }, kGlobalKey, &Config::keyTrimReset, "Keys", "iKeyTrimReset"),
 				UIntSetting({ "Weapon draw", "WEAPON", "", "Draws or holsters an allowed weapon while riding. Reload stays on the game's Ready Weapon control.", 0, 255, 0 }, kGlobalKey, &Config::keyWeaponToggle, "Keys", "iKeyWeaponToggle")
-			},
-			{
-				UIntSetting({ "Loading screens", "LOADING SCREENS", "", "Studio shots of the fleet with driving tips join the loading screen rotation. Off leaves the vanilla and other mods' screens.", 0, 1, 0 }, kGlobalToggle, &Config::loadingScreens, "Display", "bLoadingScreens"),
-				UIntSetting({ "Loading wheel", "LOADING WHEEL", "", "A spinning car wheel in place of the loading spinner. Off leaves whichever spinner is installed. Applies from the next load that opens a fresh loading screen.", 0, 1, 0 }, kGlobalToggle, &Config::loadingWheel, "Display", "bLoadingWheel"),
-				UIntSetting({ "Main menu background", "MAIN MENU", "", "The fleet in the studio behind the main menu in place of the game's own background. Applies from the next launch.", 0, 1, 0 }, kGlobalToggle, &Config::mainMenuBackground, "Display", "bMainMenuBackground")
 			},
 			{
 				BoolSetting({ "Capital Wasteland finds", "TTW FINDS", "", "Tale of Two Wastelands only. Bicycles, skateboards, a pogo stick, a space hopper, a unicycle, wheelchairs and a wooden cart wait in Capital Wasteland towns, each appearing the first time you pass. Ones already found stay when disabled.", 0, 1, 0 },
@@ -737,7 +735,7 @@ namespace Drivables::ConfigMenu
 		UInt32 s_padRow = 0;
 		UInt32 s_padScroll = 0;
 		SInt32 s_padCapture = -1;
-		bool s_padCaptureArmed = false;
+		BoardShortcut::Capture s_boardCapture;
 		DWORD s_padCaptureStart = 0;
 		constexpr UInt32 kPadRowCapacity = RideControls::kActionCount;
 		constexpr UInt32 kVisiblePadRows = 15;
@@ -1052,7 +1050,9 @@ namespace Drivables::ConfigMenu
 		{
 			if (owner != s_resetOwner) return true;
 			s_resetPending = before;
-			if (before) ConfigMenuRenderer::ReleaseStateBlock();
+			//on d3d9ex the atlas and native ui textures are default pool, which a reset refuses to keep
+			if (before && RenderDeviceEx()) ReleaseRenderer();
+			else if (before) ConfigMenuRenderer::ReleaseStateBlock();
 			else s_retryDevice = nullptr;
 			return true;
 		}
@@ -1126,7 +1126,7 @@ namespace Drivables::ConfigMenu
 			s_retryDevice = nullptr;
 			QueryPerformanceFrequency(&s_clockFrequency);
 			QueryPerformanceCounter(&s_lastFrame);
-			Log("config ui: renderer initialized, imgui %s", ImGui::GetVersion());
+			Log("config ui: renderer initialized, imgui %s, d3d9ex %d", ImGui::GetVersion(), RenderDeviceEx());
 			return true;
 		}
 
@@ -1925,8 +1925,8 @@ namespace Drivables::ConfigMenu
 		{
 			s_padRow = row;
 			s_padCapture = (SInt32)row;
-			s_padCaptureArmed = false;
 			s_padCaptureStart = GetTickCount();
+			s_boardCapture = {};
 			strncpy_s(s_status, "PRESS A PAD BUTTON  /  ESC CANCELS  /  BACKSPACE UNBINDS", _TRUNCATE);
 		}
 
@@ -1943,7 +1943,6 @@ namespace Drivables::ConfigMenu
 				strncpy_s(s_status, reason[0] ? reason : "THAT BUTTON CANNOT BE USED HERE", _TRUNCATE);
 				return;
 			}
-			RideControls::SaveUserPadOverrides();
 			char label[64];
 			strncpy_s(label, RideControls::ActionLabel(ride, action), _TRUNCATE);
 			for (char* c = label; *c; c++) if (*c >= 'a' && *c <= 'z') *c -= 32;
@@ -1973,23 +1972,28 @@ namespace Drivables::ConfigMenu
 			if (KeyPressed(kKeyEscape) || GetTickCount() - s_padCaptureStart > kPadCaptureTimeoutMs) {
 				s_blockEscapeRelease = KeyPressed(kKeyEscape);
 				s_padCapture = -1;
-				strncpy_s(s_status, "PAD BUTTON CHANGE CANCELLED", _TRUNCATE);
+				strncpy_s(s_status, "BINDING CHANGE CANCELLED", _TRUNCATE);
+				return;
+			}
+			if (s_boardCapture.active) {
+				if (KeyPressed(kKeyBackspace)) {
+					if (s_boardCapture.keyboard) BoardShortcut::SetKey(0, s_toggleKey, s_status, sizeof(s_status));
+					else BoardShortcut::SetChord(0, 0, RideControls::MenuChord(), s_status, sizeof(s_status));
+				} else if (!s_boardCapture.Update(s_keys, s_prevKeys, MenuPadState(s_pad), s_toggleKey,
+							   RideControls::MenuChord(), s_status, sizeof(s_status))) return;
+				if (!s_boardCapture.keyboard) s_blockPadRelease = true;
+				s_padCapture = -1;
 				return;
 			}
 			if (KeyPressed(kKeyBackspace)) { BindPadRow(RideControls::kPadNone); return; }
 			RideControls::PadState now = MenuPadState(s_pad), before = MenuPadState(s_prevPad);
-			bool any = false;
 			for (UInt8 code : kCapturablePad) {
-				bool held = RideControls::PadHeld(now, code);
-				any |= held;
-				if (s_padCaptureArmed && held && !RideControls::PadHeld(before, code)) {
+				if (RideControls::PadHeld(now, code) && !RideControls::PadHeld(before, code)) {
 					s_blockPadRelease = true;
 					BindPadRow(code);
 					return;
 				}
 			}
-			//the button that opened the capture must come up before a new one counts
-			if (!any) s_padCaptureArmed = true;
 		}
 
 		GlobalSettingDef RaceSetting(unsigned index)
@@ -2404,7 +2408,7 @@ namespace Drivables::ConfigMenu
 			s_padRow = row < count ? row : 0;
 			s_padScroll = MenuNav::KeepVisible(0, s_padRow, kVisiblePadRows, count);
 			s_zone = MenuNav::Zone::Rows;
-			sprintf_s(s_status, "%s TO CHANGE THE PAD BUTTON", MenuNav::Bound(MenuNav::Action::Accept).padName);
+			BeginPadCapture(s_padRow);
 		}
 
 		struct RowView
@@ -2770,8 +2774,10 @@ namespace Drivables::ConfigMenu
 			travellers.chance = UserSettings::ReadFloat(UserSettings::kTravellersChance);
 			TravellerSettings::Queue(travellers);
 			saved = Traffic::SetDensity((UInt32)UserSettings::ReadInt(UserSettings::kTrafficDensity)) && saved;
+			saved = RideShares::SetPlayerTable(RideShares::ShippedTable()) && saved;
 			bool journeys = UserSettings::ReadInt(UserSettings::kJourneys) != 0;
 			if (journeys != JourneyContent::Enabled()) saved = JourneyContent::SetEnabled(journeys) && saved;
+			BoardShortcut::Clear(true, true);
 			for (UInt32 ride = 0; ride < RideControls::kRideCount; ride++)
 				RideControls::ClearUserPadOverrides((RideControls::Ride)ride);
 			saved = RideControls::SaveUserPadOverrides() && saved;
@@ -3271,6 +3277,17 @@ namespace Drivables::ConfigMenu
 		void EditRideBinding(RideControls::Action action, bool pad, bool unbind)
 		{
 			if (Busy()) return;
+			if (action == RideControls::Action::UseSkateboard) {
+				if (unbind) {
+					if (pad) BoardShortcut::SetChord(0, 0, RideControls::MenuChord(), s_status, sizeof(s_status));
+					else BoardShortcut::SetKey(0, s_toggleKey, s_status, sizeof(s_status));
+				} else {
+					BeginPadCapture(s_padRow);
+					s_boardCapture = {true, !pad, false};
+					strcpy_s(s_status, pad ? "RELEASE THE BUTTONS, THEN HOLD TWO TOGETHER" : "PRESS A KEY  /  ESC CANCELS  /  BACKSPACE UNBINDS");
+				}
+				return;
+			}
 			if (pad) {
 				if (!ControlsKeysPage::HasPadCell(action)) {
 					strcpy_s(s_status, "THIS ACTION HAS NO EDITABLE PAD BUTTON");
@@ -3414,9 +3431,16 @@ namespace Drivables::ConfigMenu
 				if (index >= count) break;
 				const RideControls::PadRow& entry = rows[index];
 				float y = 214 + slot * 37.0f;
-				char keyboard[96], key[48];
+				char keyboard[96], key[48], chord[64]{};
 				SInt32 setting = RideKeyRow(entry.action);
-				if (setting >= 0) {
+				if (entry.action == RideControls::Action::UseSkateboard) {
+					FormatKey(keyboard, sizeof(keyboard), BoardShortcut::Get().key);
+					BoardShortcut::ChordLabel(chord, sizeof(chord));
+					if ((SInt32)index == s_padCapture) {
+						if (s_boardCapture.keyboard) strcpy_s(keyboard, "PRESS A KEY");
+						else strcpy_s(chord, "HOLD TWO BUTTONS");
+					}
+				} else if (setting >= 0) {
 					FormatKey(key, sizeof(key), (UInt32)s_globalAuthored[kKeysCategory][setting]);
 					strcpy_s(keyboard, key);
 				} else {
@@ -3424,7 +3448,7 @@ namespace Drivables::ConfigMenu
 					sprintf_s(keyboard, RideControls::DefaultKey(entry.action).source == RideControls::Source::Control ? "%s  /  GAME CONTROLS" : "%s  /  FIXED", key);
 				}
 				auto cell = ControlsKeysPage::DrawRow(draw, canvas, x, y, right, ride, entry, keyboard,
-					index == s_padRow, s_zone == MenuNav::Zone::Rows, (SInt32)index == s_padCapture);
+					index == s_padRow, s_zone == MenuNav::Zone::Rows, (SInt32)index == s_padCapture, chord[0] ? chord : nullptr);
 				if (s_padCapture < 0 && cell != ControlsKeysPage::Cell::None) {
 					s_padRow = index;
 					s_zone = MenuNav::Zone::Rows;
@@ -3799,7 +3823,7 @@ namespace Drivables::ConfigMenu
 				float width = s_notice ? 692.0f : 332.0f;
 				Rect button = c.Box(34 + i * 360.0f, height - 126, width, 58);
 				s_choiceButtons[i] = button;
-				if (button.Contains(s_mouseX, s_mouseY) && (s_mouseDown[0] || s_mouseX != s_choiceMouseX || s_mouseY != s_choiceMouseY))
+				if (!s_usingPad && button.Contains(s_mouseX, s_mouseY) && (s_mouseDown[0] || s_mouseX != s_choiceMouseX || s_mouseY != s_choiceMouseY))
 					s_choiceSelected = i;
 				NativeUI::Button(draw, c, 34 + i * 360.0f, height - 126, width, 58, s_notice ? "CONTINUE" : labels[i], true, s_choiceSelected == i);
 			}

@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdint>
 #include "ContactGrip.h"
+#include "DeckCarve.h"
 #include "MotorcycleDab.h"
 #include "PaddleReverse.h"
 
@@ -153,6 +154,7 @@ namespace DrivingDynamics
 		bool differentialSteering = false;
 		bool tracked = false;
 		bool directDrive = false;
+		bool deckCarve = false;
 		float mass = 1500.0f;
 		float frontDistance = 120.0f / 70.0f;
 		float rearDistance = 90.0f / 70.0f;
@@ -2382,24 +2384,13 @@ namespace DrivingDynamics
 		state.motorcycleSteerOutput = output.steering;
 	}
 
-	inline void AdvanceMotorcycleLean(State& state, const Parameters& p,
-		bool supported, const MotorcycleControlPreset& preset, float step)
+	inline void AdvanceRiderLean(State& state, const Parameters& p, float targetLean,
+		float maxLean, float frequencyScale, float step)
 	{
-		if (!BalanceSteeringEnabled(p) || step <= 0) return;
-		float maxLean = Clamp(p.motorcycleMaxLean, 0.20f, 0.90f);
-		if (!supported) {
-			state.motorcycleLeanTarget = state.leanAngle;
-			state.leanRate = ApproachLinear(state.leanRate, 0, 2.5f, step);
-			return;
-		}
-		constexpr float gravity = 9.81f;
-		//positive lateral acceleration is left; positive chassis roll is right-side-down
-		float targetLean = Clamp(-std::atan(state.contactAccelerationLat / gravity),
-			-maxLean, maxLean);
 		state.motorcycleLeanTarget = targetLean;
 		float frequency = p.motorcycleRollFrequency > 0.20f
 			? p.motorcycleRollFrequency : 0.90f;
-		frequency *= Clamp(preset.leanFrequencyScale, 0.50f, 2.50f);
+		frequency *= frequencyScale;
 		float omega = 6.283185307f * frequency;
 		float damping = Clamp(p.motorcycleRollDamping, 0.20f, 2.0f);
 		float leanAcceleration = omega * omega * (targetLean - state.leanAngle)
@@ -2414,6 +2405,23 @@ namespace DrivingDynamics
 			state.leanAngle = -maxLean;
 			if (state.leanRate < 0) state.leanRate = 0;
 		}
+	}
+
+	inline void AdvanceMotorcycleLean(State& state, const Parameters& p,
+		bool supported, const MotorcycleControlPreset& preset, float step)
+	{
+		if (!BalanceSteeringEnabled(p) || step <= 0) return;
+		float maxLean = Clamp(p.motorcycleMaxLean, 0.20f, 0.90f);
+		if (!supported) {
+			state.motorcycleLeanTarget = state.leanAngle;
+			state.leanRate = ApproachLinear(state.leanRate, 0, 2.5f, step);
+			return;
+		}
+		constexpr float gravity = 9.81f;
+		//positive lateral acceleration is left; positive chassis roll is right-side-down
+		float targetLean = Clamp(-std::atan(state.contactAccelerationLat / gravity),
+			-maxLean, maxLean);
+		AdvanceRiderLean(state, p, targetLean, maxLean, Clamp(preset.leanFrequencyScale, 0.50f, 2.50f), step);
 	}
 
 	//deviation-coordinate sprung body: u = measured deflection from rest, z = body
@@ -3482,7 +3490,7 @@ namespace DrivingDynamics
 		bool motorcycleSupported = input.supported[0] && input.supported[2];
 		MotorcycleRiderOutput riderOutput;
 		float steering = input.steering;
-		if (BalanceSteeringEnabled(p)) {
+		if (!p.deckCarve && BalanceSteeringEnabled(p)) {
 			riderOutput = MotorcycleRiderControl(state, p, input.steering,
 				input.motorcycleRiderCommand, input.motorcycleLateralG,
 				motorcycleSupported, motorcyclePreset, input.motorcycleFootDown);
@@ -3513,8 +3521,25 @@ namespace DrivingDynamics
 		float rearReference = p.mass * 9.81f * p.frontDistance
 			/ (p.frontDistance + p.rearDistance) * patchShare;
 
+		DeckCarve::Trucks trucks;
+		if (p.deckCarve) {
+			float pressure = Finite(input.motorcycleRiderCommand) ? Clamp(input.motorcycleRiderCommand, -1, 1) : 0;
+			float front = std::fmax(state.patch[0].contactTarget, state.patch[1].contactTarget);
+			float rear = std::fmax(state.patch[2].contactTarget, state.patch[3].contactTarget);
+			trucks = DeckCarve::Prepare(pressure, (front + rear) * 0.5f, Clamp(p.motorcycleMaxLean, 0.20f, 0.90f),
+				Clamp(p.motorcycleSteerLimit, 0, 0.75f), p.frontDistance + p.rearDistance,
+				Clamp(input.motorcycleLateralG, 0, 2.0f), state.forward * state.forward + state.left * state.left);
+			state.motorcycleRiderCommand = pressure;
+		}
 		for (std::uint32_t sub = 0; sub < substeps; sub++) {
-			if (BalanceSteeringEnabled(p)) {
+			if (p.deckCarve) {
+				if (input.integrate) AdvanceRiderLean(state, p, trucks.targetLean, trucks.leanLimit, trucks.response, step);
+				float speedSquared = state.forward * state.forward + state.left * state.left;
+				float truck = trucks.Angle(state.leanAngle, speedSquared);
+				state.patch[0].steer = state.patch[1].steer = truck;
+				state.patch[2].steer = state.patch[3].steer = -truck;
+				state.motorcycleSteerOutput = truck;
+			} else if (BalanceSteeringEnabled(p)) {
 				riderOutput = MotorcycleRiderControl(state, p, input.steering,
 					input.motorcycleRiderCommand, input.motorcycleLateralG,
 					motorcycleSupported, motorcyclePreset);
@@ -3665,7 +3690,7 @@ namespace DrivingDynamics
 			state.accelerationLong = state.sumForward / p.mass;
 			state.accelerationLat = state.sumLeft / p.mass;
 			state.yawAcceleration = state.yawMoment / inertia;
-			if (input.integrate)
+			if (input.integrate && !p.deckCarve)
 				AdvanceMotorcycleLean(state, p,
 					state.patch[0].supported && state.patch[2].supported,
 					motorcyclePreset, step);

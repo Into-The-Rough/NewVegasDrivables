@@ -26,6 +26,7 @@ namespace Drivables::DeckRideRuntime
 		bool grinding;
 		//the board pivots round where it stalled on a slope, it holds still meanwhile
 		bool turning;
+		float seedForward;
 	};
 
 	enum class Landing : UInt8 {

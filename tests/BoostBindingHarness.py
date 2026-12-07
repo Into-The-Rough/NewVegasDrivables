@@ -37,6 +37,7 @@ struct XINPUT_GAMEPAD_EX {};
 struct PlayerCharacter {float killCamTimer=0;static PlayerCharacter* GetSingleton(){static PlayerCharacter pc;return &pc;}};
 void Log(const char*,...) {}
 using namespace Drivables;
+namespace Drivables::BoardShortcut { void Reset(){} }
 namespace Drivables::RideControls {
 bool inputOpen=true;
 bool InputOpen(){return inputOpen;}

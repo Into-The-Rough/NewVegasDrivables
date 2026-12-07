@@ -48,6 +48,7 @@
 #include "drivables/HorseMount.h"
 #include "drivables/Hints.h"
 #include "drivables/SeatNodeEpoch.h"
+#include "drivables/RiderOverlayNodes.h"
 #include "drivables/HorseAnimClock.h"
 #include "drivables/HorseMotion.h"
 #include "HorseLife.h"
@@ -75,6 +76,7 @@
 #include <Windows.h>
 #include <atomic>
 #include "drivables/OrphanHorses.h"
+#include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -241,6 +243,7 @@ namespace HorseMount
 	//swaps idles while the climb still plays and the bare skeleton never shows
 	constexpr float kMountHandover = 0.1f;
 	constexpr float kDismountSeconds = 1.733333f;
+	constexpr float kReloadSeatReleaseMax = 1.5f;
 	constexpr float kPatSeconds = 3.0f;
 	//the clip's standing pelvis sits 37 units to the horse's left of the seat, 5.6
 	//behind it and 46 below, the feet another 60 down (forward kinematics through
@@ -415,6 +418,10 @@ namespace HorseMount
 		float slotLog = 0;
 		bool seenActive = false;
 		bool weaponTransition = false;
+		bool reloadHold = false;
+		float reloadSeatTime = 0;
+		BSAnimGroupSequence* reloadSeat = nullptr;
+		float reloadRelease = 0;
 		float swingHold = 0;
 		UInt32 swingSerial = 0;
 		bool swingReleasing = false, swingReleased = false, swingObserved = false;
@@ -759,6 +766,31 @@ namespace HorseMount
 		return std::atan2(rotate.cr[1][0], rotate.cr[0][0]);
 	}
 
+	static bool NativeReloadAction(SInt16 action)
+	{
+		return action == kAnimAction_Reload || action == kAnimAction_ReloadLoopStart
+			|| action == kAnimAction_ReloadLoopEnd || action == kAnimAction_ReloadLoop;
+	}
+
+	static UInt32 s_reloadSeatLogFrame = 0;
+
+	//the engine drops the eased-out seat idle mid reload, the hold keeps its own reference
+	static void EndReloadHold(Rider& r)
+	{
+		r.reloadHold = false;
+		if (r.reloadSeat) NiReleaseObject(r.reloadSeat);
+		r.reloadSeat = nullptr;
+	}
+
+	static float AdvanceSeatTime(const NiControllerSequence* seat, float time, float dt)
+	{
+		float span = seat->endKeyTime - seat->beginKeyTime;
+		time += dt * seat->frequency;
+		if (!std::isfinite(time) || !(span > 0.0001f) || time < seat->beginKeyTime) return seat->beginKeyTime;
+		if (seat->cycleType != NiControllerSequence::kCycle_Loop) return time < seat->endKeyTime ? time : seat->endKeyTime;
+		return seat->beginKeyTime + std::fmod(time - seat->beginKeyTime, span);
+	}
+
 	static bool SequenceActive(BSAnimGroupSequence* sequence)
 	{
 		return sequence && (sequence->state == NiControllerSequence::kState_Animating
@@ -989,11 +1021,12 @@ namespace HorseMount
 			for (int col = 0; col < 3; ++col)
 				out.cr[row][col] = row == col ? 1.0f : 0.0f;
 		float cosAngle = (m.cr[0][0] + m.cr[1][1] + m.cr[2][2] - 1.0f) * 0.5f;
-		float angle = std::acos(LivingMount::Clamp(cosAngle, -1.0f, 1.0f));
 		float ax = m.cr[2][1] - m.cr[1][2];
 		float ay = m.cr[0][2] - m.cr[2][0];
 		float az = m.cr[1][0] - m.cr[0][1];
 		float length = std::sqrt(ax * ax + ay * ay + az * az);
+		//blended bone matrices are not orthonormal, so the angle comes from the same skew part as the axis
+		float angle = std::atan2(length * 0.5f, cosAngle);
 		float axisLength = std::sqrt(axis.x * axis.x + axis.y * axis.y + axis.z * axis.z);
 		if (!std::isfinite(angle) || angle < 1e-4f || length < 1e-6f
 			|| axisLength < 1e-6f) return NiMatrix33(out);
@@ -1758,6 +1791,7 @@ namespace HorseMount
 
 	static void SuspendRider(Rider& r)
 	{
+		EndReloadHold(r);
 		auto continuation = Drivables::RideContinuation::Capture();
 		HorseHoofContact::Clear(r.slot);
 		HorseInertia::Clear(r.slot);
@@ -2620,6 +2654,7 @@ namespace HorseMount
 		r.poseEverActive = false;
 		r.suspended = false;
 		r.weaponTransition = false;
+		EndReloadHold(r);
 		r.swingHold = 0;
 		r.pat = MountedPat();
 		r.mountHold = 0;
@@ -2881,6 +2916,37 @@ namespace HorseMount
 			r.seenActive = false;
 			r.retry = 0;
 			Log("%s: weapon transition done, seat idle resumes", r.tag);
+		}
+		//a loop reload loads no shell until its start clip finishes, a seat idle request cancels it
+		if (r.player && process && NativeReloadAction(process->GetCurrentAction())) {
+			if (!r.reloadHold && !r.reloadSeat) {
+				BSAnimGroupSequence* seat = FormSequence(animData, r.current);
+				if (seat) InterlockedIncrement((volatile LONG*)&seat->m_uiRefCount);
+				r.reloadSeat = seat;
+				r.reloadSeatTime = seat ? AdvanceSeatTime(seat, seat->lastScaledTime, 0) : 0;
+				s_reloadSeatLogFrame = 0;
+				Log("%s: native reload, seat idle yields, %s held", r.tag, seat ? "seat clip" : "no seat clip");
+			} else if (r.reloadSeat) r.reloadSeatTime = AdvanceSeatTime(r.reloadSeat, r.reloadSeatTime, dt);
+			r.reloadHold = true;
+			return;
+		}
+		if (r.reloadHold) {
+			r.reloadHold = false;
+			r.reloadRelease = 0;
+			r.seenActive = false;
+			r.retry = 0;
+			Log("%s: native reload done, seat idle resumes", r.tag);
+		}
+		//the legs stay on the held clip until the returning seat idle has fully eased in
+		if (r.reloadSeat) {
+			BSAnimGroupSequence* seat = FormSequence(animData, r.current);
+			r.reloadSeatTime = AdvanceSeatTime(r.reloadSeat, r.reloadSeatTime, dt);
+			r.reloadRelease += dt;
+			bool back = seat && seat->state == NiControllerSequence::kState_Animating;
+			if (back || r.reloadRelease > kReloadSeatReleaseMax) {
+				Log("%s: reload seat hold released after %.2fs, %s", r.tag, r.reloadRelease, back ? "seat idle animating" : "timed out");
+				EndReloadHold(r);
+			}
 		}
 		if (r.currentClip != r.desiredClip) {
 			Request(r, animData, r.desiredClip);
@@ -3761,6 +3827,60 @@ namespace HorseMount
 
 #if DRIVABLES_BUILD_MODE == 0
 #endif
+	//the engine reload pushes the seat clip off the whole body, the pelvis and legs stay on it
+	static void HoldReloadSeat(const Rider& r, Actor* rider, NiNode* riderRoot)
+	{
+		static const char* const kSeatBones[] = {"Bip01 Pelvis", "Bip01 L Thigh", "Bip01 L Calf", "Bip01 L Foot",
+			"Bip01 L Toe0", "Bip01 R Thigh", "Bip01 R Calf", "Bip01 R Foot", "Bip01 R Toe0"};
+		BSAnimGroupSequence* seat = r.reloadSeat;
+		bool trace = s_reloadSeatLogFrame == 0 || s_reloadSeatLogFrame == 1 || s_reloadSeatLogFrame == 10 || s_reloadSeatLogFrame == 30;
+		++s_reloadSeatLogFrame;
+		if (!seat || !seat->controlledBlocks || !seat->idTags || seat->numControlledBlocks > 256) {
+			if (trace) Log("%s reload seat: no seat sequence", r.tag);
+			return;
+		}
+		NiAVObject* thigh = (NiAVObject*)((UInt8 * (__cdecl*)(UInt8*, const char*)) Drivables::kAddr_GetObjectByName)((UInt8*)riderRoot, "Bip01 L Thigh");
+		NiAVObject* pelvis = (NiAVObject*)((UInt8 * (__cdecl*)(UInt8*, const char*)) Drivables::kAddr_GetObjectByName)((UInt8*)riderRoot, "Bip01 Pelvis");
+		float thighBefore[3] = {thigh ? thigh->m_transformLocal.rotate.cr[0][0] : 0, thigh ? thigh->m_transformLocal.rotate.cr[1][1] : 0, thigh ? thigh->m_transformLocal.rotate.cr[2][2] : 0};
+		NiVector3 pelvisBefore = pelvis ? pelvis->m_transformLocal.translate : NiVector3();
+		UInt32 matched = 0, updated = 0, rotated = 0, moved = 0;
+		for (UInt32 i = 0; i < seat->numControlledBlocks; ++i) {
+			const char* name = seat->idTags[i].m_kAVObjectName.Get();
+			NiInterpolator* interpolator = seat->controlledBlocks[i].interpolator;
+			bool listed = false;
+			for (const char* bone : kSeatBones) listed = listed || (name && !strcmp(name, bone));
+			if (!listed || !interpolator) continue;
+			++matched;
+			NiAVObject* node = (NiAVObject*)((UInt8 * (__cdecl*)(UInt8*, const char*))
+					Drivables::kAddr_GetObjectByName)((UInt8*)riderRoot, name);
+			NiQuatTransform value = {};
+			if (!node || !interpolator->Update(r.reloadSeatTime, node, value)) continue;
+			++updated;
+			NiQuaternion& q = value.rotate;
+			float length = std::sqrt(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
+			if (std::isfinite(length) && length > 0.5f) {
+				q = NiQuaternion(q.w / length, q.x / length, q.y / length, q.z / length);
+				((NiMatrix33 * (__thiscall*)(const NiQuaternion*, NiMatrix33*))0x4F0180)(&q, &node->m_transformLocal.rotate);
+				++rotated;
+			}
+			//-FLT_MAX marks a channel the track does not key
+			const NiVector3& t = value.translate;
+			if (std::isfinite(t.x) && std::isfinite(t.y) && std::isfinite(t.z) && t.x > -FLT_MAX && t.y > -FLT_MAX && t.z > -FLT_MAX) {
+				node->m_transformLocal.translate = t;
+				++moved;
+			}
+		}
+		if (trace && thigh && pelvis) {
+			const NiMatrix33& a = thigh->m_transformLocal.rotate;
+			const NiVector3& p = pelvis->m_transformLocal.translate;
+			Log("%s reload seat %u: %s state %u t %.3f blocks %u matched %u updated %u rotated %u moved %u, thigh %.3f/%.3f/%.3f -> %.3f/%.3f/%.3f, pelvis %.1f/%.1f/%.1f -> %.1f/%.1f/%.1f",
+				r.tag, s_reloadSeatLogFrame - 1, seat->sequenceName ? seat->sequenceName : "none", seat->state, r.reloadSeatTime,
+				seat->numControlledBlocks, matched, updated, rotated, moved, thighBefore[0], thighBefore[1],
+				thighBefore[2], a.cr[0][0], a.cr[1][1], a.cr[2][2], pelvisBefore.x, pelvisBefore.y, pelvisBefore.z, p.x,
+				p.y, p.z);
+		}
+	}
+
 	static bool ApplyVisualRider(Rider& r, Actor* rider)
 	{
 		if (!r.active || !rider || rider->refID != r.riderRefID) return false;
@@ -3991,6 +4111,8 @@ namespace HorseMount
 		nonAccum->m_transformLocal.translate = { 0, 0, 0 };
 		((void(__thiscall*)(NiMatrix33*, float))Drivables::kAddr_MakeZRotation)(
 			&nonAccum->m_transformLocal.rotate, -1.5707963f);
+		if (r.player) Drivables::RiderOverlayNodes::Neutralize(r.visualPivot);
+		if (r.reloadSeat) HoldReloadSeat(r, rider, riderRoot);
 		Drivables::UpdateSceneObject((UInt8*)r.visualPivot);
 		r.lastTarget = target;
 		r.lastTargetRotation = targetRotation;
@@ -4133,6 +4255,7 @@ namespace HorseMount
 
 	static bool EndRider(Rider& r, Actor* rider)
 	{
+		EndReloadHold(r);
 		if (r.player) {
 			InterlockedExchange(&s_activeSnapshot, 0);
 			ResetFirstPersonBones();

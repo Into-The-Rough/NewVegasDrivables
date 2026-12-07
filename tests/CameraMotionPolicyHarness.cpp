@@ -45,5 +45,9 @@ int main()
 		&& !AllowsJumpSlowmo(kFull, 0),
 		"jump slow motion is full-only and separately gated");
 	Check(Resolve(99) == kFull, "invalid modes fail to current behaviour");
+	Check(!SteadyChase(kFull) && !SteadyChase(kReduced) && SteadyChase(kOff) && kSteady == kOff,
+		"off mode is steady chase");
+	Check(SteadyYawRate(4.0f) < 4.0f && SteadyYawRate(20.0f) == 3.0f && SteadyYawRate(1.0f) == 0.75f,
+		"steady yaw rate softens and caps tight turn follow");
 	return failures ? 1 : 0;
 }

@@ -225,9 +225,70 @@ static void RidesChoice()
 	Check(ShareOf(table, "", kRidesHorses) == 0 && ShareOf(table, "HORSE", kRidesNoHorses) == 0, "a ride with no group is not a horse");
 }
 
+static void PlayerMix()
+{
+	Table shipped, player, world;
+	Check(Parse("Bicycle:76,Horse:22,Comedy:2,Wheelchair:0.5", shipped) == 0, "shipped mix parses");
+	Check(Format(shipped) == "Bicycle:76,Horse:22,Comedy:2,Wheelchair:0.5", "a parsed mix formats back to its own text");
+	Check(Parse("Horse:44,Wheelchair:0", player) == 0, "a partial player mix parses");
+	Table merged = Merged(shipped, player);
+	Check(merged.groups.size() == 4 && ShareOf(merged, "Bicycle") == 76 && ShareOf(merged, "Horse") == 44
+			&& ShareOf(merged, "Wheelchair") == 0,
+		"a shipped group the player's mix lacks keeps its shipped share");
+	std::vector<Member> pool = {{1, "Bicycle"}, {2, "Horse"}, {3, "Comedy"}, {4, "Wheelchair"}};
+	bool wheelchair = false;
+	for (int i = 0; i < 1000; ++i) {
+		Pick pick;
+		if (Choose(merged, pool, i / 1000.0, 0.5, pick)) wheelchair = wheelchair || pick.formID == 4;
+	}
+	Check(!wheelchair, "a group turned off is never picked");
+	Check(Parse("Bicycle:95,Horse:2,Comedy:2,Wheelchair:0.5", world) == 0, "world mix parses");
+	Table scaled = Scaled(world, shipped, merged);
+	Check(ShareOf(scaled, "Bicycle") == 95 && ShareOf(scaled, "Comedy") == 2, "an unchanged group keeps the world's share");
+	Check(ShareOf(scaled, "Horse") == 4, "a doubled group doubles in the world's mix");
+	Check(ShareOf(scaled, "Wheelchair") == 0, "a group turned off is off in the world's mix too");
+	Check(Format(Scaled(world, shipped, shipped)) == Format(world), "the shipped mix leaves a world's mix alone");
+	auto near = [](double a, double b) {
+		return a > b - 1e-6 && a < b + 1e-6;
+	};
+	auto sum = [&](const Table& table, Rides rides) {
+		double total = 0;
+		for (size_t i = 0; i < table.groups.size(); ++i) total += Percent(table, i, rides);
+		return total;
+	};
+	Check(near(Percent(shipped, 0, kRidesAll), 7600 / 100.5), "a percent is the share of the whole grouped road");
+	Table set = WithPercent(shipped, 1, 50, kRidesAll);
+	Check(near(Percent(set, 1, kRidesAll), 50) && near(sum(set, kRidesAll), 100), "a set percent shows as set and the mix adds up to 100");
+	Check(near(Percent(set, 0, kRidesAll) / Percent(set, 2, kRidesAll), 38), "the other groups keep their proportions");
+	Table zero = WithPercent(set, 3, 0, kRidesAll);
+	Check(ShareOf(zero, "Wheelchair") == 0 && near(sum(zero, kRidesAll), 100), "0% turns a group off");
+	Check(near(Percent(WithPercent(zero, 3, 1, kRidesAll), 3, kRidesAll), 1), "1% brings a group back");
+	Table crowd = WithPercent(shipped, 3, 100, kRidesAll);
+	Check(near(Percent(crowd, 3, kRidesAll), kCrowdedPercent) && ShareOf(crowd, "Bicycle") > 0, "the others are never crowded out to off");
+	Table alone;
+	Check(Parse("Bicycle:0,Horse:0,Comedy:0,Wheelchair:5", alone) == 0, "lone group parses");
+	Check(near(Percent(WithPercent(alone, 3, 40, kRidesAll), 3, kRidesAll), 100), "the only group on stays at 100");
+	Check(ShareOf(WithPercent(alone, 3, 0, kRidesAll), "Wheelchair") == 0, "the only group on can still be turned off");
+	Table horses = WithPercent(shipped, 0, 60, kRidesNoHorses);
+	Check(near(Percent(horses, 0, kRidesNoHorses), 60) && near(sum(horses, kRidesNoHorses), 100), "a percent set under a rides choice is of the roads it allows");
+	Check(near(Percent(horses, 1, kRidesAll), Percent(shipped, 1, kRidesAll)) && near(sum(horses, kRidesAll), 100),
+		"a group the rides choice leaves out keeps its part of the whole mix");
+	Check(near(Percent(horses, 2, kRidesNoHorses) / Percent(horses, 3, kRidesNoHorses), 4), "the other allowed groups keep their proportions");
+	Table lone = WithPercent(shipped, 1, 60, kRidesHorses, 22);
+	Check(near(Percent(lone, 1, kRidesHorses), 100), "the only included group stays at 100");
+	Check(Format(lone) == Format(shipped), "a percent on the only included group leaves the whole mix alone");
+	Table off = WithPercent(shipped, 1, 0, kRidesHorses, 22);
+	Check(ShareOf(off, "Horse") == 0 && ShareOf(off, "Bicycle") == 76, "the only included group turns off without touching the rest");
+	Check(Format(WithPercent(off, 1, 22, kRidesHorses, 22)) == Format(shipped), "the only included group comes back on at the alone share");
+	Check(Format(WithPercent(shipped, 3, 100, kRidesAll)) == Format(WithPercent(WithPercent(shipped, 3, 100, kRidesAll), 3, 100, kRidesAll)),
+		"a percent past the crowded cap set twice changes nothing the second time");
+	Check(Format(WithPercent(shipped, 0, 10, kRidesHorses)) == Format(shipped), "a group the rides choice leaves out cannot be set");
+}
+
 int main()
 {
 	RidesChoice();
+	PlayerMix();
 	SharesHonoured();
 	ChanceReported();
 	Dedupe();

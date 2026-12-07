@@ -80,6 +80,8 @@ namespace Drivables {
 	namespace WheelClearance {
 		struct State {
 			float visualGroundLift = 0, wheelClipLogCooldown = 0;
+			float bicycleFitPitch = 0, bicycleFitLift = 0;
+			bool bicycleFitShown = false;
 		};
 
 		struct Scene {
@@ -87,6 +89,7 @@ namespace Drivables {
 			TESObjectREFR* ignore;
 			uint8_t* root;
 			uint32_t filterInfo, refID;
+			float dt = 1.0f / 72;
 		};
 
 		struct Motion {
@@ -264,16 +267,49 @@ int main()
 		parent.m_transformWorld.scale = 1.3f;
 		NiTransform inverse;
 		parent.m_transformWorld.GetInverse(inverse);
-		lean.m_transformLocal = inverse;
-		UpdateSceneObject((uint8_t*)&lean);
-		int before = updates;
-		assert(call() && updates == before + 1);
+		//the lean controller rewrites the local every frame, the fit is applied on top of it
+		auto frame = [&]() {
+			lean.m_transformLocal = inverse;
+			UpdateSceneObject((uint8_t*)&lean);
+			int before = updates;
+			bool applied = call();
+			assert(updates <= before + (applied ? 1 : 0));
+			return applied;
+		};
+		//a floating front tyre leaves the road clear, burying it again lifts the frame clear at once
+		state = {};
+		front.m_transformWorld.translate.z = 40;
+		assert(frame() && trace.fit.status == Fit::Status::Clear && state.bicycleFitShown);
+		front.m_transformWorld.translate.z = 24.5f;
+		assert(frame() && trace.fit.status == Fit::Status::Applied);
+		float first = lean.m_transformWorld.translate.z, last = first;
+		assert(first > 2.9f && first < 12.0f);
+		for (int i = 0; i < 90; ++i) {
+			assert(frame());
+			float z = lean.m_transformWorld.translate.z;
+			assert(std::fabs(z - last) < 1.0f);
+			last = z;
+		}
 		assert(trace.applied && trace.fit.status == Fit::Status::Applied && trace.fit.measured == 3 && trace.fit.predicted == 3);
 		assert(lean.m_transformWorld.rotate.cr[2][0] > 0.06f);
 		assert(lean.m_transformWorld.translate.z > 2.9f && lean.m_transformWorld.translate.z < 3.2f);
+		//a clear road settles the frame back over several frames, a gate drops the shown fit at once
+		front.m_transformWorld.translate.z = 40;
+		assert(frame() && trace.fit.status != Fit::Status::Clear);
+		float settling = lean.m_transformWorld.translate.z;
+		assert(settling > 2.0f && settling < last && state.bicycleFitPitch > 0.03f);
+		for (int i = 0; i < 120; ++i) assert(frame());
+		assert(trace.fit.status == Fit::Status::Clear && std::fabs(state.bicycleFitLift) < 0.01f && state.bicycleFitPitch == 0);
+		front.m_transformWorld.translate.z = 24.5f;
+		for (int i = 0; i < 30; ++i) assert(frame());
+		motion.airborne = true;
+		assert(!frame() && state.bicycleFitLift == 0 && state.bicycleFitPitch == 0 && !state.bicycleFitShown);
+		motion.airborne = false;
+		//the landing frame takes the whole solve so the tyres are clear at once
+		assert(frame());
 		assert(std::fabs(lean.m_transformWorld.scale - 1) < 0.0001f);
 		assert(!std::memcmp(&frontLocal, &front.m_transformLocal, sizeof(frontLocal)));
 		assert(!std::memcmp(&rearLocal, &rear.m_transformLocal, sizeof(rearLocal)));
 	}
-	std::puts("PASS production bicycle adapter: fleet/stunt/support gates, negative front local rest, rotated/scaled parents, single scene write, wheel locals unchanged");
+	std::puts("PASS production bicycle adapter: fleet/stunt/support gates, negative front local rest, rotated/scaled parents, single scene write, wheel locals unchanged, buried tyre lifted at once, settles back gently on a clear road, drops on a gate and lands whole");
 }

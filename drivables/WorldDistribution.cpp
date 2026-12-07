@@ -16,6 +16,7 @@
 #include "HorseOwnershipPolicy.h"
 #include "VehicleAccess.h"
 #include "VehicleGarage.h"
+#include "CarriedBoard.h"
 #include "VehicleAwards.h"
 #include "VehiclePersistence.h"
 #include "VehicleProfiles.h"
@@ -418,7 +419,7 @@ namespace Drivables::WorldDistribution
 				}
 				s_state[i] |= kFuelSeeded;
 			}
-			if (VehicleGarage::IsStored(id)) continue;
+			if (VehicleGarage::IsStored(id) || CarriedBoard::IsPacked(id)) continue;
 			if (!(s_state[i] & kInitialized)) {
 				bool existing = HasVehicleHistory(id) || VehicleAccess::IsRetained(id);
 				if (!existing) {

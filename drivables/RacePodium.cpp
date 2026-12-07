@@ -148,6 +148,17 @@ namespace Drivables::RacePodium {
 		return ref && !ref->IsDeleted() ? ref : nullptr;
 	}
 
+	//a reset fails while a default pool texture is held, and portraits are only default pool on d3d9ex
+	static bool OnDeviceReset(bool before, void*)
+	{
+		if (before && RenderDeviceEx())
+			for (Slot& slot : s_slots) {
+				RacePodiumTexture::Free(slot.texture);
+				slot.texture = nullptr;
+			}
+		return true;
+	}
+
 	static unsigned Shoot(const Finisher* podium, unsigned places)
 	{
 		NiDX9Renderer* renderer = NiDX9Renderer::GetSingleton();
@@ -155,6 +166,11 @@ namespace Drivables::RacePodium {
 		ShadowSceneNode* scene = ShadowSceneNode::GetSingleton();
 		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
 		if (!renderer || !renderer->device || !textures || !scene || !pc || !Tools()) return 0;
+		static NiDX9Renderer* s_resetOwner = nullptr;
+		if (renderer != s_resetOwner) {
+			ThisCall<UInt32>(0x86BAE0, renderer, OnDeviceReset, (void*)nullptr);
+			s_resetOwner = renderer;
+		}
 		//0xB6B8D0 opens a frame of its own only when none is open, and 0xB6B790 empties the whole target stack
 		if (renderer->frameState != NiRenderer::kFrmState_OutsideFrame || renderer->renderTargetGroup
 			|| *(UInt32*)kTargetStackDepth) {
