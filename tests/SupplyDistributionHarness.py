@@ -117,6 +117,8 @@ def check_ini():
     assert world.getfloat('fCoolantLootChance') == 40.0
     assert world.getint('bJerrycanLoot') == 1
     assert world.getfloat('fJerrycanLootChance') == 60.0
+    assert world.getfloat('fJerrycanValue') == 100.0
+    assert world.getfloat('fFuelUse') == 50.0
 
 
 def check_falloutnv_esm(vendors, coolant_lists, jerry_lists):
@@ -236,7 +238,7 @@ FIXTURE = r'''
 using UInt8 = unsigned char; using UInt16 = unsigned short; using UInt32 = unsigned; using SInt32 = int;
 using PluginHandle = UInt32;
 INTERFACE
-enum { kFormType_TESObjectCONT = 1, kFormType_TESLevItem, kFormType_TESGlobal, kFormType_TESNPC, kFormType_BGSListForm, kFormType_Item, kFormType_Ref };
+enum { kFormType_TESObjectCONT = 1, kFormType_TESLevItem, kFormType_TESGlobal, kFormType_TESNPC, kFormType_BGSListForm, kFormType_Item, kFormType_Ref, kFormType_TESObjectMISC };
 constexpr UInt32 kXData_ExtraContainerChanges = 0x15;
 constexpr UInt32 kAddr_PlaceAtMe = 0x5C4B30;
 struct TESForm { UInt32 typeID = 0, refID = 0; bool GetIsReference() const { return typeID == kFormType_Ref; } };
@@ -250,6 +252,8 @@ template<class T> struct tList {
 struct TESContainer { struct FormCount { SInt32 count; TESForm* form; void* contExtraData; }; tList<FormCount> formCountList; };
 struct TESObjectCONT : TESForm { TESContainer container; UInt8 flags = 0; };
 struct TESGlobal : TESForm { float data = 0; };
+struct TESValueForm { UInt32 value = 0; };
+struct TESObjectMISC : TESForm { TESValueForm value; };
 struct TESAIForm { UInt32 buySellsAndServices = 0; };
 struct TESNPC : TESForm { TESAIForm ai; };
 struct BGSListForm : TESForm { tList<TESForm> list; };
@@ -302,7 +306,7 @@ template<class R, class... A> R CdeclCall(UInt32 addr, A...) { assert(addr == kA
 SInt32 RefItemCount(TESObjectREFR* ref, TESForm* item) { assert(ref->extraDataList.changes); return ref->items[item]; }
 void MoveToRef(TESObjectREFR*, TESObjectREFR*, float, float, float) {}
 void Log(const char*, ...) {}
-namespace Drivables { struct Config { bool vendorJerryCans = true, vendorCoolant = true, horseFeedDrops = false; }; }
+namespace Drivables { struct Config { bool vendorJerryCans = true, vendorCoolant = true, horseFeedDrops = false; float jerrycanValue = 100.0f; }; }
 '''
 
 CASES = r'''
@@ -329,7 +333,8 @@ NVSESerializationInterface Make()
 }
 NVSESerializationInterface ser = Make();
 unsigned cases = 0;
-TESForm jerry, coolant, jerryList, coolantList;
+TESObjectMISC jerry;
+TESForm coolant, jerryList, coolantList;
 TESGlobal jerryChance, coolantChance;
 TESNPC torres;
 std::vector<TESObjectCONT*> bases;
@@ -341,7 +346,9 @@ constexpr UInt32 kTorresVanilla = 0x00002021;
 
 void Build()
 {
-	jerry.typeID = coolant.typeID = kFormType_Item;
+	jerry.typeID = kFormType_TESObjectMISC;
+	jerry.value.value = 300;
+	coolant.typeID = kFormType_Item;
 	jerryList.typeID = coolantList.typeID = kFormType_TESLevItem;
 	jerryChance.typeID = coolantChance.typeID = kFormType_TESGlobal;
 	editorIDs = {{"DrvJerrycan", &jerry}, {"DrvReactorCoolant", &coolant}, {"DrvVendorJerrycan", &jerryList},
@@ -399,6 +406,7 @@ void Behaviour()
 	const unsigned t = TorresRow();
 	WS::Init(on);
 	assert(torres.ai.buySellsAndServices == (kTorresVanilla | 0x400));
+	assert(jerry.value.value == 100);
 	unsigned appended = 0;
 	for (auto* base : bases) for (auto* node = base->container.formCountList.Head(); node; node = node->next) appended += node->data != nullptr;
 	assert(appended == WS::kVendorCount);
@@ -499,6 +507,18 @@ void Behaviour()
 	assert(torres.ai.buySellsAndServices == (kTorresVanilla | 0x400));
 	++cases;
 
+	//the can's value follows the setting every update, rounded to whole caps
+	Config priced = on;
+	priced.jerrycanValue = 249.6f;
+	Poll(priced, 10);
+	assert(jerry.value.value == 250);
+	priced.jerrycanValue = 0;
+	Poll(priced, 10);
+	assert(jerry.value.value == 0);
+	Poll(on, 10);
+	assert(jerry.value.value == 100);
+	++cases;
+
 	//the interval is the game's iHoursToRespawnCell
 	haveSetting = true;
 	respawnSetting.data.i = 48;
@@ -551,8 +571,8 @@ bool Empty()
 void Codec()
 {
 	const unsigned t = TorresRow();
-	static_assert(WS::kRecordVersion == 4);
-	for (UInt32 version : {0u, 5u, 0xFFFFFFFFu}) { Load(version, Posts(1)); assert(Empty() && cursor == 0); ++cases; }
+	static_assert(WS::kRecordVersion == 5);
+	for (UInt32 version : {0u, WS::kRecordVersion + 1, 0xFFFFFFFFu}) { Load(version, Posts(1)); assert(Empty() && cursor == 0); ++cases; }
 
 	//versions 1 and 2 load posts only and ignore the 1.0.3 vendor block
 	for (UInt32 version : {1u, 2u}) {
@@ -594,7 +614,7 @@ void Codec()
 	}
 	++cases;
 
-	//version 4 round trip through Save
+	//current version round trip through Save
 	Config on;
 	Fresh(10, true, 0);
 	Poll(on, 10);
@@ -620,11 +640,11 @@ void Codec()
 	++cases;
 
 	//every truncation and any trailing byte refuses the whole record
-	for (UInt32 n = 0; n < saved.size(); n++) { Load(4, std::vector<UInt8>(saved.begin(), saved.begin() + n)); assert(Empty()); }
+	for (UInt32 n = 0; n < saved.size(); n++) { Load(recordVersion, std::vector<UInt8>(saved.begin(), saved.begin() + n)); assert(Empty()); }
 	{
 		std::vector<UInt8> b = saved;
 		b.push_back(0);
-		Load(4, b);
+		Load(recordVersion, b);
 		assert(Empty());
 	}
 	++cases;
@@ -671,6 +691,31 @@ void Codec()
 	WS::s_toppedUp[t] = 2.0;
 	WS::Save(&ser);
 	assert(output.size() == 4 + 1 + 4 + 16);
+	++cases;
+
+	TESForm suit{}, glider{};
+	editorIDs["DrvWingsuit"] = &suit;
+	editorIDs["DrvHangGliderPack"] = &glider;
+	Fresh(12, true, 0);
+	Poll(on, 12);
+	auto* vendor = WS::Ref(WS::kAerialVendors[0].chestRef);
+	assert(vendor->items[&suit] == 1 && vendor->items[&glider] == 1);
+	vendor->items.clear();
+	output.clear();
+	WS::Save(&ser);
+	Load(recordVersion, output);
+	Poll(on, 13);
+	assert(!vendor->items[&suit] && !vendor->items[&glider]);
+	WS::BeginLoad();
+	WS::Reset();
+	WS::OnPostLoad(false);
+	Poll(on, 14);
+	assert(!vendor->items[&suit] && !vendor->items[&glider]);
+	WS::BeginLoad();
+	WS::Reset();
+	WS::OnPostLoad(true);
+	Poll(on, 15);
+	assert(vendor->items[&suit] == 1 && vendor->items[&glider] == 1);
 	++cases;
 }
 

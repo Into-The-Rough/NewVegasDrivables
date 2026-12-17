@@ -26,6 +26,9 @@
 #include "dynamics/CompliantSuspension.h"
 #include "dynamics/CompliantTyre.h"
 #include "dynamics/RoadHandling.h"
+#include "dynamics/EasyRoads.h"
+#include "drivables/HullStrikes.h"
+#include "drivables/EasyBikes.h"
 #include "dynamics/MotorcycleRoadRecovery.h"
 #include "drivables/RideControls.h"
 #include <cmath>
@@ -71,6 +74,7 @@ namespace Drivables::SupportRide
 		MotorcycleRoadRecovery::State recovery;
 		float recoveryDelta = 0;
 		float roadBlend = 0, roadSupport = 0, roadDamping = 0, roadPitchDelta = 0;
+		float easyLevel = 0, leanTaken = 0, leanQuiet = 0;
 	};
 
 	static State s_state;
@@ -149,6 +153,11 @@ namespace Drivables::SupportRide
 	bool OffLevel()
 	{
 		return Engaged() && s_state.frame.up[2] < kWorldLevelUp;
+	}
+
+	float EasyLevel(const void* body)
+	{
+		return Engaged() && (UInt32)body == s_state.body ? s_state.easyLevel : 0;
 	}
 
 	static void BodyAxes(const hkpMotion& motion, float forward[3], float left[3], float up[3])
@@ -249,6 +258,7 @@ namespace Drivables::SupportRide
 	{
 		s_state.recoveryDelta = 0;
 		s_state.roadBlend = s_state.roadSupport = s_state.roadDamping = s_state.roadPitchDelta = 0;
+		s_state.easyLevel = 0;
 		if (!veh || !Enabled() || !std::isfinite(dt) || dt <= 0) { Release(); return; }
 		hkpRigidBody* body = (hkpRigidBody*)s_hkBody;
 		hkpMotion& motion = body->motion;
@@ -428,11 +438,12 @@ namespace Drivables::SupportRide
 				if ((s_state.frame.mask & (1u << w)) && wheel.compression >= -travel[w])
 					load += wheel.springLoad + wheel.stopLoad;
 			}
+			bool landing = s_cur->motorcycleLanding.remaining > 0;
 			bool grounded = s_state.frame.valid && !s_airborne && load > mass * 9.81f * 0.05f
-				&& Dot(up, s_state.frame.up) >= 0.94f;
+				&& Dot(up, s_state.frame.up) >= (landing ? 0.65f : 0.94f);
 			MotorcycleRoadRecovery::Advance(s_state.recovery, recoveryEligible,
-				grounded, s_state.frame.valid ? s_state.frame.up : nullptr, s_cfg.handlingPreset, dt);
-			return MotorcycleRoadRecovery::Correct(s_state.recovery, s_cfg.handlingPreset,
+				grounded, s_state.frame.valid ? s_state.frame.up : nullptr, EasyBikes::Preset(s_cfg), dt, landing);
+			return MotorcycleRoadRecovery::Correct(s_state.recovery, EasyBikes::Preset(s_cfg),
 				up, left, current, dt, corrected);
 		};
 		if (!s_state.frame.valid) {
@@ -460,11 +471,14 @@ namespace Drivables::SupportRide
 				if (travel[w] > s_cfg.supportSteepTravel) travel[w] = s_cfg.supportSteepTravel;
 		float freq = s_cfg.rideFrequencyHz > 0.05f ? s_cfg.rideFrequencyHz : 1.8f;
 		float zeta = s_cfg.rideDampingRatio > 0.05f ? s_cfg.rideDampingRatio : 0.30f;
-		RoadHandling::Tune road = RoadHandling::Resolve(s_cfg.handlingPreset, s_state.frame.up[2], motorcycleRoad);
-		if (s_cur->passiveMotion || s_mountPhase || s_airborne || s_jumpGrace > 0
+		RoadHandling::Tune road = RoadHandling::Resolve(EasyBikes::Preset(s_cfg), s_state.frame.up[2], motorcycleRoad);
+		bool loose = s_cur->passiveMotion || s_mountPhase || s_airborne || s_jumpGrace > 0
 			|| s_rollover || s_hkRollover.active || DrivingDynamics::InClearAir(s_landingGate)
 			|| s_cur->motorcyclePitch.raised || s_cur->motorcyclePitch.stoppie
-			|| s_cur->motorcyclePitch.backHeld) road.blend = 0;
+			|| s_cur->motorcyclePitch.backHeld;
+		if (loose) road.blend = 0;
+		if (!loose && s_cfgGlobal.easyRoads && (HullStrikes::Eligible(s_cfg) || EasyBikes::Hold()))
+			s_state.easyLevel = LevelBlend(s_state.frame.up[2]);
 		zeta = RoadHandling::Damping(road, zeta);
 		float roadCompression[4] = {}, roadSupport[4] = {};
 		for (int w = 0; w < 4; ++w)
@@ -713,6 +727,18 @@ namespace Drivables::SupportRide
 			Wheel& wheel = s_state.wheel[w];
 			if (!wheel.valid) { s_hkSuspN[w] = 0; continue; }
 			s_hkSuspN[w] = wheel.springLoad + wheel.stopLoad;
+		}
+		float spin[3] = {motion.angVelocity.x, motion.angVelocity.y, motion.angVelocity.z}, held[3];
+		if (EasyRoads::Lean(s_state.frame.up, up, spin, s_state.easyLevel, held)) {
+			hkVector4 velocity(held[0], held[1], held[2], 0);
+			motion.SetAngularVelocity(&velocity);
+			for (int i = 0; i < 3; ++i) spin[i] -= held[i];
+			s_state.leanTaken += std::sqrt(Dot(spin, spin));
+			s_state.leanQuiet = 0;
+		} else if (s_state.leanTaken > 0 && (s_state.leanQuiet += dt) > 0.5f) {
+			Log("easy roads: veh %08X lean held, %.2f rad/s taken out, body up %.3f against the ground",
+				veh->refID, s_state.leanTaken, Dot(up, s_state.frame.up));
+			s_state.leanTaken = 0;
 		}
 		SupportEnergyDiagnostics::Observe(SupportEnergyDiagnostics::kAssist);
 		Trace(veh, dt, up, forward);

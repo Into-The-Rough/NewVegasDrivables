@@ -13,6 +13,7 @@ mask = shared[shared.index("\tstatic FirstPersonBone* s_owners"):shared.index("\
 state = header[header.index("\tstruct FirstPersonBone"):header.index("\tvoid SetFirstPersonBone")]
 production = "namespace Drivables::RiderFirstPerson {\n" + state + mask + "}\n" + source[start:end]
 production += "\nusing Drivables::RiderFirstPerson::kFirstPersonHiddenScale;\n"
+production += source[source.index("\tbool ApplyVisual(PlayerCharacter* pc)"):source.index("\n\tbool FacingYaw(")]
 
 fixture = r'''
 #include <cassert>
@@ -20,6 +21,7 @@ fixture = r'''
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #define __cdecl
 using SInt32 = int;
 using UInt8 = unsigned char;
@@ -27,15 +29,20 @@ struct NiFixedString {
  const char* name;
  static NiFixedString Intern(const char* name){return {name};}
 };
+struct NiUpdateData {bool updateControllers=false;};
 struct NiAVObject {
  struct {float scale=1;} m_transformLocal;
  bool hidden=false;
  unsigned refs=1,updates=0;
  void SetHidden(bool value){hidden=value;}
  NiAVObject* GetObjectByName(NiFixedString*);
+ void UpdateTransformAndBounds(const NiUpdateData&);
 };
 using NiNode=NiAVObject;
 NiNode body,firstPerson,head,leftArm,rightArm,newHead,newLeft,newRight,part;
+NiNode skin,replacement;
+NiNode* skinned=&skin;
+float headZ=0,faceBoundZ=0;
 NiAVObject* currentLeft=&leftArm;
 NiAVObject* currentRight=&rightArm;
 struct AnimData {NiNode* nHead=&head;} anim;
@@ -49,8 +56,9 @@ struct Actor {
  NiNode* body=&::body;
  NiNode* GetRefNiNode(){return body;}
 };
+struct DialogMenu {static inline bool open=false;static bool Get(){return open;}};
 struct PlayerCharacter : Actor {
- bool third=true;
+ bool third=true,byte64C=false;
  BaseProcess* baseProcess=&process;
  NiNode* node1stPerson=&firstPerson;
  BipedAnim* bipedAnims=&biped;
@@ -76,7 +84,19 @@ void NiReplaceObject(void* slot,NiAVObject* next){
  if(next){assert(next->refs);++next->refs;++retains;}
 }
 NiAVObject* NiAVObject::GetObjectByName(NiFixedString* name){
+ if(!std::strcmp(name->name,"BSFaceGenNiNodeSkinned"))return skinned;
  return !std::strcmp(name->name,"Bip01 L Clavicle")?currentLeft:currentRight;
+}
+void NiAVObject::UpdateTransformAndBounds(const NiUpdateData& data){
+ assert(this==skinned&&!data.updateControllers);
+ faceBoundZ=headZ;
+ ++updates;
+}
+Rider& s_player=rider;
+bool ApplyVisualRider(Rider& r,PlayerCharacter* player){
+ if(!player||!r.active||!player->body)return false;
+ headZ=156.3f;
+ return true;
 }
 namespace Drivables {
  struct {bool active=false;unsigned mode=0;} s_cameraTransition;
@@ -92,6 +112,7 @@ void Log(const char*,...){}
 tests = r'''
 void Reset(){
  ResetFirstPersonBones();
+ DialogMenu::open=false;
  assert(retains==releases);
  body={};firstPerson={};head={};leftArm={};rightArm={};newHead={};newLeft={};newRight={};part={};
  pc={};rider={};process={};anim={};biped={};animAvailable=true;
@@ -102,6 +123,45 @@ void Reset(){
 }
 void Show(bool pose=true){SetVisibility(rider,&pc,pose);}
 int main(){
+ Reset();pc.byte64C=true;
+ faceBoundZ=220.4f;
+ assert(ApplyVisual(&pc)&&skin.updates==0);
+ DialogMenu::open=true;headZ=220.4f;
+ assert(ApplyVisual(&pc)&&skin.updates==1&&faceBoundZ==156.3f);
+ pc.third=false;skinned=&replacement;faceBoundZ=headZ=220.4f;
+ assert(ApplyVisual(&pc)&&replacement.updates==1&&skin.updates==1&&faceBoundZ==156.3f);
+ pc.byte64C=false;
+ assert(ApplyVisual(&pc)&&replacement.updates==1);
+ pc.byte64C=true;rider.active=false;
+ assert(!ApplyVisual(&pc)&&!ApplyVisual(nullptr)&&replacement.updates==1);
+ rider.active=true;skinned=nullptr;
+ assert(ApplyVisual(&pc));
+ puts("PASS external mounted dialogue: skinned face follows final pose across POV and mesh changes");
+ for(bool armed:{false,true}){
+  Reset();pc.third=false;process.out=armed;head.m_transformLocal.scale=.8f;
+  Show();assert(head.refs==2);
+  DialogMenu::open=true;Show();
+  assert(head.m_transformLocal.scale==kFirstPersonHiddenScale&&firstPerson.hidden!=armed);
+  pc.byte64C=true;Show();
+  assert(head.m_transformLocal.scale==.8f&&head.refs==1&&!body.hidden&&firstPerson.hidden);
+  assert(leftArm.m_transformLocal.scale==1&&rightArm.m_transformLocal.scale==1&&retains==releases);
+  unsigned captures=retains;
+  for(int i=0;i<100;++i){pc.third=i%2;Show();}
+  assert(retains==captures&&releases==captures&&head.m_transformLocal.scale==.8f);
+  pc.third=false;DialogMenu::open=false;Show();
+  assert(head.m_transformLocal.scale==kFirstPersonHiddenScale&&firstPerson.hidden!=armed);
+  assert(leftArm.refs==(armed?2u:1u)&&rightArm.refs==leftArm.refs);
+ }
+ Reset();rider.mountHold=1.67f;
+ SetVisibility(rider,&pc,false,true);
+ assert(!body.hidden && firstPerson.hidden && rider.lastPOV==kEntryBodyView);
+ SetVisibility(rider,&pc,true,false);
+ assert(!body.hidden && rider.lastPOV==kThirdPersonView);
+ SetVisibility(rider,&pc,false,false);
+ assert(body.hidden && rider.lastPOV==kHiddenThirdPersonView);
+ pc.third=false;SetVisibility(rider,&pc,false,true);
+ assert(body.hidden && firstPerson.hidden);
+
  Reset();Show();assert(!body.hidden&&firstPerson.hidden&&head.m_transformLocal.scale==1);
  pc.third=false;part.hidden=true;Show();
  assert(!body.hidden&&firstPerson.hidden&&!part.hidden);
@@ -148,7 +208,8 @@ int main(){
  assert(head.refs==1&&retains==releases);
  Reset();pc.third=false;rider.mountHold=1.4f;
  Show(false);assert(body.hidden&&firstPerson.hidden&&head.m_transformLocal.scale==1);
- Show();assert(!body.hidden&&firstPerson.hidden&&head.m_transformLocal.scale==1);
+ //in first-person climb without an external transition, the eye sits inside the head so the head hides
+ Show();assert(!body.hidden&&firstPerson.hidden&&head.m_transformLocal.scale==kFirstPersonHiddenScale);
  assert(rider.lastPOV==kMountingView);
  process.out=true;Show();assert(leftArm.m_transformLocal.scale==1&&rightArm.m_transformLocal.scale==1);
  Drivables::s_cameraTransition={true,1};rider.mountHold=0;Show();
@@ -156,10 +217,10 @@ int main(){
  Drivables::s_cameraTransition.active=false;Show();
  assert(rider.lastPOV==kMountedWeaponView&&head.m_transformLocal.scale==kFirstPersonHiddenScale);
  rider.mountHold=1;Show();
- assert(head.m_transformLocal.scale==1&&leftArm.m_transformLocal.scale==1&&retains==releases);
- pc.third=true;Show();assert(!body.hidden&&head.m_transformLocal.scale==1);
+ assert(head.m_transformLocal.scale==kFirstPersonHiddenScale&&leftArm.m_transformLocal.scale==1);
+ pc.third=true;Show();assert(!body.hidden&&head.m_transformLocal.scale==1&&retains==releases);
  Reset();pc.third=false;Drivables::bank.cfg.riderViewModel=false;
- rider.mountArmed=true;Show();assert(!body.hidden&&firstPerson.hidden&&head.m_transformLocal.scale==1);
+ rider.mountArmed=true;Show();assert(!body.hidden&&firstPerson.hidden&&head.m_transformLocal.scale==kFirstPersonHiddenScale);
  rider.mountArmed=false;Show();assert(body.hidden&&!firstPerson.hidden);
  Reset();pc.third=false;Drivables::s_cameraTransition={true,2};Show();
  assert(rider.lastPOV==kMountedBodyView&&head.m_transformLocal.scale==kFirstPersonHiddenScale);

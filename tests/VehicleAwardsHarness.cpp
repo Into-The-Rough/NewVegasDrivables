@@ -25,6 +25,8 @@ static std::map<unsigned, bool> retained;
 void Log(const char*, ...) {}
 
 namespace Drivables {
+	Config s_cfgGlobal;
+
 	TESForm* LookupForm(unsigned id)
 	{
 		auto i = forms.find(id);
@@ -97,6 +99,7 @@ namespace Drivables {
 
 static void Reset()
 {
+	Drivables::s_cfgGlobal.ridePopups = true;
 	A::ClearPersistent(false);
 	A::Bind(0x2C);
 	failed = racing = failOwnership = failCleanup = false;
@@ -220,6 +223,20 @@ int main()
 	A::Update(1);
 	assert(!owned && !deliveries);
 	scrambler.destroyed = false;
+	Drivables::s_cfgGlobal.ridePopups = false;
+	failOwnership = true;
+	transferCallback = [&] {
+		A::Save(&save);
+	};
+	A::Update(1);
+	Drivables::s_cfgGlobal.ridePopups = true;
+	A::Save(&save);
+	uint8_t khanBytes[P::kRecordBytes];
+	std::memcpy(khanBytes, save.data.data(), sizeof khanBytes);
+	P::State khanState;
+	assert(P::Decode(khanState, khanBytes) && khanState.awards[P::Khan] == P::Available);
+	transferCallback = {};
+	failOwnership = false;
 	A::Update(1);
 	assert(owned == 1 && !deliveries && retained[scrambler.refID]);
 	A::Update(1);
@@ -340,7 +357,54 @@ int main()
 	P::State giftState;
 	assert(P::Decode(giftState, encoded) && !giftState.earned && !giftState.shown);
 	for (unsigned i = 0; i < 70; ++i) N::Update(.1f, true);
+	assert(N::CurrentCard(card) && card.alpha == 1.f);
+	for (unsigned i = 0; i < 70; ++i) {
+		N::Rendered(card.serial);
+		N::Update(.1f, true);
+	}
 	assert(!N::CurrentCard(card));
+
+	Finish("Mojave Oval", 1, true);
+	N::Update(.1f, true);
+	assert(N::CurrentCard(card) && !std::strcmp(card.name, "Shuriken"));
+	stale = card.serial;
+	A::NotifyGift(createdRef.refID);
+	A::Notify(A::Formula);
+	Drivables::s_cfgGlobal.ridePopups = false;
+	A::Update(.01f);
+	assert(!N::HasCard() && !N::TakeShown());
+	N::Rendered(stale);
+	N::Update(.1f, false);
+	A::NotifyGift(createdRef.refID);
+	A::Notify(A::HoverBike);
+	Finish("Nuka-Cola Speedway");
+	A::Save(&save);
+	std::memcpy(encoded, save.data.data(), sizeof encoded);
+	P::State muted;
+	assert(P::Decode(muted, encoded));
+	assert(muted.shown == muted.earned && muted.earned == ((1u << P::Shuriken) | (1u << P::NukaTruck) | (1u << A::Formula) | (1u << A::HoverBike)));
+	Drivables::s_cfgGlobal.ridePopups = true;
+	A::Update(1);
+	N::Update(.1f, true);
+	assert(!N::CurrentCard(card));
+	A::OnWorldReset(true);
+	A::PrepareLoad();
+	A::Load(&save, P::kRecordVersion, save.data.size());
+	A::OnPostLoad(true);
+	assert(A::Available(bike) && A::Available(nuka));
+	A::Notify(A::Formula);
+	N::Update(.1f, true);
+	assert(!N::CurrentCard(card));
+	assert(A::Claim(bike, nullptr));
+	A::Notify(A::Alien);
+	N::Update(.1f, true);
+	assert(N::CurrentCard(card) && !std::strcmp(card.name, "Alien Craft") && card.serial != stale);
+	N::Rendered(stale);
+	N::Update(.1f, true);
+	assert(!N::TakeShown());
+	N::Rendered(card.serial);
+	N::Update(.1f, true);
+	assert(N::TakeShown() == A::Alien + 1);
 
 	N::Reset();
 	std::atomic<bool> done{false};

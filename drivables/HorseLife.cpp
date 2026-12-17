@@ -436,7 +436,8 @@ namespace HorseLife
 		}
 		auto ready = [&]() { return valid() && (frame.gait != Idle || !PivotActive(contexts[0])); };
 		if (state.bank != bank || state.mask != mask || (state.active && state.base != frame.base)) {
-			Stop(state, 0);
+			bool crossBank = state.active && state.bank != bank && state.bank != kNoBank;
+			Stop(state, crossBank ? kEase : 0);
 			if (!ready()) { state.cancel = true; return; }
 			state.bank = bank;
 			state.mask = mask;

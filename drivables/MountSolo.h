@@ -37,6 +37,18 @@ namespace Drivables::MountSolo
 }
 namespace Drivables
 {
+	inline bool IsMountMovingTurn(UInt8 clip)
+	{
+		return clip == HorseMount::kSoloTrotLeft135 || clip == HorseMount::kSoloTrotRight135
+			|| clip == HorseMount::kSoloCanterLeft135 || clip == HorseMount::kSoloCanterRight135;
+	}
+
+	inline void GatherMountTurn(LivingMount::Input& command, const MountSolo::State& state, float walkSpeed)
+	{
+		if (!IsMountMovingTurn(state.livingMountSolo) || state.livingMountSoloTimer <= 0 || walkSpeed <= 0) return;
+		if (command.cap <= 0 || command.cap > walkSpeed) command.cap = walkSpeed;
+	}
+
 	inline bool IsMountWalkEndClip(UInt8 clip)
 	{
 		return clip == HorseMount::kSoloWalkEndLeft || clip == HorseMount::kSoloWalkEndRight;
@@ -45,5 +57,14 @@ namespace Drivables
 	{
 		return clip == HorseMount::kSoloAttackFrontLegs || clip == HorseMount::kSoloAttackBackLeg
 			|| clip == HorseMount::kSoloAttackBackLegs || clip == HorseMount::kSoloAttackBackLegRight;
+	}
+	inline bool IsMountHornClip(UInt8 clip)
+	{
+		return clip == HorseMount::kSoloMountHorn || clip == HorseMount::kSoloMountHornRun;
+	}
+	//the mount plants its feet for a kick or its standing horn clip
+	inline bool IsMountStandClip(UInt8 clip)
+	{
+		return IsMountKickClip(clip) || clip == HorseMount::kSoloMountHorn;
 	}
 }

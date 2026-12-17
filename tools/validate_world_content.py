@@ -13,10 +13,41 @@ from add_vehicle_activation_script import SCRIPT_ID as ACTIVATION_SCRIPT, driven
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def validate_fusion_flea(manifest, data):
+    plugin = 'New Vegas Drivables.esm'
+    named = {r.get('editor_id'): r for r in manifest_records(manifest)}
+    def field(record, key):
+        return next(value_bytes(s) for s in record['subrecords'] if s['type'] == key)
+    folder = ROOT / 'mod/config/NewVegasDrivables/addons/chryslus.flea'
+    config = configparser.ConfigParser(interpolation=None)
+    config.read([folder / name for name in ('pack.ini', 'vehicle.ini', 'canopy.ini')])
+    assert config['Pack']['sRequiredPlugins'].split(',') == ['FalloutNV.esm', plugin]
+    assert not (ROOT / 'mod/New Vegas Drivables - Fusion Flea.esp').exists(), 'the flea lives in the main plugin'
+    vehicle, door = config['Vehicle restored'], config['Door canopy']
+    for editor, key, signature in [('DrvFusionFlea', vehicle['sForm'], 'CONT'),
+                                  ('DrvFusionFleaHulk', vehicle['sHulkID'], 'CONT'),
+                                  ('DrvFusionFleaCanopy', door['sProp'], 'MSTT')]:
+        r = named[editor]
+        assert key == plugin + '|' + r['form_id'][2:] and r['signature'] == signature
+        mesh = field(r, 'MODL').rstrip(b'\0').decode().replace('\\', '/')
+        if editor == 'DrvFusionFleaHulk':
+            assert mesh.lower() == 'vehicles/car10hulk.nif'
+        else:
+            assert (ROOT / 'mod/meshes' / mesh).is_file()
+    car = named['DrvFusionFlea']
+    assert int.from_bytes(field(car, 'SCRI'), 'little') == ACTIVATION_SCRIPT
+    #one stands parked at the Thunderdome arrival, a persistent reference of the car
+    at = data.index(b'DrvFusionFleaThunderdomeREF\0') - 30
+    assert data[at:at + 4] == b'REFR' and struct.unpack_from('<I', data, at + 8)[0] & 0x400
+    name = data.index(b'NAME', at)
+    assert struct.unpack_from('<I', data, name + 6)[0] == int(car['form_id'], 16)
+
+
 def main():
     validate_route_access(ROOT)
     manifest = json.loads((ROOT / 'tools/esp_manifest.json').read_text())
     data = (ROOT / 'dist/New Vegas Drivables.esm').read_bytes()
+    validate_fusion_flea(manifest, data)
     assert build_esp(manifest) == data, 'manifest/ESP roundtrip'
     records = list(manifest_records(manifest))
     by_name = {r['editor_id']: r for r in records if r.get('editor_id')}
@@ -76,6 +107,11 @@ def main():
     assert not list((ROOT / 'mod/sound/voice/New Vegas Drivables.esm').rglob('*.wav')), 'custom dialogue audio returned'
     config = configparser.ConfigParser(interpolation=None)
     config.read(ROOT / 'config/NewVegasDrivables.ini')
+    driven_tracks = {name for name in config.sections() if name.startswith('Vehicle')
+                     and config[name].getint('bTracked', fallback=0) and config[name].getint('bAllWheelDrive', fallback=0)}
+    assert driven_tracks == {'Vehicle39', 'Vehicle41', 'Vehicle42', 'Vehicle50'}, 'tracked all-wheel drive assignment changed'
+    for name in ('Vehicle39', 'Vehicle41', 'Vehicle42'):
+        assert config[name].getint('bTractionControl') == 1, f'{name} needs traction control to share drive across supported track contacts'
     rolling = {name for name in config.sections() if name.startswith('Vehicle') and config[name].getint('bRollingTyreSupport', fallback=0)}
     assert rolling == {'Vehicle1', 'Vehicle2', 'Vehicle7', 'Vehicle9', 'Vehicle10', 'Vehicle11', 'Vehicle13', 'Vehicle14', 'Vehicle16', 'Vehicle34', 'Vehicle43', 'Vehicle44', 'Vehicle55', 'Vehicle56', 'Vehicle57', 'Vehicle58'}, 'rolling car tyre rollout changed'
     compliant = {name for name in config.sections() if name.startswith('Vehicle') and config[name].getint('bCompliantSuspension', fallback=0)}
@@ -96,14 +132,18 @@ def main():
     cells = {name for name in config.sections() if name.startswith('Vehicle') and config[name].getint('bFuelCells', fallback=0)}
     assert cells == {'Vehicle13', 'Vehicle15', 'Vehicle19', 'Vehicle57'}
     coolant = {name for name in config.sections() if name.startswith('Vehicle') and config[name].getint('bReactorCoolant', fallback=0)}
-    horses = {name for name in config.sections() if name.startswith('Vehicle') and config[name].getint('bLivingMount', fallback=0)}
+    mounts = {name for name in config.sections() if name.startswith('Vehicle') and config[name].getint('bLivingMount', fallback=0)}
+    horses = {name for name in mounts if config[name].getint('bHorseAppearance', fallback=0)}
     assert horses == {f'Vehicle{i}' for i in range(21, 33)} | {'Vehicle59', 'Vehicle60', 'Vehicle61'}
+    assert mounts - horses == {'Vehicle66', 'Vehicle67'}
     creatures = {int(r['form_id'], 16) & 0xFFFFFF: r for r in records if r['signature'] == 'CREA'}
-    for name in horses:
+    creature_health = {'Vehicle66': 850, 'Vehicle67': 950}
+    for name in mounts:
         creature_id = int(config[name]['sForm'].split('|')[1], 16)
         stats = next(value_bytes(s) for s in creatures[creature_id]['subrecords'] if s['type'] == 'DATA')
         health = struct.unpack_from('<h', stats, 4)[0]
-        assert health == (1050 if config[name].getint('bMountGhoul', fallback=0) else 700), name
+        expected_health = creature_health.get(name, 1050 if config[name].getint('bMountGhoul', fallback=0) else 700)
+        assert health == expected_health, name
         assert not config[name].getint('bFuel', fallback=0)
         assert name not in cells and name not in coolant
         assert config[name].getint('bMountSwimSprint') == 1
@@ -163,7 +203,8 @@ def main():
     assert charged['sForm'] == 'New Vegas Drivables.esm|24BA75'
     assert charged['sPrompt'] == 'Drive Supercharged Highwayman'
     assert charged.getfloat('fEngineTorque') == 2 * rusty.getfloat('fEngineTorque')
-    differences = {'sform', 'sclass', 'stagline', 'sprompt', 'fenginetorque'}
+    assert rusty['sAudioProfile'] == 'highwayman_standard' and charged['sAudioProfile'] == 'highwayman'
+    differences = {'sform', 'sclass', 'stagline', 'sprompt', 'fenginetorque', 'saudioprofile'}
     assert dict(rusty).keys() == dict(charged).keys()
     assert all(charged[key] == rusty[key] for key in rusty if key not in differences), 'preserve Highwayman chassis, gearing, RPM curve and boost ratio'
     for editor, name in (('DrvHighwaymanClean', 'Supercharged Highwayman'),

@@ -36,6 +36,10 @@ signatures = ["static void PlaceSound(", "static void PlayOneShotVolMode(",
 legacy = ("namespace Legacy {\n" + constants + "\n" + history + "\n"
           + "\n".join(block(old, signature) for signature in signatures) + "\n}\n")
 current = live[live.index("namespace Drivables::SoundPlayback"):]
+#mount cue routing is replayed by HorseVoiceHarness, this replay keeps the frozen resolve order
+route = "HorseVoice::Route(ResolveVehicleRef(source.vehicleID), path, out)"
+assert route in current
+current = current.replace(route, "HorseVoice::Route(nullptr, path, out)")
 assert all(name in current for name in ["void StartLoopFile(", "void PlayVehicleSound(",
                                        "struct SoundFolderHistory", "void SetLoopVolDb("])
 assert "s_cur" not in current and "CoreState.h" not in live
@@ -166,6 +170,7 @@ LEGACY
 #undef s_driving
 #undef s_vehRefID
 #undef s_aiAudioGain
+namespace Drivables::HorseVoice { const char* Route(TESObjectREFR*,const char* path,char(&)[260],bool=false){return path;} }
 CURRENT
 Drivables::SoundPlayback::Source Source(){
     Drivables::SoundPlayback::Source source{active->id,active->ai,active->driving,active->passiveMotion,active->gain,active->load,active==&player};

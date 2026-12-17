@@ -2,6 +2,7 @@
 set -euo pipefail
 cd /mnt/d/plugins/DrivablesNVSE
 tyre_test_dir=$(mktemp -d /tmp/drivables-puncture-tests.XXXXXX)
+sed -n '/^namespace IdleQueue/,$p' drivables/IdleQueue.cpp > "$tyre_test_dir/IdleQueueImplementation.inc"
 sed -n '/^namespace IdleCleanup/,$p' drivables/IdleCleanup.h > "$tyre_test_dir/IdleCleanupImplementation.inc"
 sed -n '/^\tstatic void EndSeatedRider(/,/^\t}/p; /^\tvoid StopSeatedRider(/,/^\t}/p' drivables/RiderAnim.cpp > "$tyre_test_dir/DriverIdleStopImplementation.inc"
 sed -n '/^\tvoid SetSeatedRiderIdleForm(/,/^\t}/p' drivables/RiderAnim.cpp > "$tyre_test_dir/DriverIdleSelectImplementation.inc"

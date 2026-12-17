@@ -10,6 +10,8 @@
 #include "drivables/HavokPhysics.h"
 #include "drivables/JumpAssist.h"
 #include "drivables/Log.h"
+#include "drivables/EasyBikes.h"
+#include "drivables/DeckSlopeRuntime.h"
 #include "dynamics/JumpAssistCore.h"
 #include <cmath>
 
@@ -24,6 +26,21 @@ namespace Drivables::JumpAssist
 		return "realistic";
 	}
 
+	static bool TwoWheels()
+	{
+		return (s_cfg.motorcycle || s_cfg.bicycle) && !s_cfg.hoverBike;
+	}
+
+	static unsigned Level()
+	{
+		if (!TwoWheels()) return s_cfgGlobal.jumpAssist;
+		bool leaning = s_cfg.motorcycle && std::fabs(s_cur->motorcycleAirPitchInput) >= 0.01f;
+		bool trick = DeckSlopeRuntime::AirHeld() || DeckSlopeRuntime::Turning();
+		if (leaning || trick) return JumpAssistCore::kRealistic;
+		if (EasyBikes::Active()) return JumpAssistCore::kFun;
+		return s_cur->motorcycleLanding.air ? JumpAssistCore::kBalanced : JumpAssistCore::kRealistic;
+	}
+
 	static bool Eligible()
 	{
 		if (!HkActive() || s_cur != &s_playerSession || !s_driving || s_cur->passiveMotion
@@ -31,7 +48,7 @@ namespace Drivables::JumpAssist
 			|| s_rollover || s_hkRollover.active || s_impactBailoutPending)
 			return false;
 		if (s_cfg.fixedWing || s_cfg.hopper || s_cfg.hoverBike || s_cfg.boat
-			|| s_cfg.motorcycle || s_cfg.bicycle || s_cfg.livingMount)
+			|| s_cfg.livingMount)
 			return false;
 		for (int w = 0; w < 4; ++w)
 			if (s_cur->springs.fWheelGnd[w] || !std::isfinite(s_cur->springs.fWheelSupport[w])
@@ -43,13 +60,14 @@ namespace Drivables::JumpAssist
 	{
 		if (s_flight > 0.5f && s_corrected != 0)
 			Log("jump assist: %s, %.2fs in the air, pitch rate corrected %+.0f deg/s, steepest %+.0f deg",
-				LevelName(s_cfgGlobal.jumpAssist), s_flight, s_corrected * 57.2958f, s_peakPitch * 57.2958f);
+				TwoWheels() ? (s_cfgGlobal.easyRoads ? "easy roads" : "balanced") : LevelName(s_cfgGlobal.jumpAssist),
+				s_flight, s_corrected * 57.2958f, s_peakPitch * 57.2958f);
 		s_flight = s_corrected = s_peakPitch = 0;
 	}
 
 	void Update(float dt)
 	{
-		JumpAssistCore::Tuning tuning = JumpAssistCore::Resolve(s_cfgGlobal.jumpAssist);
+		JumpAssistCore::Tuning tuning = JumpAssistCore::Resolve(Level());
 		if (tuning.maxAccel <= 0 || !Eligible()) {
 			Finish();
 			return;

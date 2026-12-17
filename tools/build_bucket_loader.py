@@ -213,10 +213,10 @@ def build_cabin(source):
         ('CabinInnerBulkhead',(4,-140,135),(9,-30,310),(.55,.53,.46,1)),
         ('CabinInnerCeiling',(8,-140,309),(140,-30,313),(.43,.42,.37,1)),
         ('CabinWinchPartition',(8,-32,135),(140,-28,310),(.46,.45,.38,1)),
-        ('CabinInnerSideLower',(9,-139,135),(137,-136,253),(.48,.47,.40,1)),
-        ('CabinInnerSideUpper',(9,-139,298),(137,-136,309),(.48,.47,.40,1)),
+        ('CabinInnerSideLower',(9,-139,135),(140,-136,253),(.48,.47,.40,1)),
+        ('CabinInnerSideUpper',(9,-139,298),(140,-136,309),(.48,.47,.40,1)),
         ('CabinInnerSideRear',(9,-139,253),(40,-136,298),(.48,.47,.40,1)),
-        ('CabinInnerSideFront',(114,-139,253),(137,-136,298),(.48,.47,.40,1)),
+        ('CabinInnerSideFront',(114,-139,253),(140,-136,298),(.48,.47,.40,1)),
         ('SeatPedestal',(67,-104,135),(95,-73,169),(.25,.25,.24,1)),
         ('SeatCushion',(65,-111,169),(107,-65,178),(.18,.20,.17,1)),
         ('SeatBack',(61,-112,175),(69,-64,230),(.18,.20,.17,1)),
@@ -245,10 +245,23 @@ def build_cabin(source):
             prop.texture_set.textures[0]=b'textures\\drivables\\highwayman_glass_clean_d.dds'
             prop.texture_set.textures[1]=b'textures\\drivables\\highwayman_glass_clean_n.dds'
             prop.texture_set.textures[5]=b'textures\\drivables\\highwayman_glass_clean_m.dds'
-    mesh('BucketLoaderGlassFront',cabin,np.array([(144.4,-132.9,217),(144.4,-35.2,217),
-         (144.4,-35.2,306.3),(144.4,-132.9,306.3)])-cp,[(0,1,2,3)],gp,uvrect=(.1,.1,.9,.9))
-    mesh('BucketLoaderGlassSide',cabin,np.array([(43.5,-145.7,254.4),(111,-145.7,254.4),
-         (111,-145.7,296),(43.5,-145.7,296)])-cp,[(3,2,1,0)],gp,uvrect=(.1,.1,.9,.9))
+    front=[(144.4,-132.9,217),(144.4,-35.2,217),(144.4,-35.2,306.3),(144.4,-132.9,306.3)]
+    side=[(43.5,-145.7,254.4),(111,-145.7,254.4),(111,-145.7,296),(43.5,-145.7,296)]
+    mesh('BucketLoaderGlassFront',cabin,np.array(front)-cp,[(0,1,2,3)],gp,uvrect=(.1,.1,.9,.9))
+    mesh('BucketLoaderGlassSide',cabin,np.array(side)-cp,[(3,2,1,0)],gp,uvrect=(.1,.1,.9,.9))
+    lower=[(142.8,-132.9,139),(142.8,-35.2,139),(142.8,-35.2,215),(142.8,-132.9,215)]
+    verts,faces=[],[]
+    for opening,edge in [
+        ([(140,-136,135),(140,-32,135),(140,-32,215),(140,-136,215)],lower),
+        ([(140,-136,215),(140,-32,215),(140,-32,309),(140,-136,309)],front),
+        ([(40,-136,253),(114,-136,253),(114,-136,298),(40,-136,298)],side),
+    ]:
+        start=len(verts)
+        verts.extend(opening+edge)
+        for i in range(4):
+            j=(i+1)%4
+            faces.append((start+i,start+4+i,start+4+j,start+j))
+    mesh('CabinWindowReveals',cabin,np.array(verts)-cp,faces,frame,(.48,.47,.40,1))
     node('DriverSeat',cabin,np.array((86,-88,128))-cp)
     node('DriverPelvis',cabin,np.array((86,-88,184))-cp)
     node('DriverView',cabin,np.array((108,-88,263))-cp)

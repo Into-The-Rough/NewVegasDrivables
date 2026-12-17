@@ -11,10 +11,14 @@ namespace Drivables::HorseTethers
 	bool IsPost(TESObjectREFR* ref);
 	TESObjectREFR* NearestPost(Actor* horse);
 	bool Contains(UInt32 horseRefID);
+	UInt32 ListTethered(UInt32* out, UInt32 capacity);
 	bool Attach(UInt32 horseRefID, UInt32 postRefID,
 		bool (*isDriving)(UInt32), const SceneQueries::Context& context);
 	bool ReleaseRide(UInt32 horseRefID);
 	bool Release(Actor* horse);
+	bool HasLeadRope(TESObjectREFR* mount);
+	bool UpdateLeadRope(Actor* horse, const NiVector3& anchor, float sag);
+	void ClearLeadRope(Actor* horse);
 	void Forget(UInt32 refID);
 	bool HasPending();
 	UInt32 PendingPost();

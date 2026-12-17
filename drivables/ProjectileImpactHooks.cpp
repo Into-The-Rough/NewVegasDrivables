@@ -146,8 +146,9 @@ namespace Drivables::ProjectileImpactHooks
 			NiPick::Result* hit = pick.results[i];
 			if (!hit || !hit->result) continue;
 			const char* name = hit->result->GetName();
-			//light beams are visible triangles too, but cannot shield the glass
-			if (name && (!strcmp(name, "HeadlightConeL") || !strcmp(name, "HeadlightConeR"))) continue;
+			//light beams and tint films do not shield a pane
+			if (name && (!strcmp(name, "HeadlightConeL") || !strcmp(name, "HeadlightConeR")
+				|| !strncmp(name, VehicleGlass::kFilmPrefix, sizeof(VehicleGlass::kFilmPrefix) - 1))) continue;
 			if (!BonnetDamage::PanelInReach(hit->distance, ray)) continue;
 			if (!nearest || hit->distance < nearest->distance) nearest = hit;
 		}

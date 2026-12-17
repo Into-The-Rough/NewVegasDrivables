@@ -47,7 +47,7 @@ struct NiAVObject {
  }
 };
 using NiNode=NiAVObject;
-struct TESForm {UInt32 refID=1;bool IsActor(){return true;}};
+struct TESForm {UInt32 refID=1;TESForm* worldSpace=nullptr;bool IsActor(){return true;}};
 struct TESObjectREFR:TESForm {
  NiNode* root=nullptr;TESForm* parentCell=nullptr;NiVector3 position,rotation;
  NiNode* GetRefNiNode(){return root;}
@@ -58,8 +58,10 @@ Actor riderActor;
 @declarations@
 Signals GroundedSignals(){Signals signals={};signals.grounded=signals.controllerValid=true;return signals;}
 struct Rider {
+ float brakePose=0;
  HorseSlope::State slope;
  HorseSlope::Grounding ground;
+ HorseSlope::Travel slopeTravel;
  UInt32 horseRefID=1,riderRefID=2,slopeRoot=0,slopeCell=0;
  bool player=true; unsigned slopeLogCount=0,groundLogCount=0,slopeLogReason=HorseSlope::kReleased;
  unsigned slopeLogGroup=~0u;
@@ -163,7 +165,7 @@ namespace Drivables {
 '''
 production = "\n".join(block(name) for name in (
     "static NiVector3 SlopeVector(", "static NiMatrix33 SlopeProduct(",
-    "static NiAVObject* SlopeNode(", "static void ForgetHorseSlope(", "static void ResetHorseSlope(",
+    "static NiAVObject* SlopeNode(", "static void ForgetHorseSlope(", "static void ResetHorseSlope(", "static void BindHorseSlope(",
     "static NiMatrix33 Transposed(",
     "static HorseSlope::Reason SlopeContextReason(", "static HorseSlope::Solution SampleHorseGround(",
     "static bool UpdateGroundContactFor(",
@@ -219,7 +221,7 @@ void Frame(Rider& r,const Signals& signals,float dt){
  UpdateSlope(r,signals,dt);
 }
 void Terrain(){
- for(int hz:{30,60,144})for(float scale:{0.5f,1.0f,2.0f})for(float direction:{-1.0f,1.0f})for(float terrainGrade:{-.55f,0.f,.3f}){
+ for(int hz:{30,60,75,144})for(float scale:{0.5f,1.0f,2.0f})for(float direction:{-1.0f,1.0f})for(float terrainGrade:{-.55f,0.f,.3f}){
   float dt=1.0f/hz;
   NiNode root,bone;root.name="Scene Root";bone.name="Bip01 NonAccum";
   root.child=&bone;bone.m_parent=&root;
@@ -237,6 +239,43 @@ void Terrain(){
    for(int f=0;f<hz*2;++f)Frame(r,grounded,dt);
    assert(r.ground.known&&Near(r.ground.clearance,12));
   };
+  TESForm worldA,worldB,first,second;
+  worldA.refID=10;worldB.refID=11;first.refID=21;second.refID=22;
+  first.worldSpace=second.worldSpace=&worldA;
+  horse.parentCell=&first;settle();
+  assert(ApplyHorseSlope(r,&horse,&root,world,inverse));
+  r.slopeRoll=direction*.20f;
+  unsigned casts=queries;
+  horse.position.x+=779.6f*dt;place();horse.parentCell=&second;
+  Frame(r,grounded,dt);
+  assert(queries==casts+3 && r.slopeCell==22 && r.slopeWritten);
+  assert(std::fabs(r.slopeRoll)>.15f && r.slopeRoll*direction>0);
+  assert(std::fabs(r.slope.height+12*scale)<.01f);
+  assert(std::fabs(r.slope.pitch-grade)<.001f);
+  //a short airborne crossing must recheck the surface before continuing support
+  horse.parentCell=&first;horse.position.y-=760*dt;place();
+  casts=queries;
+  assert(UpdateGroundContactFor(r,false,true,false,dt));
+  assert(queries==casts+3 && r.ground.assisted);
+  UpdateSlope(r,air,dt);
+  assert(std::fabs(r.slope.height+12*scale)<.01f);
+  horse.parentCell=&second;frontHit=false;
+  assert(!UpdateGroundContactFor(r,false,true,false,dt));
+  assert(!r.ground.assisted && r.ground.blocked);
+  UpdateSlope(r,air,dt);
+  assert(r.slope.height<0 && r.slope.targetHeight==0);
+  frontHit=true;
+  for(int change=0;change<2;++change){
+   first.worldSpace=&worldA;horse.parentCell=&first;settle();
+   assert(ApplyHorseSlope(r,&horse,&root,world,inverse));
+   r.slopeRoll=.2f;
+   if(change==0)horse.position.x+=4096;
+   else second.worldSpace=&worldB;
+   horse.parentCell=&second;frontHit=false;
+   Frame(r,grounded,dt);frontHit=true;
+   assert(!r.slopeWritten && !r.slopeRoll && !r.slope.height && !r.slope.pitch);
+  }
+  horse.parentCell=nullptr;
   settle();
   float floor=horse.position.z-groundDrop;
   for(int episode=0;episode<3;++episode){
@@ -293,6 +332,23 @@ void Terrain(){
    }
    UpdateSlope(r,air,dt);
   }
+  //crest grace survives pressing Jump so takeoff fires immediately instead of buffering for landing
+  settle();groundDrop=20*scale;horse.position.z+=8*scale;place();
+  Drivables::s_livingMountAirSeconds=0.05f;
+  RideControls::jumpHeld=true;
+  {
+   HorseMount::presentationRider=&r;
+   HorseFall::Sample fallSample;fallSample.valid=true;fallSample.state=HorseFall::kInAir;
+   bool onGround=false,inAir=true,falling=false;
+   bool nearGround=HorseMount::UpdateGroundContact(onGround,inAir,
+    falling||Drivables::s_livingMountJumping||Drivables::s_hopperLaunchMS>0
+     ||(inAir&&!HorseFall::TerrainMotion(fallSample)),dt);
+   bool jumpGrounded=onGround||(nearGround&&Drivables::s_livingMountAirSeconds<=0.12f);
+   LivingMount::JumpState js{};
+   auto jo=LivingMount::StepJump(js,true,jumpGrounded,inAir,dt,true);
+   assert(nearGround&&jumpGrounded&&jo.request&&js.buffered==0);
+  }
+  RideControls::jumpHeld=false;
   //the animation call can move a reference after the early sample in the same cell.
   settle();groundDrop=20*scale;horse.position.z+=8*scale;place();
   Drivables::Present(r,false,true,dt);assert(r.ground.assisted);
@@ -329,6 +385,18 @@ int main(){
      //the same tilt preserves the rider's trim, including the vertical seat offset.
      NiMatrix33 yaw;Yaw(&yaw,heading+0.15f);NiVector3 trim{1,2,-7.371f};
      Equal(SlopeVector(SlopeProduct(world,yaw),trim),SlopeVector(world,SlopeVector(yaw,trim)));
+    }
+    if (tilt==0) {
+     r.brakePose=1; r.slope.height=0;
+     assert(ApplyHorseSlope(r,&horse,&root,world,inverse));
+     NiVector3 fore=SlopeVector(world,{std::sin(heading),std::cos(heading),0});
+     assert(std::fabs(fore.z-std::sin(.08726646f))<.00001f && r.slope.pitch==0);
+     NiVector3 delta{original.x-horse.position.x,original.y-horse.position.y,original.z-horse.position.z};
+     NiVector3 expected=SlopeVector(world,delta);
+     Equal(saddle.m_transformWorld.translate,{horse.position.x+expected.x,horse.position.y+expected.y,horse.position.z+expected.z-2});
+     r.brakePose=0;
+     assert(!ApplyHorseSlope(r,&horse,&root,world,inverse)&&!r.slopeWritten);
+     Equal(saddle.m_transformWorld.translate,original);
     }
     ResetHorseSlope(r);Equal(saddle.m_transformWorld.translate,original);
     r.slopeRoot=reinterpret_cast<UInt32>(&root);r.slope.pitch=0.2f;

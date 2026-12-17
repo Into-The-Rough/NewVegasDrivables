@@ -2,6 +2,7 @@
 #include "HorseAffinityDisplay.h"
 #include "VehicleInspectionSummary.h"
 #include "HorseCompanionDisplay.h"
+#include "MountNoun.h"
 
 namespace Drivables::HorseCommandMenu
 {
@@ -17,6 +18,12 @@ namespace Drivables::HorseCommandMenu
 		kActionInventory,
 		kActionPet,
 		kActionStimpak,
+		kActionClaim,
+		kActionRename,
+		kActionLead,
+		kActionReleaseLead,
+		kActionDismount,
+		kActionHitch,
 		kActionVehicleClose,
 		kActionDrive,
 		kActionRepair,
@@ -37,10 +44,31 @@ namespace Drivables::HorseCommandMenu
 		bool inspectionGuide = false;
 		VehicleInspectionSummary::View inspection = {};
 		bool active = false;
+		bool stabled = true;
+		bool stolen = false;
+		bool requiresTheft = false;
+		bool canClaim = false;
+		bool awaitsName = false;
+		bool leading = false;
+		bool canLead = false;
+		bool mounted = false;
+		bool wellRested = false;
+		bool canHitch = false;
+		char leadContext[160] = {};
+		char feedContext[160] = {};
+		char inventoryContext[160] = {};
+		char stimpakContext[160] = {};
 		bool following = false;
 		bool waiting = false;
 		bool tethered = false;
 		bool canPet = false;
+		//the mount has the clips to be petted or patted, the care slot is shown only then
+		bool care = true;
+		//the mount has the rein nodes for a lead rope, the lead slot is shown only then
+		bool lead = true;
+		//the mount builds a bond, its affinity line is shown only then
+		bool bond = true;
+		char noun[24] = "horse";
 		bool brushing = false;
 		char petContext[160] = {};
 		char traits[128] = {};

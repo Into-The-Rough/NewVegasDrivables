@@ -58,6 +58,9 @@ static float PrepareHullFireDamage(unsigned, unsigned, float, float)
 	assert(false);
 	return 0;
 }
+namespace KitFits {
+	static float DamageScale(UInt32) { return 1.0f; }
+}
 namespace OneBody
 {
 	constexpr float kMaxHealth = 1600;

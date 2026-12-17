@@ -15,14 +15,15 @@
 #include "HorseMount.h"
 #include "HorseTethers.h"
 #include "SceneApi.h"
+#include "VehicleProfiles.h"
+#include "MountNoun.h"
 #include "ConfigMenu.h"
 #include "EngineUI.h"
 #include "Log.h"
 #include <cmath>
 #include <cstdio>
 
-namespace Drivables
-{
+namespace Drivables {
 	bool IsLivingMountActor(TESObjectREFR* ref);
 	bool KeyHeld(UInt32 scancode);
 	void CornerMessage(const char* message);
@@ -35,8 +36,7 @@ namespace Drivables
 	constexpr float kHorseWhistleTravelSpeed = 100.0f;
 	constexpr float kHorseWhistleMaxTime = 180.0f;
 
-	struct HorseWhistleState
-	{
+	struct HorseWhistleState {
 		UInt32 horseRefID = 0;
 		TESPackage* package = nullptr;
 		UInt32 packageFormID = 0;
@@ -48,8 +48,7 @@ namespace Drivables
 
 	static HorseWhistleState s_horseWhistle;
 	static UInt32 s_whistleRequest = 0;
-	struct HorseWhistleGesture
-	{
+	struct HorseWhistleGesture {
 		UInt32 horseRefID = 0;
 		float elapsed = 0;
 		bool thirdPerson = false;
@@ -85,16 +84,15 @@ namespace Drivables
 			&& player->parentCell->worldSpace;
 	}
 
-
 	static bool FindHorseWhistleSummonPoint(PlayerCharacter* player, NiVector3& point)
 	{
 		if (!HorseWhistlePlayerOutdoors(player)) return false;
 		float forwardX = 0, forwardY = 1;
 		HorseWhistleViewForward(player, forwardX, forwardY);
 		float backX = -forwardX, backY = -forwardY;
-		const float radii[] = { 1800.0f, 1400.0f, 2200.0f, 1050.0f };
-		const float angles[] = { 0, 0.45f, -0.45f, 0.85f, -0.85f, 1.15f, -1.15f };
-		typedef UInt8 (__cdecl* GetNavMeshZFn)(NiVector3*, TESObjectCELL*,
+		const float radii[] = {1800.0f, 1400.0f, 2200.0f, 1050.0f};
+		const float angles[] = {0, 0.45f, -0.45f, 0.85f, -0.85f, 1.15f, -1.15f};
+		typedef UInt8(__cdecl * GetNavMeshZFn)(NiVector3*, TESObjectCELL*,
 			TESWorldSpace*, float*);
 		for (float radius : radii) {
 			for (float angle : angles) {
@@ -104,11 +102,10 @@ namespace Drivables
 				NiVector3 candidate = {
 					player->position.x + directionX * radius,
 					player->position.y + directionY * radius,
-					player->position.z
-				};
+					player->position.z};
 				float floor = 0;
 				if (!((GetNavMeshZFn)0x6D97B0)(&candidate, player->parentCell,
-					player->parentCell->worldSpace, &floor)
+						player->parentCell->worldSpace, &floor)
 					|| !std::isfinite(floor) || fabsf(floor - player->position.z) > 900.0f)
 					continue;
 				candidate.z = floor + 4.0f;
@@ -135,10 +132,10 @@ namespace Drivables
 
 	void WhistleHorseMessage(Actor* horse, const char* suffix)
 	{
-		char message[96];
+		char message[96], fallback[48];
 		const char* name = WhistleHorseName(horse);
 		snprintf(message, sizeof(message), "%s %s",
-			name ? name : "Your horse", suffix);
+			name ? name : MountNoun::Expand("Your {mount}", MountNounOf(horse), fallback), suffix);
 		CornerMessage(message);
 	}
 
@@ -164,8 +161,7 @@ namespace Drivables
 			refID, reason ? reason : "unknown", stopped ? "stopped" : "untouched");
 	}
 
-	enum HorseWhistlePackageResult
-	{
+	enum HorseWhistlePackageResult {
 		kHorseWhistlePackageWaiting,
 		kHorseWhistlePackageStarted,
 		kHorseWhistlePackageRejected,
@@ -212,8 +208,9 @@ namespace Drivables
 		if (!RefreshWhistleRequest(refID, request, continuation, horse, player)
 			|| s_horseWhistle.horseRefID != refID) return kHorseWhistlePackageCancelled;
 		TESPackage* package = horse && horse->baseProcess
-			&& horse->baseProcess->processLevel == 0
-			? horse->baseProcess->GetInterruptPackage() : nullptr;
+				&& horse->baseProcess->processLevel == 0
+			? horse->baseProcess->GetInterruptPackage()
+			: nullptr;
 		UInt32 packageType = package ? package->type : 0xFF;
 		if (!created || package != created) {
 			Log("horse whistle: ref %08X rejected travel package created %p current %p type %u",
@@ -238,7 +235,7 @@ namespace Drivables
 		char message[96];
 		const char* name = WhistleHorseName(horse);
 		if (name) snprintf(message, sizeof(message), "You whistle for %s.", name);
-		else strncpy_s(message, "You whistle for your horse.", _TRUNCATE);
+		else MountNoun::Expand("You whistle for your {mount}.", MountNounOf(horse), message);
 		CornerMessage(message);
 	}
 
@@ -246,19 +243,20 @@ namespace Drivables
 	{
 		UInt32 refID = HorseOwnership::ActiveHorseRefID();
 		if (!refID) {
-			CornerMessage("You have no horse to call.");
+			CornerMessage("You have no mount to call.");
 			Log("horse whistle: no active stable horse");
 			return;
 		}
 		Actor* horse = ResolveWhistleHorse(refID);
 		PlayerCharacter* player = PlayerCharacter::GetSingleton();
+		char message[64];
 		if (!horse || !player || horse->IsDeleted() || horse->GetDead()) {
-			CornerMessage("Your horse cannot come.");
+			CornerMessage(MountNoun::Expand("Your {mount} cannot come.", MountNounOf(horse), message));
 			Log("horse whistle: ref %08X unavailable or dead", refID);
 			return;
 		}
 		if (!HorseWhistlePlayerOutdoors(player)) {
-			CornerMessage("You cannot call your horse indoors.");
+			CornerMessage(MountNoun::Expand("You cannot call your {mount} indoors.", MountNounOf(horse), message));
 			Log("horse whistle: ref %08X rejected indoors", refID);
 			return;
 		}
@@ -331,14 +329,15 @@ namespace Drivables
 		if (!RefreshWhistleRequest(refID, request, continuation, horse, player)) return;
 		s_horseWhistle.horseRefID = refID;
 		s_horseWhistle.remaining = catchup ? kHorseWhistleLoadTimeout
-			: kHorseWhistleTimeout;
+										   : kHorseWhistleTimeout;
 		s_horseWhistle.waitingForLoad = catchup;
 		AnnounceHorseWhistle(horse);
 		if (!RefreshWhistleRequest(refID, request, continuation, horse, player)) return;
 		if (catchup) {
 			UInt32 sourceCell = horse->parentCell ? horse->parentCell->refID : 0;
 			UInt32 sourceWorld = horse->parentCell && horse->parentCell->worldSpace
-				? horse->parentCell->worldSpace->refID : 0;
+				? horse->parentCell->worldSpace->refID
+				: 0;
 			float offsetX = summonPoint.x - player->position.x;
 			float offsetY = summonPoint.y - player->position.y;
 			float offsetZ = summonPoint.z - player->position.z;
@@ -359,8 +358,7 @@ namespace Drivables
 			horse = ResolveWhistleHorse(refID);
 			ClearHorseWhistle(false, "package-rejected");
 			WhistleHorseMessage(horse, "is busy.");
-		}
-		else if (result == kHorseWhistlePackageWaiting) {
+		} else if (result == kHorseWhistlePackageWaiting) {
 			s_horseWhistle.waitingForLoad = true;
 			s_horseWhistle.remaining = kHorseWhistleLoadTimeout;
 			Log("horse whistle: awaiting ref %08X high process", refID);
@@ -423,14 +421,14 @@ namespace Drivables
 			}
 			if (process->IsWeaponOut() || process->GetWantsWeaponOut()) return;
 			switch (process->GetCurrentAction()) {
-			case kAnimAction_Equip_Weapon:
-			case kAnimAction_Unequip_Weapon:
-			case kAnimAction_Reload:
-			case kAnimAction_ReloadLoopStart:
-			case kAnimAction_ReloadLoopEnd:
-			case kAnimAction_ReloadLoop:
-				return;
-			default: break;
+				case kAnimAction_Equip_Weapon:
+				case kAnimAction_Unequip_Weapon:
+				case kAnimAction_Reload:
+				case kAnimAction_ReloadLoopStart:
+				case kAnimAction_ReloadLoopEnd:
+				case kAnimAction_ReloadLoop:
+					return;
+				default: break;
 			}
 			gesture.requested = true;
 			gesture.elapsed = 0;
@@ -464,8 +462,7 @@ namespace Drivables
 			//a missing or rejected clip must not disable the horse call
 			StopHorseWhistleGesture("load-timeout");
 			StartHorseWhistle(false);
-		}
-		else if (gesture.elapsed > 4.0f) StopHorseWhistleGesture("animation-timeout");
+		} else if (gesture.elapsed > 4.0f) StopHorseWhistleGesture("animation-timeout");
 	}
 
 	void UpdateHorseWhistle(float dt, InterfaceManager* ui)
@@ -504,8 +501,7 @@ namespace Drivables
 					if (result == kHorseWhistlePackageRejected) {
 						ClearHorseWhistle(false, "package-rejected");
 						WhistleHorseMessage(ResolveWhistleHorse(refID), "is busy.");
-					}
-					else if (result == kHorseWhistlePackageWaiting) {
+					} else if (result == kHorseWhistlePackageWaiting) {
 						s_horseWhistle.remaining -= dt;
 						if (s_horseWhistle.remaining <= 0) {
 							ClearHorseWhistle(false, "load-timeout");
@@ -514,8 +510,7 @@ namespace Drivables
 						}
 					}
 				}
-			}
-			else if (!horse || horse->IsDeleted() || horse->GetDead())
+			} else if (!horse || horse->IsDeleted() || horse->GetDead())
 				ClearHorseWhistle(false, "horse-unavailable");
 			else if (!horse->parentCell || !horse->GetRefNiNode()
 				|| !player->parentCell || !HorseWhistleSameSpace(player, horse))

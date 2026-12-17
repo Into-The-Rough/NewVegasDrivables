@@ -19,6 +19,7 @@
 #include "drivables/TrafficDraw.h"
 #include "drivables/TrafficLeftovers.h"
 #include "drivables/HorseGaitPolicy.h"
+#include "drivables/HorseAnimTrace.h"
 #include "dynamics/DynamicsCore.h"
 #include "dynamics/DriverModel.h"
 #include "src/LaneDrive.h"
@@ -275,6 +276,14 @@ namespace Drivables::LaneRuntime {
 		{
 			if constexpr (!BuildMode::Logging) return;
 			double us = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - began).count();
+#if DRIVABLES_BUILD_MODE == 0
+			if (&cost == &s_frameCost || &cost == &s_blockersCost) {
+				if (auto* frame = HorseAnimTrace::Current()) {
+					if (&cost == &s_frameCost) frame->laneMs += us / 1000;
+					else frame->blockerMs += us / 1000;
+				}
+			}
+#endif
 			cost.total += us;
 			cost.worst = (std::max)(cost.worst, us);
 			++cost.count;

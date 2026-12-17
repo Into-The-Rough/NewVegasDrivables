@@ -11,6 +11,8 @@ namespace Drivables::HorseAppearance
 	bool IsBase(UInt32 formID);
 	void Queue3DLoaded(UInt32 refID, UInt32 rootID);
 	void Update();
+	//the mount's profile gives it a horse body that wears tack
+	bool HasTack(TESObjectREFR* horse);
 	bool SetTack(TESObjectREFR* horse, bool visible);
 	bool TackVisible(TESObjectREFR* horse);
 	//every horse reference seen this session, returns how many of out are set

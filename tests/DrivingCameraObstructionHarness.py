@@ -29,7 +29,7 @@ stubs = r'''
 #define __thiscall
 #define __fastcall
 using UInt8=uint8_t; using UInt32=uint32_t;
-unsigned _ReturnAddress(){return 0x94B7D7;}
+static unsigned caller=0x94B7D7; unsigned _ReturnAddress(){return caller;}
 unsigned GetCurrentThreadId(){return 1;}
 struct NiVector3 {
  float x=0,y=0,z=0;
@@ -100,6 +100,8 @@ namespace Drivables {
  namespace ChaseOrbit {
   bool Reshape(NiVector3&,const NiVector3&,NiVector3&,NiVector3&,bool&){return false;}
   void Aim(const NiVector3&,NiVector3&,bool=true){}
+  bool RestoreResumeAnchor(unsigned,PlayerCharacter*,NiVector3&,NiVector3&,NiVector3&){return false;}
+  void SampleFootAnchor(PlayerCharacter*,const NiVector3&){}
  }
  namespace DrivingCameraClearance {struct SpaceCollector;}
 }
@@ -144,7 +146,8 @@ void SpaceCast(bhkSimpleShapePhantom* p,hkVector4* s,hkEdge* e,SpaceCollector* c
  if(spaceActor){hkpCdPoint pt{};pt.bodyA=&obj->cdBody;pt.bodyB=&actorBody;CollectSpace(o,nullptr,pt);CollectSpace(c,nullptr,pt);}
  if(spaceBlocked){hkpCdPoint pt{};pt.bodyA=&obj->cdBody;pt.bodyB=&poleBody;CollectSpace(o,nullptr,pt);CollectSpace(c,nullptr,pt);}
 }
-static void Original(PlayerCharacter*,NiVector3*,NiVector3*,unsigned){}
+static unsigned lastInstant=0;
+static void Original(PlayerCharacter*,NiVector3*,NiVector3*,unsigned instant){lastInstant=instant;}
 static void SetupFrame(NiAVObject& camera,float native,float requested){
  ++frameNumber;s_anchor={0,0,0};s_anchorFrame=frameNumber;s_anchorPlayer=player.refID;s_anchorOwner=ride;s_anchorValid=true;
  s_requested={0,-requested,0};s_native={0,-native,0};s_mouseDirection={0,100,0};s_nativeLook={0,-native+100,0};s_orbit=true;
@@ -174,7 +177,21 @@ int main(){
  wallBehind=true;assert(NativeSweepHook(&collision,nullptr,&start,&end,&contact)&&contact.cdBody2==&poleBody);
  float fraction=0;bool hit=false;assert(NativeSweep(&collision,start,end,fraction,hit)&&hit&&std::fabs(fraction-.6f)<.001f);
  ride=0;assert(NativeSweepHook(&collision,nullptr,&start,&end,&contact)&&contact.cdBody2==&actorBody);ride=7;
- actorCount=0;wallBehind=false;
+ ride=0;HorseExit(ragdoll.refID);
+ caller=0;NativeCollisionHook(&player,nullptr,&end,&start,0);assert(lastInstant==1);
+ NativeCollisionHook(&player,nullptr,&end,&start,0);assert(lastInstant==0);caller=0x94B7D7;
+ for(unsigned i=0;i<12;++i){
+  ++frameNumber;ActorQuery scope;
+  actorNode.ref=&ragdoll;assert(RejectNodeHook(&actorNode,nullptr));
+  actorNode.ref=&pedestrian;assert(!RejectNodeHook(&actorNode,nullptr));
+  assert(!RejectNodeHook(&wallNode,nullptr));
+ }
+ spaceActor=true;actorBody.ref=&ragdoll;
+ assert(HorseExitPath(&player,ragdoll.refID,start,end,start));
+ actorBody.ref=&pedestrian;assert(!HorseExitPath(&player,ragdoll.refID,start,end,start));
+ spaceActor=false;spaceBlocked=true;assert(!HorseExitPath(&player,ragdoll.refID,start,end,start));spaceBlocked=false;
+ frameNumber+=3;{ActorQuery scope;actorNode.ref=&ragdoll;assert(!RejectNodeHook(&actorNode,nullptr));}
+ HorseExit(0);ride=7;actorCount=0;wallBehind=false;
  SetupFrame(camera,596,596);Apply(&player,&camera,&view,ride,frameNumber,1.0f/75);
  assert(s_sample.status==Clear&&std::fabs(camera.m_transformLocal.translate.y+596)<.01f);
  spaceActor=true;assert(HandoffPath(&player,start,end));spaceBlocked=true;assert(!HandoffPath(&player,start,end));spaceBlocked=false;spaceActor=false;

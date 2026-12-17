@@ -17,6 +17,7 @@
     <copy> 1 </copy>
     <sub src="parent()" trait="user10"/>
     <mult> 255 </mult>
+    <mult src="parent()" trait="user14"/>
     <onlyif>
       <copy src="parent()" trait="user11"/>
       <eq> 0 </eq>
@@ -42,6 +43,7 @@
   <alpha>
     <copy> 255 </copy>
     <mult src="parent()" trait="user10"/>
+    <mult src="parent()" trait="user14"/>
     <onlyif>
       <copy src="parent()" trait="user11"/>
       <eq> 0 </eq>
@@ -68,6 +70,7 @@
     <copy> 1 </copy>
     <sub src="parent()" trait="user10"/>
     <mult> 255 </mult>
+    <mult src="parent()" trait="user14"/>
     <onlyif>
       <copy src="parent()" trait="user11"/>
       <eq> 1 </eq>
@@ -93,6 +96,7 @@
   <alpha>
     <copy> 255 </copy>
     <mult src="parent()" trait="user10"/>
+    <mult src="parent()" trait="user14"/>
     <onlyif>
       <copy src="parent()" trait="user11"/>
       <eq> 1 </eq>

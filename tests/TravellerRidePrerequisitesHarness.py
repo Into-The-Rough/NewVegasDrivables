@@ -55,7 +55,8 @@ struct TESForm {
 };
 struct TESObjectREFR : TESForm {
     bool disabled = false, deleted = false, model = true;
-    void* parentCell = this;
+    struct Cell { bool attached = true; bool IsAttached() const { return attached; } } cell;
+    Cell* parentCell = &cell;
     NiVector3 position, rotation;
     TESForm* baseForm = nullptr;
     TESObjectREFR() { reference = true; typeID = 1; }
@@ -326,6 +327,9 @@ int main()
     rider.baseForm = &base; rider.baseProcess = &process;
     forms[1] = &rider; forms[2] = &horse;
     assert(AiDriverReady(0) && AiDriverReady(1));
+    rider.cell.attached = false;
+    assert(!AiDriverReady(1));
+    rider.cell.attached = true;
     for (int reason = 0; reason < 3; ++reason) {
         rider.disabled = reason == 0; rider.deleted = reason == 1; rider.dead = reason == 2;
         assert(!AiDriverReady(1));

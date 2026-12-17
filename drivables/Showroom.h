@@ -1,6 +1,7 @@
 #pragma once
 
 struct ImDrawList;
+class NiAVObject;
 
 namespace Drivables::Showroom
 {
@@ -9,6 +10,8 @@ namespace Drivables::Showroom
 	//takes the scene out of the menu scene graph when nothing rendered it this frame
 	void EndFrame();
 	void Update();
+	//the display copy of the form's model while it is the one built, for hanging more on it
+	NiAVObject* Model(UInt32 formID);
 	//manual turn holds the auto spin for a moment, zoom steps scale the camera distance
 	void Turn(float radians);
 	void Zoom(float steps);

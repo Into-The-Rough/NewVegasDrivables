@@ -248,7 +248,9 @@ assert 'in.passengerPilot = in.passenger && PilotAim::Offered(PlayerSeat::Vehicl
 row = hints[hints.index('{"seat.killcam"'):]
 row = row[:row.index('},')]
 assert 'State::PassengerKillCam, "{Activate} Skip the kill cam. You stay in your seat.", kEvent, false, true' in row and row.endswith('false, true')
-assert '(progress.mode == HintMode::On || hint.always) && frame.calm && !progress.learned[i]' in hints
+alerts = body(hints, 'inline void Alerts(', 'inline Output Update(')
+assert '!frame.calm || !settings.repeatCards || (progress.mode != HintMode::On && !hint.always)' in alerts
+assert '(progress.learned[i] && hint.state != State::Bailout)' in alerts
 assert 'in.passengerKillCam = in.passenger && pc->killCamTimer > 0;' in feed
 assert 'in.passengerGuns = in.passenger && PlayerSeat::Guns() > 1;' in feed
 assert 'if (!s_riding && in.passengerGuns) states |= Bit(State::PassengerGuns);' in shown
@@ -321,7 +323,7 @@ gauge = body(seat, 'static void Gauge()', 'static void TakeResumed(')
 assert 'SeatGauge::Show(DashboardAccess::HealthPercent((TESObjectREFR*)ride) * 0.01f, name);' in gauge
 assert 'SeatGauge::Hide();' in left and 'frame.seatShown = SeatGauge::Visible();' in flat('drivables/Overlays.cpp')
 #a frame is drawn for the gauge alone, with no card up
-assert '|| HordeChallenge::Active() || SeatGauge::Visible() || Balloon::GaugeVisible() || TrafficDraw::Enabled());' in flat('drivables/ConfigMenu.cpp')
+assert '|| HordeChallenge::Active() || SeatGauge::Visible() || Balloon::GaugeVisible() || HangGlider::GaugeVisible() || TrafficDraw::Enabled() || TrainHud::Visible());' in flat('drivables/ConfigMenu.cpp')
 #a driver the ride refuses goes back where it stood, and the door's refusal reads as one
 seated = body(core, 'static UInt32 SeatDriver(TESObjectREFR* vehicle', 'UInt32 AddDriver(')
 assert 'NiVector3 stood = driver->position;' in seated and 'else TeleportActor(driver, stood);' in seated

@@ -157,6 +157,8 @@ int main(int, char** argv)
 		user = Document::Parse(Slurp(kUser));
 		assert(*user.Find("Handling", "fLateralGripScale") == "1.3" && !user.Find("Display", "bGone"));
 		assert(UserSettings::Owned("traffic") && UserSettings::Owned("Migration") && !UserSettings::Owned("Pad"));
+		assert(!UserSettings::PotatoMode() && UserSettings::Owned("Performance"));
+		assert(UserSettings::SetPotatoMode(true) && UserSettings::PotatoMode());
 		std::ifstream leftover("game\\Data\\config\\NewVegasDrivables_settings.ini.tmp");
 		assert(!leftover.is_open());
 	}
@@ -164,6 +166,16 @@ int main(int, char** argv)
 		//one migration only: the marker holds even though the shipped file still says off
 		assert(UserSettings::ReadInt(UserSettings::kTravellersEnabled) == 1);
 		assert(UserSettings::ReadInt(UserSettings::kTrafficDensity) == 2);
+		assert(UserSettings::PotatoMode());
+		std::string before = Slurp(kUser);
+		failMove = true;
+		assert(!UserSettings::SetPotatoMode(false) && !UserSettings::PotatoMode() && Slurp(kUser) == before);
+		failMove = false;
+		assert(UserSettings::Flush());
+		Document expected = Document::Parse(before);
+		expected.Erase("Performance", "bPotatoMode");
+		assert(Document::Parse(Slurp(kUser)).Text() == expected.Text());
+		assert(!Document::Parse(Slurp(kUser)).Find("Performance", "bPotatoMode"));
 		assert(!UserSettings::Dirty());
 	}
 	else if (phase == "fresh") {

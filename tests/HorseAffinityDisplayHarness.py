@@ -27,6 +27,7 @@ using UInt32 = unsigned;
 using UInt8 = unsigned char;
 #include "drivables/HorseOwnership.h"
 #include "drivables/HorseOwnershipPolicy.h"
+#include "drivables/MountNoun.h"
 template<size_t N> void strcpy_s(char (&dest)[N], const char* src) {
  assert(std::strlen(src) < N); std::strcpy(dest, src);
 }
@@ -60,6 +61,7 @@ bool IsHorse(TESObjectREFR* horse) { return horse->isHorse; }
 UInt32 GetPlayerVehicle() { return ridden; }
 UInt32 RideDriverForVehicle(UInt32 id) { return id == companionMount ? 42 : 0; }
 bool PlayerOwns(TESObjectREFR*, TESForm*, PlayerCharacter*) { return false; }
+namespace Drivables { const char* MountNounOf(TESObjectREFR*) { return "horse"; } }
 namespace Drivables::HorseCoat {
  View Inspect(unsigned id,TESObjectREFR*) {return {true,true,id==1?.8f:0.f,id==1?1.f:0.f,id==1?.8f:0.f};}
 }

@@ -27,8 +27,8 @@ namespace Drivables::RoadObstacles {
 	int64_t Key(float x, float y);
 	//the buckets a road and the reach beyond its edges cover
 	void Build(const Lanes::Road& road, Index& index);
-	//the statics of the loaded exterior cells standing in the index's buckets, and the cells read. false when no
-	//exterior grid is loaded
+	//once per update across all roads, publish only complete exterior snapshots
+	bool Advance();
 	bool Gather(const Index& index, std::vector<Lanes::Footprint>& out, std::vector<Cell>& cells);
 	//any placed ref's base bounds box, scaled and turned as it stands
 	bool Box(const TESObjectREFR* ref, Lanes::Footprint& out);

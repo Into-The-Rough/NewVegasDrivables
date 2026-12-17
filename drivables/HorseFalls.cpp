@@ -6,6 +6,8 @@
 #include "nvse/nvse/SafeWrite.h"
 #include "internal/havok.h"
 #include "dynamics/HavokBody.h"
+#include "dynamics/ContactFilter.h"
+#include "HorseMount.h"
 #include "HorseFalls.h"
 #include "HorseAppearance.h"
 #include "ActorVelocity.h"
@@ -35,6 +37,7 @@ namespace Drivables::HorseFalls
 	static std::atomic<unsigned> s_ridden{0}, s_epoch{1};
 	static unsigned s_preLoad[kCrashSlots] = {};
 	static bool s_loading = false, s_recordSeen = false, s_ready = false;
+	static float s_resumeTime = 0;
 	static HorseFall::Sample s_previous;
 	static std::atomic_flag s_previousBusy = ATOMIC_FLAG_INIT;
 	static thread_local TESActorBaseData* s_allowedBase = nullptr;
@@ -119,8 +122,12 @@ namespace Drivables::HorseFalls
 		return s_ready;
 	}
 
-	void SetRidden(unsigned refID)
+	void SetRidden(unsigned refID, bool resume)
 	{
+		//menu resume resets the fall samples before havok finishes restoring the same horse
+		if (resume && refID) s_resumeTime = 0.5f;
+		else if (!refID || refID != s_ridden.load(std::memory_order_acquire)) s_resumeTime = 0;
+		else if (s_resumeTime > 0) Log("horse resume: retained %.3fs of pose recovery for %08X", s_resumeTime, refID);
 		s_ridden.store(0, std::memory_order_release);
 		s_epoch.fetch_add(1, std::memory_order_acq_rel);
 		s_ridden.store(refID, std::memory_order_release);
@@ -336,9 +343,42 @@ namespace Drivables::HorseFalls
 		actor->baseProcess->PushActorAway(actor, origin.x, origin.y, origin.z, force);
 	}
 
+	static bool DynamicThigh(NiNode* root, NiFixedString& name)
+	{
+		NiAVObject* node = root->GetObjectByName(&name);
+		bhkNiCollisionObject* collision = node ? node->m_collisionObject : nullptr;
+		auto* wrapper = collision && collision->worldObj ? collision->worldObj->GetRigidBody() : nullptr;
+		auto* body = wrapper ? (hkpRigidBody*)wrapper->refObject : nullptr;
+		return body && body->pWorld && body->IsMobile()
+			&& (body->layerType & 0x7F) == ContactFilter::kLayerDeadBiped;
+	}
+
+	static void RestoreRiddenPose(float dt)
+	{
+		Actor* horse = Resolve(s_ridden.load(std::memory_order_acquire));
+		if (!horse || !horse->baseForm || !HorseAppearance::IsBase(horse->baseForm->refID)
+			|| horse->lifeState != Actor::kLifeState_Restrained || horse->GetDead() || horse->GetIsParalyzed()
+			|| !horse->baseProcess || horse->baseProcess->processLevel != 0 || horse->baseProcess->GetKnockedState()
+			|| Holds(horse->refID) || HorseMount::HoldsDeathRagdoll(horse->refID)) {
+			s_resumeTime = 0;
+			return;
+		}
+		s_resumeTime -= dt;
+		NiNode* root = horse->GetRefNiNode();
+		static NiFixedString left = NiFixedString::Intern("Bip01 L Thigh");
+		static NiFixedString right = NiFixedString::Intern("Bip01 R Thigh");
+		if (!root || !DynamicThigh(root, left) || !DynamicThigh(root, right)) return;
+
+		s_resumeTime = 0;
+		Log("horse resume: restoring animation from dynamic ragdoll %08X", horse->refID);
+		//living actor recovery at 0x8acca8 starts the blend at phase 1
+		CdeclCall(0xC9BDF0, root, 1.0f);
+	}
+
 	void Update(float dt)
 	{
 		if (s_loading || !std::isfinite(dt) || dt <= 0) return;
+		if (s_resumeTime > 0) RestoreRiddenPose(dt);
 		for (auto& entry : s_crashes) {
 			unsigned ref = entry.ref.load(std::memory_order_relaxed);
 			if (!ref) continue;

@@ -78,6 +78,8 @@ struct TESObjectREFR {unsigned refID=1;};
 constexpr std::uintptr_t kAddr_GetObjectByName=0;
 bool IsBalloon(const Config&){return false;}
 namespace Balloon{bool Pose(unsigned,float,BalloonSwing::Pose&){return false;}}
+bool IsHangGlider(const Config&){return false;}
+namespace HangGlider{bool Pose(unsigned,float&,float&){return false;}}
 NiVector3 HangingShift(const float*,const BalloonSwing::Pose&,float,float){return {};}
 namespace HordePickups{bool BoostFor(unsigned){return false;}}
 namespace HoverBikeHandling{template<class A,class B>float Bank(A,B){return 0;}}

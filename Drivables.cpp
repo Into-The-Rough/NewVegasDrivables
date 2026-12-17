@@ -26,6 +26,7 @@
 #include "drivables/DriveSceneDiagnostics.h"
 #include "drivables/WheelGuardDiagnostics.h"
 #include "drivables/VehicleProfiles.h"
+#include "drivables/UserSettings.h"
 #include "drivables/VehicleHooks.h"
 #include "drivables/VehiclePathing.h"
 #include "drivables/NativeTravellerFollow.h"
@@ -53,6 +54,7 @@
 #include "audio/BankLoopRuntime.h"
 #include "audio/VehicleAudioFrame.h"
 #include "drivables/ParachuteRuntime.h"
+#include "drivables/WingsuitRuntime.h"
 #include "drivables/ParachuteAccess.h"
 #include "drivables/CompanionParachutes.h"
 #include "drivables/ActorAnimationApi.h"
@@ -78,6 +80,10 @@
 #include "drivables/LooseBodies.h"
 #include "drivables/HorseGunfire.h"
 #include "drivables/HorseTethers.h"
+#include "drivables/HorseTetherRest.h"
+#include "drivables/HorseLead.h"
+#include "drivables/CowboyLasso.h"
+#include "drivables/CowboyLassoAccess.h"
 #include "drivables/HorseWhistle.h"
 #include "drivables/HorseWhistleAccess.h"
 #include "drivables/HorseStaminaRuntime.h"
@@ -145,14 +151,20 @@
 #include "drivables/MountMotion.h"
 #include "drivables/MountSwimPolicy.h"
 #include "drivables/MountTemperament.h"
+#include "drivables/MountAbility.h"
 #include "drivables/EngineDemand.h"
 #include "drivables/HopperRuntime.h"
 #include "drivables/DrivingSeat.h"
 #include "drivables/CycleRiderPresentation.h"
 #include "camera/DeckCameraDiagnostics.h"
 #include "drivables/RideContinuation.h"
+#include "drivables/IdleQueue.h"
 #include "camera/DrivingFov.h"
+#include "camera/FovProbe.h"
+#include "drivables/HorseExitAnchor.h"
+#include "drivables/HorseExitLeanTrace.h"
 #include "camera/DrivingCameraMotion.h"
+#include "camera/ChaseOrbit.h"
 #include "camera/DrivingCameraClearance.h"
 #include "camera/VatsRiderAnchor.h"
 #include "drivables/VehicleRefApi.h"
@@ -228,6 +240,12 @@
 #include "drivables/TrafficDraw.h"
 #include "drivables/RoadObstacles.h"
 #include "drivables/Trailer.h"
+#if DRIVABLES_RAIL
+#include "drivables/RailNetwork.h"
+#include "drivables/TrainCab.h"
+#include "drivables/TrainPassengers.h"
+#include "drivables/TrainRuntime.h"
+#endif
 #include "drivables/CargoPiles.h"
 #include "drivables/DrivenBodyMonitor.h"
 #include "drivables/MountedPlayerController.h"
@@ -330,9 +348,11 @@
 #include "drivables/Bumpers.h"
 #include "drivables/BumperContacts.h"
 #include "drivables/HullStrikes.h"
+#include "drivables/TrackedRollTrace.h"
 #include "drivables/BodyDeformation.h"
 #include "drivables/PlaneDamage.h"
 #include "drivables/Boots.h"
+#include "drivables/BootAccess.h"
 #include "drivables/BonnetFlight.h"
 #include "drivables/BonnetProfiles.h"
 #include "drivables/BonnetShotGate.h"
@@ -347,6 +367,7 @@
 #include "drivables/TractorBeam.h"
 #include "drivables/SaucerFx.h"
 #include "drivables/Balloon.h"
+#include "drivables/HangGlider.h"
 #include "drivables/BoostFx.h"
 #include "drivables/HordePickups.h"
 #include "drivables/HordeBoundary.h"
@@ -364,6 +385,11 @@
 #include "drivables/WildHorses.h"
 #include "drivables/VehicleAccess.h"
 #include "drivables/VehicleGarage.h"
+#include "drivables/VehicleRemoval.h"
+#include "drivables/VehicleReference.h"
+#include "src/MountStrike.h"
+#include "drivables/ScrapyardCrusher.h"
+#include "drivables/ScrapyardCrusherTally.h"
 #include "drivables/VehicleAwards.h"
 #include "drivables/AwardNotification.h"
 #include "drivables/WorldDistribution.h"
@@ -406,6 +432,7 @@
 #include <climits>
 #include <cstdlib>
 #include "drivables/CoreState.h"
+#include "drivables/EasyBikes.h"
 #include "drivables/RolloverPoseAccess.h"
 #include "drivables/VehiclePoseDiagnostics.h"
 #include "drivables/RideTransitionAccess.h"
@@ -417,6 +444,8 @@
 #include "drivables/RiderAnim.h"
 #include "drivables/SeatNodeEpoch.h"
 #include "drivables/HorseMount.h"
+#include "drivables/HorseBoarding.h"
+#include "drivables/HorseJogLanding.h"
 #include "drivables/HorseMotion.h"
 #include "drivables/HorseMovingCare.h"
 #include "drivables/HorseHoofContact.h"
@@ -431,6 +460,9 @@
 #include "drivables/HorseCamp.h"
 #include "drivables/HorseStandingGround.h"
 #include "drivables/HorseLantern.h"
+#include "drivables/HungParts.h"
+#include "drivables/KitHorn.h"
+#include "drivables/KitFits.h"
 #include "drivables/CrashMarker.h"
 #include "drivables/BombSight.h"
 #include "drivables/FlightPathMarker.h"
@@ -442,6 +474,7 @@
 #include "drivables/CompanionCatchupAccess.h"
 #include "drivables/VehicleCombat.h"
 #include "drivables/VehicleRecovery.h"
+#include "drivables/VehicleDelivery.h"
 #include "drivables/PlayerRidePersistence.h"
 #include "drivables/DrivingPause.h"
 #include "drivables/WorldClock.h"
@@ -736,7 +769,12 @@ namespace Drivables {
 	//and the other movement keys are dropped so nothing fights the approach
 	void InjectMountApproachInput(UInt8* base)
 	{
+		HorseJogLanding::Inject((OSInputGlobals*)base);
 		InjectHorsePettingInput((OSInputGlobals*)base);
+		HorseLead::InjectInput((OSInputGlobals*)base);
+		CowboyLasso::InjectInput((OSInputGlobals*)base);
+		BootAccess::InjectInput((OSInputGlobals*)base);
+		WingsuitRuntime::CaptureInput((OSInputGlobals*)base);
 		ChuteInput::Capture((OSInputGlobals*)base);
 		RideTransition::InjectApproachInput((OSInputGlobals*)base);
 	}
@@ -969,7 +1007,7 @@ namespace Drivables {
 		ReleaseSlowmo();
 		if (s_mountSettle > 0 || !DrivingDynamics::Finite(strength)) return true;
 		bool absorbed = HoverBikeAbsorbsImpact();
-		bool eject = strength >= 0.25f && HasExposedRider(s_cfg) && !absorbed;
+		bool eject = EasyBikes::Thrown(strength) && HasExposedRider(s_cfg) && !absorbed;
 		float visual = strength * s_cfg.impactBlur;
 		if (!DrivingDynamics::Finite(visual) || visual < 0) visual = 0;
 		if (visual > 1.0f) visual = 1.0f;
@@ -1133,13 +1171,13 @@ namespace Drivables {
 	}
 
 	static HorseStamina::Output UpdateHorseStamina(LivingMount::Input& command,
-		bool grounded, bool swimming, bool actionLocked, bool panic, float dt, bool playerRide)
+		bool grounded, bool swimming, bool actionLocked, bool panic, float dt, bool playerRide, float loadDrain)
 	{
+		float drainScale = playerRide ? loadDrain * HorseTetherRest::StepRiding(s_vehRefID, dt) : 1.0f;
 		HorseStaminaRuntime::Frame frame = {s_vehRefID, s_cur->planarMotion.speed, dt,
 			grounded, swimming, actionLocked, panic, playerRide,
 			s_cur->rideSource == kRide_Race, s_cfgGlobal.horseGaitLadder,
-			s_cfgGlobal.horseRecoverySounds, PlayAttachedVehicleSound,
-			playerRide ? RiderFitness::Evaluate(PlayerCharacter::GetSingleton(), nullptr, s_cfg).staminaDrain : 1.0f};
+			s_cfgGlobal.horseRecoverySounds, PlayAttachedVehicleSound, drainScale};
 		return HorseStaminaRuntime::Update(s_livingMountStamina, command,
 			s_livingMountGait, s_cfg, frame);
 	}
@@ -1716,49 +1754,71 @@ namespace Drivables {
 		DamageVisuals::UpdateSmoke(veh, enabled, healthFraction, engineOn, s_updateFrame);
 	}
 
-	static void SwapHulkWithMotion(TESObjectREFR* veh, const WreckPhysics::Snapshot& motion)
+	static void SwapHulkWithMotion(const VehicleReference& source, const WreckPhysics::Snapshot& motion)
 	{
-		if (!veh) return;
-		UInt32 sourceID = veh->refID;
-		bool submerged = VehicleWaterRuntime::TakeWreckCause(veh->refID);
+		TESObjectREFR* veh = source.Get();
+		if (!veh || veh->GetDisabled()) return;
+		UInt32 sourceID = source.id;
+		auto current = [&]() {
+			veh = source.Get();
+			return veh && !veh->GetDisabled();
+		};
+		bool submerged = VehicleWaterRuntime::TakeWreckCause(sourceID);
 		//the hull outlives its vehicle otherwise: the reconciler treats it as owned and
 		//refuses to sweep it, and a ghosted one is stranded below the world
-		ParkedHullDrop(veh->refID);
-		s_parkedPoses.erase(veh->refID);
-		s_parkedMotion.erase(veh->refID);
-		ParkedFrozenRemove(veh->refID);
-		s_tyreStateMap.erase(veh->refID);
-		s_tyreLeakMap.erase(veh->refID);
-		s_tyreVisualBase.erase(veh->refID);
-		ForgetDoorDamage(veh->refID);
-		VehicleWaterRuntime::Forget(veh->refID);
+		ParkedHullDrop(sourceID);
+		if (!current()) return;
+		s_parkedPoses.erase(sourceID);
+		s_parkedMotion.erase(sourceID);
+		ParkedFrozenRemove(sourceID);
+		s_tyreStateMap.erase(sourceID);
+		s_tyreLeakMap.erase(sourceID);
+		s_tyreVisualBase.erase(sourceID);
+		ForgetDoorDamage(sourceID);
+		if (!current()) return;
+		VehicleWaterRuntime::Forget(sourceID);
 		DamageVisuals::ClearEngine(veh);
+		if (!current()) return;
 		DamageVisuals::StopSmoke(veh);
-		VehicleFlames::Forget(veh->refID);
-		ParkedKickFx::Forget(veh->refID);
+		if (!current()) return;
+		VehicleFlames::Forget(sourceID);
+		if (!current()) return;
+		ParkedKickFx::Forget(sourceID);
 		DamageVisuals::StopFlames(veh);
+		if (!current()) return;
 		Config* p = ProfileForVehicle(veh);
 		bool explosive = !submerged && p
-			&& (!p->humanPowered || p->detonatesOnShot);
-		TESObjectREFR* blast = explosive
-			? PlaceVehicleDeathEffect(veh, 0x000B39)
-			: nullptr;
-		TESForm* hulk = LookupForm(SiblingFormID(veh, p ? p->hulkLow : 0x000ADC));
+			&& (!p->humanPowered || p->detonatesOnShot)
+			&& !IsHangGlider(*p);
+		UInt32 hulkID = SiblingFormID(veh, p ? p->hulkLow : 0x000ADC);
+		CowboyLasso::OnVehicleDestroyed(sourceID, explosive);
+		if (!current()) return;
+		bool blast = explosive && PlaceVehicleDeathEffect(veh, 0x000B39);
+		if (!current()) return;
+		TESForm* hulk = LookupForm(hulkID);
 		TESObjectREFR* wreck = hulk
 			? ((TESObjectREFR * (__cdecl*)(TESObjectREFR*, TESForm*, UInt32, UInt32, UInt32, float)) kAddr_PlaceAtMe)(veh, hulk, 1, 0, 0, 0)
 			: nullptr;
-		TESObjectREFR* fire = explosive
-			? PlaceVehicleDeathEffect(wreck ? wreck : veh, 0x000B3A)
-			: nullptr;
+		if (!source.CurrentWorld()) return;
+		VehicleReference placed(wreck);
+		if (!current()) return;
+		wreck = placed.Get();
+		bool fire = explosive && PlaceVehicleDeathEffect(wreck ? wreck : veh, 0x000B3A);
+		if (!current()) return;
+		wreck = placed.Get();
 		bool flames = false;
 		if (wreck && explosive) {
 			flames = DamageVisuals::PlayWreckFlames(wreck);
-			if (!flames) DamageVisuals::QueueFlames(wreck->refID);
+			if (!flames && placed.Get()) DamageVisuals::QueueFlames(placed.id);
 		}
-		if (OneBody::IsHull(veh->refID)) OneBody::ForgetHull(veh->refID);
+		if (!current()) return;
+		if (OneBody::IsHull(sourceID)) OneBody::ForgetHull(sourceID);
+		if (!current()) return;
 		VehicleGarage::MarkDestroyed(sourceID);
+		if (!current()) return;
 		((void(__thiscall*)(TESObjectREFR*))kAddr_RefrDisable)(veh);
-		WreckPhysics::Begin(wreck, motion);
+		wreck = placed.Get();
+		if (wreck && !wreck->GetDisabled()) WreckPhysics::Begin(wreck, motion);
 		Log("vehicle %08X wrecked, hulk %u blast %u fire %u flames %u submerged %u",
 			sourceID, wreck ? 1u : 0u, blast ? 1u : 0u, fire ? 1u : 0u,
 			flames ? 1u : 0u, submerged ? 1u : 0u);
@@ -1766,11 +1826,14 @@ namespace Drivables {
 
 	void HulkSwap(TESObjectREFR* veh)
 	{
-		if (veh) {
-			IndustrialControls::Stop(veh->refID);
-			BucketLoader::Forget(veh->refID);
-		}
-		SwapHulkWithMotion(veh, WreckPhysics::Capture(veh));
+		if (!veh || VehicleRemoval::Active(veh->refID)) return;
+		VehicleReference source(veh);
+		VehicleRemoval removal(source.id);
+		IndustrialControls::Stop(source.id);
+		if (!source.Get()) return;
+		BucketLoader::Forget(source.id);
+		if (TESObjectREFR* current = source.Get())
+			SwapHulkWithMotion(source, WreckPhysics::Capture(current));
 	}
 
 	//always-havok drive. the vehicle's motion is owned by a dynamic convex-hull proxy spawned
@@ -1960,16 +2023,6 @@ namespace Drivables {
 		mount->baseProcess->ClearAllHeadTrackTargets();
 	}
 
-	//a kick lands on the nearest live actor in a cone off the horse's nose or tail.
-	//the engine melee hit is dealt in the rider's name, as the seat swing does, so
-	//damage, aggression and crime come out of the rider's own unarmed attack, and
-	//the run-over knockdown throws them clear of the horse
-	constexpr float kMountKickReach = 150.0f;
-	constexpr float kMountKickCone = 50.0f;
-	constexpr float kMountKickPushForce = 12.0f;
-
-	//the engine hit carries the rider's own unarmed damage, a fist's worth, so the
-	//kick adds the horse's share on top in the rider's name once the reaction has run
 	void ResetMountKickContext()
 	{
 		MountTemperament::Reset(s_cur->mountTemperament);
@@ -1982,62 +2035,7 @@ namespace Drivables {
 
 	void DeliverMountKick(Actor* mount, PlayerCharacter* pc, bool front)
 	{
-		if (!mount || !pc) return;
-		float fx = sinf(s_heading), fy = cosf(s_heading);
-		if (!front) {
-			fx = -fx;
-			fy = -fy;
-		}
-		NiVector3 origin = mount->position;
-		origin.x += fx * 60.0f;
-		origin.y += fy * 60.0f;
-		float cosCone = cosf(kMountKickCone * 0.017453292f);
-		UInt32 actorIDs[256];
-		UInt32 actorCount = 0;
-		ProcessManager* pm = ProcessManager::Get();
-		if (pm) {
-			auto iter = pm->highActors.Head();
-			do {
-				Actor* actor = iter->data;
-				if (actor && actorCount < 256) actorIDs[actorCount++] = actor->refID;
-			} while (iter = iter->next);
-		}
-		Actor* best = nullptr;
-		float bestCos = -2.0f, bestDist = 0;
-		for (UInt32 i = 0; i < actorCount; i++) {
-			TESForm* form = LookupForm(actorIDs[i]);
-			Actor* actor = form && form->IsActor() ? (Actor*)form : nullptr;
-			if (!actor || actor == pc || actor == mount || actor->GetDead()
-				|| actor->parentCell != mount->parentCell || IsRegisteredVehicleActor(actor)
-				|| IsLivingMountActor(actor))
-				continue;
-			float dx = actor->position.x - origin.x;
-			float dy = actor->position.y - origin.y;
-			float dz = actor->position.z - origin.z;
-			float flat = sqrtf(dx * dx + dy * dy);
-			if (flat > kMountKickReach || fabsf(dz) > 120.0f) continue;
-			float c = flat < 1.0f ? 1.0f : (dx * fx + dy * fy) / flat;
-			if (c < cosCone || c <= bestCos) continue;
-			best = actor;
-			bestCos = c;
-			bestDist = flat;
-		}
-		if (!best) {
-			Log("mount: %s kick missed, %u actors scanned", front ? "front" : "back", actorCount);
-			return;
-		}
-		ThisCall<void>(0x8987F0, best, pc, nullptr); //Actor::AttackedBy(attacker, ActiveEffect*)
-		//second arg 0 like the vanilla melee key, the seat swing uses the same call
-		((void(__thiscall*)(Actor*, Actor*, UInt8, void*, UInt8))0x899CB0)(pc, best, 0, nullptr, 0);
-		float kickDamage = s_cfg.mountKickDamage > 0 ? s_cfg.mountKickDamage : 0;
-		if (kickDamage > 0 && !best->GetDead())
-			best->DamageHealthAndFatigue(kickDamage, 0, pc);
-		if (best->baseProcess && !best->GetDead())
-			best->baseProcess->PushActorAway(best, origin.x, origin.y, origin.z,
-				best->AdjustPushForce(kMountKickPushForce));
-		Log("mount: %s kick hit %08X at %.0f units, %.0f on top of the rider's hit, %s",
-			front ? "front" : "back", best->refID, bestDist, kickDamage,
-			best->GetDead() ? "killed" : "alive");
+		MountStrike::Deliver(mount, pc, front, s_heading, s_cfg.mountKickDamage);
 	}
 
 	static bool PresentLivingMountAnim(Actor* mount, UInt32 groupID)
@@ -2229,8 +2227,8 @@ namespace Drivables {
 		in.scale = veh->scale;
 		in.gap = flight.supportGap;
 		in.restGap = OneBody::GearMinimumGap(veh->refID, &in.gearDown);
-		//a balloon comes down on its basket, the basket is its gear
-		if (IsBalloon(s_cfg)) in.gearDown = true;
+		//a balloon comes down on its basket and a hang glider on its A-frame wheels
+		if (IsBalloon(s_cfg) || IsHangGlider(s_cfg)) in.gearDown = true;
 		if (in.gearDown && flight.landingSite.status == LandingFootprint::kSafe)
 			in.gap = flight.landingSite.gap;
 		in.valid = s_cur->flightAuthority && s_cur->flightCmdValid && snap.hasBody && flight.admitted
@@ -2279,8 +2277,8 @@ namespace Drivables {
 			landing.z = veh->position.z;
 			VehicleImpact::SubmitContact(landing);
 			bool hard = contact.damageFraction > 0.001f;
-			//the balloon's wicker voices its own touchdown
-			if (!IsBalloon(s_cfg))
+			//the balloon and hang glider voice their own touchdowns
+			if (!IsBalloon(s_cfg) && !IsHangGlider(s_cfg))
 				PlayVehicleSound(hard || contact.belly
 						? "Data\\Sound\\fx\\drivables\\vertibird\\impact\\hard.wav"
 						: "Data\\Sound\\fx\\drivables\\vertibird\\impact\\touchdown\\",
@@ -2471,6 +2469,8 @@ namespace Drivables {
 		BucketLoader::Forget(refID);
 		Bumpers::Forget(refID);
 		Boots::Forget(refID);
+		BootAccess::Forget(refID);
+		KitFits::Forget(refID);
 		RearLights::Forget(refID);
 		if (!refID) return;
 		Tracks::Forget(refID);
@@ -2483,6 +2483,9 @@ namespace Drivables {
 			DamageVisuals::StopFlames(vehicle);
 		} else DamageVisuals::ForgetSmoke(refID);
 		HorseTethers::Forget(refID);
+		HorseTetherRest::Forget(refID);
+		HorseLead::Interrupt(refID, "forgotten");
+		CowboyLasso::Forget(refID);
 		VehicleAccess::Forget(refID);
 		ForgetVehicleService(refID);
 		ParkedDiscovery::Forget(refID);
@@ -2911,7 +2914,11 @@ namespace Drivables {
 	}
 
 	static HorsePetApproach::ReleaseGate s_mountedPatInput;
+#if DRIVABLES_RAIL
+	bool HorseWhistleDriving() { return s_driving || TrainCab::OwnsInput(); }
+#else
 	bool HorseWhistleDriving() { return s_driving; }
+#endif
 	bool HorseWhistleMounting() { return s_mountPhase != 0; }
 	bool HorseWhistleRidden(UInt32 id) { return AnySessionDriving(id); }
 	void PlayHorseWhistleSound()
@@ -2958,31 +2965,80 @@ namespace Drivables {
 		if (changed) Log("mount: mapped free look %s", down ? "held" : "released");
 	}
 
+	static bool s_mountedCareHoldPending = false;
+	static bool s_mountedCareKeyPrev = false;
+	static UInt32 s_mountedCareHoldStarted = 0;
+
+	static bool PerformMountedHorseCare()
+	{
+		PlayerCharacter* player = PlayerCharacter::GetSingleton();
+		if (!s_driving || !MountAbility::Care(s_cfg)) return false;
+		Actor* horse = ResolveWhistleHorse(s_vehRefID);
+		if (!player || !horse || player->GetDead() || horse->GetDead()
+			|| player->GetHasKnockedState() || horse->GetHasKnockedState()
+			|| s_livingMountSwimming || s_livingMountJumping
+			|| ActorInWater(player) || ActorInWater(horse)) {
+			char message[80];
+			CornerMessage(MountNoun::Expand("Wait until you and the {mount} are safe to pet it.", s_cfg.mountNoun, message));
+			return true;
+		}
+		const UInt32 id = horse->refID;
+		auto ride = HorseMount::ReactionState(id);
+		if (HorseReactions::VoicePreferred(id, ride, player->pcInCombat || horse->IsInCombat(false) || s_cur->mountTemperament.seconds > 0)) {
+			auto continuation = RideContinuation::CapturePlayer(horse);
+			if (HorseReactions::VoiceCalm(id, player->refID, !s_mountPhase && s_cur->mountTemperament.seconds > 0) && RideContinuation::CurrentPlayer(continuation))
+				MountTemperament::Soothe(s_playerSession.mountTemperament);
+		} else if (HorseMount::PatActive()) {
+			HorseMount::CancelPat("key");
+		} else if (!ride.still || HorseReactions::Reassuring(id)) HorseReactions::MovingPat(id, player->refID);
+		else if (HorseMount::RequestPat(player)) s_mountedPatInput = {};
+		return true;
+	}
+
+	static void UpdateMountedHorseCareHold(InterfaceManager* ui)
+	{
+		bool gameplay = ui && ui->currentMode == 1 && !ui->pipBoyMode
+			&& !ConfigMenu::IsOpen() && !ConsoleIsOpen() && !HorseCommandMenu::IsOpen();
+		bool mounted = gameplay && s_playerSession.driving && s_playerSession.driveActive
+			&& s_playerSession.cfg.livingMount && !s_mountPhase;
+		bool held = RideControls::Held(RideControls::Action::HorseCare);
+		bool pressed = mounted && held && !s_mountedCareKeyPrev;
+		s_mountedCareKeyPrev = held;
+		if (!mounted) {
+			s_mountedCareHoldPending = false;
+			return;
+		}
+		if (pressed) {
+			s_mountedCareHoldPending = true;
+			s_mountedCareHoldStarted = GetTickCount();
+			return;
+		}
+		if (!s_mountedCareHoldPending) return;
+		if (!held) {
+			s_mountedCareHoldPending = false;
+			PerformMountedHorseCare();
+			return;
+		}
+		if (GetTickCount() - s_mountedCareHoldStarted >= 350) {
+			s_mountedCareHoldPending = false;
+			if (Actor* horse = ResolveWhistleHorse(s_playerSession.vehRefID))
+				OpenMountedHorseCommandMenu(horse);
+		}
+	}
+
 	bool TryHorseCareKey()
 	{
 		PlayerCharacter* player = PlayerCharacter::GetSingleton();
 		if (s_driving) {
 			if (!s_cfg.livingMount) return false;
-			if (HorseMount::PatActive()) {
-				HorseMount::CancelPat("key");
-				return true;
-			}
-			Actor* horse = ResolveWhistleHorse(s_vehRefID);
-			bool movingCare = horse && (!HorseMount::ReactionState(horse->refID).still || HorseReactions::Reassuring(horse->refID));
-			if (!player || !horse || player->GetDead() || horse->GetDead()
-				|| (!movingCare && (player->pcInCombat || horse->IsInCombat(false) || s_cur->mountTemperament.seconds > 0))
-				|| player->GetHasKnockedState() || horse->GetHasKnockedState()
-				|| s_livingMountSwimming || s_livingMountJumping
-				|| ActorInWater(player) || ActorInWater(horse)) {
-				CornerMessage("Wait until you and the horse are safe to pet it.");
-				return true;
-			}
-			if (movingCare) HorseReactions::MovingPat(horse->refID, player->refID);
-			else if (HorseMount::RequestPat(player)) s_mountedPatInput = {};
-			return true;
+			//when triggered by hold-vs-tap handler on horseback, eat initial press so hold can open the wheel
+			if (s_mountedCareHoldPending) return true;
+			return PerformMountedHorseCare();
 		}
 		Actor* horse = ResolveWhistleHorse(HorseOwnership::ActiveHorseRefID());
 		if (!player || !horse || player->parentCell != horse->parentCell) return false;
+		const Config* profile = ProfileForVehicle(horse);
+		if (!profile || !MountAbility::Care(*profile)) return false;
 		float distance = HorseWhistleDistance(player, horse);
 		if (!std::isfinite(distance) || distance > HorsePetApproach::kMaximumDistance) return false;
 		BeginHorsePetting(horse);
@@ -3049,6 +3105,17 @@ namespace Drivables {
 						StopHorsePetting(false, "gunfire");
 				}
 			}
+			if (HorseLead::Active()) {
+				Actor* horse = ResolveWhistleHorse(HorseLead::HorseRefID());
+				if (horse && horse->parentCell == cell) {
+					float dx = horse->position.x - origin.x, dy = horse->position.y - origin.y;
+					if (dx * dx + dy * dy < 1800.0f * 1800.0f) {
+						char message[96];
+						HorseLead::Stop("gunfire", true,
+							MountNoun::Expand("Your {mount} pulled free at the gunshot.", MountAbility::Noun(ProfileForVehicle(horse)), message));
+					}
+				}
+			}
 		}
 	}
 
@@ -3069,6 +3136,8 @@ namespace Drivables {
 			CornerMessage("You cannot ride while submerged.");
 			return false;
 		}
+		if (!HorseOwnership::RequestMount(horse)) return false;
+		if (HorseLead::Active(refID)) HorseLead::Stop("mount", false);
 		if (HorseFeedingRefID() == refID)
 			StopHorseFeeding(true, "mount");
 		ReleaseHorseWaitForInteraction(refID);
@@ -3086,6 +3155,57 @@ namespace Drivables {
 	}
 
 	bool HorseCareDriving() { return s_driving; }
+	bool HorseCareMountedRidden(UInt32 refID)
+	{
+		return refID && s_playerSession.driving && s_playerSession.driveActive
+			&& s_playerSession.cfg.livingMount && !s_mountPhase
+			&& s_playerSession.vehRefID == refID;
+	}
+	static char s_careReason[96];
+
+	const char* HorseCareMountedBlockReason(UInt32 refID, bool saddlebags)
+	{
+		if (!HorseCareMountedRidden(refID)) return "This action is unavailable right now.";
+		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
+		Actor* horse = ResolveWhistleHorse(refID);
+		if (!pc || !horse || pc->GetDead() || horse->GetDead()
+			|| pc->GetHasKnockedState() || horse->GetHasKnockedState()
+			|| pc->pcInCombat || horse->IsInCombat(false) || LivingMountHostile(horse))
+			return MountNoun::Expand("Wait until you and your {mount} are out of combat.", s_playerSession.cfg.mountNoun, s_careReason);
+		if (s_livingMountSwimming || s_livingMountJumping || s_livingMountAirSeconds > 0
+			|| ActorInWater(pc) || ActorInWater(horse))
+			return MountNoun::Expand("Wait until your {mount} is steady on solid ground.", s_playerSession.cfg.mountNoun, s_careReason);
+		float speed = std::fabs(s_playerSession.planarMotion.speed);
+		if (saddlebags) {
+			float walkMax = s_playerSession.cfg.animSpeedBase > 20.0f
+				? s_playerSession.cfg.animSpeedBase + 25.0f
+				: 155.0f;
+			if (speed > walkMax) return "Slow to a walk or stop to reach the saddlebags.";
+		} else {
+			float trotMax = s_playerSession.cfg.mountRunAnimSpeed > 20.0f
+				? s_playerSession.cfg.mountRunAnimSpeed + 35.0f
+				: 280.0f;
+			if (speed > trotMax) return "Slow to a trot or stop first.";
+		}
+		return nullptr;
+	}
+	bool HorseCareMountedDismount()
+	{
+		if (!s_playerSession.driving || !s_playerSession.cfg.livingMount || s_mountPhase)
+			return false;
+		BankScope player(&s_playerSession);
+		RideTransition::BeginExit(s_cur->transition);
+		return true;
+	}
+	static bool TryBeginHorseTether(Actor* horse, TESObjectREFR* post);
+
+	bool HorseCareMountedHitch(UInt32 refID)
+	{
+		if (!HorseCareMountedRidden(refID)) return false;
+		Actor* horse = ResolveWhistleHorse(refID);
+		TESObjectREFR* post = horse ? HorseTethers::NearestPost(horse) : nullptr;
+		return post && TryBeginHorseTether(horse, post);
+	}
 	bool HorseCareMounting() { return s_mountPhase != 0; }
 	bool HorseCareMounting(UInt32 refID)
 	{
@@ -3100,8 +3220,27 @@ namespace Drivables {
 			? s_playerSession.vehRefID
 			: 0;
 	}
-	float HorseCareRestingStamina(Actor* horse) { return RestingHorseStaminaNow(horse); }
-	float HorseCareFeedStamina(Actor* horse, float amount) { return RestoreHorseFeedStamina(horse, amount); }
+	float HorseCareRestingStamina(Actor* horse)
+	{
+		if (horse && s_playerSession.driving && s_playerSession.cfg.livingMount
+			&& s_playerSession.vehRefID == horse->refID && s_playerSession.livingMountStamina.initialized)
+			return s_playerSession.livingMountStamina.current;
+		return RestingHorseStaminaNow(horse);
+	}
+	float HorseCareFeedStamina(Actor* horse, float amount)
+	{
+		if (horse && s_playerSession.driving && s_playerSession.cfg.livingMount
+			&& s_playerSession.vehRefID == horse->refID) {
+			if (!s_playerSession.cfg.mountStamina) return kHorseStaminaCapacity;
+			auto& st = s_playerSession.livingMountStamina;
+			if (!st.initialized) HorseStamina::Begin(st, kHorseStaminaCapacity, kHorseStaminaCapacity);
+			st.current = HorseStamina::Clamp(st.current + amount, 0.0f, kHorseStaminaCapacity);
+			if (st.exhausted && st.current >= kHorseStaminaCapacity * s_playerSession.cfg.mountStaminaResume)
+				st.exhausted = false;
+			return st.current;
+		}
+		return RestoreHorseFeedStamina(horse, amount);
+	}
 
 	static bool RaceAttackHeld()
 	{
@@ -3122,6 +3261,7 @@ namespace Drivables {
 	void ResetDynamicsState(UInt32 baseFormID)
 	{
 		DynamicsDiagnostics::Reset(baseFormID);
+		s_cur->loadWindow = DynamicsDiagnostics::LoadWindow();
 		s_stability = DrivingDynamics::StabilityState();
 		DrivingDynamics::Parameters p = DynamicsParameters();
 		DrivingDynamics::Reset(s_dynamics, p);
@@ -3252,6 +3392,18 @@ namespace Drivables {
 		bool unsettled = s_rollover || s_hkRollover.active || HkRolled();
 		snapshot.outcome = VehicleBailout::Classify(
 			VehicleBailout::Length(snapshot.velocity), unsettled, airborne);
+		if (snapshot.outcome.kind == VehicleBailout::kFreefall && s_cfg.hangGlider && veh) {
+			//drop cleanly underneath the 640-unit delta wing rather than sideways through the sail
+			float drop = 115.0f;
+			if (s_cur->flight.supportEverSeen && std::isfinite(s_cur->flight.supportGap)) {
+				float g = s_cur->flight.supportGap - 75.0f;
+				drop = g < 35.0f ? 35.0f : g > 115.0f ? 115.0f
+													  : g;
+			}
+			snapshot.exitPosition = veh->position;
+			snapshot.exitPosition.z -= drop;
+			snapshot.velocity.z -= 2.5f;
+		}
 		snapshot.retainVehicleMotion = snapshot.outcome.kind != VehicleBailout::kSafe
 			&& veh && HkActive() && s_hkProxyID != 0;
 		return snapshot;
@@ -3356,9 +3508,13 @@ namespace Drivables {
 		Log("mount: input capture, player control flags %02X", pc->pcControlFlags);
 		s_savedPlayerRotation = pc->rotation;
 		s_savedPlayerRotationValid = true;
+		if (resume) {
+			ChaseOrbit::ResumeHorse(mount->refID, s_cfg.camDistMin);
+			MountSeat::Resume(s_cur->mountSeat, mount, pc, s_cfg);
+		} else s_cur->mountSeat.resumeHeight = 0;
 		DrivingCameraMotion::InitializeMount(pc, s_cfg, s_heading);
-		BeginRideCamera(pc);
-		SetPlayerCulled(pc, true);
+		BeginRideCamera(pc, true);
+		SetPlayerCulled(pc, resume || !s_cfg.mountRiderAnim || !pc->IsThirdPerson());
 		MountedPlayerController::Hold(pc, "living-mount");
 		SetPlayerGhost(pc, false);
 		SetCrosshairVisible(false);
@@ -3384,7 +3540,7 @@ namespace Drivables {
 		HorseMount::Begin(pc, mount, !resume);
 		CompanionMounts::Begin(mount);
 		if (mount->baseForm && HorseAppearance::IsBase(mount->baseForm->refID))
-			HorseFalls::SetRidden(mount->refID);
+			HorseFalls::SetRidden(mount->refID, resume);
 		ArmCameraTrace(kCameraTraceMount);
 		QueueVehicleEvent(mount->refID, pc->refID, kVev_Mount);
 		s_mountSettle = 1.5f;
@@ -3551,8 +3707,49 @@ namespace Drivables {
 
 		void CommitExit(PlayerCharacter* pc, bool cinematic, const NiVector3* exit, float dt)
 		{
+			float livePitch = pc ? pc->rotation.x : 0;
+			float liveYaw = pc ? pc->rotation.z : 0;
+			const UInt32 exitHorse = s_vehRefID;
+			const bool horseLanding = exit && s_cfg.livingMount;
+			const UInt32 riderID = pc ? pc->refID : 0;
+			const UInt32 cellID = pc && pc->parentCell ? pc->parentCell->refID : 0;
+			const auto generation = VehicleProfiles::LifetimeGeneration();
+			NiVector3 carry{};
+			NiVector3 landing{};
+			if (s_cfg.livingMount) {
+				auto* ref = ResolveVehicleRef(exitHorse);
+				auto* horse = ref && ref->IsActor() ? static_cast<Actor*>(ref) : nullptr;
+				HorseExitAnchor::Begin(horse, pc);
+				if (exit && horse && HorseBoarding::Current(exitHorse) == HorseBoarding::Move::Jog) {
+					landing = *exit;
+					carry = HorseBoarding::ReleaseVelocity(horse);
+				}
+			}
+			HorseBoarding::Reset();
 			StopDriving(true, true, cinematic, false, exit);
-			if (exit && pc) SetAngleZ(pc, pc->rotation.x, 0, RideTransition::StandingExitYaw());
+			if (horseLanding && !s_driving && VehicleProfiles::LifetimeGeneration() == generation) {
+				const auto releaseGeneration = s_playerRideGeneration;
+				HorseExitAnchor::Check();
+				if (s_playerRideGeneration != releaseGeneration || VehicleProfiles::LifetimeGeneration() != generation)
+					return;
+			}
+#if DRIVABLES_BUILD_MODE == 0
+			if (!s_driving && VehicleProfiles::LifetimeGeneration() == generation)
+				HorseExitLeanTrace::Released(exitHorse);
+#endif
+			pc = PlayerCharacter::GetSingleton();
+			if (exit && pc && !pc->GetDead())
+				SetAngleZ(pc, livePitch, 0, liveYaw);
+			if (horseLanding && !s_driving) ApplySeatedRiderExitBlend(PlayerCharacter::GetSingleton());
+			if (horseLanding && !s_driving && VehicleProfiles::LifetimeGeneration() == generation)
+				FovProbe::HorseExit(exitHorse);
+			if ((carry.x || carry.y) && !s_driving && pc && pc->refID == riderID && !pc->GetDead()
+				&& pc->parentCell && pc->parentCell->refID == cellID && VehicleProfiles::LifetimeGeneration() == generation
+				&& std::fabs(pc->position.z - landing.z) < 24.f
+				&& std::hypot(pc->position.x - landing.x, pc->position.y - landing.y) < 8.f) {
+				SetWalkerVelocity(pc, carry.x, carry.y, 0);
+				HorseJogLanding::Begin(pc, exitHorse, landing, carry);
+			}
 			RideTransition::FinishFrame(s_cur->transition, dt);
 		}
 
@@ -3638,6 +3835,8 @@ namespace Drivables {
 			HorseTravel::Reset();
 			HorseObstacleRuntime::Reset();
 			HorseImpactAudio::Reset();
+			if (veh && mountProfile && mountProfile->livingMount)
+				HorseTetherRest::NotifyMountOrUntether(veh->refID, HorseOwnership::DisplayName(veh));
 			DeckTricksRuntime::Reset();
 			DeckGrindRuntime::Reset();
 			DeckSpinRuntime::Reset();
@@ -3653,7 +3852,7 @@ namespace Drivables {
 			return;
 		}
 		if (!s_aiDriving) {
-			VehicleHorn::Reset();
+			VehicleHorn::Silence();
 			Siren::Reset();
 			StartupTrace::Begin(veh->refID, resume);
 			s_loadAudioFade.Begin(false);
@@ -4116,7 +4315,7 @@ namespace Drivables {
 		bool rotorResume = false;
 		if (IsVtolAircraft(s_cfg)) {
 			Rotorcraft::Begin(veh->refID);
-			rotorResume = Rotorcraft::ResumeEngine(veh->refID, s_engineOn, s_engStartTimer);
+			rotorResume = !IsHangGlider(s_cfg) && Rotorcraft::ResumeEngine(veh->refID, s_engineOn, s_engStartTimer);
 			if (rotorResume && s_engineOn) {
 				s_engineOn = false;
 				StartVehicleLoops();
@@ -4131,7 +4330,10 @@ namespace Drivables {
 			}
 		}
 		if (!rotorResume) {
-			if (IsPedalBike(s_cfg)) {
+			if (IsHangGlider(s_cfg)) {
+				s_engineOn = true;
+				s_engStartTimer = 0;
+			} else if (IsPedalBike(s_cfg)) {
 				s_engineOn = true;
 				s_engStartTimer = 0;
 				s_cur->drivetrain.rpm = 0;
@@ -4378,6 +4580,9 @@ namespace Drivables {
 		s_cur->livingMountFastHooves = LivingMount::FastHoofState();
 		HorseHoofTrace::Reset(s_vehRefID);
 		ResetDriveByFire();
+		if (exitOverride && haveExitPosition && reason == VehicleCamera::kNormalExit
+			&& pc && pc->IsThirdPerson() && HorseMount::DismountClipActive())
+			BeginHorseRiderExitBlend(pc, exitPosition);
 		HorseMount::End(pc);
 		CamTrim::EndDrive();
 		if (reason == VehicleCamera::kDeath) {
@@ -4561,6 +4766,7 @@ namespace Drivables {
 			TractorBeam::Release("ride end");
 			SaucerFx::Release();
 			Balloon::Release();
+			HangGlider::Release();
 			BoostFx::Release();
 			FlatTyreFeel::Release();
 			Searchlight::Reset();
@@ -4592,6 +4798,7 @@ namespace Drivables {
 		MountSwimming::Stop(s_cur->mountSwimming, s_cur->audio.sndSwim, !s_cur->aiDriving);
 		if (playerSession) {
 			++s_playerRideGeneration;
+			RideControls::SwallowActivate();
 			HorseTravel::Reset();
 			HorseObstacleRuntime::Reset();
 			HorseImpactAudio::Reset();
@@ -4648,10 +4855,11 @@ namespace Drivables {
 		}
 		TESObjectREFR* vehicle = ResolveVehicleRef();
 		Actor* veh = vehicle && vehicle->IsActor() ? (Actor*)vehicle : nullptr;
+		const bool cellAttached = vehicle && vehicle->parentCell && vehicle->parentCell->IsAttached();
 		bool directHull = vehicle && OneBody::IsHull(vehicle->refID);
 		bool hadHkProxy = s_hkProxyID != 0;
 		s_hkBody = HkResolveBodyByID(s_hkProxyID, &s_hkWorldObj, &s_hkRoot, &s_hkRef);
-		bool keepVehicleMoving = retainVehicleMotion && hadHkProxy
+		bool keepVehicleMoving = retainVehicleMotion && hadHkProxy && cellAttached
 			&& (directHull || (veh && !s_cfg.oneBody));
 		bool parkedPoseCaptured = false;
 		bool canonicalTook = false; //the parked-pose module owns this exit
@@ -4659,7 +4867,7 @@ namespace Drivables {
 		ResetSkidMarks();
 		if (veh && hadHkProxy) {
 			keepVehicleMoving = keepVehicleMoving && s_hkBody && s_hkWorldObj && s_hkRoot;
-			if (!keepVehicleMoving && s_hkBody && s_hkWorldObj) {
+			if (!keepVehicleMoving && cellAttached && s_hkBody && s_hkWorldObj) {
 				hkpRigidBody* body = (hkpRigidBody*)s_hkBody;
 				const hkVector4& linear = body->motion.linVelocity;
 				const hkVector4& angular = body->motion.angVelocity;
@@ -4779,7 +4987,7 @@ namespace Drivables {
 			if (!keepVehicleMoving && parkedPoseCaptured) {
 				if (const ParkedPose* pose = FindParkedPose(veh)) ApplyParkedPose(veh, *pose);
 				MarkParkedFrozen(veh);
-				if (!veh->GetDead() && veh->parentCell && s_cfg.parkedHull
+				if (!veh->GetDead() && cellAttached && s_cfg.parkedHull
 					&& !s_cfg.oneBody
 					&& (s_cfg.parkedProxyLow || s_cfg.proxyLow))
 					s_parkedHullQueue.push_back(veh->refID);
@@ -4787,9 +4995,11 @@ namespace Drivables {
 			} else if (!keepVehicleMoving && !canonicalTook) {
 				s_parkedPoses.erase(veh->refID);
 				s_parkedMotion.erase(veh->refID);
-				PrepareFreshParkedPose(veh);
-				if (CanonicalParkedEnabled())
-					ParkedPoseBeginCapture(veh, s_cur, s_aiDriving ? "ai-stop" : "exit");
+				if (cellAttached) {
+					PrepareFreshParkedPose(veh);
+					if (CanonicalParkedEnabled())
+						ParkedPoseBeginCapture(veh, s_cur, s_aiDriving ? "ai-stop" : "exit");
+				}
 			}
 		}
 		TESObjectREFR* exitVehicle = placeAtVehicle ? vehicle : nullptr;
@@ -5704,13 +5914,15 @@ namespace Drivables {
 			if (!npc || RecentlyShoved(npc->refID)) return;
 			TESForm* idle = LookupForm(kPushIdle);
 			AnimData* animData = npc->baseProcess->GetAnimData();
-			if (!idle || idle->typeID != kFormType_TESIdleForm || !animData
-				|| !animData->nSceneRoot)
-				return;
+			if (!idle || idle->typeID != kFormType_TESIdleForm || !IdleQueue::Available(animData, npc)) return;
+			auto token = RideContinuation::Capture(npc, animData);
+			auto* root = animData->nSceneRoot;
+			auto* manager = animData->controllerMngr;
 			float yaw = atan2f(pc->position.x - npc->position.x,
 				pc->position.y - npc->position.y);
 			SetAngleZ(npc, 0, 0, yaw);
-			animData->PlayIdle((TESIdleForm*)idle);
+			if (!RideContinuation::Current(token) || !IdleQueue::Available(animData, npc)
+				|| animData->nSceneRoot != root || animData->controllerMngr != manager || s_pendingNpcID) return;
 			NoteShove(npc->refID);
 			s_pendingNpcID = npc->refID;
 			s_pendingTimer = kContactDelay;
@@ -5720,6 +5932,7 @@ namespace Drivables {
 				Log("shove: %08X pushes at the rider, seat %.0f away, speed %.0f", npc->refID,
 					sqrtf(dx * dx + dy * dy), s_cur->planarMotion.speed);
 			}
+			animData->PlayIdle((TESIdleForm*)idle);
 		}
 	}
 
@@ -6474,6 +6687,140 @@ namespace Drivables {
 		return true;
 	}
 
+	bool CowboyLassoDismounting()
+	{
+		auto phase = s_playerSession.transition.phase;
+		return s_playerSession.driving && s_playerSession.cfg.livingMount && (phase == 6 || phase == 2);
+	}
+
+	UInt32 CowboyLassoPlayerHorseRefID()
+	{
+		return s_playerSession.driving && s_playerSession.driveActive
+				&& s_playerSession.cfg.livingMount && !s_playerSession.transition.phase
+			? s_playerSession.vehRefID
+			: 0;
+	}
+
+	bool CowboyLassoIsHorse(Actor* actor)
+	{
+		return actor && IsLivingMountActor(actor);
+	}
+
+	bool CowboyLassoIsNonHorseVehicle(Actor* actor)
+	{
+		return actor && IsRegisteredVehicleActor(actor) && !IsLivingMountActor(actor);
+	}
+
+	SceneQueries::Context CowboyLassoSceneContext()
+	{
+		return CurrentSceneQueryContext();
+	}
+
+	bool CowboyLassoHostileOrCombat(Actor* actor)
+	{
+		if (!actor) return false;
+		if (actor->IsInCombat(false)) return true;
+		return IsLivingMountActor(actor) && LivingMountHostile(actor);
+	}
+
+	bool CowboyLassoIsMountedRider(UInt32 actorRefID)
+	{
+		if (!actorRefID) return false;
+		UInt32 veh = RideVehicleForDriver(actorRefID);
+		if (veh && RideIsExposed(veh)) return true;
+		UInt32 seatVeh = SeatOccupancy::SeatedVehicle(actorRefID);
+		if (seatVeh && RideIsExposed(seatVeh)) return true;
+		return false;
+	}
+
+	bool CowboyLassoEjectRider(UInt32 actorRefID, const NiVector3& pullToward)
+	{
+		if (!actorRefID) return false;
+		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
+		UInt32 pcID = pc ? pc->refID : 0;
+		UInt32 world = SpawnedActorWorld();
+
+		auto yankToward = [&](Actor* rider) {
+			if (!rider || rider->GetDead() || !rider->baseProcess) return;
+			float dx = pullToward.x - rider->position.x;
+			float dy = pullToward.y - rider->position.y;
+			float d = std::sqrt(dx * dx + dy * dy);
+			float ux = d > 1.0f ? dx / d : 0;
+			float uy = d > 1.0f ? dy / d : 1.0f;
+			rider->baseProcess->PushActorAway(rider,
+				rider->position.x - ux * 36.0f,
+				rider->position.y - uy * 36.0f,
+				rider->position.z - 10.0f,
+				rider->AdjustPushForce(5.0f));
+		};
+
+		if (UInt32 veh = RideVehicleForDriver(actorRefID)) {
+			if (!RideIsExposed(veh)) return false;
+			VehicleSessionState* bank = SessionForVehicle(veh);
+			if (!bank || !IsAiBank(bank) || !bank->driving || bank->rideSource == kRide_Companion)
+				return false;
+			TESForm* rf = LookupForm(actorRefID);
+			Actor* rider = rf && rf->IsActor() ? (Actor*)rf : nullptr;
+			if (!rider || rider->GetDead() || !rider->baseProcess) return false;
+			bool livingMount = bank->cfg.livingMount;
+			BicycleFall::Pose pose;
+			bool posed = false;
+			if (livingMount) {
+				posed = BicycleFall::CapturePose(rider, rider->GetRefNiNode(), pose);
+			} else {
+				UInt8* wrapper = nullptr;
+				NiAVObject* hullRoot = nullptr;
+				auto* hull = (hkpRigidBody*)HkResolveBodyByID(veh, &wrapper, &hullRoot);
+				posed = BicycleFall::Capture(rider, rider->GetRefNiNode(), hull, pose);
+			}
+			if (pcID) {
+				RobbedRider::Answer(actorRefID, pcID);
+				if (SpawnedActorWorld() != world) return false;
+				bank = SessionForVehicle(veh);
+				if (!bank || !IsAiBank(bank) || !bank->driving || bank->aiNpc.RefID() != actorRefID)
+					return false;
+			}
+			if (!StopRideByVehicle(veh, false)) return false;
+			if (SpawnedActorWorld() != world) return false;
+			rf = LookupForm(actorRefID);
+			rider = rf && rf->IsActor() ? (Actor*)rf : nullptr;
+			if (!rider || rider->IsDeleted() || rider->GetDead() || !rider->baseProcess || !rider->GetRefNiNode())
+				return true;
+			VehicleReference ejected(rider);
+			if (posed) BicycleFall::Restore(rider, pose);
+			if (!livingMount) OneBody::HoldApart(veh, rider);
+			yankToward(rider);
+			if (!ejected.Get()) return true;
+			if (!livingMount && posed) BicycleFall::InheritMotion(rider, pose);
+			if (SpawnedActorWorld() != world) return true;
+			RiderBrain::NoteUnseated(actorRefID, veh);
+			return true;
+		}
+
+		if (UInt32 seatVeh = SeatOccupancy::SeatedVehicle(actorRefID)) {
+			if (!RideIsExposed(seatVeh)) return false;
+			for (UInt32 s = 0; s < 8; ++s) {
+				SeatOccupancy::OccupantInfo info = {};
+				if (SeatOccupancy::Inspect(seatVeh, s, info) && info.actorID == actorRefID) {
+					if (info.enclosed) return false;
+					if (pcID) RobbedRider::Answer(actorRefID, pcID);
+					if (SpawnedActorWorld() != world) return false;
+					if (!SeatOccupancy::Inspect(seatVeh, s, info) || info.actorID != actorRefID || info.enclosed) return false;
+					SeatOccupancy::ReleaseSeat(seatVeh, s, "lasso");
+					if (SpawnedActorWorld() != world || SeatOccupancy::SeatedVehicle(actorRefID)) return false;
+					TESForm* rf = LookupForm(actorRefID);
+					Actor* rider = rf && rf->IsActor() ? (Actor*)rf : nullptr;
+					if (rider && !rider->IsDeleted() && !rider->GetDead() && rider->baseProcess && rider->GetRefNiNode()) {
+						OneBody::HoldApart(seatVeh, rider);
+						yankToward(rider);
+					}
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
 	namespace VehicleServiceTransactionsAccess {
 		void ClearTyreState(UInt32 refID)
 		{
@@ -6620,7 +6967,7 @@ namespace Drivables {
 		return true;
 	}
 
-	UInt32 SpawnVehicle(UInt32 baseFormID, TESObjectREFR* at)
+	static UInt32 CreateVehicle(UInt32 baseFormID, TESObjectREFR* at, bool command, float ahead, float right)
 	{
 		if (ArenaVehicleAccess::Refusal(baseFormID)) return 0;
 		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
@@ -6631,16 +6978,54 @@ namespace Drivables {
 			return 0;
 		}
 		if (!at || at->IsDeleted()) at = pc;
+		if (!HorseWhistleSameSpace(pc, at)) return 0;
+		auto* cell = pc->parentCell;
 		UInt32 world = SpawnedActorWorld();
 		NiVector3 destination = at->position;
 		float heading = at->rotation.z;
-		TESObjectREFR* veh = ((TESObjectREFR * (__cdecl*)(TESObjectREFR*, TESForm*, UInt32, UInt32, UInt32, float)) kAddr_PlaceAtMe)(pc, base, 1, 0, 0, 0);
+		float pitch = 0, roll = 0;
+		TESObjectREFR* veh;
+		if (command) {
+			constexpr float kMaxOffset = 4096.0f;
+			if (!base->IsBoundObject() || !std::isfinite(heading)
+				|| !(fabsf(ahead) <= kMaxOffset && fabsf(right) <= kMaxOffset)) return 0;
+			if (ahead != 0 || right != 0) {
+				float s = std::sin(heading), c = std::cos(heading);
+				destination.x += s * ahead + c * right;
+				destination.y += c * ahead - s * right;
+				if (!std::isfinite(destination.x) || !std::isfinite(destination.y) || !std::isfinite(destination.z)) return 0;
+				float ground = 0;
+				int material = 0;
+				if (ProbeGround(destination.x, destination.y, destination.z + 400.0f,
+						VehicleFilterInfo(at, LAYER_CAMERAPICK), &ground, &material, nullptr, at))
+					destination.z = ground;
+				destination.z += 4.0f;
+			} else if (at == pc) {
+				if (!VehicleDelivery::FindSpawnAhead(pc, base, destination, pitch, roll)) {
+					Log("DrvSpawnVehicle: no clear ground for %08X", baseFormID);
+					CornerMessage("NO CLEAR GROUND NEARBY");
+					return 0;
+				}
+			} else destination.z += 4.0f;
+			if (!std::isfinite(destination.x) || !std::isfinite(destination.y) || !std::isfinite(destination.z)) return 0;
+			auto* data = DataHandler::GetSingleton();
+			if (!data || world != SpawnedActorWorld() || pc != PlayerCharacter::GetSingleton() || pc->parentCell != cell) return 0;
+			NiVector3 rotation(0, 0, heading);
+			Log("DrvSpawnVehicle: %08X at %.1f/%.1f/%.1f player %.1f/%.1f/%.1f", baseFormID,
+				destination.x, destination.y, destination.z, pc->position.x, pc->position.y, pc->position.z);
+			//placeatme can fall back to the player before the hull loads
+			veh = ThisCall<TESObjectREFR*>(0x4698A0, data, base, &destination, &rotation, cell, cell->worldSpace,
+				(TESObjectREFR*)nullptr, 0, (ExtraDataList*)nullptr);
+		} else {
+			veh = ((TESObjectREFR * (__cdecl*)(TESObjectREFR*, TESForm*, UInt32, UInt32, UInt32, float)) kAddr_PlaceAtMe)(pc, base, 1, 0, 0, 0);
+		}
 		if (!veh || world != SpawnedActorWorld()) return 0;
 		UInt32 id = veh->refID;
+		const auto identity = (uintptr_t)veh;
 		const auto current = [&]() -> TESObjectREFR* {
 			if (world != SpawnedActorWorld()) return nullptr;
 			TESObjectREFR* ref = ApiResolveVehicle(id);
-			return ref && !ref->IsDeleted() && ref->baseForm && ref->baseForm->refID == baseFormID ? ref : nullptr;
+			return ref && (uintptr_t)ref == identity && !ref->IsDeleted() && ref->baseForm && ref->baseForm->refID == baseFormID ? ref : nullptr;
 		};
 		const auto discard = [&]() -> UInt32 {
 			TESObjectREFR* ref = current();
@@ -6649,11 +7034,11 @@ namespace Drivables {
 			return !deleted && current() ? id : 0;
 		};
 		pc = PlayerCharacter::GetSingleton();
-		if (!pc) {
-			return discard();
-		}
-		MoveToRefRaw(veh, pc, destination.x - pc->position.x,
-			destination.y - pc->position.y, destination.z - pc->position.z + 4.0f);
+		if (!pc || pc->parentCell != cell) return discard();
+		if (!current()) return 0;
+		if (!command)
+			MoveToRefRaw(veh, pc, destination.x - pc->position.x,
+				destination.y - pc->position.y, destination.z - pc->position.z + 4.0f);
 		if (world != SpawnedActorWorld()) return 0;
 		veh = current();
 		if (!veh || veh->IsDeleted()) return 0;
@@ -6671,13 +7056,23 @@ namespace Drivables {
 		if (world != SpawnedActorWorld()) return 0;
 		veh = current();
 		if (!veh || veh->IsDeleted()) return 0;
-		if (hull) OneBody::Relocate(veh, veh->position, heading);
+		if (hull) OneBody::Relocate(veh, veh->position, heading, pitch, roll);
 		if (world != SpawnedActorWorld()) return 0;
 		veh = current();
 		if (!veh || veh->IsDeleted()) return 0;
 		if (!living) NoteSeenVehicle(id);
 		Log("api: spawned vehicle %08X from %08X", id, baseFormID);
 		return id;
+	}
+
+	UInt32 SpawnVehicle(UInt32 baseFormID, TESObjectREFR* at)
+	{
+		return CreateVehicle(baseFormID, at, false, 0, 0);
+	}
+
+	UInt32 SpawnVehicleBeside(UInt32 baseFormID, TESObjectREFR* at, float ahead, float right)
+	{
+		return CreateVehicle(baseFormID, at, true, ahead, right);
 	}
 
 	static bool MountPlayer(UInt32 vehRefID, bool atDoor)
@@ -6828,11 +7223,10 @@ namespace Drivables {
 			&& BicycleFall::Capture(PlayerCharacter::GetSingleton(), PlayerRider().sceneRoot,
 				(hkpRigidBody*)s_hkBody, fallPose);
 		UInt32 companions[CompanionParachutePolicy::kCapacity];
-		if (fall) {
-			s_cur->departingRiderID = PlayerCharacter::GetSingleton()->refID;
-			s_cur->departingRiderGroup = (UInt16)(VehicleFilterInfo(
-													  PlayerCharacter::GetSingleton(), LAYER_CAMERAPICK)
-				>> 16);
+		if (PlayerCharacter* departing = PlayerCharacter::GetSingleton();
+			departing && (fall || (snapshot.outcome.kind == VehicleBailout::kFreefall && s_cfg.hangGlider))) {
+			s_cur->departingRiderID = departing->refID;
+			s_cur->departingRiderGroup = (UInt16)(VehicleFilterInfo(departing, LAYER_CAMERAPICK) >> 16);
 		}
 		UInt32 companionCount = snapshot.outcome.kind == VehicleBailout::kFreefall
 			? SnapshotCompanionRide(companions, CompanionParachutePolicy::kCapacity)
@@ -7030,7 +7424,11 @@ namespace Drivables {
 		if (GetCurrentThreadId() == s_mainThreadId && BuriedHighwayman::Activate(target, activator)) return 1;
 		if (GetCurrentThreadId() == s_mainThreadId && CoveredVehicle::Activate(target, activator)) return 1;
 		if (GetCurrentThreadId() == s_mainThreadId && PrimmDeathCar::Activate(target, activator)) return 1;
+		if (GetCurrentThreadId() == s_mainThreadId && ScrapyardCrusher::Activate(target, activator)) return 1;
 		if (GetCurrentThreadId() == s_mainThreadId && Racing::Activate(target, activator)) return 1;
+#if DRIVABLES_RAIL
+		if (GetCurrentThreadId() == s_mainThreadId && TrainCab::Activate(target, activator)) return 1;
+#endif
 		if (!HorseTethers::IsPost(target))
 			return VehicleHooks::ActivatorActivate(actiForm, target, activator, arg3, arg4, arg5);
 		if (GetCurrentThreadId() != s_mainThreadId) return 1;
@@ -7041,6 +7439,48 @@ namespace Drivables {
 			TESForm* form = LookupForm(s_playerSession.vehRefID);
 			Actor* horse = form && form->IsActor() ? (Actor*)form : nullptr;
 			TryBeginHorseTether(horse, target);
+		} else if (activator == pc && !s_playerSession.driving && !s_mountPhase) {
+			if (HorseLead::Active()) {
+				HorseLead::HitchToPost(target);
+			} else {
+				UInt32 candidates[2] = {HorseFollowRefID(), HorseOwnership::ActiveHorseRefID()};
+				Actor* candidate = nullptr;
+				for (UInt32 id : candidates) {
+					if (!id) continue;
+					Actor* horse = ResolveWhistleHorse(id);
+					if (!horse || horse->IsDeleted() || horse->GetDead() || LivingMountHostile(horse)
+						|| AnySessionDriving(id) || HorseIsTethered(horse)
+						|| !target->parentCell || !horse->parentCell
+						|| target->parentCell->IsInterior() || horse->parentCell->IsInterior()
+						|| horse->parentCell->worldSpace != target->parentCell->worldSpace)
+						continue;
+					float dx = horse->position.x - target->position.x;
+					float dy = horse->position.y - target->position.y;
+					float dz = horse->position.z - target->position.z;
+					if (dx * dx + dy * dy + dz * dz <= 384.0f * 384.0f) {
+						candidate = horse;
+						break;
+					}
+				}
+				if (candidate) {
+					UInt32 horseID = candidate->refID;
+					UInt32 postID = target->refID;
+					NiVector3 postPos = target->position;
+					char tethered[48];
+					MountNoun::Expand("{Mount} tethered.", MountAbility::Noun(ProfileForVehicle(candidate)), tethered);
+					ReleaseHorseWaitForInteraction(horseID);
+					if (HorseFollowRefID() == horseID) ClearHorseFollowPackage(true, "hitch");
+					if (HorseWhistleRefID() == horseID) ClearHorseWhistle(true, "hitch");
+					if (HorseTethers::Attach(horseID, postID, AnySessionDriving,
+							CurrentSceneQueryContext())) {
+						PlayOneShotVol("Data\\Sound\\fx\\drivables\\hap_horse\\tether.wav",
+							1.0f, &postPos);
+						CornerMessage(tethered);
+					} else CornerMessage("This hitching post is full.");
+				} else {
+					CornerMessage("Lead or ride a mount near the rail to hitch it.");
+				}
+			}
 		}
 		return 1;
 	}
@@ -7052,6 +7492,7 @@ namespace Drivables {
 			bool hull = OneBody::IsHull(target->refID);
 			if (hull && activator != PlayerCharacter::GetSingleton()) return 0;
 			if (hull) Log("onebody: hull %08X activated", target->refID);
+			if (hull && BootAccess::Activate(target)) return 1;
 			if (activator == PlayerCharacter::GetSingleton()
 				&& OneBody::BeginMount(target, activator, arg3, arg4, arg5))
 				return 1;
@@ -7067,6 +7508,11 @@ namespace Drivables {
 		if (GetCurrentThreadId() == s_mainThreadId && target
 			&& activator == PlayerCharacter::GetSingleton()
 			&& !s_playerSession.driving && !s_playerSession.transition.phase) {
+#if DRIVABLES_RAIL
+			if (TrainPassengers::Activate(target, activator)) return 1;
+#endif
+			if (target->IsActor() && CowboyLasso::TryActivateNpc((Actor*)target))
+				return 1;
 			UInt32 horse = ActorVehicle(target->refID);
 			if (MountedTravellers::OwnsPair(target->refID, horse)) {
 				//tesnpc::activate rejects sit state 3; let the rider step down before talking
@@ -7155,6 +7601,7 @@ namespace Drivables {
 				if (AnySessionDriving(target->refID)) return 0; //no corpse-search on a driven vehicle
 			} else if (IsLivingMountActor(target)) {
 				Actor* mount = (Actor*)target;
+				if (CowboyLasso::TryActivateHorse(mount)) return 1;
 				//its rider is already stepping off for the player
 				if (RideClaims::HandoverPending(mount->refID)) return 1;
 				bool tethered = HorseIsTethered(mount);
@@ -7177,8 +7624,9 @@ namespace Drivables {
 					CornerMessage("You cannot ride while submerged.");
 					return 1;
 				}
-				if (!HorseOwnership::RequestMount(mount)) return 1;
 				if (QueueHorseCommandActivation(mount)) return 1;
+				if (!HorseOwnership::RequestMount(mount)) return 1;
+				if (HorseLead::Active(mount->refID)) HorseLead::Stop("mount", false);
 				if (tethered) {
 					HorseTethers::Release(mount);
 					if (!LivingMountAvailable(mount))
@@ -7333,6 +7781,9 @@ namespace Drivables {
 			if (NativeTravellerFollow::Active(actor->refID)) {
 				if (delta && !NativeTravellerFollow::Moving(actor->refID))
 					memset(delta, 0, sizeof(*delta));
+			} else if (HorseLead::ApplyMove(actor, dt, delta)
+				|| CowboyLasso::ApplyHorseMove(actor, dt, delta)) {
+				return VehicleHooks::Move(actor, dt, delta, flags);
 			} else if (moveBank) {
 				activeMove = true;
 				HkBisectSample("move-in", actor);
@@ -7346,6 +7797,8 @@ namespace Drivables {
 				//machine's desired velocity (cc Move stores delta*1/dt) and the controller
 				//walks it - terrain following, support, friction all native. proxy velocity
 				//writes made before this call get dragged back to zero by the same state machine
+				if (moveBank != &s_playerSession && s_cfg.livingMount)
+					MountMotion::RepairAiRotation(actor, s_heading);
 				float ch = cosf(actor->rotation.z), sh = sinf(actor->rotation.z);
 				delta->x = (s_moveWX * ch - s_moveWY * sh) * dt;
 				delta->y = (s_moveWX * sh + s_moveWY * ch) * dt;
@@ -7567,12 +8020,14 @@ namespace Drivables {
 		input.differentialSteering = differentialSteering;
 		input.motorcycleRiderCommand = motorcycleRiderCommand;
 		input.motorcycleLateralG = motorcycleLateralG;
-		input.motorcycleHandlingPreset = s_cfg.handlingPreset;
+		input.motorcycleHandlingPreset = EasyBikes::Preset(s_cfg);
 		input.motorcycleFootDown = s_aiDriving ? 0 : MotorcycleDabWeight();
-		input.motorcycleDonutAllowed = p.motorcycle && !s_cfg.hoverBike && s_driving && !s_aiDriving
+		bool riddenBike = p.motorcycle && !s_cfg.hoverBike && s_driving && !s_aiDriving
 			&& !s_mountPhase && !s_cur->passiveMotion && !s_cur->flightAuthority
-			&& !s_airborne && !s_rollover && !s_hkRollover.active
-			&& !s_impactBailoutPending && !s_balanceBailoutPending && s_actions.reverse <= .05f;
+			&& !s_rollover && !s_hkRollover.active && !s_impactBailoutPending && !s_balanceBailoutPending;
+		input.motorcycleAbs = riddenBike && !s_cur->motorcyclePitch.gestureArmed
+			&& !s_cur->motorcyclePitch.stoppie && !s_cur->motorcyclePitch.raised;
+		input.motorcycleDonutAllowed = riddenBike && !s_airborne && s_actions.reverse <= .05f;
 		input.loadTargetLong = s_lastTireFx;
 		input.loadTargetLat = s_lastTireFy;
 		input.integrate = true;
@@ -7598,12 +8053,14 @@ namespace Drivables {
 		input.stabilityBrake = stabilityBrake;
 		input.stabilityBrakePatch = stabilityBrakePatch;
 		if (s_cfg.monsterTruck) CarCrushClimb::TyreClimb(s_vehRefID, input.climbCapacity);
-		if (p.motorcycle && s_cfg.handlingPreset != DrivingDynamics::kHandlingSim)
+		if (p.motorcycle && EasyBikes::Preset(s_cfg) != DrivingDynamics::kHandlingSim)
 			input.motorcycleTractionControl = 1.0f;
 		//the sim preset drives without aids, wet or dry
 		if (s_cfg.handlingPreset != DrivingDynamics::kHandlingSim) input.tractionAid = RoadWetness::TractionAid();
 		input.tractionAidSlipQ = RoadWetness::g_tuning.tractionSlip;
 		bool rolloverActive = s_rollover || s_hkRollover.active;
+		//havok carries the grade and every other load the solver never commanded
+		if (!s_airborne && !rolloverActive && dt > 0) input.observedAccelerationLong = -HkDriveDrain(forward, left) / dt;
 		DrivingDynamics::PatchContactSetup contacts;
 		contacts.measuredSuspensionLoad = HkActive() && !s_cfg.nativeTyreCollision;
 		contacts.measuredLoadAuthority = SupportRide::Enabled();
@@ -8980,7 +9437,7 @@ namespace Drivables {
 			: 0;
 		if (c.hopper) s_hopperBounce.commanded = hopperIntent >= 0.08f;
 		const bool tyreContact = UsesTyreContact(c);
-		const bool tyreSurfaceFx = UsesTyreSurfaceFx(c);
+		const bool tyreSurfaceFx = UsesTyreSurfaceFx(c) && !UserSettings::PotatoMode();
 		const bool selfRightingAttitude = UsesSelfRightingAttitude(c);
 		const bool stabilizedAttitude = UsesStabilizedAttitude(c);
 		const bool rolloverActive = s_rollover || s_hkRollover.active;
@@ -9115,7 +9572,7 @@ namespace Drivables {
 				s_riderStep.steer, RiderFitness::Wobble(s_riderStep.wobble, velX, dt) + MotorcycleWhip::SteerWobble(),
 				FlatTyre::FlatAxleGrip(s_cur->wheelSurfaceRuntime.wheelMu, s_tyrePopped,
 					c.tandemRear != 0, c.bicycle != 0, c.flatGrip),
-				s_aiDriving ? 0 : MotorcycleDabWeight(), s_aiDriving ? 0 : MotorcycleLegOutWeight(), flatPull},
+				s_aiDriving ? 0 : MotorcycleDabWeight(), s_aiDriving ? 0 : MotorcycleLegOutWeight(), flatPull, EasyBikes::Preset(c)},
 			{s_cur->springs.fWheelGnd, s_cur->springs.fWheelSupport});
 		steerInput = steeringFrame.command;
 		float steer = steeringFrame.wheelAngle;
@@ -9282,10 +9739,15 @@ namespace Drivables {
 		float speedSpin = slipSpeed / 8.0f;
 		if (speedSpin > 1) speedSpin = 1;
 		s_wheelspin = speedSpin;
-		HkApplySnagAssist(veh, dt, c.tracked ? drive.wheelThrottle : throttle, serviceBrake, handbrake, headingVel, fi);
-		BeachedAssist::Step(veh, dt, c.tracked ? drive.wheelThrottle : throttle, serviceBrake, handbrake, headingVel);
-		if (CarCrushClimb::Supports(c) && s_engineOn && !s_airborne && !rolloverActive && !s_cur->passiveMotion)
+		{
+			TrackedRollTrace::StageScope rollTraceAssist(TrackedRollDiagnostic::kAssist);
+			HkApplySnagAssist(veh, dt, c.tracked ? drive.wheelThrottle : throttle, serviceBrake, handbrake, headingVel, fi);
+			BeachedAssist::Step(veh, dt, c.tracked ? drive.wheelThrottle : throttle, serviceBrake, handbrake, headingVel);
+		}
+		if (CarCrushClimb::Supports(c) && s_engineOn && !s_airborne && !rolloverActive && !s_cur->passiveMotion) {
+			TrackedRollTrace::StageScope rollTraceCrush(TrackedRollDiagnostic::kCrush);
 			CarCrushClimb::Step(veh, c, s_dynamics, support.suspensionFrame, {dt, throttle, (std::max)(serviceBrake, handbrake), fi, true, drive.crushDriveImpulse});
+		}
 		float yeeet = slipSpeed * 20.0f;
 		s_driftP = (!s_airborne) ? forceYPrime + yeeet : 0;
 		float traceSin = sinf(s_fAlpha), traceCos = cosf(s_fAlpha);
@@ -9331,7 +9793,9 @@ namespace Drivables {
 			s_tireSmokeWheel, s_tireDustWheel, s_tireSmokeScale, s_tireDustScale};
 		diagnostics.steering = {s_steerEnvelopeG, s_fSteerDeg, s_steerCapDeg,
 			s_steerBaseCap, s_steerAlignAngle};
-		DynamicsDiagnostics::Update(s_dynamics, diagnostics, dt, traceLong, traceLat);
+		diagnostics.vehicle = s_vehRefID;
+		diagnostics.driver = s_cur->passiveMotion ? "coast" : (s_cur == &s_playerSession ? "player" : "ai");
+		DynamicsDiagnostics::Update(s_dynamics, diagnostics, s_cur->loadWindow, dt, traceLong, traceLat);
 		SpringHealthDiagnostics::Update(s_cur->springHealth, s_cfg, s_actions,
 			{s_cur->springs.fCalibrated, s_trueHorizMS, s_cur->springs.fSpringLen, s_cur->springs.fWheelGnd, s_cur->roadSupport.rideFallback,
 				s_cur->roadSupport.rideRawF, s_cur->roadSupport.rideRawR, s_cur->springs.fAnchorF, s_cur->springs.fAnchorR, s_bodyOff},
@@ -9793,6 +10257,14 @@ namespace Drivables {
 		else if (rider) MountProxyPair::Unbind(rider->refID);
 	}
 
+	float HorseBoarding::ExitSpeed(unsigned id)
+	{
+		const auto& bank = s_playerSession;
+		if (!bank.driving || bank.vehRefID != id || bank.mountSwimming.livingMountSwimming
+			|| bank.mountJump.livingMountJumping || bank.mountTemperament.seconds > 0) return NAN;
+		return bank.planarMotion.speed;
+	}
+
 	static void UpdateLivingMount(Actor* mount, PlayerCharacter* pc, float dt)
 	{
 		TraceCameraHandoff("mount-update");
@@ -9805,10 +10277,16 @@ namespace Drivables {
 			bool settled = !s_livingMountJumping && s_livingMountSolo == 0xFF
 				&& s_livingMountAirSeconds <= 0 && gateController
 				&& gateController->chrContext.hkState == hkpCharacterState::kState_OnGround;
-			if (HorseGateTransit::TryActivate(pc, mount, GetCrosshairRef(), settled)) return;
-			TESObjectREFR* hitchingPost = HorseTethers::NearestPost(mount);
-			if (hitchingPost && TryBeginHorseTether(mount, hitchingPost))
-				return;
+			TESObjectREFR* crosshair = GetCrosshairRef();
+			if (HorseGateTransit::TryActivate(pc, mount, crosshair, settled)) return;
+			if (HorseTethers::IsPost(crosshair)) {
+				float dx = mount->position.x - crosshair->position.x;
+				float dy = mount->position.y - crosshair->position.y;
+				float dz = mount->position.z - crosshair->position.z;
+				if (dx * dx + dy * dy + dz * dz <= 384.0f * 384.0f
+					&& TryBeginHorseTether(mount, crosshair))
+					return;
+			}
 			RideTransition::BeginExit(s_cur->transition);
 			return;
 		}
@@ -9829,7 +10307,7 @@ namespace Drivables {
 		if (waterChanged) HorseObstacleRuntime::Reset();
 		if (!currentMount()) return;
 		ClearMountHeadTrack(mount);
-		bool rearChord = !s_mountPhase && !RideControls::Held(RideControls::Action::MoveForward)
+		bool rearChord = MountAbility::Rear(s_cfg) && !s_mountPhase && !RideControls::Held(RideControls::Action::MoveForward)
 			&& RideControls::Held(RideControls::Action::Boost) && RideControls::Held(RideControls::Action::MoveBack);
 		s_actions = s_mountPhase == 1 ? DriveActions() : SampleDriveActions();
 		if (Racing::Hold(mount->refID)) {
@@ -9914,7 +10392,7 @@ namespace Drivables {
 		}
 		bool panicRear = MountTemperament::TakeRear(s_cur->mountTemperament,
 			actionLocked, onGround, s_livingMountJumping, s_cur->planarMotion.speed);
-		if (panicRear) rearChord = true;
+		if (panicRear && MountAbility::Rear(s_cfg)) rearChord = true;
 		bool rearReady = rearChord && !actionLocked && onGround
 			&& !s_livingMountJumping && !s_livingMountSwimming && std::fabs(s_cur->planarMotion.speed) <= 0.5f;
 		//a drawn weapon hands the turn back to the keys so aiming never swings the horse
@@ -9925,18 +10403,76 @@ namespace Drivables {
 		float intentYaw = HorseLook::state.owner == mount->refID ? HorseLook::state.Intent(pc->rotation.z) : pc->rotation.z;
 		float steer = viewSteer && s_actions.reverse <= 0.05f
 			? LivingMount::ViewSteer(intentYaw, s_heading, s_actions.throttle,
-				  s_actions.steer, s_cfg.mountViewSteerCone)
-			: s_actions.steer;
+				  s_actions.steer, s_cfg.mountViewSteerCone, s_cur->mountMotion.viewForwardBlend, dt)
+			: (s_cur->mountMotion.viewForwardBlend = 0, s_actions.steer);
+		{
+			//lightweight 10hz forward feelers gently deflect around isolated rocks/trees/posts without fighting open gates or explicit steering
+			static float s_feelerTimer = 0, s_feelerBias = 0;
+			static UInt32 s_feelerMount = 0;
+			if (s_feelerMount != mountID || s_mountPhase || !onGround || inAir || actionLocked || s_livingMountSwimming
+				|| Racing::Hold(mountID) || s_actions.throttle <= 0.05f || s_cur->planarMotion.speed <= 60.0f
+				|| std::fabs(s_actions.steer) >= 0.5f) {
+				s_feelerMount = mountID;
+				s_feelerTimer = 0;
+				s_feelerBias = 0;
+			} else {
+				s_feelerTimer -= dt;
+				if (s_feelerTimer <= 0) {
+					s_feelerTimer = 0.1f;
+					float reach = LivingMount::Clamp(s_cur->planarMotion.speed * 0.45f, 110.0f, 260.0f);
+					UInt32 filter = 0;
+					((UInt32 * (__thiscall*)(Actor*, UInt32*)) kAddr_GetActorFilterInfo)(mount, &filter);
+					filter = (filter & 0xFFFF0000) | 37;
+					float oz = mount->position.z + 65.0f;
+					auto cast = [&](float offsetRad, float& frac) {
+						float ang = s_heading + offsetRad;
+						float f = 1.0f;
+						UInt32 hitActor = 0;
+						TESObjectREFR* owner = nullptr;
+						if (!ProbeRay(mount->position.x, mount->position.y, oz,
+								mount->position.x + sinf(ang) * reach, mount->position.y + cosf(ang) * reach, oz,
+								filter, &f, &hitActor, &owner)) return false;
+						if (owner == mount || owner == pc || hitActor == mountID || hitActor == pc->refID) return false;
+						frac = f;
+						return f < 0.92f;
+					};
+					float leftFrac = 1.0f, rightFrac = 1.0f;
+					bool hitLeft = cast(-0.35f, leftFrac);
+					bool hitRight = cast(0.35f, rightFrac);
+					if (hitLeft && !hitRight) s_feelerBias = 0.32f * (1.0f - leftFrac);
+					else if (hitRight && !hitLeft) s_feelerBias = -0.32f * (1.0f - rightFrac);
+					else s_feelerBias = 0;
+				}
+				steer = LivingMount::Clamp(steer + s_feelerBias, -1.0f, 1.0f);
+			}
+		}
 		LivingMount::Input command = MountGaitInput::Read(s_cur->mountGaitInput, s_actions, s_cfg,
 			s_cfgGlobal.horseGaitLadder, s_mountPhase != 0, patActive, rearChord, s_cur->planarMotion.speed, steer, dt,
 			s_livingMountSwimming);
+		auto& stop = s_cur->mountMotion.hardStop;
+		bool stopAllowed = !s_mountPhase && onGround && !inAir && !s_livingMountJumping
+			&& !s_livingMountSwimming && !falling && (!actionLocked || HorseMount::PivotActive())
+			&& !patActive && !rearChord
+			&& !rearReady && s_cur->mountTemperament.seconds <= 0 && !Racing::Hold(mountID)
+			&& command.forward <= .05f;
+		bool wasBraking = stop.active;
+		bool stopPlant = stop.Step(stopAllowed, s_cur->planarMotion.speed, s_cfg.mountCanterThreshold,
+			std::fmax(command.brake, command.reverse), s_actions.steer, dt);
+		if (stopPlant) {
+			command.reverse = 0;
+			command.brake = 1;
+			if (stop.stopped > 0) command.steer = s_actions.steer;
+		}
+		if (wasBraking != stop.active)
+			Log("horse hard stop: %08X %s speed %.1f steer %.2f", mountID,
+				stop.active ? "engaged" : "released", s_cur->planarMotion.speed, s_actions.steer);
 		auto& footwork = s_cur->horseFootwork;
 		auto oldFootwork = footwork.mode;
 		bool footworkSafe = !s_mountPhase && onGround && !inAir && !s_livingMountSwimming
 			&& !s_livingMountJumping && !falling && !actionLocked && !patActive && !rearChord
 			&& s_cur->mountTemperament.seconds <= 0 && s_cur->livingMountFallCooldown <= 0
 			&& !pc->GetDead() && !mount->GetDead() && !pc->GetHasKnockedState() && !mount->GetHasKnockedState()
-			&& s_cfg.mountRiderPhaseCarry && !DriveByArmed(pc) && !Racing::Hold(mount->refID)
+			&& MountAbility::Footwork(s_cfg) && !DriveByArmed(pc) && !Racing::Hold(mount->refID)
 			&& !RideControls::Held(RideControls::Action::Jump) && !RideControls::Held(RideControls::Action::Horn)
 			&& !RideControls::Held(RideControls::Action::HorseCare)
 			&& !HorseMovingCare::OwnsPose(mountID, pc->refID)
@@ -10000,24 +10536,35 @@ namespace Drivables {
 				onGround, inAir, s_livingMountJumping, s_livingMountSwimming, rearReady, viewSteer, s_cur->mountTemperament.seconds, intentYaw},
 			dt);
 		if (!currentMount() || GetCharCtrl(mount) != (UInt8*)controller) return;
+		if (obstruction.presentationStopped && s_cfg.animSpeedBase > 0
+			&& s_cur->planarMotion.speed > s_cfg.animSpeedBase) {
+			//shed gallop/trot momentum down to walk against an obstruction without dropping below HorseObstacle's effort floor
+			s_cur->planarMotion.speed = LivingMount::Approach(s_cur->planarMotion.speed,
+				s_cfg.animSpeedBase, s_cfg.mountAccel * 4.0f * dt);
+			state.speed = s_cur->planarMotion.speed;
+		}
 		if (s_cur->mountSolo.livingMountSoloSweepReleased) state.yawRate = 0;
-		if ((actionLocked && !actionCoasts) || rearReady || IsMountKickClip(s_livingMountSolo)
+		if ((actionLocked && !actionCoasts) || rearReady || IsMountStandClip(s_livingMountSolo)
 			|| s_mountPhase == 6)
 			command = LivingMount::Input();
 		if (actionCoasts) command = {0, 0, 0, steer, false, true};
 		//the bolt: full gallop toward the away heading, the reins get a third of a say
 		MountTemperament::ApplyBolt(s_cur->mountTemperament, command, s_heading, steer,
 			!(actionLocked && !actionCoasts) && !rearReady && s_mountPhase != 6, dt);
+		if (onGround && !inAir && !falling && !s_livingMountJumping && !s_livingMountSwimming
+			&& !actionLocked && s_cur->mountTemperament.seconds <= 0)
+			HorseBoarding::Drive(mountID, HorseMount::ShoulderStep(), command, s_mountPhase == 6);
 		if (s_livingMountSwimming)
 			command.sprint = s_cfg.mountSwimSprint && s_actions.boost && command.forward > 0.05f;
+		if (stopPlant && stop.stopped > 0 && HorseMount::PivotActive()) command.steer = s_actions.steer;
 		command.sweepYaw = sweepYaw;
 		//a first stride is a walk, the throttle is held to the walk share of the trot
 		//cap so the body never outruns the legs under the clip
 		MountMotion::CapWalkStart(command, s_livingMountSolo == HorseMount::kSoloWalkStart,
 			s_livingMountSoloTimer, s_cfg);
+		GatherMountTurn(command, s_cur->mountSolo, s_cfg.animSpeedBase);
 		bool nearGround = HorseMount::UpdateGroundContact(onGround, inAir,
 			falling || s_livingMountJumping || s_hopperLaunchMS > 0
-				|| RideControls::Held(RideControls::Action::Jump)
 				|| (inAir && !HorseFall::TerrainMotion(fallSample)),
 			dt);
 		if (!currentMount() || GetCharCtrl(mount) != (UInt8*)controller) return;
@@ -10029,8 +10576,8 @@ namespace Drivables {
 		Racing::MountFenceControls(s_vehRefID, {mount->position.x, mount->position.y, mount->position.z},
 			onGround && !s_mountPhase, inAir && !s_mountPhase, s_cfg.mountRunAnimSpeed, dt, state, command);
 		UpdateHorseStamina(command, onGround, s_livingMountSwimming,
-			actionLocked || rearReady || IsMountKickClip(s_livingMountSolo),
-			s_cur->mountTemperament.seconds > 0, dt, true);
+			actionLocked || rearReady || IsMountStandClip(s_livingMountSolo),
+			s_cur->mountTemperament.seconds > 0, dt, true, rider.staminaDrain);
 		if (!currentMount() || GetCharCtrl(mount) != (UInt8*)controller) return;
 		LivingMount::Output motion = MountMotion::Advance(s_cur->mountMotion, plan, command,
 			{s_cur->planarMotion.speed, s_heading, s_moveWX, s_moveWY}, mount, s_cfg, s_livingMountSwimming, dt, footworkStepping);
@@ -10042,16 +10589,18 @@ namespace Drivables {
 			motion.animationGroup = LivingMount::kIdleGroup;
 			motion.animationFrequency = 1;
 		}
-		bool jumpInput = !s_mountPhase && !patActive && !s_livingMountSwimming
+		bool jumpInput = MountAbility::Jump(s_cfg) && !s_mountPhase && !patActive && !s_livingMountSwimming
 			&& !rearReady && !HorseMount::RearActionActive();
+		bool jumpGrounded = onGround || (nearGround && s_livingMountAirSeconds <= 0.12f);
 		MountJump::Frame jumpFrame = MountJump::Player(s_cur->mountJump,
 			{s_hopperLaunchMS, s_jumpGrace},
-			{jumpInput, RideControls::Held(RideControls::Action::Jump), actionLocked, onGround, inAir,
+			{jumpInput, RideControls::Held(RideControls::Action::Jump), actionLocked, jumpGrounded, inAir,
 				s_cur->mountMotion.cantering || s_cur->mountMotion.galloping || s_cur->mountMotion.sprinting,
 				s_cfg.jumpVelocity, s_cur->livingMountFallCooldown, s_cfg.mountSurfaceJumpSounds},
 			dt);
 		auto jumpOutput = jumpFrame.output;
 		bool pairedTakeoff = jumpFrame.pairedTakeoff, pairedJump = jumpFrame.pairedJump;
+		if (jumpOutput.request || pairedTakeoff) nearGround = false;
 
 		bool presentationAir = inAir && !nearGround;
 		bool presentationGround = onGround || nearGround;
@@ -10123,7 +10672,7 @@ namespace Drivables {
 			horseSignals.animationGroup = LivingMount::kIdleGroup;
 			horseSignals.animationFrequency = 1.0f;
 		}
-		horseSignals.locomotionRequested = s_actions.throttle > 0.05f || s_actions.reverse > 0.05f;
+		horseSignals.locomotionRequested = s_actions.throttle > 0.05f || (!stopPlant && s_actions.reverse > 0.05f);
 		horseSignals.turnDeadZone = motion.turnDeadZone;
 		horseSignals.footwork = footworkStepping;
 		horseSignals.footworkSide = footwork.side;
@@ -10141,7 +10690,7 @@ namespace Drivables {
 		if (!currentMount() || GetCharCtrl(mount) != (UInt8*)controller) return;
 		if (footworkStepping && !HorseMotion::FootworkReady(0)) s_moveWX = s_moveWY = 0;
 		Trailer::UpdateDriving(mount, dt);
-		bool hoofBlocked = jumpOutput.present || HorseMount::ActionActive();
+		bool hoofBlocked = jumpOutput.present || HorseMount::ActionActive() || !MountAbility::HorseBody(s_cfg);
 		unsigned hoofContacts = LivingMount::StepFastHooves(s_cur->livingMountFastHooves,
 			s_curAnimGroup, presentedFrequency, onGround && !hoofBlocked, dt, HorseAnimClock::SourcePhaseOffset(mount));
 		HorseHoofTrace::Playback hoofPlayback;
@@ -10174,13 +10723,15 @@ namespace Drivables {
 		bool firstPerson = !pc->IsThirdPerson();
 		bool viewAims = viewSteer && s_actions.reverse <= 0.05f
 			&& LivingMount::ViewAims(s_actions.throttle, s_actions.steer);
-		DrivingCameraMotion::FollowMount(pc, s_cfg, s_heading, dt, freeLook, lookKey, viewSteer, viewAims);
+		bool steppingOff = s_mountPhase == 6 || s_mountPhase == 2;
+		if (!steppingOff)
+			DrivingCameraMotion::FollowMount(pc, s_cfg, s_heading, dt, freeLook, lookKey, viewSteer, viewAims);
 		TraceCameraHandoff("mount-seat");
 		float seatHeight = MountSeat::Place(s_cur->mountSeat, mount, pc, s_cfg, s_heading, firstPerson, dt);
 		MountedPlayerController::Hold(pc);
 		if (const char* message = CamTrim::UpdateInput(dt, s_mountPhase == 0))
 			CornerMessage(message);
-		DrivingCameraMotion::MountBoom(s_cfg, dt, seatHeight, firstPerson, inAir);
+		DrivingCameraMotion::MountBoom(s_cfg, dt, seatHeight, firstPerson, inAir, steppingOff);
 		if (!HorseMount::PatActive()) UpdateDriveByFire(pc, dt, lookKey);
 		else if (MountedMelee::Active()) MountedMelee::Reset(HorseMount::SwingAdapter());
 		if (!currentMount() || GetCharCtrl(mount) != (UInt8*)controller) return;
@@ -10492,14 +11043,15 @@ namespace Drivables {
 			MountTemperament::PollHealth(s_cur->mountTemperament, mount, nullptr,
 				{s_driving, s_cfg.livingMount != 0, s_heading, !s_cfg.mountGhoul}, dt);
 			aiPanicRear = MountTemperament::TakeRear(s_cur->mountTemperament,
-				actionLocked, onGround, false, s_cur->planarMotion.speed);
+							  actionLocked, onGround, false, s_cur->planarMotion.speed)
+				&& MountAbility::Rear(s_cfg);
 			MountTemperament::ApplyBolt(s_cur->mountTemperament, command, s_heading, s_actions.steer,
 				!(actionLocked && !actionCoasts) && !aiPanicRear, dt);
 			if (aiPanicRear) command = LivingMount::Input();
 			Racing::MountFenceControls(s_vehRefID, {mount->position.x, mount->position.y, mount->position.z},
 				onGround && !s_mountPhase, inAir && !s_mountPhase, s_cfg.mountRunAnimSpeed, dt, state, command);
 			UpdateHorseStamina(command, onGround, false,
-				actionLocked || aiPanicRear, s_cur->mountTemperament.seconds > 0, dt, false);
+				actionLocked || aiPanicRear, s_cur->mountTemperament.seconds > 0, dt, false, 1.0f);
 			motion = MountMotion::Advance(s_cur->mountMotion, plan, command,
 				{s_cur->planarMotion.speed, s_heading, s_moveWX, s_moveWY}, mount, s_cfg, false, dt);
 			MountAnimation::Frame animation = MountAnimation::Ai(s_cur->mountAnimation,
@@ -10541,7 +11093,7 @@ namespace Drivables {
 				|| !RideContinuation::Current(riderContinuation)
 				|| GetCharCtrl(mount) != (UInt8*)controller) return;
 		}
-		bool hoofBlocked = index >= kMaxAiSessions || HorseMount::AiActionActive(index);
+		bool hoofBlocked = index >= kMaxAiSessions || HorseMount::AiActionActive(index) || !MountAbility::HorseBody(s_cfg);
 		unsigned hoofContacts = LivingMount::StepFastHooves(s_cur->livingMountFastHooves,
 			s_curAnimGroup, presentedFrequency, onGround && !hoofBlocked, dt, HorseAnimClock::SourcePhaseOffset(mount));
 		HorseHoofTrace::Playback hoofPlayback;
@@ -10937,11 +11489,17 @@ namespace Drivables {
 		Actor*& actor = frame.actor;
 		actor = veh && veh->IsActor() ? (Actor*)veh : nullptr;
 		bool directHull = veh && OneBody::IsHull(veh->refID);
-		if (!veh || (!veh->parentCell && !(s_aiDriving && s_cfg.livingMount && s_cur->rideSource == kRide_Companion && actor))) {
-			if (actor) Log("vehicle invalid, force exit: %08X at %.0f/%.0f/%.0f home %.0f/%.0f/%.0f in %08X",
-				actor->refID, actor->position.x, actor->position.y, actor->position.z,
+		const bool cellAttached = veh && veh->parentCell && veh->parentCell->IsAttached();
+		if (!AiVehiclePolicy::LiveSessionValid(veh != nullptr, veh && veh->parentCell, cellAttached,
+				s_aiDriving, s_cfg.livingMount != 0, s_cur->rideSource == kRide_Companion, actor != nullptr)) {
+			if (actor) Log("vehicle invalid, force exit: %08X cell %08X attached %u at %.0f/%.0f/%.0f home %.0f/%.0f/%.0f in %08X",
+				actor->refID, actor->parentCell ? actor->parentCell->refID : 0, cellAttached ? 1u : 0u,
+				actor->position.x, actor->position.y, actor->position.z,
 				actor->startingPos.x, actor->startingPos.y, actor->startingPos.z,
 				actor->startingWorldOrCell ? actor->startingWorldOrCell->refID : 0);
+			else if (veh) Log("vehicle invalid, force exit: %08X cell %08X attached %u at %.0f/%.0f/%.0f",
+				veh->refID, veh->parentCell ? veh->parentCell->refID : 0, cellAttached ? 1u : 0u,
+				veh->position.x, veh->position.y, veh->position.z);
 			else Log("vehicle invalid, force exit");
 			StopDriving(false);
 			return false;
@@ -10997,7 +11555,9 @@ namespace Drivables {
 		bool spent = directHull && OneBody::Health(veh->refID) <= 0;
 		if ((actor && actor->GetDead()) || (spent && !SpentRide::Holds(veh, dt))) {
 			Log("vehicle destroyed, ejecting");
-			TESObjectREFR* wreck = veh;
+			if (VehicleRemoval::Active(veh->refID)) return false;
+			VehicleReference wreck(veh);
+			VehicleRemoval removal(wreck.id);
 			WreckPhysics::Snapshot motion = WreckPhysics::Capture(veh);
 			StopDriving(!s_aiDriving); //placeAtVehicle would drag the player to the ai car
 			SwapHulkWithMotion(wreck, motion);
@@ -11059,7 +11619,7 @@ namespace Drivables {
 
 		if (!s_aiDriving) {
 			bool gearKey = RideControls::Held(RideControls::Action::LandingGear);
-			if (!s_mountPhase && IsVtolAircraft(s_cfg)) {
+			if (!s_mountPhase && IsVtolAircraft(s_cfg) && !IsHangGlider(s_cfg)) {
 				if (gearKey && !s_landingGearKeyPrev) {
 					OneBody::GearStatus gear;
 					if (OneBody::ReadGearStatus(s_vehRefID, gear) && gear.available) {
@@ -11266,17 +11826,20 @@ namespace Drivables {
 			if (s_hoverVertCmd > 0 && HkActive() && s_hkBody) {
 				void* bw = *(void**)(s_hkBody + 0x08);
 				float topGu = bw ? *(float*)((UInt8*)bw + 0x328) * 7.0f : 0;
-				if (bw && veh->position.z > topGu - 400.0f) {
+				static unsigned warnedRide = 0;
+				static bool warned = false;
+				constexpr float kCeilingMargin = 400.0f, kWarningReset = 70.0f;
+				float altitude = veh->position.z;
+				if (bw && altitude > topGu - kCeilingMargin) {
 					s_hoverVertCmd = 0;
-					static float s_borderMsg = 0;
-					s_borderMsg -= dt;
-					if (s_borderMsg <= 0) {
-						s_borderMsg = 3.0f;
+					if (!s_aiDriving && (!warned || warnedRide != s_playerRideGeneration)) {
+						warnedRide = s_playerRideGeneration;
+						warned = true;
 						CornerMessage("The airframe strains at its ceiling.");
 						Log("bbox: broadphase ceiling %.0f, climb capped at z %.0f",
-							topGu, veh->position.z);
+							topGu, altitude);
 					}
-				}
+				} else if (bw && !s_aiDriving && altitude < topGu - kCeilingMargin - kWarningReset) warned = false;
 			}
 			if (ascending) {
 				s_hoverAscend += ascendRate * dt;
@@ -11468,10 +12031,11 @@ namespace Drivables {
 		} else HideDashboard();
 		if (s_cfg.fuelOn && s_engineOn) {
 			VehPersist& vp = Persist(s_vehRefID, s_cfg);
+			float burn = s_cfg.fuelBase * s_cfgGlobal.fuelUse * 0.01f;
 			vp.fuel -= s_cfg.reactorCoolant
 				? VehicleFuelPolicy::CoolantConsumption(s_cfg.fuelCap, dt, VehicleHealthPct(veh))
-				: s_cfg.flamerFuel ? VehicleFuelPolicy::PilotConsumption(s_cfg.fuelBase, dt)
-								   : VehicleFuelPolicy::Consumption(s_cur->drivetrain.rpm, s_cfg.fuelBase,
+				: s_cfg.flamerFuel ? VehicleFuelPolicy::PilotConsumption(burn, dt)
+								   : VehicleFuelPolicy::Consumption(s_cur->drivetrain.rpm, burn,
 										 boost, dt, VehicleHealthPct(veh) < 10.0f, s_cfg.fuelCells != 0, s_cfg.fuelCap);
 			if (vp.fuel <= 0) {
 				vp.fuel = 0;
@@ -11517,9 +12081,8 @@ namespace Drivables {
 		if (!s_aiDriving) s_prevRepulsorKey = repulsorKey;
 		bool hornKey = !s_aiDriving && !s_cfg.siren && !s_cfg.repulsor && !s_mountPhase && !s_cur->audio.frame.dismountAudioStarted
 			&& !ConfigMenu::IsOpen() && !SoundDisabled(s_cfg.sndHorn) && RideControls::Held(RideControls::Action::Horn);
-		if (hornKey && VehicleHorn::Press(veh->refID, SoundDisabled(s_cfg.sndHornLoop) ? nullptr : s_cfg.sndHornLoop, s_cfg.hornDb)) {
+		if (hornKey && VehicleHorn::Press(veh->refID, KitHorn::Loop(veh->refID, SoundDisabled(s_cfg.sndHornLoop) ? nullptr : s_cfg.sndHornLoop), KitHorn::Blast(veh->refID, s_cfg.sndHorn), s_cfg.hornDb)) {
 			NotifySeatedRiderHorn();
-			if (!VehicleHorn::Looping()) PlayAttachedVehicleSound(s_cfg.sndHorn, powf(10.0f, s_cfg.hornDb / 20.0f));
 			HornReactions::OnHorn(veh, pc, s_cfg);
 			RideMischief::OnHornBlast(veh->position, veh->parentCell, s_cfg.hornNpcReactionRadius);
 		}
@@ -11550,7 +12113,7 @@ namespace Drivables {
 					   s_cur->audio.sndGunFire, s_bounceVel)) return false;
 		if (!s_aiDriving && !s_mountPhase && s_cfg.thermalSight
 			&& (s_cfg.tractorBeam || UsesTankTurret(s_cfg))) ThermalView::UpdateSensor(veh, dt);
-		if (!s_aiDriving && IsVtolAircraft(s_cfg)) MissileWarning::Update(veh, dt);
+		if (!s_aiDriving && IsVtolAircraft(s_cfg) && !IsHangGlider(s_cfg)) MissileWarning::Update(veh, dt);
 		if (!s_aiDriving) {
 			BombSight::Update(veh, s_cfg, dt, s_mountPhase == 0, weapons.groundHeight,
 				CurrentSceneQueryContext());
@@ -12347,13 +12910,19 @@ namespace Drivables {
 
 	void Update()
 	{
+#if DRIVABLES_BUILD_MODE == 0
+		HorseAnimTrace::UpdateScope rideTiming;
+#endif
+		TrackedRollTrace::Frame rollTrace;
 		HullStrikes::Frame hullStrikes;
+		TrackedRollTrace::AfterHullLimit();
 		WorldClock::Begin();
 		TravellingShots::Refresh();
 		MountShots::Refresh();
 		HordePerformance::UpdateTrace performance;
 		SeatNodeEpoch::Begin();
 		HorseInertia::BeginFrame();
+		HorseExitAnchor::Check();
 		if (HopperGateTransit::Active()) {
 			BankScope player(&s_playerSession);
 			HopperGateTransit::Finish();
@@ -12411,6 +12980,7 @@ namespace Drivables {
 		HorseCamp::Update(campTime ? campTime->secondsPassed : 0, audioUI && audioUI->currentMode == 1 && !audioUI->pipBoyMode && !HorseCommandMenu::IsOpen() && !ConfigMenu::IsOpen() && !ConsoleIsOpen());
 		HorseAppearance::Update();
 		HorseLantern::Update(campTime ? campTime->secondsPassed : 0, audioUI && audioUI->currentMode == 1);
+		HungParts::Update(campTime ? campTime->secondsPassed : 0, audioUI && audioUI->currentMode == 1);
 		ReleaseSeatForPipBoy();
 		HorseOwnership::Update();
 		VehicleAccess::Update();
@@ -12463,10 +13033,13 @@ namespace Drivables {
 				&& !ConsoleIsOpen() && std::isfinite(dt) && dt > 0.0001f,
 			s_playerSession.vehRefID, dt);
 		if (dt > 0.1f) dt = 0.1f;
+		UpdateMountedHorseCareHold(ui);
 		UpdateHorseWhistle(dt > 0 ? dt : 0, ui);
 		Boarding::Update(ui && ui->currentMode == 1 && !ConsoleIsOpen() && !ConfigMenu::IsOpen() ? dt : 0);
 		if (ui && ui->currentMode == 1) UpdateHorseGunfire();
 		UpdateHorsePetting(dt > 0 ? dt : 0, ui);
+		HorseLead::Update(dt > 0 ? dt : 0, ui);
+		CowboyLasso::Update(dt > 0 ? dt : 0, ui);
 		UpdateHorseCommands(dt > 0 ? dt : 0, ui);
 		HorsePresence::Update(dt, ui && ui->currentMode == 1 && !ui->pipBoyMode && !HorseCommandMenu::IsOpen() && !ConfigMenu::IsOpen() && !ConsoleIsOpen());
 		HitchingRails::Update(dt, ui && ui->currentMode == 1 && !ui->pipBoyMode && !HorseCommandMenu::IsOpen() && !ConfigMenu::IsOpen() && !ConsoleIsOpen());
@@ -12490,6 +13063,7 @@ namespace Drivables {
 		if (!std::isfinite(dt) || dt <= 0.0001f) {
 			s_loadAudioFade.Pause();
 			ParachuteHUD::Hide();
+			WingsuitRuntime::HideHUD();
 			//the pip-boy is drawn inside the frame the rain is painted over
 			GlassRain::Hide();
 			return;
@@ -12501,6 +13075,7 @@ namespace Drivables {
 			TractorBeam::Update(dt);
 			SaucerFx::Update(dt);
 			Balloon::Update(dt);
+			HangGlider::Update(dt);
 			BoostFx::Update(dt);
 		}
 		PedestrianAvoidance::Update(dt);
@@ -12510,9 +13085,9 @@ namespace Drivables {
 		HorseMount::UpdateHits(dt);
 		s_updateFrame++;
 		performance.Next(HordePerformance::UpdatePhase::SupportDiagnostics);
+		if (!s_playerSession.driving) SupportMeshWelding::Reset();
 		if (!s_playerSession.driving || !s_playerSession.cfg.supportRide) {
 			SupportContactDiagnostics::Reset();
-			SupportMeshWelding::Reset();
 			SupportHullFriction::Bind(0);
 			SupportEnergyDiagnostics::Reset();
 		}
@@ -12533,17 +13108,20 @@ namespace Drivables {
 		HeapWatch::Update();
 		//the slow clock is owned by the missile warning while a rotorcraft is flown, any other
 		//frame drives it here so a window can always end, on foot, in a car or after a bail out
-		if (!(s_playerSession.driving && IsVtolAircraft(s_playerSession.cfg)))
+		if (!s_playerSession.driving || !IsVtolAircraft(s_playerSession.cfg) || IsHangGlider(s_playerSession.cfg))
 			InboundSlow::Update(ShipWeapons::Inbound(0x14, nullptr, nullptr), false);
+		WingsuitRuntime::Update(dt);
 		UpdateParachute(dt);
 		CompanionParachutes::Update(dt);
-		UpdateParachuteHUD(dt);
+		if (WingsuitRuntime::Active()) WingsuitRuntime::UpdateHUD(dt);
+		else UpdateParachuteHUD(dt);
 		ProcessPendingDetonate();
 		performance.Next(HordePerformance::UpdatePhase::Race);
 		Racing::Update(dt);
 		CarriedBoard::Update();
 		BoardPlacement::Update();
 		VehicleGarage::Update(dt);
+		ScrapyardCrusher::Update(dt);
 		VehicleAwards::Update(dt);
 		AwardNotification::Update(dt, ui && ui->currentMode == 1 && !ui->pipBoyMode && !ConfigMenu::IsOpen() && !ConsoleIsOpen());
 		RaceTravel::Update(dt);
@@ -12604,6 +13182,7 @@ namespace Drivables {
 		RideTransition::PollReadiness(s_cur->transition);
 		RideTransition::Update(s_cur->transition, dt);
 		HorseTethers::Update(dt, CurrentSceneQueryContext());
+		HorseTetherRest::Update(dt > 0 ? dt : 0);
 		//the ai bank's rollover recovery pumps here without the screen fade, the player
 		//pump above only ever advances the player bank's machine
 		for (UInt32 ai = 0; ai < kMaxAiSessions; ai++) {
@@ -12629,6 +13208,7 @@ namespace Drivables {
 		BumperContacts::Update();
 		PlaneDamage::Update();
 		Boots::Update(dt);
+		BootAccess::Update(dt);
 		RearLights::Update();
 		UpdateDetachedDoorProps(dt);
 		ProcessDeflateJobs(dt);
@@ -12649,6 +13229,9 @@ namespace Drivables {
 		HotPipe::Update(dt);
 		FlightShadow::UpdateAll(dt);
 		Trailer::Update(dt);
+#if DRIVABLES_RAIL
+		TrainRuntime::Update(dt);
+#endif
 		CargoPiles::Update(dt);
 		performance.Next(HordePerformance::UpdatePhase::Hull);
 		OneBody::Update(dt);
@@ -12756,6 +13339,32 @@ namespace Drivables {
 			s_prevSpawnKey = spawnKey;
 #endif
 			UpdateOneBodyPrompt(xref);
+			if (xref && HorseTethers::IsPost(xref)) {
+				Actor* hitchHorse = nullptr;
+				if (HorseLead::Active()) hitchHorse = ResolveWhistleHorse(HorseLead::HorseRefID());
+				else {
+					UInt32 ids[2] = {HorseFollowRefID(), HorseOwnership::ActiveHorseRefID()};
+					for (UInt32 id : ids) {
+						Actor* h = id ? ResolveWhistleHorse(id) : nullptr;
+						if (!h || h->IsDeleted() || h->GetDead() || LivingMountHostile(h)
+							|| AnySessionDriving(id) || HorseIsTethered(h)
+							|| !xref->parentCell || !h->parentCell
+							|| xref->parentCell->IsInterior() || h->parentCell->IsInterior()
+							|| h->parentCell->worldSpace != xref->parentCell->worldSpace)
+							continue;
+						float dx = h->position.x - xref->position.x;
+						float dy = h->position.y - xref->position.y;
+						float dz = h->position.z - xref->position.z;
+						if (dx * dx + dy * dy + dz * dz <= 384.0f * 384.0f) {
+							hitchHorse = h;
+							break;
+						}
+					}
+				}
+				if (hitchHorse) UpdateHitchingPostPrompt(xref, HorseOwnership::DisplayName(hitchHorse));
+			}
+			CowboyLasso::UpdateCrosshairPrompt(xref);
+			BootAccess::Prompt(xref);
 			UpdateRobProximity(xref);
 			ShoveOffBike::AfterRide(dt);
 			RideTheft::Update(dt);
@@ -12794,10 +13403,11 @@ namespace Drivables {
 		if (victim && victim->IsActor() && IsRegisteredVehicleActor(victim)) RideAssault::Queue(victim->refID, attackerID);
 		if (!victim || !victim->IsActor() || victim->IsDeleted() || !victim->baseForm
 			|| victim->baseForm->typeID != kFormType_TESCreature
-			|| !HorseAppearance::IsBase(victim->baseForm->refID)
+			|| !IsLivingMountActor(victim)
 			|| ((Actor*)victim)->GetDead())
 			return;
 		InterruptHorsePetting(victim->refID);
+		HorseLead::Interrupt(victim->refID, "hit");
 		if (!HorseFriendlyFire::PreserveWait((Actor*)victim, attacker))
 			ReleaseHorseWaitForThreat(victim->refID);
 		if (!AdmitHorsePain(victim->refID, GetTickCount())) return;
@@ -12815,7 +13425,7 @@ namespace Drivables {
 		TESObjectREFR* victim = EventReference(args[0]);
 		if (!victim || !victim->IsActor() || victim->IsDeleted() || !victim->baseForm
 			|| victim->baseForm->typeID != kFormType_TESCreature
-			|| !HorseAppearance::IsBase(victim->baseForm->refID))
+			|| !IsLivingMountActor(victim))
 			return;
 		UInt32 refID = victim->refID;
 		WildHorses::Died(refID);
@@ -12826,6 +13436,7 @@ namespace Drivables {
 		EraseHorseWait(refID, false);
 		ForgetPendingHorseActivation(refID);
 		InterruptHorsePetting(refID);
+		HorseLead::Interrupt(refID, "death");
 		HorseOwnership::OnHorseDeath(refID);
 		HorseStaminaRuntime::Forget(refID);
 		HorseMount::QueueDeath(refID);
@@ -12847,6 +13458,22 @@ namespace Drivables {
 
 	void OnWorldReset(bool loadingSave)
 	{
+		if (loadingSave) {
+			OneBody::BeginLoad();
+			KitFits::BeginLoad();
+			BootAccess::BeginLoad();
+			WorldSupplies::BeginLoad();
+			HorseLead::BeginLoad();
+			CowboyLasso::BeginLoad();
+		} else {
+			OneBody::OnPostLoad(true);
+			KitFits::OnPostLoad(true);
+			BootAccess::OnPostLoad(true);
+			WorldSupplies::OnPostLoad(true);
+			HorseLead::OnPostLoad(true);
+			CowboyLasso::OnPostLoad(true);
+		}
+		HorseExitAnchor::Cancel();
 		DrivingFov::EndRide(PlayerCharacter::GetSingleton());
 		++s_playerRideGeneration;
 		HorseTravel::Reset();
@@ -12865,6 +13492,7 @@ namespace Drivables {
 		SupportMeshWelding::Reset();
 		SupportHullFriction::Bind(0);
 		SupportEnergyDiagnostics::Reset();
+		TrackedRollTrace::Reset();
 		HorseGateTransit::Reset("world reset");
 		HopperGateTransit::Reset("world reset");
 		RideControls::CancelCameraInput();
@@ -12876,8 +13504,8 @@ namespace Drivables {
 		Boarding::Reset();
 		MountInput::Reset();
 		MountDialogue::SetRideLoop(0);
-		HorseAnimTrace::End(loadingSave ? "load reset" : "world reset");
-		VehicleHorn::Reset();
+		HorseAnimTrace::Reset(loadingSave ? "load reset" : "world reset");
+		VehicleHorn::Silence();
 		Siren::Reset();
 		Repulsor::Reset();
 		StartupTrace::End(loadingSave ? "load reset" : "world reset");
@@ -12888,6 +13516,7 @@ namespace Drivables {
 		TractorBeam::Reset();
 		SaucerFx::Reset();
 		Balloon::Reset();
+		HangGlider::Reset();
 		BoostFx::Reset();
 		FlatTyreFeel::Release();
 		ExitClearance::Reset();
@@ -12901,6 +13530,7 @@ namespace Drivables {
 		s_playerSession.recoveryNearGround = s_playerSession.recoveryNoFloor = false;
 		s_playerSession.recoveryProbeTimer = 0;
 		VehicleDirt::Reset();
+		HungParts::Reset();
 		ProjectileImpactHooks::InvalidateWorld();
 		HoodDamage::ResetLatches();
 		Searchlight::Reset();
@@ -12927,12 +13557,16 @@ namespace Drivables {
 		ClearSavedHorsePetting();
 		HorseGunfire::Reset();
 		StopHorsePetting(false, "world-reset");
+		HorseLead::OnWorldReset();
+		CowboyLasso::OnWorldReset();
 		ResetHorsePetIdleStop();
 		HorseAppearance::OnWorldReset(loadingSave);
 		HorseOwnership::OnWorldReset(loadingSave);
 		WildHorses::OnWorldReset(loadingSave);
 		VehicleAccess::OnWorldReset(loadingSave);
 		VehicleGarage::OnWorldReset(loadingSave);
+		ScrapyardCrusher::Reset();
+		if (!loadingSave) ScrapyardCrusherTally::Clear();
 		CarriedBoard::OnWorldReset(loadingSave);
 		VehicleAwards::OnWorldReset(loadingSave);
 		WorldDistribution::OnWorldReset(loadingSave);
@@ -12949,6 +13583,9 @@ namespace Drivables {
 		HorseStaminaRuntime::Reset();
 		HorseStaminaRuntime::HideHUD();
 		HorseTethers::OnWorldReset(loadingSave);
+		HorseTetherRest::Reset();
+		s_mountedCareHoldPending = false;
+		s_mountedCareKeyPrev = false;
 		BoardPickup::Reset();
 		RideControls::ResetSkateboardPress();
 		BoardPlacement::Reset();
@@ -12968,10 +13605,12 @@ namespace Drivables {
 		MountShots::Reset();
 		SealedCab::Reset();
 		SeatBodyRelease::Clear();
+		WingsuitRuntime::Reset();
 		ResetParachute();
 		VehicleRadio::Reset();
 		CamTrim::EndDrive();
 		FlightShadow::Reset();
+		DrivingCameraClearance::HorseExit(0);
 		DrivingCameraClearance::Reset();
 		Rotorcraft::Reset();
 		HoverBikeFx::Reset();
@@ -13130,6 +13769,7 @@ namespace Drivables {
 		RunOverPush::Reset();
 		Bumpers::Reset();
 		Boots::Reset();
+		BootAccess::Reset();
 		RearLights::Reset();
 		MotorcycleParking::Reset();
 		ResetCombatSurrogate();
@@ -13229,6 +13869,9 @@ namespace Drivables {
 		HitchingRails::Save(ser);
 		WorldSupplies::Save(ser);
 		Trailer::Save(ser);
+#if DRIVABLES_RAIL
+		TrainRuntime::Save(ser);
+#endif
 		//under the canonical lifecycle a driven vehicle's pose is superseded at mount and
 		//recommitted only by a verified transition, saving mid-drive writes nothing for it
 		if (s_driving && !s_cfg.livingMount)
@@ -13241,6 +13884,10 @@ namespace Drivables {
 		RestingVehicle::Save(ser);
 		Bumpers::Save(ser);
 		Boots::Save(ser);
+		BootAccess::Save(ser);
+		KitFits::Save(ser);
+		HorseLead::Save(ser);
+		CowboyLasso::Save(ser);
 		RearLights::Save(ser);
 		VehicleDirt::Save(ser);
 		SaveTyres(ser);
@@ -13296,6 +13943,7 @@ namespace Drivables {
 		RaceConditions::Save(ser);
 		CompanionHold::Save(ser);
 		Dynamite::Save(ser);
+		ScrapyardCrusherTally::Save(ser);
 	}
 
 	void SerLoad(NVSESerializationInterface* ser)
@@ -13309,6 +13957,7 @@ namespace Drivables {
 		Boarding::Reset();
 		Bumpers::Reset();
 		Boots::Reset();
+		BootAccess::Reset();
 		RearLights::Reset();
 		VehicleDirt::Reset();
 		MotorcycleParking::Reset();
@@ -13330,6 +13979,7 @@ namespace Drivables {
 		HorseFalls::PrepareLoad();
 		VehicleAccess::PrepareLoad();
 		VehicleGarage::PrepareLoad();
+		ScrapyardCrusherTally::Clear();
 		CarriedBoard::PrepareLoad();
 		VehicleAwards::PrepareLoad();
 		WorldDistribution::PrepareLoad();
@@ -13345,6 +13995,9 @@ namespace Drivables {
 		HorseTethers::PrepareLoad();
 		HitchingRails::PrepareLoad();
 		Trailer::PrepareLoad();
+#if DRIVABLES_RAIL
+		TrainRuntime::PrepareLoad();
+#endif
 		WorldSupplies::Reset();
 		VehiclePersistence::Clear();
 		s_tyreStateMap.clear();
@@ -13402,11 +14055,18 @@ namespace Drivables {
 			else if (type == 'DRWX') RaceConditions::Load(ser, version, length);
 			else if (type == 'DRCH') CompanionHold::Load(ser, version, length);
 			else if (type == 'DRDY') Dynamite::Load(ser, version, length);
+			else if (type == 'DRCR') ScrapyardCrusherTally::Load(ser, version, length);
 			else if (type == 'DRVO' || type == 'DRVH')
 				HullPersistence::Load(ser, type, version, length);
 			else if (type == 'DRST') RestingVehicle::Load(ser, version, length);
 			else if (type == 'DRVB') Bumpers::Load(ser, version, length);
 			else if (type == 'DRVK') Boots::Load(ser, version, length);
+			else if (type == 'DRBB') BootAccess::Load(ser, version, length);
+			else if (type == 'DRKF') KitFits::Load(ser, version, length);
+			else if (type == 'DLOR') CowboyLasso::LoadReleases(ser, version, length);
+			else if (type == 'DLHT') CowboyLasso::Load(ser, version, length);
+			else if (type == 'DLRC') CowboyLasso::LoadCatch(ser, version, length);
+			else if (type == 'DLHD') HorseLead::Load(ser, version, length);
 			else if (type == 'DRVE') RearLights::Load(ser, version, length);
 			else if (type == 'DRDU') VehicleDirt::Load(ser, version, length);
 			else if (type == 'DRTY') LoadTyres(ser, version, length);
@@ -13458,6 +14118,10 @@ namespace Drivables {
 			else if (type == 'DHRV') HitchingRails::Load(ser, version, length);
 			else if (type == 'DWSP') WorldSupplies::Load(ser, version, length);
 			else if (type == 'DTRL') Trailer::Load(ser, version, length);
+#if DRIVABLES_RAIL
+			else if (type == 'DTRN') TrainRuntime::Load(ser, version, length);
+			else if (type == 'DTRX') TrainRuntime::LoadAux(ser, version, length);
+#endif
 			//saves before 'HDRP' filed droppings under the falls tag, the falls record's fixed size tells them apart
 			else if (type == 'HDRP' || (type == 'HCRS' && !HorseFalls::IsCrashRecord(version, length)))
 				HorseDroppings::Load(ser, version, length);
@@ -13478,6 +14142,7 @@ namespace Drivables {
 	void ClearPersist(bool loadingSave)
 	{
 		DrivingFov::ClearLoaded();
+		ScrapyardCrusherTally::Clear();
 		HopperGateTransit::Reset("clear persistence");
 		HorseAppearance::ClearPersistent(loadingSave);
 		HorseOwnership::ClearPersistent(loadingSave);
@@ -13525,6 +14190,11 @@ namespace Drivables {
 		ConfigMenu::Init(s_cfgGlobal.keyConfigMenu, s_cfgGlobal.menuStickDeadzone);
 		CamTrim::Reload();
 		Racing::ReloadSettings();
+#if DRIVABLES_RAIL
+		RailNetwork::Reload();
+		TrainRuntime::ApplySettings();
+#endif
+		HungParts::Reload();
 		RoadWetness::LoadTuning();
 		RaceFloodlights::LoadTuning();
 		GlassRain::LoadTuning();
@@ -13600,6 +14270,15 @@ namespace Drivables {
 		Racing::OnPostLoad(succeeded);
 		VehicleAccess::OnPostLoad(succeeded);
 		VehicleGarage::OnPostLoad(succeeded);
+		OneBody::OnPostLoad(succeeded);
+		KitFits::OnPostLoad(succeeded);
+		BootAccess::OnPostLoad(succeeded);
+		WorldSupplies::OnPostLoad(succeeded);
+		HorseLead::OnPostLoad(succeeded);
+		CowboyLasso::OnPostLoad(succeeded);
+#if DRIVABLES_RAIL
+		TrainRuntime::OnPostLoad(succeeded);
+#endif
 		CarriedBoard::OnPostLoad(succeeded);
 		VehicleAwards::OnPostLoad(succeeded);
 		WorldDistribution::OnPostLoad(succeeded);

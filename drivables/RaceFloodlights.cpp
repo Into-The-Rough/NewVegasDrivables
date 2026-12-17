@@ -2,6 +2,7 @@
 #include "nvse/GameForms.h"
 #include "nvse/GameObjects.h"
 #include "RaceFloodlights.h"
+#include "UserSettings.h"
 #include "RaceFloodlightPolicy.h"
 #include "Racing.h"
 #include "HeadlightRuntime.h"
@@ -98,7 +99,7 @@ namespace Drivables::RaceFloodlights {
 	{
 		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
 		const RaceCore::Track* track = Racing::LoadedCourse();
-		bool wanted = pc && pc->parentCell && track && track->count > 1 && track->length > 0 && s_tuning.lamps
+		bool wanted = !UserSettings::PotatoMode() && pc && pc->parentCell && track && track->count > 1 && track->length > 0 && s_tuning.lamps
 			&& s_tuning.strength > 0 && AutomaticHeadlightsWanted(pc);
 		if (!std::isfinite(dt) || dt <= 0) return;
 		s_warm = Warm(s_warm, wanted, dt / kWarmSeconds);

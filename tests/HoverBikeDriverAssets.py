@@ -7,6 +7,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
+from align_seat_idle_timing import stretch
 from build_hoverbike_rider_kf import DONOR, OUTPUT, SKELETON, validate_pose
 from validate_motorcycle_rider_kf import animation_pose, load_nif
 
@@ -23,6 +24,11 @@ def main():
     pose = animation_pose(skeleton, clip)
     donor = animation_pose(skeleton, load_nif(DONOR).roots[0])
     pillion = load_nif(DONOR.with_name('SpecialIdle_DrvHoverBikePillion.kf')).roots[0]
+    assert clip.start_time == pillion.start_time == 0
+    assert clip.stop_time == pillion.stop_time == 600
+    assert [k.time for k in clip.text_keys.text_keys if k.value == b'end'] == [clip.stop_time]
+    passenger_end, = (k.time for k in pillion.text_keys.text_keys if k.value == b'end')
+    assert passenger_end in (2, pillion.stop_time)
     tracks = {b.get_node_name(): b for b in clip.controlled_blocks}
     passenger = {b.get_node_name(): b for b in pillion.controlled_blocks}
     pelvis = np.array(pose(b'Bip01 Pelvis')[1])
@@ -45,6 +51,11 @@ def main():
     for side, sign in [('L', 1), ('R', -1)]:
         for part in ('Thigh', 'Calf', 'Foot'):
             name = f'Bip01 {side} {part}'.encode()
+            #the driver holds until sequence stop, the passenger can loop the same pose sooner
+            keys = passenger[name].interpolator.data.quaternion_keys
+            assert [k.time for k in keys] == [pillion.start_time, passenger_end], name
+            assert keys[0].value.get_hash() == keys[1].value.get_hash(), name
+            stretch(keys, clip.start_time, clip.stop_time)
             assert tracks[name].interpolator.get_hash() == passenger[name].interpolator.get_hash()
         joints = {part: point(f'Bip01 {side} {part}') for part in
                   ('UpperArm', 'Forearm', 'Hand', 'Finger1', 'Thigh', 'Calf', 'Foot')}

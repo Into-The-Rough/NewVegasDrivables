@@ -4,6 +4,7 @@
 
 class TESObjectREFR;
 class OSInputGlobals;
+struct NiVector3;
 
 namespace Drivables::RideTransition
 {
@@ -45,6 +46,7 @@ namespace Drivables::RideTransition
 	bool Requested(const State& state, UInt32 vehicleID);
 	bool FromRight();
 	float StandingExitYaw();
+	float HorseExitPhase(UInt32 vehicleID, NiVector3& landing);
 	void SuspendApproach();
 	void ResetRequest();
 	void ResetForWorld(State& state);

@@ -13,7 +13,9 @@ namespace Drivables::RideTransition
 	bool IsCar(TESObjectREFR* vehicle);
 	bool StandingPoint(TESObjectREFR* vehicle, NiVector3& feet, float& yaw);
 	void UpdateApproach(State& state, float dt);
-	void UpdateHorseExit(State& state, float dt);
+	void ChooseHorseExitSide(TESObjectREFR* vehicle, const Config& config);
+	float BeginHorseExitClip();
+	bool UpdateHorseExit(State& state, float dt);
 	const NiVector3* ConsumeStandingExit();
 	void FinishApproach();
 }

@@ -37,9 +37,21 @@ namespace Drivables::HorseWalkingCollision
 	static ShapeFilter s_shapeOriginal;
 	static ShapePairFilter s_pairOriginal;
 
-	static bool PlayerHorsePair(const hkCdBody* a, const hkCdBody* b)
+	static std::atomic<unsigned> s_approachHorse{0};
+
+	unsigned ApproachHorse()
 	{
-		if (!s_baseCount || !a || !b) return false;
+		return s_approachHorse.load(std::memory_order_relaxed);
+	}
+
+	void SetApproachHorse(unsigned refID)
+	{
+		s_approachHorse.store(refID, std::memory_order_relaxed);
+	}
+
+	static unsigned PlayerContactHorse(const hkCdBody* a, const hkCdBody* b)
+	{
+		if (!s_baseCount || !a || !b) return 0;
 		auto* first = (const hkpCollidableHeader*)a->GetRoot();
 		auto* second = (const hkpCollidableHeader*)b->GetRoot();
 		if ((first->filterInfo & kLayerMask) == LAYER_BIPED) {
@@ -48,23 +60,28 @@ namespace Drivables::HorseWalkingCollision
 		if ((first->filterInfo & kLayerMask) != LAYER_CHARCONTROLLER
 			|| (second->filterInfo & kLayerMask) != LAYER_BIPED
 			|| first->collisionType != kPhantom || second->collisionType != kRigidBody)
-			return false;
+			return 0;
 		unsigned firstGroup = first->filterInfo >> 16, secondGroup = second->filterInfo >> 16;
 		if (!firstGroup || !secondGroup || firstGroup == secondGroup
-			|| ((first->filterInfo | second->filterInfo) & kNoCollision)) return false;
+			|| ((first->filterInfo | second->filterInfo) & kNoCollision)) return 0;
 		TESObjectREFR* player = first->GetParentRef();
-		if (!player || player->refID != kPlayerRefID) return false;
+		if (!player || player->refID != kPlayerRefID) return 0;
 		TESObjectREFR* horse = second->GetParentRef();
-		if (!horse || !horse->baseForm) return false;
+		if (!horse || !horse->baseForm) return 0;
 		unsigned base = horse->baseForm->refID;
-		for (unsigned i = 0; i < s_baseCount; ++i) if (s_bases[i] == base) return true;
-		return false;
+		for (unsigned i = 0; i < s_baseCount; ++i)
+			if (s_bases[i] == base) return horse->refID;
+		return 0;
 	}
 
 	static UInt8* AllowWalking(UInt8* result, const hkCdBody* a, const hkCdBody* b)
 	{
-		if (result && !*result && PlayerHorsePair(a, b)
-			&& !MountProxyPair::VehicleForRider(kPlayerRefID)) {
+		unsigned approach = ApproachHorse();
+		if (!result || (*result && !approach)) return result;
+		unsigned horse = PlayerContactHorse(a, b);
+		if (!horse) return result;
+		if (horse == approach) *result = 0;
+		else if (!*result && !MountProxyPair::VehicleForRider(kPlayerRefID)) {
 			*result = 1;
 			s_allowed.fetch_add(1, std::memory_order_relaxed);
 		}
@@ -94,8 +111,9 @@ namespace Drivables::HorseWalkingCollision
 
 	bool IgnoreMountedPair(const hkCdBody* a, const hkCdBody* b)
 	{
-		if (!s_ready || !PlayerHorsePair(a, b)
-			|| !MountProxyPair::VehicleForRider(kPlayerRefID)) return false;
+		if (!s_ready) return false;
+		unsigned horse = PlayerContactHorse(a, b);
+		if (!horse || (horse != ApproachHorse() && !MountProxyPair::VehicleForRider(kPlayerRefID))) return false;
 		//pairs admitted on foot may still be cached after mounting
 		s_mounted.fetch_add(1, std::memory_order_relaxed);
 		return true;

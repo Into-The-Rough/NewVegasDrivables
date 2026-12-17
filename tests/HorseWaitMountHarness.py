@@ -77,6 +77,11 @@ namespace HorseOwnership {
     unsigned GetCommand(UInt32 id) { auto it = commands.find(id); return it == commands.end() ? kCommandFree : it->second; }
     void Forget(UInt32 id) { commands.erase(id); }
     void OnHorseDeath(UInt32 id) { commands.erase(id); }
+    bool RequestMount(Actor*) { return true; }
+}
+namespace HorseLead {
+    bool Active(UInt32) { return false; }
+    void Stop(const char*, bool = false, const char* = nullptr) {}
 }
 namespace HorseFalls { bool held = false; bool Holds(UInt32) { return held; } }
 //the npc handover rule is replayed by HorseHandoverWiringHarness, here a test picks the answer

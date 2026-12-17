@@ -1,5 +1,6 @@
 #include "VehicleProfiles.h"
 #include "nvse/GameAPI.h"
+#include "ScrapyardCrusher.h"
 #include "nvse/GameObjects.h"
 #include "nvse/GameData.h"
 #include "HeadlightRuntime.h"
@@ -188,7 +189,12 @@ namespace Drivables
 	{
 		if (!state.lightsOn || !state.casting || !HasMountedHeadlights(state)) return;
 		HeadlightMount mount = ResolveHeadlightMount(veh, config);
-		bool visible = HasHeadlightMount(mount);
+		bool pressed = ScrapyardCrusher::Pressing(veh);
+		bool visible = !pressed && HasHeadlightMount(mount);
+		if (pressed) {
+			SetHeadlightSideVisible(refID, 0, false);
+			SetHeadlightSideVisible(refID, 1, false);
+		}
 		for (NiPointLight* point : state.headlightPoints)
 			if (point) {
 				point->switchState = visible;
@@ -272,7 +278,8 @@ namespace Drivables
 				Log("headlights: mounted %u on %08X dead %X", mounted, refID, LampMaskFor(refID));
 			}
 		}
-		bool lit = on && cast;
+		bool show = on && !ScrapyardCrusher::Pressing(veh);
+		bool lit = show && cast;
 		for (NiPointLight* point : state.headlightPoints)
 			if (point) {
 				point->switchState = lit;
@@ -281,10 +288,10 @@ namespace Drivables
 			}
 		UInt8 dead = LampMaskFor(refID);
 		for (UInt32 i = 0; i < 2; i++)
-			SetHeadlightSideVisible(refID, i, on && (dead & (1 << i)) == 0);
+			SetHeadlightSideVisible(refID, i, show && (dead & (1 << i)) == 0);
 		if (state.lightsOn != on) Log("headlights: %s %08X", on ? "on" : "off", refID);
 		state.lightsOn = on;
-		state.casting = lit;
+		state.casting = on && cast;
 		return true;
 	}
 
@@ -307,6 +314,7 @@ namespace Drivables
 
 	void ApplyLampState(TESObjectREFR* veh, UInt8 mask)
 	{
+		if (ScrapyardCrusher::Pressing(veh)) mask = 3;
 		UInt8* root = GetVehicleNode(veh);
 		if (!root) return;
 		UInt8 dented=BodyDeformation::HiddenHeadlamps(veh);

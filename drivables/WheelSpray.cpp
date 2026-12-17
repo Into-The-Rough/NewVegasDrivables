@@ -3,6 +3,7 @@
 #include "nvse/GameData.h"
 #include "nvse/GameTasks.h"
 #include "WheelSpray.h"
+#include "UserSettings.h"
 #include "RoadWetness.h"
 #include "TempParticle.h"
 #include "SceneApi.h"
@@ -53,6 +54,7 @@ namespace Drivables::WheelSpray {
 
 	void Update(TESObjectREFR* vehicle, const Wheel* wheels, unsigned count, float heading, float speed, float dt)
 	{
+		if (UserSettings::PotatoMode()) return;
 		float wet = RoadWetness::g_amount;
 		float pace = std::fabs(speed);
 		if (wet < kMinWetness || !vehicle || !vehicle->parentCell || vehicle->parentCell->IsInterior()) return;

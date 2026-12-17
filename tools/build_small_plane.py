@@ -392,12 +392,13 @@ def main():
     for i,value in enumerate((36000,24000,57000),1):
         setattr(rigid.inertia,f'm_{i}{i}',value*100)
     OUT.mkdir(parents=True,exist_ok=True)
-    from build_small_plane_damage import prepare
+    from build_small_plane_damage import prepare, write_dent_profile
     damage = prepare(rig)
     from build_small_plane_effects import install, remove, describe
     install(rig)
     from fit_small_plane_cabin import install as pilot_cabin
     pilot_cabin(root)
+    damage['deform_parts'] = write_dent_profile(root)
     with (OUT/'smallplane_onebody.nif').open('wb') as f:
         rig.write(f)
     remove(root)

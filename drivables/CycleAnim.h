@@ -12,8 +12,16 @@ namespace CycleAnim
 {
 	using Signals = CyclePolicy::Signals;
 
-	//one machine per rider, the player and every ai bank run the same one. the
-	//decisions live in CyclePolicy, this holds the clip the engine is playing
+	struct IdleWait {
+		const void* body = nullptr;
+		const void* root = nullptr;
+		const void* manager = nullptr;
+		const void* record = nullptr;
+		TESIdleForm* form = nullptr;
+		bool queued = false;
+		float seconds = 0;
+	};
+
 	struct Rider
 	{
 		bool active = false;
@@ -26,6 +34,9 @@ namespace CycleAnim
 		bool seenActive = false;
 		float oneshotCap = 0;
 		bool yieldIdle = false;
+		IdleWait wait;
+		unsigned parked = 0;
+		unsigned retries = 0;
 		CycleClock::State clock;
 		CycleTransition::State transition;
 		float rate = 0; //the dismount clip's playback rate, 0 leaves its own

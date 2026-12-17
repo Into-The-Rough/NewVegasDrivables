@@ -12,7 +12,7 @@ namespace MotorcycleRoadRecovery {
 	};
 
 	inline bool Advance(State& state, bool eligible, bool grounded, const float* normal,
-		std::uint32_t preset, float dt)
+		std::uint32_t preset, float dt, bool landing = false)
 	{
 		if (!eligible || preset == DrivingDynamics::kHandlingSim || !std::isfinite(dt)
 			|| dt <= 0 || dt > 0.1f) { state = {}; return false; }
@@ -21,7 +21,8 @@ namespace MotorcycleRoadRecovery {
 		if (grounded && normal && RoadHandling::Resolve(preset, normal[2], true).blend > 0.5f) {
 			state.unsupported = 0;
 			state.dwell += dt;
-			if (state.dwell >= 0.12f) {
+			if (landing || state.dwell >= 0.12f) {
+				if (landing) state.catching = true;
 				state.remaining = preset == DrivingDynamics::kHandlingArcade ? 0.4f : 0.3f;
 				for (int i = 0; i < 3; ++i) state.normal[i] = normal[i];
 			}

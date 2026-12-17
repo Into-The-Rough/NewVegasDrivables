@@ -87,6 +87,7 @@ namespace StartupTrace {
  void Event(unsigned,const char*){}
  void Backfire(unsigned,unsigned,bool,bool,float,bool){}
 }
+namespace Drivables::HorseVoice { const char* Route(TESObjectREFR*,const char* path,char(&)[260],bool=false){return path;} }
 namespace Drivables::SoundPlayback {
 FUNCTIONS
 }
@@ -143,7 +144,7 @@ int main(){
 }
 '''
 signatures = [
-    'void PlaceSound(', 'static void PlayOneShotVolMode(',
+    'static const char* MountCue(', 'void PlaceSound(', 'static void PlayOneShotVolMode(',
     'void PlayOneShotVol(', 'static void PlayRandomFromFolderMode(',
     'void PlayRandomFromFolder(', 'void PlayAttachedVehicleSound(',
 ]

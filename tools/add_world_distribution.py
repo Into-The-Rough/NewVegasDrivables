@@ -10,6 +10,7 @@ from make_esp import build_esp, manifest_records, manifest_blob_records, update_
 
 ROOT = Path(__file__).resolve().parents[1]
 ESM = Path('/mnt/d/SteamLibrary/steamapps/common/Fallout New Vegas/Data/FalloutNV.esm')
+REPCONN_FLEA = 0x01000E1A
 VANILLA_HIGHWAYMAN = 0x0015492B
 HIGHWAYMAN_PARENT = 0x01000CAB
 HIGHWAYMAN_WRECK_BASE = 0x01000CAC
@@ -213,6 +214,12 @@ def apply(manifest, esm):
             target.append(record)
         records[fid] = record
 
+    assert REPCONN_FLEA not in blob_ids, 'occupied REPCONN Flea form id'
+    flea = reference(REPCONN_FLEA, 'DrvFusionFleaRepconnREF', 0x01000E17,
+                     (1120.0, 40335.0, 4462.0, 0.0, 0.0, math.pi / 2))
+    flea['flags'] = '00000400'
+    put(flea)
+
     #the camp golf cart is the golf cart itself, the base record it once had is retired and its id stays unused
     retired = records.get(0x01000C5C)
     if retired:
@@ -226,9 +233,9 @@ def apply(manifest, esm):
         put(reference(parent, name + 'Enable', 0x34, pose), world)
         vehicle = reference(fid, name, base, pose, parent)
         if fid == 0x01000C5A:
-            vehicle['subrecords'].append(sub('XOWN', struct.pack('<I', 0xA46E7)))
+            vehicle['subrecords'].insert(-1, sub('XOWN', struct.pack('<I', 0xA46E7)))
         if fid in (0x01000CB1, 0x01000CC9):
-            vehicle['subrecords'].append(sub('XOWN', struct.pack('<I', 0x7)))
+            vehicle['subrecords'].insert(-1, sub('XOWN', struct.pack('<I', 0x7)))
         put(vehicle, world)
 
     alien_arrival = reference(0x01000CCB, 'DrvAlienReconArrival', 0x3B,
@@ -316,8 +323,9 @@ def apply(manifest, esm):
             put(reference(vehicle[0], vehicle[1], vehicle_base, pose, parent))
         scenery = {'signature': 'REFR', 'form_id': f'{native_id:08X}',
                    'flags': '00000400', 'revision': '00000000', 'version': 15, 'unknown': 0,
-                   'subrecords': [sub(s.type, s.data) for s in subs]}
-        scenery['subrecords'].append(sub('XESP', struct.pack('<II', parent, 1)))
+                   'subrecords': [sub(s.type, s.data) for s in subs if s.type != 'DATA']}
+        scenery['subrecords'] += [sub('XESP', struct.pack('<II', parent, 1)),
+                                  sub('DATA', native_subs['DATA'])]
         put(scenery)
 
     native, subs = esm.read_record(VANILLA_PLANE)
@@ -351,8 +359,9 @@ def apply(manifest, esm):
     assert struct.unpack('<I', native_subs['NAME'])[0] == 0x167F11
     scenery = {'signature': 'REFR', 'form_id': f'{VANILLA_VERTIBIRD:08X}',
                'flags': '00000400', 'revision': '00000000', 'version': 15, 'unknown': 0,
-               'subrecords': [sub(s.type, s.data) for s in subs]}
-    scenery['subrecords'].append(sub('XESP', struct.pack('<II', VERTIBIRD_PARENT, 1)))
+               'subrecords': [sub(s.type, s.data) for s in subs if s.type != 'DATA']}
+    scenery['subrecords'] += [sub('XESP', struct.pack('<II', VERTIBIRD_PARENT, 1)),
+                              sub('DATA', native_subs['DATA'])]
     put(scenery)
     #this private activator uses the exact original static's model and bounds
     _, wreck_subs = esm.read_record(0x16B871)
@@ -378,10 +387,9 @@ def apply(manifest, esm):
     assert struct.unpack('<I', native_subs['NAME'])[0] == 0x16B871
     scenery = {'signature': 'REFR', 'form_id': f'{VANILLA_HIGHWAYMAN:08X}',
                'flags': '00000400', 'revision': '00000000', 'version': 15, 'unknown': 0,
-               'subrecords': [sub(s.type, s.data) for s in subs]}
-    scenery['subrecords'] = [sub('NAME', struct.pack('<I', HIGHWAYMAN_WRECK_BASE)),
-                             sub('DATA', native_subs['DATA'])]
-    scenery['subrecords'].append(sub('XESP', struct.pack('<II', HIGHWAYMAN_PARENT, 1)))
+               'subrecords': [sub('NAME', struct.pack('<I', HIGHWAYMAN_WRECK_BASE)),
+                              sub('XESP', struct.pack('<II', HIGHWAYMAN_PARENT, 1)),
+                              sub('DATA', native_subs['DATA'])]}
     put(scenery)
     assert not blob_ids.intersection(range(0x01000CBC, 0x01000CC0)), 'occupied Death Car form id'
     arrival = reference(0x01000CBF, 'DrvPrimmDeathCarArrival', 0x3B,
@@ -407,8 +415,9 @@ def apply(manifest, esm):
     assert struct.unpack('<I', native_subs['NAME'])[0] == 0xD7C02
     display = {'signature': 'REFR', 'form_id': '000D7892', 'flags': '00000400',
                'revision': '00000000', 'version': 15, 'unknown': 0, 'subrecords': [
-                   sub('NAME', struct.pack('<I', 0x01000CBE)), sub('DATA', native_subs['DATA']),
-                   sub('XESP', struct.pack('<II', 0x01000CBD, 1))]}
+                   sub('NAME', struct.pack('<I', 0x01000CBE)),
+                   sub('XESP', struct.pack('<II', 0x01000CBD, 1)),
+                   sub('DATA', native_subs['DATA'])]}
     cell_id = 0xD7845
     cell = records.get(cell_id)
     if cell:
@@ -446,7 +455,7 @@ def main():
     apply(manifest, PluginFile(str(ESM)))
     write_atomic(path, (json.dumps(manifest, indent='\t') + '\n').encode())
     write_atomic(ROOT / 'dist/New Vegas Drivables.esm', build_esp(manifest))
-    print(f'authored {len(PLACEMENTS) + 1} world vehicles and their enable parents')
+    print(f'authored {len(PLACEMENTS) + 2} world vehicles')
 
 
 if __name__ == '__main__':

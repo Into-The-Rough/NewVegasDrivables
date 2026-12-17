@@ -30,10 +30,11 @@ namespace Drivables::Boots
 	struct State {
 		unsigned id = 0;
 		float damage = 0, angle = 0, hinge = 0, openAge = 0, phase = 0, wind = 0, retry = 0;
-		bool gone = false;
+		bool gone = false, open = false;
+		float lastSpeed = 0, lastLift = 0;
 	};
 	static State s_states[kCapacity];
-	static unsigned s_restore[kCapacity], s_generation = 0;
+	static unsigned s_restore[kCapacity], s_generation = 0, s_slammed = 0;
 	static bool s_busy = false;
 	static unsigned s_shotLogs = 0;
 	struct Guard {
@@ -188,8 +189,9 @@ namespace Drivables::Boots
 		auto node = Node(vehicle);
 		if (!node) return;
 		const Config* config = ProfileForVehicle(vehicle);
-		float angle = state && config && config->hoodDamage ? state->angle : 0;
-		bool gone = state && config && config->hoodDamage && state->gone;
+		bool damaged = config && config->hoodDamage;
+		float angle = state ? state->angle : 0;
+		bool gone = state && damaged && state->gone;
 		float c = std::cos(angle), s = std::sin(angle);
 		//the authored rear hinge is identity at rest; positive y lifts its negative-x free edge
 		const float rotation[9] = {c,0,s, 0,1,0, -s,0,c};
@@ -205,6 +207,60 @@ namespace Drivables::Boots
 	}
 
 	unsigned DamageState(unsigned id) { auto state = Find(id); return !state ? 0 : state->gone ? 2 : state->damage >= BootDamage::kLatchHealth ? 1 : 0; }
+
+	Lid LidState(TESObjectREFR* vehicle)
+	{
+		if (!Node(vehicle)) return Lid::None;
+		auto state = Find(vehicle->refID);
+		const Config* config = ProfileForVehicle(vehicle);
+		if (state && config && config->hoodDamage && state->damage >= BootDamage::kLatchHealth)
+			return state->gone ? Lid::Gone : Lid::Hanging;
+		return state && state->open ? Lid::Open : Lid::Shut;
+	}
+
+	bool SetOpen(TESObjectREFR* vehicle, bool open)
+	{
+		Lid lid = LidState(vehicle);
+		if (lid != Lid::Shut && lid != Lid::Open) return false;
+		auto state = Find(vehicle->refID, open);
+		if (!state) return !open;
+		state->open = open;
+		state->wind = 0;
+		state->lastSpeed = 0;
+		state->lastLift = 0;
+		Log("boot: %08X lid %s by hand", state->id, open ? "lifted" : "shut");
+		return true;
+	}
+
+	bool Reachable(TESObjectREFR* vehicle)
+	{
+		Lid lid = LidState(vehicle);
+		if (lid == Lid::Hanging || lid == Lid::Gone) return true;
+		auto state = lid == Lid::Open ? Find(vehicle->refID) : nullptr;
+		return state && state->angle >= BootDamage::kOpenAngle * .6f;
+	}
+
+	NiAVObject* LidNode(TESObjectREFR* vehicle, const BootProfiles::Profile** profile)
+	{
+		auto node = Node(vehicle);
+		if (node && profile) *profile = Profile(vehicle);
+		return node;
+	}
+
+	unsigned TakeSlam()
+	{
+		unsigned id = s_slammed;
+		s_slammed = 0;
+		return id;
+	}
+
+	unsigned Opened(unsigned* ids, unsigned capacity)
+	{
+		unsigned count = 0;
+		for (const auto& state : s_states)
+			if (state.id && count < capacity && (state.open || state.damage >= BootDamage::kLatchHealth)) ids[count++] = state.id;
+		return count;
+	}
 
 	static void Damage(TESObjectREFR* vehicle, float damage, const char* source)
 	{
@@ -306,9 +362,44 @@ namespace Drivables::Boots
 			if (generation != s_generation) return;
 		}
 		for (auto& state : s_states) {
-			if (!state.id || state.gone || state.damage < BootDamage::kLatchHealth) continue;
+			if (!state.id) continue;
+			bool broken = state.damage >= BootDamage::kLatchHealth;
+			if (!broken && !state.open && state.angle == 0) continue;
 			auto vehicle = Resolve(state.id);
-			if (!Enabled(vehicle)) continue;
+			if (!vehicle) continue;
+			const Config* config = broken ? ProfileForVehicle(vehicle) : nullptr;
+			if (!broken || !config || !config->hoodDamage) {
+				if (!state.open && state.angle == 0) continue;
+				NiVector3 velocity(0, 0, 0), angular(0, 0, 0);
+				float speed = std::fabs(Motion(vehicle, velocity, angular)) / 70;
+				float units = HavokBody::kVelScale * s_hkImpScale;
+				float lift = units > 0 && std::isfinite(units) ? velocity.z / units / 70 : 0;
+				if (!std::isfinite(speed)) speed = 0;
+				if (!std::isfinite(lift)) lift = 0;
+				state.wind = state.open ? BootDamage::Wind(state.wind, speed, dt) : 0;
+				bool slams = state.open && (BootDamage::Slams(state.lastSpeed, speed, state.lastLift, lift, dt) || state.wind >= BootDamage::kSlamWind);
+				if (slams) {
+					state.open = false;
+					state.wind = 0;
+					s_slammed = state.id;
+					Log("boot: %08X lid slams shut, speed %.1f from %.1f, lift %.2f from %.2f", state.id, speed,
+						state.lastSpeed, lift, state.lastLift);
+				}
+				state.lastSpeed = speed;
+				state.lastLift = lift;
+				state.phase = std::fmod(state.phase + dt * (6 + std::fmin(speed, 80.f) * .8f), 6.28318531f);
+				float next = state.open ? BootDamage::Advance(state.angle, BootDamage::kLatchHealth, dt, speed, state.phase)
+										: BootDamage::Shut(state.angle, dt);
+				bool shut = !state.open && next == 0;
+				if (next != state.angle) {
+					state.angle = next;
+					Pose(vehicle, &state);
+					if (generation != s_generation) return;
+				}
+				if (shut && state.damage <= 0) state = {};
+				continue;
+			}
+			if (state.gone || !Enabled(vehicle)) continue;
 			state.openAge = std::fmin(state.openAge+dt,BootDamage::kLatchGrace);
 			state.retry = std::fmax(0,state.retry-dt);
 			NiVector3 velocity(0,0,0), angular(0,0,0);

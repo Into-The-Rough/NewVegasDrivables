@@ -6,6 +6,9 @@
 #include "HorseOwnership.h"
 #include "SceneApi.h"
 #include "HorseAnimTrace.h"
+#include "Log.h"
+#include <cfloat>
+#include <cmath>
 
 namespace Drivables::MountMotion
 {
@@ -102,6 +105,23 @@ namespace Drivables::MountMotion
 		return motion;
 	}
 
+	void RepairAiRotation(Actor* mount, float heading)
+	{
+		//mobileobject::move rejects the whole rotation if any axis is nonfinite or FLT_MAX
+		auto valid = [](float angle) { return std::isfinite(angle) && angle != FLT_MAX; };
+		const auto& rotation = mount->rotation;
+		if (valid(rotation.x) && valid(rotation.y) && valid(rotation.z)) return;
+
+		float yaw = valid(rotation.z) ? rotation.z : (valid(heading) ? heading : 0);
+		static unsigned reports = 0;
+		if (reports < 8) {
+			++reports;
+			Log("ai: mount %08X repaired rotation %.3g/%.3g/%.3g heading %.3g", mount->refID,
+				rotation.x, rotation.y, rotation.z, heading);
+		}
+		SetAngleZ(mount, valid(rotation.x) ? rotation.x : 0, valid(rotation.y) ? rotation.y : 0, yaw);
+	}
+
 	void ResetGaits(State& state, UInt8 group)
 	{
 		state.locomotionGroup = group;
@@ -115,6 +135,8 @@ namespace Drivables::MountMotion
 	{
 		state.yawRate = 0;
 		state.steerSide = 0;
+		state.viewForwardBlend = 0;
+		state.hardStop = {};
 	}
 
 	void Stop(State& state)

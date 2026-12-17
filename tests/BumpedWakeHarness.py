@@ -29,8 +29,9 @@ struct bhkRigidBody {} wrapper;
 struct Collision {void SetMotionType(unsigned type,bhkRigidBody* w,bool update){assert(type==1&&w==&wrapper&&update);++sets;Event(1);}} collision;
 struct NiAVObject {Collision* m_collisionObject=&collision;} node;
 struct TESForm {unsigned typeID=kFormType_TESObjectREFR;};
+struct TESObjectCELL {bool attached=true;bool IsAttached()const{return attached;}} cell;
 struct TESObjectREFR:TESForm {
- void* parentCell=(void*)1;bool deleted=false,disabled=false;
+ TESObjectCELL* parentCell=&cell;bool deleted=false,disabled=false;
  bool IsDeleted(){return deleted;}bool GetDisabled(){return disabled;}
 };
 std::unique_ptr<TESObjectREFR> ref;
@@ -59,7 +60,7 @@ UInt8* HkResolveBodyByID(unsigned,UInt8** w,NiAVObject** n,TESObjectREFR** r){*r
 void HkAttachBumpedHullFilter(UInt8* b,unsigned){assert(b==(UInt8*)rigid.get());++filters;Event(4);}
 void Log(const char*,...){++logs;}
 void Clean(){
- assert(!s_promoting);++s_bumpGeneration;s_bumped.clear();ref=std::make_unique<TESObjectREFR>();rigid=std::make_unique<hkpRigidBody>();
+ assert(!s_promoting);++s_bumpGeneration;s_bumped.clear();cell={};ref=std::make_unique<TESObjectREFR>();rigid=std::make_unique<hkpRigidBody>();
  resolvedRoot=&node;world={};config={};s_cfgGlobal={};registered=true;
  occupied=coasting=blocked=claiming=false;health=100;callback={};stage=sets=activations=presents=filters=logs=0;
 }
@@ -68,7 +69,7 @@ checks = r'''
 int main(){
  Clean();assert(Promote(1,0,false));assert(sets==1&&activations==1&&presents==1&&filters==1&&logs==1&&s_bumped.count(1));
  s_bumped[1].rest=10;assert(Promote(1,0,false));assert(sets==1&&s_bumped[1].rest==0);
- for(unsigned gate=0;gate<13;++gate){
+ for(unsigned gate=0;gate<14;++gate){
   Clean();
   switch(gate){
    case 0:blocked=true;break;case 1:health=0;break;case 2:registered=false;break;
@@ -77,6 +78,7 @@ int main(){
    case 8:for(unsigned i=2;i<6;++i)s_bumped[i]={};break;
    case 9:world.criticalOperationsLockCount=1;break;case 10:ref->deleted=true;break;
    case 11:ref->disabled=true;break;case 12:s_cfgGlobal.parkedBump=false;break;
+   case 13:cell.attached=false;break;
   }
   assert(!Promote(1,0,true)&&!sets&&!s_promoting);
  }

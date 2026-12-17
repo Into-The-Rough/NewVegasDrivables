@@ -36,8 +36,11 @@ namespace HorseGunPose
 	constexpr UInt32 kRightHandBone = 27;
 	constexpr UInt32 kRightDigitFirst = 28;
 	constexpr UInt64 kFullBoneMask = (1ULL << kBoneCount) - 1;
+	constexpr UInt64 kTorsoMask = (1ULL << kTorsoBoneCount) - 1;
 	constexpr UInt64 kRightArmMask = ((1ULL << (kBoneCount - kRightClavicleBone)) - 1)
 		<< kRightClavicleBone;
+	constexpr UInt64 kPistolHorseMask = kTorsoMask | kRightArmMask;
+	constexpr float kPoseEase = 0.18f;
 	constexpr float kFireLength = 0.266667f;
 	constexpr float kReloadLength = 3.0f;
 	static const char* const kBoneNames[kBoneCount] = {
@@ -200,6 +203,7 @@ namespace HorseGunPose
 	//the pose's yaw steps once for each update, however often the pose is applied in the frame
 	static float s_poseDt = 0;
 	static bool s_poseStep = false;
+	static float s_poseBlend = 0;
 	static NiNode* s_forcedRoot = nullptr;
 	static BipedAnim* s_forcedBiped = nullptr;
 	static AnimData* s_forcedAnimData = nullptr;
@@ -707,6 +711,7 @@ namespace HorseGunPose
 		s_facingValid = false;
 		s_lastSector = -1;
 		s_sectorLogCount = 0;
+		s_poseBlend = 0;
 		ClearForcedIdentity();
 		ResetForceAttempts();
 	}
@@ -907,8 +912,13 @@ namespace HorseGunPose
 			s_nativeReload = false;
 			s_fireTime = 0;
 			s_reloadTime = 0;
+			s_poseBlend = 0;
 			return;
 		}
+		if (std::isfinite(dt) && dt > 0) {
+			s_poseBlend += dt / kPoseEase;
+			if (s_poseBlend > 1.0f) s_poseBlend = 1.0f;
+		} else s_poseBlend = 1.0f;
 		if (s_reloading) {
 			if (s_nativeReload) return;
 			BSAnimGroupSequence* sequence = process->GetCurrentSequence();
@@ -947,6 +957,11 @@ namespace HorseGunPose
 	bool RightArmRider()
 	{
 		return UsesRightArmClips(s_mode) && s_weaponID != 0;
+	}
+
+	bool HoldsLeftRein()
+	{
+		return s_active && s_mode == kRiderHorse && !s_rifle && !s_reloading;
 	}
 
 	static bool ResolveNodes(NiNode* root)
@@ -1611,6 +1626,34 @@ namespace HorseGunPose
 		return true;
 	}
 
+	static bool MatrixToQuaternion(const NiMatrix33& matrix, NiQuaternion& out)
+	{
+		const float* m = &matrix.cr[0][0];
+		float trace = m[0] + m[4] + m[8];
+		float s = 0;
+		if (trace > 0) {
+			s = sqrtf(trace + 1.0f) * 2.0f;
+			if (!(s > 0.0001f)) return false;
+			out = NiQuaternion(0.25f * s, (m[7] - m[5]) / s, (m[2] - m[6]) / s, (m[3] - m[1]) / s);
+		} else if (m[0] > m[4] && m[0] > m[8]) {
+			float v = 1.0f + m[0] - m[4] - m[8];
+			s = v > 0 ? sqrtf(v) * 2.0f : 0;
+			if (!(s > 0.0001f)) return false;
+			out = NiQuaternion((m[7] - m[5]) / s, 0.25f * s, (m[1] + m[3]) / s, (m[2] + m[6]) / s);
+		} else if (m[4] > m[8]) {
+			float v = 1.0f + m[4] - m[0] - m[8];
+			s = v > 0 ? sqrtf(v) * 2.0f : 0;
+			if (!(s > 0.0001f)) return false;
+			out = NiQuaternion((m[2] - m[6]) / s, (m[1] + m[3]) / s, 0.25f * s, (m[5] + m[7]) / s);
+		} else {
+			float v = 1.0f + m[8] - m[0] - m[4];
+			s = v > 0 ? sqrtf(v) * 2.0f : 0;
+			if (!(s > 0.0001f)) return false;
+			out = NiQuaternion((m[3] - m[1]) / s, (m[2] + m[6]) / s, (m[5] + m[7]) / s, 0.25f * s);
+		}
+		return NormalizeRotation(out, out);
+	}
+
 	bool Apply(PlayerCharacter* pc)
 	{
 		if (!s_active || !pc || s_mode == kRiderNone
@@ -1671,16 +1714,27 @@ namespace HorseGunPose
 		float amount = 0;
 		if (!SamplePose(poseYaw, rotations, lower, amount)) return false;
 		if (s_rifle && !SampleNativeDigits(rotations)) return false;
-		UInt64 poseMask = UsesRightArmClips(s_mode) ? kRightArmMask : kFullBoneMask;
+		UInt64 poseMask = UsesRightArmClips(s_mode)               ? kRightArmMask
+			: (s_mode == kRiderHorse && !s_rifle && !s_reloading) ? kPistolHorseMask
+																  : kFullBoneMask;
+		float blend = s_poseBlend * s_poseBlend * (3.0f - 2.0f * s_poseBlend);
 		for (UInt32 i = 0; i < kBoneCount; ++i) {
 			if (!(poseMask & (1ULL << i))) continue;
-			((NiMatrix33*(__thiscall*)(const NiQuaternion*, NiMatrix33*))0x4F0180)(
-				&rotations[i], &s_nodes[i]->m_transformLocal.rotate);
+			float weight = (s_mode == kRiderHorse && i == 0) ? blend * 0.65f : blend;
+			NiQuaternion target = rotations[i];
+			if (weight < 0.999f) {
+				NiQuaternion live;
+				if (MatrixToQuaternion(s_nodes[i]->m_transformLocal.rotate, live))
+					BlendRotation(live, target, weight, target);
+			}
+			((NiMatrix33 * (__thiscall*)(const NiQuaternion*, NiMatrix33*))0x4F0180)(
+				&target, &s_nodes[i]->m_transformLocal.rotate);
 		}
 		Drivables::UpdateSceneObject((UInt8*)s_spine);
 		if (s_reloading && s_nativeReload) ApplyNativeReload(pc);
 		else if (cameraValid && !s_reloading) {
 			if (s_rifle) ApplyRiflePitch(cameraDirection, RiflePitch(cameraDirection));
+			else if (s_mode == kRiderHorse) ApplyRiflePitch(cameraDirection, RiflePitch(cameraDirection) * 0.55f);
 			bool gripAligned = AlignGrip(pc, cameraDirection);
 			if (s_rifle && gripAligned && CalibrateSupportGrip())
 				ApplySupportGrip(s_forcedWeaponBone, cameraDirection);

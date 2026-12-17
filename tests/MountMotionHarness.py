@@ -17,6 +17,7 @@ def fn(s,m):
 def strip(s):return '\n'.join(l for l in s.splitlines() if not l.startswith(('#include','#pragma once')))
 fixture=r'''
 #include <cassert>
+#include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
@@ -41,7 +42,8 @@ class ActorMover {public:
  UInt8 forcedMoveMode=0;UInt32 forcedMovementFlags=0;
  virtual void ForceMoveMode(UInt32 flags){Event("move-mode");forcedMoveMode=1;forcedMovementFlags=flags;}
 };
-class TESObjectREFR {public:float angle=0; UInt32 refID=42;};
+class TESObjectREFR {public:float angle=0; UInt32 refID=42;struct {float x=0,y=0,z=0;} rotation;};
+void Log(const char*, ...) {}
 class Actor:public TESObjectREFR {public:ActorMover* actorMover=nullptr;};
 namespace Drivables {
 constexpr UInt32 kRide_Companion=4;

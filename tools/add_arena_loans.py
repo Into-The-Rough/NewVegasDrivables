@@ -1,4 +1,4 @@
-"""Author the Thunderdome loans, their parking markers and the skatepark's BMX in the embedded world."""
+"""Author the Thunderdome loans, their parking markers, the skatepark's BMX and the arrival's Fusion Flea in the embedded world."""
 import hashlib
 import json
 import math
@@ -11,8 +11,10 @@ ROOT = Path(__file__).resolve().parents[1]
 PLANE, TRUCK, TRUCK_MARKER, PLANE_MARKER = 0x01030DA0, 0x01030F00, 0x01030F01, 0x01030F02
 #the skatepark's board is the world generator's own ref, its marker follows wherever the park stands it
 BOARD, BOARD_MARKER = 0x01030EDD, 0x01030F04
-#the park's bmx is no loan, it stands one berth further along the slab's edge than the generator's bicycle
+#the skatepark bmx stands near the bicycle and has no loan marker
 BMX, BMX_BASE = 0x01030F05, 0x01000E4B
+#a fusion flea parked east of the arrival, no loan either
+FLEA, FLEA_BASE = 0x01030F06, 0x01000E17
 WORLD = 0x01030801
 
 
@@ -33,7 +35,8 @@ def author(data):
     ids = {fid for _, fid in blob_records(data)}
     names = {PLANE: b'TDStuntBiplaneREF\0', TRUCK: b'TDMonsterTruckLoanREF\0',
              TRUCK_MARKER: b'TDMonsterTruckParkingREF\0', PLANE_MARKER: b'TDBiplaneParkingREF\0',
-             BOARD: b'TDSkateparkBoardREF\0', BOARD_MARKER: b'TDSkateboardParkingREF\0', BMX: b'TDSkateparkBmxREF\0'}
+             BOARD: b'TDSkateparkBoardREF\0', BOARD_MARKER: b'TDSkateboardParkingREF\0', BMX: b'TDSkateparkBmxREF\0',
+             FLEA: b'DrvFusionFleaThunderdomeREF\0'}
 
     def field(pos, size, kind):
         at = pos + 24
@@ -78,7 +81,8 @@ def author(data):
     #the existing pitch and height put all three wheels on the flat arena floor
     plane_pose = (34368.0, 17700.0, *plane_pose[2:])
     truck_pose = (31918.0, 17400.0, 4.0, 0.0, 0.0, 1.5 * math.pi)
-    bmx_pose = (2 * bicycle_pose[0] - board_pose[0], 2 * bicycle_pose[1] - board_pose[1], *bicycle_pose[2:])
+    bmx_xy = tuple(b + 0.85 * (b - a) for a, b in zip(board_pose[:2], bicycle_pose[:2]))
+    bmx_pose = (*bmx_xy, *bicycle_pose[2:])
     replacements = {
         PLANE: record(PLANE, 'TDStuntBiplaneREF', 0x01000CCC, plane_pose),
         TRUCK: record(TRUCK, 'TDMonsterTruckLoanREF', 0x01000CDA, truck_pose),
@@ -86,6 +90,7 @@ def author(data):
         PLANE_MARKER: record(PLANE_MARKER, 'TDBiplaneParkingREF', 0x34, plane_pose),
         BOARD_MARKER: record(BOARD_MARKER, 'TDSkateboardParkingREF', 0x34, board_pose),
         BMX: record(BMX, 'TDSkateparkBmxREF', BMX_BASE, bmx_pose),
+        FLEA: record(FLEA, 'DrvFusionFleaThunderdomeREF', FLEA_BASE, (33128.0, 16670.0, 4.0, 0.0, 0.0, 0.5 * math.pi)),
     }
 
     def rewrite(start, end):
@@ -130,7 +135,7 @@ def main():
     report['low_range'] = entry['low_range']
     report.update(esp_sha256=hashlib.sha256(output).hexdigest(), esp_bytes=len(output), record_count=manifest['record_count'], deployed=False)
     write_atomic(report_path, (json.dumps(report, indent=1) + '\n').encode())
-    print('Thunderdome: three persistent loans, three parking markers, the park bmx, existing biplane and park board reused')
+    print('Thunderdome: three persistent loans, three parking markers, the park bmx, the arrival flea, existing biplane and park board reused')
 
 
 if __name__ == '__main__':

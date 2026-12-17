@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 
 import numpy as np
+from scipy.optimize import linear_sum_assignment
+from scipy.spatial.distance import cdist
 from pyffi.formats.nif import NifFormat as N
 from build_vehicle_onebody import ROOT, load
 from build_phys_proxy import convex_shape
@@ -20,7 +22,7 @@ BODY_CLEARANCE = {'bmx': 21.5}
 GROUPS = ('frame', 'steering', 'front', 'rear')
 
 
-def geometry(root):
+def geometry(root, vehicle):
 	groups = {name: [] for name in GROUPS}
 
 	def visit(node, ancestors=()):
@@ -32,6 +34,9 @@ def geometry(root):
 			matrix = np.array(node.get_transform(root).as_list())
 			posed = node.get_skin_deformation()[0] if node.skin_instance else node.data.vertices
 			points = np.array([v.as_list() for v in posed]) @ matrix[:3, :3] + matrix[3, :3]
+			if vehicle == 'bicycle' and node.name == b'HeadlampGlowL':
+				alpha = np.array([colour.a for colour in node.data.vertex_colors])
+				points = points[alpha > 0]
 			if len(points):
 				assert np.isfinite(points).all()
 				groups[group].append(points)
@@ -50,6 +55,19 @@ def children(shape):
 	return result
 
 
+def preserve_planes(old, new):
+	#qhull can reorder coplanar facets or change the last bits of a near-zero component
+	if old.num_vertices != new.num_vertices or old.num_normals != new.num_normals:
+		return
+	if any(a.as_list() != b.as_list() for a, b in zip(old.vertices, new.vertices)):
+		return
+	errors = cdist([n.as_list() for n in old.normals], [n.as_list() for n in new.normals])
+	if not np.isfinite(errors).all() or np.max(errors[linear_sum_assignment(errors)]) > 1e-12:
+		return
+	for a, b in zip(old.normals, new.normals):
+		b.x, b.y, b.z, b.w = a.as_list()
+
+
 def replacement(root, name):
 	body = root.collision_object.body
 	previous = children(body.shape)
@@ -58,12 +76,14 @@ def replacement(root, name):
 	shape.material.material = previous[0].material.material
 	for index in range(6):
 		shape.unknown_floats[index] = -0.0 if index in (2, 5) else 0.0
-	for group, points in geometry(root).items():
+	for index, (group, points) in enumerate(geometry(root, name).items()):
 		clearance = AXLE_CLEARANCE if group in ('front', 'rear') else BODY_CLEARANCE
 		bottom = max(floor, clearance.get(name, floor))
 		points[:, 2] = np.maximum(points[:, 2], bottom)
 		child, _, _ = convex_shape(bounded_hull(points), shape.material.material)
 		child.radius = previous[0].radius
+		if len(previous) == len(GROUPS):
+			preserve_planes(previous[index], child)
 		shape.add_shape(child)
 	for index in range(shape.num_unknown_ints):
 		shape.unknown_ints[index] = 0

@@ -206,7 +206,8 @@ namespace Drivables::HorseCommandMenu
 		if (view.vehicle)
 			return slot <= 3 || (slot == 4 && view.restoreAvailable) || (slot == 5 && (view.rampAvailable || view.trailerHitched))
 				|| (slot == 6 && view.washAvailable) || slot == 7;
-		return slot <= 7;
+		bool leadSlot = !view.mounted && !view.trailerHitched && !view.tethered && !view.leading;
+		return slot <= 7 && (slot != 5 || view.care) && (slot != 4 || view.lead || !leadSlot);
 	}
 
 	bool HorseCommandWheel::SlotEnabled(UInt32 slot) const
@@ -224,16 +225,37 @@ namespace Drivables::HorseCommandMenu
 			default: return false;
 			}
 		}
+		if (!view.stabled) {
+			switch (slot) {
+				case 0: return view.canClaim;
+				case 3: return true;
+				case 5: return view.mounted && view.canPet;
+				default: return false;
+			}
+		}
+		if (view.mounted) {
+			switch (slot) {
+				case 0: return !view.active || !view.stolen;
+				case 1: return view.canFeed && view.feedCount > 0 && HorseNeedsFeed();
+				case 2: return false;
+				case 3: return true;
+				case 4: return view.trailerHitched || view.canHitch;
+				case 5: return view.canPet;
+				case 6: return view.canInventory;
+				case 7: return view.canStimpak && view.stimpakCount > 0 && view.needsStimpak;
+				default: return false;
+			}
+		}
 		switch (slot) {
-		case 0: return !view.active;
-		case 1: return view.canFeed && view.feedCount > 0 && HorseNeedsFeed();
-		case 2: return true;
-		case 3: return true;
-		case 4: return view.tethered || view.trailerHitched;
-		case 5: return view.canPet;
-		case 6: return view.canInventory;
-		case 7: return view.canStimpak && view.stimpakCount > 0 && view.needsStimpak;
-		default: return false;
+			case 0: return !view.active || !view.stolen;
+			case 1: return view.canFeed && view.feedCount > 0 && HorseNeedsFeed();
+			case 2: return true;
+			case 3: return true;
+			case 4: return view.trailerHitched || view.tethered || view.leading || view.canLead;
+			case 5: return view.canPet;
+			case 6: return view.canInventory;
+			case 7: return view.canStimpak && view.stimpakCount > 0 && view.needsStimpak;
+			default: return false;
 		}
 	}
 
@@ -252,21 +274,46 @@ namespace Drivables::HorseCommandMenu
 			default: return kActionNone;
 			}
 		}
+		if (!view.stabled) {
+			switch (slot) {
+				case 0: return kActionClaim;
+				case 3: return view.mounted ? kActionDismount : kActionRide;
+				case 5: return view.mounted ? kActionPet : kActionNone;
+				default: return kActionNone;
+			}
+		}
+		if (view.mounted) {
+			switch (slot) {
+				case 0: return view.active ? kActionRename : kActionMakeActive;
+				case 1: return kActionFeed;
+				case 2: return kActionNone;
+				case 3: return kActionDismount;
+				case 4: return view.trailerHitched ? kActionUnhitch : kActionHitch;
+				case 5: return kActionPet;
+				case 6: return kActionInventory;
+				case 7: return kActionStimpak;
+				default: return kActionNone;
+			}
+		}
 		switch (slot) {
-		case 0: return kActionMakeActive;
-		case 1: return kActionFeed;
-		case 2: return view.following ? kActionWait : kActionFollow;
-		case 3: return kActionRide;
-		case 4: return view.trailerHitched ? kActionUnhitch : kActionUntether;
-		case 5: return kActionPet;
-		case 6: return kActionInventory;
-		case 7: return kActionStimpak;
-		default: return kActionNone;
+			case 0: return view.active ? kActionRename : kActionMakeActive;
+			case 1: return kActionFeed;
+			case 2: return view.following ? kActionWait : kActionFollow;
+			case 3: return kActionRide;
+			case 4: return view.trailerHitched ? kActionUnhitch
+				: view.tethered                ? kActionUntether
+				: view.leading                 ? kActionReleaseLead
+											   : kActionLead;
+			case 5: return kActionPet;
+			case 6: return kActionInventory;
+			case 7: return kActionStimpak;
+			default: return kActionNone;
 		}
 	}
 
 	const char* HorseCommandWheel::SlotLabel(UInt32 slot) const
 	{
+		static char s_label[48];
 		if (view.vehicle) {
 			switch (slot) {
 			case 0: return "Repair";
@@ -280,21 +327,55 @@ namespace Drivables::HorseCommandMenu
 			default: return "";
 			}
 		}
+		if (!view.stabled) {
+			switch (slot) {
+				case 0: return view.requiresTheft ? "Steal & Claim" : MountNoun::Expand("Claim {Mount}", view.noun, s_label);
+				case 1: return "Feed";
+				case 2: return "Follow Me";
+				case 3: return view.mounted ? "Dismount" : view.requiresTheft ? "Steal"
+																			  : "Ride";
+				case 4: return view.mounted ? "Hitch at Rail" : "Lead";
+				case 5: return view.mounted ? "Pat / Calm" : "Pet";
+				case 6: return "Saddlebags";
+				case 7: return "Stimpak";
+				default: return "";
+			}
+		}
+		if (view.mounted) {
+			switch (slot) {
+				case 0: return view.active ? "Rename" : "Make Active";
+				case 1: return "Feed";
+				case 2: return view.following ? "Wait Here" : "Follow Me";
+				case 3: return "Dismount";
+				case 4: return view.trailerHitched ? "Unharness Cart" : "Hitch at Rail";
+				case 5: return "Pat / Calm";
+				case 6: return "Saddlebags";
+				case 7: return "Stimpak";
+				default: return "";
+			}
+		}
 		switch (slot) {
-		case 0: return view.active ? "Active Horse" : "Make Active";
-		case 1: return "Feed";
-		case 2: return view.following ? "Wait Here" : "Follow Me";
-		case 3: return "Ride";
-		case 4: return view.trailerHitched ? "Unharness Cart" : view.tethered ? "Untether" : "Not Tethered";
-		case 5: return view.brushing ? "Brush" : "Pet";
-		case 6: return "Saddlebags";
-		case 7: return "Stimpak";
-		default: return "";
+			case 0: return view.active ? "Rename" : "Make Active";
+			case 1: return "Feed";
+			case 2: return view.following ? "Wait Here" : "Follow Me";
+			case 3: return "Ride";
+			case 4: return view.trailerHitched ? "Unharness Cart"
+				: view.tethered                ? "Untether"
+				: view.leading                 ? "Release Lead"
+											   : "Lead";
+			case 5: return view.brushing ? "Brush" : "Pet";
+			case 6: return "Saddlebags";
+			case 7: return "Stimpak";
+			default: return "";
 		}
 	}
 
 	const char* HorseCommandWheel::SlotContext(UInt32 slot) const
 	{
+		static char s_context[160];
+		auto noun = [this](const char* text) {
+			return MountNoun::Expand(text, view.noun, s_context);
+		};
 		if (view.vehicle) {
 			switch (slot) {
 			case 0: return view.repairContext;
@@ -310,34 +391,83 @@ namespace Drivables::HorseCommandMenu
 			default: return "";
 			}
 		}
+		if (!view.stabled) {
+			switch (slot) {
+				case 0: return !view.canClaim ? noun("This {mount} cannot be claimed right now.")
+					: view.requiresTheft      ? noun("Steal this {mount} and add it to your stable.")
+											  : noun("Add this {mount} to your stable.");
+				case 3: return view.mounted ? "Step down from the saddle."
+					: view.requiresTheft    ? noun("Steal and mount this {mount}.")
+											: noun("Mount this {mount}.");
+				case 5: return view.mounted ? view.petContext : noun("Claim this {mount} to unlock commands and care.");
+				default: return noun("Claim this {mount} to unlock commands and care.");
+			}
+		}
+		if (slot == 6 && view.canInventory && view.inventoryContext[0]) return view.inventoryContext;
+		if (view.mounted) {
+			switch (slot) {
+				case 0: return !view.active
+					? noun("Make this the {mount} that answers your whistle.")
+					: view.stolen     ? noun("A stolen {mount} cannot be renamed.")
+					: view.awaitsName ? noun("Your {mount} trusts you enough to earn a name.")
+									  : noun("Give this {mount} a custom name.");
+				case 1:
+					if (!view.canFeed) return view.feedContext[0] ? view.feedContext : "Slow to a trot or stop first.";
+					if (view.feedCount <= 0) return "No Livestock Feed in your pack or saddlebags.";
+					if (!HorseNeedsFeed()) return "Health and stamina are already full.";
+					return "One bag restores 70 health and 35 stamina.";
+				case 2: return "Dismount to give follow or wait orders.";
+				case 3: return "Step down from the saddle.";
+				case 4: return view.trailerHitched
+					? "Slip the shafts and leave the cart where it stands."
+					: view.canHitch ? noun("Dismount and tie this {mount} to the nearby hitching rail.")
+									: "Ride near a hitching rail to hitch.";
+				case 5: return view.petContext;
+				case 6: return view.canInventory
+					? noun("Open this {mount}'s saddlebags from the saddle.")
+					: view.inventoryContext[0] ? view.inventoryContext
+											   : "Slow to a walk or stop to reach the saddlebags.";
+				case 7:
+					if (!view.canStimpak) return view.stimpakContext[0] ? view.stimpakContext : "Slow to a trot or stop first.";
+					if (view.stimpakCount <= 0) return "No stimpaks in your pack or saddlebags.";
+					if (!view.needsStimpak) return "Health is full and no legs are crippled.";
+					return noun("Use one stimpak: heals the {mount} and mends crippled legs.");
+				default: return "";
+			}
+		}
 		switch (slot) {
-		case 0: return view.active
-			? "This horse answers your whistle."
-			: "Make this the horse that answers your whistle.";
-		case 1:
-			if (!view.canFeed) return "This horse cannot be fed right now.";
-			if (view.feedCount <= 0) return "You have no Horse Feed.";
-			if (!HorseNeedsFeed()) return "Health and stamina are already full.";
-			return "Use one Horse Feed: restores 70 health and 35 stamina.";
-		case 2: return view.following
-			? "Leave this horse waiting here."
-			: "Have this horse follow you outdoors.";
-		case 3: return "Mount this horse.";
-		case 4: return view.trailerHitched
-			? "Slip the shafts and leave the cart where it stands."
-			: view.tethered
-			? "Release this horse from the hitching post."
-			: "This horse is not tethered.";
-		case 5: return view.petContext;
-		case 6: return view.canInventory
-			? "Open this horse's saddlebags."
-			: "The saddlebags are unavailable right now.";
-		case 7:
-			if (!view.canStimpak) return "This horse cannot be treated right now.";
-			if (view.stimpakCount <= 0) return "You have no stimpaks.";
-			if (!view.needsStimpak) return "Health is full and no legs are crippled.";
-			return "Use one stimpak: heals the horse and mends crippled legs.";
-		default: return "";
+			case 0: return !view.active
+				? noun("Make this the {mount} that answers your whistle.")
+				: view.stolen     ? noun("A stolen {mount} cannot be renamed.")
+				: view.awaitsName ? noun("Your {mount} trusts you enough to earn a name.")
+								  : noun("Give this {mount} a custom name.");
+			case 1:
+				if (!view.canFeed) return noun("This {mount} cannot be fed right now.");
+				if (view.feedCount <= 0) return "No Livestock Feed in your pack or saddlebags.";
+				if (!HorseNeedsFeed()) return "Health and stamina are already full.";
+				return "One bag restores 70 health and 35 stamina.";
+			case 2: return view.following
+				? noun("Leave this {mount} waiting here.")
+				: noun("Have this {mount} follow you outdoors.");
+			case 3: return noun("Mount this {mount}.");
+			case 4: return view.trailerHitched
+				? "Slip the shafts and leave the cart where it stands."
+				: view.tethered
+				? noun("Release this {mount} from the hitching post.")
+				: view.leading
+				? "Let go of the lead rope."
+				: view.leadContext[0] ? view.leadContext
+									  : noun("Walk this {mount} on foot by the reins.");
+			case 5: return view.petContext;
+			case 6: return view.canInventory
+				? noun("Open this {mount}'s saddlebags.")
+				: "The saddlebags are unavailable right now.";
+			case 7:
+				if (!view.canStimpak) return noun("This {mount} cannot be treated right now.");
+				if (view.stimpakCount <= 0) return "No stimpaks in your pack or saddlebags.";
+				if (!view.needsStimpak) return "Health is full and no legs are crippled.";
+				return noun("Use one stimpak: heals the {mount} and mends crippled legs.");
+			default: return "";
 		}
 	}
 
@@ -347,10 +477,13 @@ namespace Drivables::HorseCommandMenu
 			TileFloat(tiles[slot], kTileValue_user10,
 				slot == (UInt32)selected && SlotUsed(slot) ? 1.0f : 0.0f);
 		UInt32 slot = selected >= 0 ? (UInt32)selected : 3;
+		bool enabled = SlotEnabled(slot);
 		TileString(tiles[9], kTileValue_string, SlotLabel(slot));
+		TileFloat(tiles[9], kTileValue_alpha, enabled ? 255.0f : 115.0f);
+		TileFloat(tiles[10], kTileValue_alpha, enabled ? 255.0f : 230.0f);
 		if (!view.vehicle && slot == 1 && SlotEnabled(slot)) {
 			char context[128];
-			sprintf_s(context, "Horse Feed: %d  |  +70 health  |  +35 stamina",
+			sprintf_s(context, "Livestock Feed: %d  |  +70 health  |  +35 stamina",
 				view.feedCount);
 			TileString(tiles[10], kTileValue_string, context);
 		}
@@ -453,13 +586,19 @@ namespace Drivables::HorseCommandMenu
 				TileFloat(tiles[slot], kTileValue_user11, 0.0f);
 			}
 			TileFloat(tiles[slot], kTileValue_visible, used ? 1.0f : 0.0f);
+			TileFloat(tiles[slot], kTileValue_user14, SlotEnabled(slot) ? 1.0f : 0.28f);
 			if (enabledTrait != kInvalidTrait)
 				TileFloat(tiles[slot], enabledTrait, used ? 1.0f : 0.0f);
 		}
-		if (!view.vehicle)
+		if (!view.vehicle) {
 			TileFloat(tiles[2], kTileValue_user11, view.following ? 1.0f : 0.0f);
-		TileString(tiles[8], kTileValue_string, view.name[0] ? view.name
-			: view.vehicle ? "Vehicle" : "Horse Commands");
+			bool slot4Lead = !view.mounted && !view.trailerHitched && !view.tethered;
+			TileString(tiles[4], kTileValue_user8, slot4Lead ? "Interface\\Drivables\\HorseWheel\\follow_off.dds" : "Interface\\Drivables\\HorseWheel\\untether_off.dds");
+			TileString(tiles[4], kTileValue_user9, slot4Lead ? "Interface\\Drivables\\HorseWheel\\follow_on.dds" : "Interface\\Drivables\\HorseWheel\\untether_on.dds");
+		}
+		char title[48];
+		TileString(tiles[8], kTileValue_string, view.name[0] ? view.name : view.vehicle ? "Vehicle"
+																						: MountNoun::Expand("{Mount} Commands", view.noun, title));
 		float healthFraction = view.maximumHealth > 0 && std::isfinite(view.health)
 			&& std::isfinite(view.maximumHealth)
 			? view.health / view.maximumHealth : 0;
@@ -519,21 +658,30 @@ namespace Drivables::HorseCommandMenu
 			RefreshSelection();
 			return;
 		}
-		const char* command = view.following ? "Following"
-			: view.waiting ? "Waiting" : "Free";
-		if (view.active && view.tethered)
-			sprintf_s(state, "%s | Active | Tethered", command);
-		else if (view.active)
-			sprintf_s(state, "%s | Active", command);
-		else if (view.tethered)
-			sprintf_s(state, "%s | Tethered", command);
-		else strncpy_s(state, command, _TRUNCATE);
+		if (!view.stabled) {
+			strncpy_s(state, view.requiresTheft ? "Unclaimed | Owned" : "Unclaimed", _TRUNCATE);
+		} else {
+			const char* command = view.mounted ? "Mounted"
+				: view.leading                 ? "Leading"
+				: view.following               ? "Following"
+				: view.waiting                 ? "Waiting"
+											   : "Free";
+			if (view.active && view.tethered)
+				sprintf_s(state, "%s | Active | Tethered", command);
+			else if (view.active)
+				sprintf_s(state, "%s | Active", command);
+			else if (view.tethered)
+				sprintf_s(state, "%s | Tethered", command);
+			else strncpy_s(state, command, _TRUNCATE);
+		}
+		if (view.wellRested) strncat_s(state, " | Well Rested", _TRUNCATE);
 		char detail[300];
 		sprintf_s(detail, "%s\n%s", state, view.traits);
 		TileString(tiles[12], kTileValue_string, detail);
+		const char* affinity = view.bond ? view.affinity.text : "";
 		if (view.lame[0])
-			sprintf_s(detail, "%s\nLame in %s", view.affinity.text, view.lame);
-		else strcpy_s(detail, view.affinity.text);
+			sprintf_s(detail, view.bond ? "%s\nLame in %s" : "%sLame in %s", affinity, view.lame);
+		else strcpy_s(detail, affinity);
 		TileString(tiles[19], kTileValue_string, detail);
 		TileString(tiles[20], kTileValue_string, view.companion.personality);
 		TileString(tiles[21], kTileValue_string, view.companion.condition);

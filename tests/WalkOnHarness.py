@@ -45,7 +45,8 @@ forget = main[main.index('voidForgetVehicleRef(UInt32refID){'):]
 forget = forget[:forget.index('GlassDamage::Forget(refID);')]
 assert 'RiderWalks::StopTo(refID);JourneyPackages::EndFor(refID);' in forget, 'a ride that is forgotten takes the orders aimed at it with it'
 retire = squash((ROOT / 'drivables/SpawnRetirement.cpp').read_text(encoding='utf-8'))
-assert 'if(!ref->IsActor()){ForgetVehicleRef(ref->refID);ReleasePersistence(ref);DeleteTemporaryReference(ref);returntrue;}' in retire, \
+immediate = retire.split('if(!ref->IsActor()){', 1)[1].split('returntrue;', 1)[0]
+assert immediate.index('ForgetVehicleRef(id);') < immediate.index('ReleasePersistence(ref);') < immediate.index('DeleteTemporaryReference(ref);'), \
 	'a spawned ride is forgotten before it is deleted'
 assert 'boolqueued=SafeDeleteSpawnedRef(ref);if(vehicle)ForgetVehicleRef(id);' in leftovers, 'a living mount removed as a leftover is forgotten too'
 print('walk on: give-up riders travel to their destination on walk leases, released before save, on delete and when their ride goes')

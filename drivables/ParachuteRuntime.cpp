@@ -10,9 +10,11 @@
 #include "nvse/GameOSDepend.h"
 #include "nvse/GameSound.h"
 #include "ParachuteRuntime.h"
+#include "WingsuitRuntime.h"
 #include "ParachuteAccess.h"
 #include "ParachutePresentation.h"
 #include "ParachutePolicy.h"
+#include "ExitClearancePolicy.h"
 #include "SceneApi.h"
 #include "SceneQueries.h"
 #include "HavokBodyApi.h"
@@ -101,6 +103,15 @@ namespace Drivables
 		{
 			controls = {};
 			captured = draining = false;
+		}
+
+		static bool ActivatePressed(bool held)
+		{
+			//a missed poll in a menu is not a release
+			if (s_chuteState == kChuteOpen && !captured) return false;
+			bool pressed = held && !s_chuteKeyLatch;
+			s_chuteKeyLatch = held;
+			return pressed;
 		}
 
 		void Capture(OSInputGlobals* input)
@@ -382,17 +393,27 @@ namespace Drivables
 
 	static float s_chuteDeployHeight = -1;
 
-	static float ChuteHeightAboveGround(PlayerCharacter* pc)
+	static float ChuteHeightAboveGround(PlayerCharacter* pc, bool contact = false)
 	{
 		const NiVector3& position = pc->position;
 		if (!std::isfinite(position.x) || !std::isfinite(position.y) || !std::isfinite(position.z)) return -1;
 		GroundProbePolicy policy;
 		policy.above = 0;
-		policy.below = 200000.0f;
-		float ground = 0;
-		if (!ProbeGroundSelected(position.x, position.y, position.z, VehicleFilterInfo(pc, LAYER_CAMERAPICK),
-			&ground, nullptr, nullptr, pc, nullptr, nullptr, nullptr, nullptr, nullptr, &policy)) return -1;
-		return (position.z - ground) / 70.0f;
+		policy.below = contact ? 8.0f : 200000.0f;
+		policy.ignoreWater = contact;
+		constexpr float r = ExitClearancePolicy::kCapsuleRadius;
+		constexpr float probes[][2] = {{0, 0}, {r, 0}, {-r, 0}, {0, r}, {0, -r}};
+		UInt32 filter = VehicleFilterInfo(pc, LAYER_CAMERAPICK);
+		for (const auto& offset : probes) {
+			float ground = 0;
+			if (ProbeGroundSelected(position.x + offset[0], position.y + offset[1], position.z, filter,
+				&ground, nullptr, nullptr, pc, nullptr, nullptr, nullptr, nullptr, nullptr, &policy)) {
+				float gap = position.z - ground;
+				if (gap >= 0 && gap <= policy.below) return gap / 70.0f;
+			}
+			if (!contact) break;
+		}
+		return -1;
 	}
 
 	static void DeployParachute(PlayerCharacter* pc)
@@ -430,8 +451,6 @@ namespace Drivables
 		Log("chute: deployed");
 	}
 
-
-
 	static float ChuteFlareDemand(PlayerCharacter* pc, const ChuteControls& controls)
 	{
 		if (controls.fastDescend || controls.flarePull < ParachutePolicy::kFlareMinimumPull
@@ -453,6 +472,7 @@ namespace Drivables
 
 	void UpdateParachute(float dt)
 	{
+		if (WingsuitRuntime::Active()) return;
 		float previousFlare = s_chuteFlare;
 		s_chuteFlare = 0;
 		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
@@ -494,9 +514,7 @@ namespace Drivables
 		}
 		OSInputGlobals* input = OSInputGlobals::GetSingleton();
 		ChuteControls controls = SampleChuteControls(input, pc->rotation.z);
-		bool eHeld = controls.activate;
-		bool ePressed = eHeld && !s_chuteKeyLatch;
-		s_chuteKeyLatch = eHeld;
+		bool ePressed = ChuteInput::ActivatePressed(controls.activate);
 		UInt8* cc = GetCharCtrl(pc);
 		bhkCharacterController* bcc = (bhkCharacterController*)cc;
 		//a knocked down or ragdolled player is not falling, a tumble never reads as a jump
@@ -543,9 +561,11 @@ namespace Drivables
 				return;
 			}
 			hkVector4 vel = ChuteVelocity(bcc);
-			//hkpSurfaceInfo 0 unsupported, 1 sliding, 2 supported. descent stalling
-			//near zero covers water entry, where support never arrives
-			bool settled = bcc->surfaceInfo.supportedState != 0 || vel.z > -1.0f;
+			//water entry is handled above, a flare can arrest descent in midair
+			bool settled = bcc->surfaceInfo.supportedState != 0;
+			if (!settled && std::fabs(vel.z) < 1.0f) {
+				settled = ChuteHeightAboveGround(pc, true) >= 0;
+			}
 			s_chuteSettleFrames = settled ? s_chuteSettleFrames + 1 : 0;
 			if (s_chuteSettleFrames >= 2) {
 				ResetFallTime(pc, cc);

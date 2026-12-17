@@ -26,6 +26,7 @@ struct bhkCharacterController {void* refObject=this;Phantom* chrPhantom=nullptr;
 struct Actor:TESObjectREFR {bhkCharacterController* controller=nullptr;};
 void* GetCharCtrl(Actor* a){return a->controller;}
 void Log(const char*,...){}
+namespace Drivables::HorseWalkingCollision {unsigned id; unsigned ApproachHorse(){return id;} void SetApproachHorse(unsigned value){id=value;}}
 namespace Drivables::MountProxyPair {
 static Registry s_pairs,s_vehicles,s_hulls;
 static std::atomic<bool> s_active{false};
@@ -63,7 +64,11 @@ int main(){
  for(unsigned i=0;i<kCapacity;++i){assert(s_vehicles.Bind(100+i,1000+i)&&s_hulls.Bind(100+i,2000+i));}
  assert(!s_vehicles.Bind(99,999)&&!s_hulls.Bind(99,1999));
  assert(!BindVehicle(&rider,&vehicle,40));assert(s_vehicles.HorseForRider(100)==1000);
- Reset();assert(!s_active && !s_vehicles.Any() && !s_hulls.Any());
+ Drivables::HorseWalkingCollision::SetApproachHorse(500);
+ Unbind(100);assert(Drivables::HorseWalkingCollision::ApproachHorse()==500);
+ Unbind(500);assert(!Drivables::HorseWalkingCollision::ApproachHorse());
+ Drivables::HorseWalkingCollision::SetApproachHorse(500);
+ Reset();assert(!Drivables::HorseWalkingCollision::ApproachHorse());assert(!s_active && !s_vehicles.Any() && !s_hulls.Any());
  assert(BindVehicle(&rider,&vehicle,40));Unbind(20);assert(!OwnCollision(20,40));
  assert(BindVehicle(&rider,&vehicle,40));rider.deleted=true;
  assert(!BindVehicle(&rider,&vehicle,40) && !VehicleForRider(20));rider.deleted=false;

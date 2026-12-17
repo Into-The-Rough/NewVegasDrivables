@@ -73,20 +73,31 @@ namespace Drivables::HorseLook
 		}
 
 		//mouse travel during the return moves the reins and the camera together
-		float Return(float cameraYaw, float lastYaw, float dt)
+		float Return(float cameraYaw, float lastYaw, float& cameraPitch, float lastPitch, float dt)
 		{
 			if (!returning) return cameraYaw;
 			holdYaw = LivingMount::WrapAngle(holdYaw + LivingMount::WrapAngle(cameraYaw - lastYaw));
-			float yaw = LivingMount::WrapAngle(cameraYaw - holdYaw), pitch = 0;
+			holdPitch = LivingMount::Clamp(holdPitch + (cameraPitch - lastPitch), -1.35f, 1.35f);
+			float yaw = LivingMount::WrapAngle(cameraYaw - holdYaw);
+			float pitch = cameraPitch - holdPitch;
 			LookRecentrePolicy::Tuning tuning = ReturnTuning();
 			auto event = LookRecentrePolicy::Advance(spring, tuning, LookRecentrePolicy::Input::None, true,
 				1.0f, dt, yaw, pitch);
 			if (event == LookRecentrePolicy::Event::Settled
-				|| (!spring.returning && std::fabs(yaw) <= LookRecentrePolicy::kStartOffset)) {
+				|| (!spring.returning && std::fabs(yaw) <= LookRecentrePolicy::kStartOffset
+					&& std::fabs(pitch) <= LookRecentrePolicy::kStartOffset)) {
 				returning = false;
+				cameraPitch = holdPitch;
 				return holdYaw;
 			}
+			cameraPitch = holdPitch + pitch;
 			return LivingMount::WrapAngle(holdYaw + yaw);
+		}
+
+		float Return(float cameraYaw, float lastYaw, float dt)
+		{
+			float pitch = holdPitch;
+			return Return(cameraYaw, lastYaw, pitch, holdPitch, dt);
 		}
 
 		void EndReturn() { returning = false; }

@@ -30,6 +30,7 @@ namespace Drivables::DrivingCameraClearance
 
 	bool InitHooks();
 	void Reset();
+	void HorseExit(unsigned horseID);
 	//ignored bodies are the ridden craft's own: the sweep passes through them to whatever lies beyond
 	void Apply(PlayerCharacter* player, NiAVObject* camera, NiCamera* view,
 		unsigned owner, unsigned frame, float dt,
@@ -38,5 +39,6 @@ namespace Drivables::DrivingCameraClearance
 	//engine sweep hits on the ridden craft stepped past since load
 	unsigned EngineSteps();
 	unsigned ActorSkips();
+	bool HorseExitPath(PlayerCharacter* player, unsigned horse, const NiVector3& previous, const NiVector3& desired, const NiVector3& native);
 	bool HandoffPath(PlayerCharacter* player, const NiVector3& from, const NiVector3& to);
 }

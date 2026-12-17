@@ -25,6 +25,8 @@
 #include "VehicleServiceAccess.h"
 #include "VehicleServiceRuntime.h"
 #include "SceneApi.h"
+#include "VehicleProfiles.h"
+#include "MountNoun.h"
 #include "ConfigMenu.h"
 #include "EngineUI.h"
 #include "MountInput.h"
@@ -182,7 +184,10 @@ namespace Drivables
 	const char* HorsePettingReason(Actor* horse)
 	{
 		PlayerCharacter* player = PlayerCharacter::GetSingleton();
-		if (s_petStarting || s_petFinishing || s_horsePetting.horseRefID || s_petIdleStopping || HorseReciprocalCare::Busy()) return "Finish caring for your horse first.";
+		static char s_reason[72];
+		const char* noun = MountNounOf(horse);
+		if (s_petStarting || s_petFinishing || s_horsePetting.horseRefID || s_petIdleStopping || HorseReciprocalCare::Busy())
+			return MountNoun::Expand("Finish caring for your {mount} first.", noun, s_reason);
 		if (!player || !HorseCommandCanUseInventory(horse) || HorseCareDriving() || HorseCareMounting()
 			|| player->GetDead() || player->pcInCombat
 			|| player->GetSitSleepState() || player->GetHasKnockedState()
@@ -190,11 +195,11 @@ namespace Drivables
 			|| !player->baseProcess || !player->GetRefNiNode()
 			|| player->parentCell != horse->parentCell
 			|| ActorInWater(horse) || ActorInWater(player))
-			return "Wait until you and the horse are safe and standing.";
+			return MountNoun::Expand("Wait until you and the {mount} are safe and standing.", noun, s_reason);
 		if (IdleHandover::Busy(player->GetAnimData())) return "Finish your current interaction first.";
 		float distance = HorseWhistleDistance(player, horse);
 		if (!std::isfinite(distance) || distance > HorsePetApproach::kMaximumDistance)
-			return "Move nearer to your horse to pet it.";
+			return MountNoun::Expand("Move nearer to your {mount} to pet it.", noun, s_reason);
 		return nullptr;
 	}
 
@@ -224,9 +229,11 @@ namespace Drivables
 		completed = completed && generation == s_petGeneration;
 		if (stopped.taming) WildHorses::FinishTaming(refID, completed);
 		else if (completed) {
+			char message[64];
+			const char* noun = MountNounOf(ResolveWhistleHorse(refID));
 			if (stopped.brushing && removed > 0)
-				CornerMessage("Your horse's coat is clean.");
-			else CornerMessage(gained ? "Your horse trusts you a little more." : "Your horse enjoys the attention.");
+				CornerMessage(MountNoun::Expand("Your {mount}'s coat is clean.", noun, message));
+			else CornerMessage(MountNoun::Expand(gained ? "Your {mount} trusts you a little more." : "Your {mount} enjoys the attention.", noun, message));
 		}
 		if (stopped.brushing)
 			Log("horse brush: %08X completed %u removed %.1f%% affinity %u", refID,
@@ -330,8 +337,10 @@ namespace Drivables
 		pet.approachSeconds += dt;
 		pet.walk = false;
 		if (pet.approachSeconds > 12.0f) {
+			const char* noun = MountNounOf(horse);
 			StopHorsePetting(false, "approach-timeout");
-			CornerMessage("Couldn't reach your horse. Try again from its side.");
+			char message[64];
+			CornerMessage(MountNoun::Expand("Couldn't reach your {mount}. Try again from its side.", noun, message));
 			return;
 		}
 		if (!pet.inputGate.sampled || !player->IsThirdPerson()) return;
@@ -367,8 +376,10 @@ namespace Drivables
 				|| ResolveWhistleHorse(pet.horseRefID) != horse) return;
 			pet.walk = turned;
 			if (pet.progress.Blocked(distance, dt, turned)) {
+				const char* noun = MountNounOf(horse);
 				StopHorsePetting(false, "approach-blocked");
-				CornerMessage("Something is in the way. Try petting from the horse's side.");
+				char message[72];
+				CornerMessage(MountNoun::Expand("Something is in the way. Try petting from the {mount}'s side.", noun, message));
 				return;
 			}
 			s_petStepBudget.store(turned ? HorsePetApproach::StepBudget(distance) : 0, std::memory_order_relaxed);

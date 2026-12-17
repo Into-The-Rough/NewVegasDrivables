@@ -4,6 +4,9 @@
 #include "nvse/GameObjects.h"
 #include "nvse/PluginAPI.h"
 #include "VehicleAccess.h"
+#include "BootAccess.h"
+#include "KitFits.h"
+#include "KitShop.h"
 #include "CarriedBoard.h"
 #include "VehicleDelivery.h"
 #include "SceneApi.h"
@@ -13,9 +16,11 @@
 #include "VehicleInteractionAccess.h"
 #include "Trailer.h"
 #include "Racing.h"
+#include "SpawnRetirement.h"
 #include "Log.h"
 #endif
 #include "VehicleGarage.h"
+#include "VehicleRemoval.h"
 #include "ArenaVehicleAccess.h"
 #include "HorseOwnershipPolicy.h"
 #include <cmath>
@@ -33,6 +38,7 @@ namespace Drivables::VehicleGarage {
 		bool seen = false, detached = false;
 	};
 
+	constexpr uint32_t kCreatedModIndex = 0xFF;
 	static Entry s_entries[kCapacity], s_beforeLoad[kCapacity];
 	static uint32_t s_count = 0, s_beforeCount = 0, s_cursor = 0, s_epoch = 0, s_revision = 0;
 	static bool s_busy = false, s_loading = false;
@@ -66,12 +72,14 @@ namespace Drivables::VehicleGarage {
 		return ref;
 	}
 
-	static bool Occupied(uint32_t id)
+	static bool InUse(uint32_t id)
 	{
 		return VehicleBusy(id) || RideVehicleRidden(id) || SeatOccupancy::Count(id)
 			|| IsUnoccupiedCoasting(id) || OneBody::IsBumped(id) || Trailer::IsHitched(id)
 			|| VehicleBurning(id);
 	}
+
+	bool Occupied(uint32_t id) { return InUse(id) || BootAccess::Occupied(id); }
 
 	static bool Unloaded(TESObjectCELL* cell)
 	{
@@ -119,6 +127,12 @@ namespace Drivables::VehicleGarage {
 		return true;
 	}
 
+	bool TracksCargo(uint32_t refID)
+	{
+		uint32_t slot = Find(refID);
+		return slot != kCapacity && s_entries[slot].row.status != Status::Unavailable;
+	}
+
 	bool IsStored(uint32_t refID)
 	{
 		uint32_t slot = Find(refID);
@@ -149,7 +163,12 @@ namespace Drivables::VehicleGarage {
 		//reserve before native disable, which may dispatch callbacks through scene teardown
 		s_entries[slot].row.status = Status::Stored;
 		s_busy = true;
-		ThisCall<void>(kAddr_RefrDisable, ref);
+		uint32_t id = entry.row.id;
+		bool ready = BootAccess::Store(id);
+		if (ready && epoch == s_epoch && Resolve(entry.row) == ref && !InUse(id))
+			ThisCall<void>(kAddr_RefrDisable, ref);
+		if (ready && epoch == s_epoch && (Resolve(entry.row) != ref || !ref->GetDisabled()))
+			BootAccess::CancelStore(id);
 		s_busy = false;
 		if (epoch != s_epoch) return;
 		slot = Find(entry.row.id);
@@ -164,7 +183,7 @@ namespace Drivables::VehicleGarage {
 
 	const char* Refusal(uint32_t refID)
 	{
-		if (s_loading || s_busy) return "The garage is busy.";
+		if (s_loading || s_busy || VehicleRemoval::Active(refID)) return "The garage is busy.";
 		if (CarriedBoard::IsPacked(refID)) return "This skateboard is packed.";
 		uint32_t slot = Find(refID);
 		if (slot == kCapacity) return "You do not own this vehicle.";
@@ -173,7 +192,7 @@ namespace Drivables::VehicleGarage {
 		if (row.status == Status::Unavailable || !ref) return "This vehicle is unavailable.";
 		if (GetPlayerVehicle() == refID) return "You are riding this vehicle.";
 		if (GetPlayerVehicle()) return "Leave your vehicle before retrieving another.";
-		if (Occupied(refID)) return "This vehicle is in use.";
+		if (InUse(refID)) return "This vehicle is in use.";
 		if (row.status == Status::World && !ref->GetDisabled() && Nearby(ref)) return "This vehicle is parked nearby.";
 		if (Wrecked(s_entries[slot], ref)) return "This vehicle has been destroyed.";
 		if (const char* fault = VehicleAccess::Fault(refID)) return fault;
@@ -198,6 +217,13 @@ namespace Drivables::VehicleGarage {
 		}
 		s_busy = true;
 		bool delivered = VehicleDelivery::Retrieve(refID, failure);
+		if (delivered && epoch == s_epoch && !BootAccess::Restore(refID)) {
+			if (epoch == s_epoch) {
+				if (auto* car = Resolve(row)) ThisCall<void>(kAddr_RefrDisable, car);
+			}
+			delivered = false;
+			failure = "The contents of the boot could not be delivered.";
+		}
 		s_busy = false;
 		if (epoch != s_epoch) {
 			failure = "The world changed during retrieval.";
@@ -219,6 +245,168 @@ namespace Drivables::VehicleGarage {
 		return true;
 	}
 
+	//shared by sending and scrapping, a ride someone is using or riding stays where it is
+	static const char* RemovalRefusal(uint32_t refID)
+	{
+		if (s_loading || s_busy || VehicleRemoval::Active(refID)) return "The garage is busy.";
+		if (CarriedBoard::IsPacked(refID)) return "This skateboard is packed.";
+		if (Find(refID) == kCapacity) return "You do not own this vehicle.";
+		if (GetPlayerVehicle() == refID) return "You are riding this vehicle.";
+		if (InUse(refID)) return "This vehicle is in use.";
+		return nullptr;
+	}
+
+	const char* SendRefusal(uint32_t refID)
+	{
+		if (const char* refusal = RemovalRefusal(refID)) return refusal;
+		const Entry& entry = s_entries[Find(refID)];
+		TESObjectREFR* ref = Resolve(entry.row);
+		if (entry.row.status == Status::Unavailable || !ref) return "This vehicle is unavailable.";
+		if (Wrecked(entry, ref)) return "This vehicle has been destroyed.";
+		if (entry.row.status == Status::Stored) return "This vehicle is already in the garage.";
+		return nullptr;
+	}
+
+	bool SendToGarage(uint32_t refID, const char*& failure)
+	{
+		failure = SendRefusal(refID);
+		if (failure) return false;
+		uint32_t slot = Find(refID), epoch = s_epoch;
+		Store(slot, s_entries[slot], Resolve(s_entries[slot].row));
+		slot = Find(refID);
+		if (epoch == s_epoch && slot != kCapacity && s_entries[slot].row.status == Status::Stored) return true;
+		failure = "The vehicle could not be sent to the garage.";
+		return false;
+	}
+
+	uint32_t SendAllToGarage()
+	{
+		static uint32_t ids[kCapacity];
+		uint32_t count = 0, sent = 0;
+		for (uint32_t i = 0; i < s_count; ++i)
+			if (s_entries[i].row.status == Status::World) ids[count++] = s_entries[i].row.id;
+		const char* failure = nullptr;
+		for (uint32_t i = 0; i < count; ++i)
+			if (!SendRefusal(ids[i]) && SendToGarage(ids[i], failure)) ++sent;
+		Log("garage: sent %u of %u parked vehicles", sent, count);
+		return sent;
+	}
+
+	static bool Created(uint32_t refID) { return (refID >> 24) == kCreatedModIndex; }
+
+	static const char* ProtectedVehicle(TESObjectREFR* ref)
+	{
+		uint32_t id = ref->refID;
+		if (Racing::IsLoanVehicle(id) || ArenaVehicleAccess::IsLoan(id)) return "Return the loan vehicle first.";
+		if (VehicleAccess::Fault(id) || ref->BaseIsQuestItem()) return "This vehicle is needed for a quest or restoration.";
+		return nullptr;
+	}
+
+	const char* CrushRefusal(uint32_t refID)
+	{
+		if (s_loading || s_busy || VehicleRemoval::Active(refID)) return "The garage is busy.";
+		if (GetPlayerVehicle() == refID) return "Get out of the vehicle first.";
+		if (VehicleBurning(refID)) return "The vehicle is on fire.";
+		if (IsUnoccupiedCoasting(refID) || (OneBody::IsBumped(refID) && !Trailer::IsHitched(refID)))
+			return "Wait for the vehicle to stop moving.";
+		uint32_t slot = Find(refID);
+		auto* ref = Resolve({refID});
+		if (!ref || ref->GetDisabled()) return "This vehicle is unavailable.";
+		if (slot != kCapacity) {
+			const Row& row = s_entries[slot].row;
+			if (row.base != ref->baseForm->refID || row.status == Status::Stored
+				|| (row.status == Status::Unavailable && !VehicleWrecked(refID))) return "This vehicle is unavailable.";
+		}
+		return nullptr;
+	}
+
+	//only created references can be deleted, a plugin's placed reference can only be stored
+	const char* ScrapRefusal(uint32_t refID)
+	{
+		if (const char* refusal = RemovalRefusal(refID)) return refusal;
+		const Entry& entry = s_entries[Find(refID)];
+		auto* ref = Resolve(entry.row);
+		if (entry.row.status != Status::Unavailable && ref) {
+			if (!Created(refID)) return "Vehicles found in the world can only be sent to the garage.";
+			return ProtectedVehicle(ref);
+		}
+		if (BootAccess::Occupied(refID)) return "The boot cannot be emptied safely.";
+		return nullptr;
+	}
+
+	uint32_t ScrapBonus(uint32_t refID)
+	{
+		uint32_t slot = Find(refID);
+		if (slot == kCapacity || s_entries[slot].row.status == Status::Unavailable || !Created(refID)) return 0;
+		Entry entry = s_entries[slot];
+		auto* ref = Resolve(entry.row);
+		return ref && !Wrecked(entry, ref) ? KitFits::Salvage(refID) : 0;
+	}
+
+	bool Scrap(uint32_t refID, const char*& failure, bool requireDeletion)
+	{
+		failure = ScrapRefusal(refID);
+		if (failure) return false;
+		uint32_t slot = Find(refID), epoch = s_epoch;
+		Entry entry = s_entries[slot];
+		Row row = entry.row;
+		TESObjectREFR* ref = Resolve(row);
+		if (!ref || row.status == Status::Unavailable || Wrecked(entry, ref)) {
+			if (requireDeletion || BootAccess::Occupied(refID)) {
+				failure = "The vehicle is no longer available.";
+				return false;
+			}
+			KitFits::Forget(refID);
+			VehicleAccess::Forget(refID);
+			return true;
+		}
+
+		VehicleRemoval removal(refID);
+		uint32_t world = SpawnedActorWorld();
+		uint32_t bonus = KitFits::Salvage(refID);
+		if (!BootAccess::PrepareScrap(ref) || epoch != s_epoch || world != SpawnedActorWorld()
+			|| Resolve(row) != ref || InUse(refID) || ProtectedVehicle(ref)) {
+			failure = "The vehicle or its boot could not be cleared safely.";
+			return false;
+		}
+		slot = Find(refID);
+		if (slot == kCapacity) {
+			failure = "The vehicle is no longer available.";
+			return false;
+		}
+		bool parked = !ref->GetDisabled();
+		uint32_t contents = BootAccess::Contents(refID);
+		auto current = [&]() {
+			if (s_epoch != epoch || world != SpawnedActorWorld() || s_loading || !Created(refID)) return false;
+			uint32_t index = Find(refID);
+			if (index == kCapacity || s_entries[index].row.base != row.base
+				|| s_entries[index].row.status == Status::Unavailable) return false;
+			return Resolve(row) == ref && !InUse(refID) && GetPlayerVehicle() != refID
+				&& !ProtectedVehicle(ref) && KitFits::Salvage(refID) == bonus && BootAccess::Contents(refID) == contents;
+		};
+		//keep the row and its cell history until the deletion commits
+		bool ready = true;
+		if (parked) {
+			s_busy = true;
+			ready = BootAccess::Store(refID);
+			if (ready && current()) ThisCall<void>(kAddr_RefrDisable, ref);
+			s_busy = false;
+		}
+		if (ready && current() && ref->GetDisabled() && BootAccess::Scrap(ref) && world == SpawnedActorWorld() && Find(refID) == kCapacity) {
+			OneBody::ForgetHull(refID);
+			if (world != SpawnedActorWorld()) return false;
+			KitFits::Forget(refID);
+			if (bonus) KitShop::PaySalvage(bonus);
+			Log("garage: %08X scrapped for %u caps", refID, bonus);
+			return true;
+		}
+		if (parked && ready && !s_loading && world == SpawnedActorWorld() && Resolve(row) == ref
+			&& Find(refID) != kCapacity && !IsStored(refID))
+			BootAccess::CancelScrap(ref);
+		failure = "The vehicle could not be scrapped.";
+		return false;
+	}
+
 	static void Poll(uint32_t slot)
 	{
 		Entry entry = s_entries[slot];
@@ -231,12 +419,20 @@ namespace Drivables::VehicleGarage {
 			return;
 		}
 		if (entry.row.status == Status::Stored) {
-			if (!ref->GetDisabled() && !Occupied(entry.row.id)) Store(slot, entry, ref);
+			if (!ref->GetDisabled() && !InUse(entry.row.id)) Store(slot, entry, ref);
 			return;
 		}
 		if (ref->GetDisabled() || Racing::IsLoanVehicle(entry.row.id)) {
 			s_entries[slot].detached = false;
 			return;
+		}
+		if (ref->GetRefNiNode() && BootAccess::Pending(entry.row.id)) {
+			uint32_t epoch = s_epoch, world = SpawnedActorWorld();
+			s_busy = true;
+			BootAccess::Restore(entry.row.id);
+			s_busy = false;
+			if (epoch != s_epoch || world != SpawnedActorWorld() || s_loading || Find(entry.row.id) != slot
+				|| Resolve(entry.row) != ref || ref->GetDisabled() || s_entries[slot].row.status != Status::World) return;
 		}
 		TESObjectCELL* cell = ref->parentCell;
 		if (cell) {
@@ -250,7 +446,7 @@ namespace Drivables::VehicleGarage {
 			TESForm* form = entry.cell ? LookupForm(entry.cell) : nullptr;
 			cell = form && form->typeID == kFormType_TESObjectCELL ? static_cast<TESObjectCELL*>(form) : nullptr;
 		}
-		if (Occupied(entry.row.id)) {
+		if (InUse(entry.row.id)) {
 			s_entries[slot].detached = false;
 			return;
 		}
@@ -276,6 +472,7 @@ namespace Drivables::VehicleGarage {
 	//a hulk swap erases the hull record the wrecked test reads
 	void MarkDestroyed(uint32_t refID)
 	{
+		KitFits::Forget(refID);
 		uint32_t slot = Find(refID);
 		//a theft still waiting on the access scan is filed now, or the scan files the disabled wreck as retrievable
 		if (slot == kCapacity && Track(refID)) slot = Find(refID);

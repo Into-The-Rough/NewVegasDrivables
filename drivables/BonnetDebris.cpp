@@ -43,6 +43,7 @@ namespace Drivables::BonnetDebris
 		UInt32 refID = 0;
 		UInt32 baseID = 0;
 		const char* marker = nullptr;
+		const char* shatteredGlass = nullptr;
 		float age = 0;
 		float physicsAge = 0;
 		bool initialized = false;
@@ -104,6 +105,10 @@ namespace Drivables::BonnetDebris
 		NiNode* dynamic = ThisCall<NiNode*>(0x5497A0, ref->parentCell);
 		if (!dynamic) return false;
 		if (root->m_parent != dynamic) dynamic->AddObject(root, true);
+		if (pending.shatteredGlass) {
+			NiFixedString key = NiFixedString::Intern(pending.shatteredGlass);
+			if (auto pane = root->GetObjectByName(&key)) pane->SetHidden(true);
+		}
 		ShowImmediately(root);
 		wrapper->UpdateCollisionFilter();
 		//use the native point conversion so runtime scale is not rounded to the asset's 1/7
@@ -130,7 +135,8 @@ namespace Drivables::BonnetDebris
 	}
 
 	bool Spawn(TESObjectREFR* vehicle, unsigned int propLow,
-		const NiTransform& pose, const NiVector3& velocity, const NiVector3& angularVelocity)
+		const NiTransform& pose, const NiVector3& velocity, const NiVector3& angularVelocity,
+		const char* shatteredGlass)
 	{
 		if (s_busy || !vehicle || !vehicle->baseForm || !vehicle->parentCell) {
 			Log("bonnet: reject busy/missing vehicle context busy %u", s_busy ? 1u : 0u);
@@ -175,6 +181,8 @@ namespace Drivables::BonnetDebris
 			return false;
 		}
 		snapshot.marker = profile ? profile->marker : bumper ? bumper->marker : boot ? boot->marker : marker;
+		//detached pane names are literals, independent of the source model
+		snapshot.shatteredGlass = shatteredGlass;
 		snapshot.position = pose.translate;
 		snapshot.velocity = velocity;
 		snapshot.angularVelocity = angularVelocity;
@@ -195,7 +203,7 @@ namespace Drivables::BonnetDebris
 		}
 		snapshot.refID = ref->refID;
 		VehicleDirt::Inherit(ref->refID, vehicleID);
-		LiveryParts::Apply(ref, vehicle);
+		if (LookupForm(vehicleID) == vehicle) LiveryParts::Apply(ref, vehicle);
 		s_pending[slot] = snapshot;
 		Initialize(s_pending[slot], ref);
 		s_busy = false;

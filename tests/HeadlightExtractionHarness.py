@@ -21,7 +21,10 @@ def norm(text):
  text=text.replace('DefaultHeadlampSound()','s_cfgGlobal.sndHeadlamp').replace('s_cfgGlobal.sndHeadlamp, 1.0f','s_cfgGlobal.sndHeadlamp')
  return re.sub(r'\s+','',text)
 for name in ['LampMaskFor','HasMountedHeadlights','CreateStandaloneHeadlight','QueueStandaloneHeadlight','ApplyLampState','RefreshBodyHeadlamps','BreakBodyHeadlamps','LampHitCheck']:
- assert norm(body(old,name))==norm(body(new,name)),name
+ expected=body(old,name)
+ if name=='ApplyLampState':
+  expected=expected.replace('{','{ if (ScrapyardCrusher::Pressing(veh)) mask = 3;',1)
+ assert norm(expected)==norm(body(new,name)),name
 #darkness follows the hour the sky shows, a race can hold that apart from the clock
 assert 'hour=sky->gameHour' in re.sub(r'\s+','',body(new,'AutomaticHeadlightsWanted'))
 crash=body(new,'CrashLamps').replace('single','s_cfg.motorcycle').replace('"crash", announce','"crash", s_cur == &s_playerSession')

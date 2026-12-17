@@ -1,5 +1,6 @@
 #include "nvse/GameAPI.h"
 #include "nvse/GameObjects.h"
+#include "nvse/GameTasks.h"
 #include "TempParticle.h"
 #include <cstddef>
 
@@ -12,8 +13,10 @@ namespace Drivables::TempParticle
 		NiAVObject* follow)
 	{
 		constexpr unsigned kEffectsChild = 4, kReuseOrClone = 3;
-		if (!cell || !ThisCall<NiNode*>(0x456FC0, cell, kEffectsChild)) return false;
-		//0x689210 consumes 9+3 trivial stack floats; the engine owns even failed effects
+		if (!cell || !path || !*path || !ThisCall<NiNode*>(0x456FC0, cell, kEffectsChild)) return false;
+		//particle init borrows the model but destruction releases one use even if the node failed
+		auto* loader = ModelLoader::GetSingleton();
+		if (!loader || !loader->LoadModel(path, 0, true, false, false)) return false;
 		auto effect = CdeclCall<ParticleView*>(0x689210, cell, lifetime, path,
 			rotation, point, scale, kReuseOrClone, follow);
 		return effect && effect->node;

@@ -1,0 +1,102 @@
+{
+	"drvbighorner": {
+		"seat": [
+			0.0,
+			2.0,
+			104.276
+		],
+		"pitch": 10.5,
+		"stand_off": 2.256,
+		"rake": 0.0,
+		"vertices": 8063,
+		"gap_median": {
+			"stack": 3.5,
+			"straps": 6.38,
+			"hardware": 9.86,
+			"cinch": 0.39
+		},
+		"source_gap_median": {
+			"stack": 2.35,
+			"straps": 6.17,
+			"hardware": 13.0,
+			"cinch": 0.39
+		},
+		"leather_buried": 0,
+		"irons_out": 6.1,
+		"scale": 1.2,
+		"stand": {
+			"side": 48.14,
+			"down": 105.96
+		},
+		"stow": {
+			"back": 9.01,
+			"up": 23.46,
+			"behind_saddle": 18.06,
+			"sunk": 0.57
+		},
+		"riding_hide": 4185,
+		"lead": {
+			"knot": [
+				-14.812,
+				50.154,
+				70.385
+			],
+			"vertices": 212
+		},
+		"node": [
+			0.0,
+			1.667,
+			86.896
+		]
+	},
+	"drvbrahmin": {
+		"seat": [
+			0.0,
+			-11.0,
+			95.82
+		],
+		"pitch": 1.5,
+		"stand_off": 2.043,
+		"rake": 5.0,
+		"vertices": 8063,
+		"gap_median": {
+			"stack": 3.23,
+			"straps": 6.17,
+			"hardware": 10.78,
+			"cinch": 0.39
+		},
+		"source_gap_median": {
+			"stack": 2.35,
+			"straps": 6.17,
+			"hardware": 13.0,
+			"cinch": 0.39
+		},
+		"leather_buried": 0,
+		"irons_out": 6.72,
+		"scale": 1.25,
+		"stand": {
+			"side": 43.42,
+			"down": 97.5
+		},
+		"stow": {
+			"back": -7.43,
+			"up": 16.42,
+			"behind_saddle": 18.06,
+			"sunk": 0.57
+		},
+		"riding_hide": 4533,
+		"lead": {
+			"knot": [
+				-23.775,
+				38.614,
+				61.012
+			],
+			"vertices": 212
+		},
+		"node": [
+			0.0,
+			-8.8,
+			76.656
+		]
+	}
+}

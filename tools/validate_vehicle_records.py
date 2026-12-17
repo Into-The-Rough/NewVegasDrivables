@@ -261,7 +261,7 @@ def main():
 		0xFF, 0xFF)
 	stunt_ramp = subrecords(record(data, b"STAT", 0x01000B1B))
 	assert one(stunt_ramp, "EDID") == b"DrvStuntRamp\0"
-	assert one(stunt_ramp, "FULL") == b"Wooden Stunt Ramp\0"
+	assert "FULL" not in {key for key, _ in stunt_ramp}
 	assert one(stunt_ramp, "OBND") == struct.pack("<6h", -347, -1432, 0, 347, 0, 306)
 	assert one(stunt_ramp, "MODL") == b"drivables\\stunt_ramp.nif\0"
 	validate_death_effect(data, 0x01000B39, b"DrvVehicleDeathBlast",

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "IdleQueue.h"
+
 #include "../dynamics/CarAnimPolicy.h"
 #include "../dynamics/CarTransitionProfile.h"
 #include "../dynamics/CarTransitionPlayback.h"
@@ -16,6 +18,7 @@ namespace CarAnim
 	struct Rider
 	{
 		bool active = false;
+		IdleQueue::Request idle;
 		CarAnimPolicy::Machine machine;
 		TESIdleForm* current = nullptr;
 		bool currentLoop = false;
@@ -44,7 +47,7 @@ namespace CarAnim
 	bool HasProfilePack(unsigned int fullBase, const Drivables::Config& config);
 	bool IsBuiltinDriverPack(const char* id);
 	bool IsBuiltinTransitionPack(const char* id);
-	unsigned BuiltinTransitionDoors(const char* id);
+	unsigned BuiltinTransitionClipDoor(const char* id);
 	bool BuiltinDriverIdlePath(const char* id, char* path, unsigned capacity);
 	bool BuiltinTransitionPath(const char* id, bool mount, char* path, unsigned capacity);
 	bool GetTransitionProfile(unsigned int fullBase, const Drivables::Config& config,

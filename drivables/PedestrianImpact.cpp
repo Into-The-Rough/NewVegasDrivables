@@ -19,6 +19,8 @@
 #include "drivables/Log.h"
 #include "dynamics/ContactFilter.h"
 #include "internal/RagdollSpring.h"
+#include "src/RideImpact.h"
+#include "drivables/HungParts.h"
 #endif
 #include "dynamics/VehiclePresentation.h"
 #include "dynamics/PedestrianContact.h"
@@ -31,6 +33,11 @@ namespace Drivables::PedestrianImpact
 	using namespace PedestrianContact;
 	constexpr float kWaitForContact = 0.6f;
 	constexpr float kSnagAcceleration = 360.0f;
+	//a body caught on fitted spikes is held hard and carried until the car stops or it is torn off
+	constexpr float kImpaleAcceleration = 1800.0f;
+	constexpr float kImpaleStretch = 110.0f;
+	constexpr float kImpaleSeconds = 20.0f;
+	constexpr float kImpaleShedSpeed = 40.0f;
 	constexpr unsigned kMaxReports = 400;
 	constexpr unsigned kTraceCount = 3;
 	constexpr unsigned kRandomSteps = 10000;
@@ -43,7 +50,7 @@ namespace Drivables::PedestrianImpact
 		unsigned ticket = 0, vehicleID = 0, hullID = 0, hullBase = 0, actorID = 0, actorBase = 0;
 		std::uintptr_t actorRoot = 0, hullRoot = 0, hullBody = 0, world = 0;
 		Binding binding;
-		bool contacted = false, observing = false, assisted = false;
+		bool contacted = false, observing = false, assisted = false, impaled = false;
 		unsigned bone = 0;
 		std::uintptr_t boneBody = 0;
 		const PedestrianBonnet::Profile* bonnetProfile = nullptr;
@@ -69,13 +76,24 @@ namespace Drivables::PedestrianImpact
 
 	static const char* Mode(const Entry& e)
 	{
-		return !e.contacted ? "pending" : e.observing ? (e.assisted ? "bonnet-assist" : "free") : "snag";
+		return !e.contacted ? "pending" : e.observing ? (e.assisted ? "bonnet-assist" : "free")
+			: e.impaled                               ? "impaled"
+													  : "snag";
 	}
 
 	static bool Enabled(const Config& cfg)
 	{
 		return cfg.runOverInteraction && cfg.oneBody && cfg.havokDrive && cfg.nodeWheels
 			&& !HasExposedRider(cfg) && !cfg.hopper && !cfg.hoverRigidFlight;
+	}
+
+	static const char* ImpaleRelease(float age, float separation, float speed)
+	{
+		if (!std::isfinite(age) || !std::isfinite(separation) || !std::isfinite(speed)) return "nonfinite";
+		if (separation > kImpaleStretch) return "impale-torn";
+		if (age >= 1.0f && speed < kImpaleShedSpeed) return "impale-shed";
+		if (age >= kImpaleSeconds) return "impale-timeout";
+		return nullptr;
 	}
 
 	static float Length(const hkVector4& v)
@@ -284,10 +302,17 @@ namespace Drivables::PedestrianImpact
 				e.contacted = true;
 				e.bone = contact.bone;
 				e.boneBody = (std::uintptr_t)body;
-				e.observing = contact.bone < kTorsoBones;
+				if (HungParts::Spiked(e.vehicleID, session->planarMotion.speed >= 0)) {
+					if (RideImpact::Protected(actor, e.vehicleID, true)) {
+						Clear(i, "protected");
+						continue;
+					}
+					e.impaled = true;
+				}
+				e.observing = !e.impaled && contact.bone < kTorsoBones;
 				float lift = 0, clearance = 0, closing = 0;
 				hkVector4 impulse {0, 0, 0, 0};
-				if (e.bonnetProfile && ClosedBonnet(e.vehicleID) && PedestrianBonnet::FrontContact(*e.bonnetProfile, hit)) {
+				if (!e.impaled && e.bonnetProfile && ClosedBonnet(e.vehicleID) && PedestrianBonnet::FrontContact(*e.bonnetProfile, hit)) {
 					//front contacts remain free even when the torso already clears the bonnet
 					e.observing = true;
 					for (unsigned j = 0; j < kUpperTorsoBones; ++j) {
@@ -334,10 +359,14 @@ namespace Drivables::PedestrianImpact
 					}
 					continue;
 				}
-				if (Length(delta) * kGameUnitsPerHavok > 12) { Clear(i, "contact-separated"); continue; }
-				e.breakStretch = 24.0f + 12.0f * RandomUnit();
+				if (!e.impaled && Length(delta) * kGameUnitsPerHavok > 12) {
+					Clear(i, "contact-separated");
+					continue;
+				}
+				e.breakStretch = e.impaled ? kImpaleStretch : 24.0f + 12.0f * RandomUnit();
+				float acceleration = e.impaled ? kImpaleAcceleration : kSnagAcceleration;
 				unsigned ticket = e.ticket;
-				auto spring = RagdollSpring::Create(body, e.bodyPivot, target, kSnagAcceleration);
+				auto spring = RagdollSpring::Create(body, e.bodyPivot, target, acceleration);
 				if (e.ticket != ticket) { RagdollSpring::Release(spring); continue; }
 				e.spring = spring;
 				if (!e.spring) { Clear(i, "spring-unavailable"); continue; }
@@ -345,7 +374,7 @@ namespace Drivables::PedestrianImpact
 					++s_reports;
 					Log("pedestrian: catch %08X base %08X hull %08X hullbase %08X snag bone %s speed %.0f acceleration %.0f break-stretch %.1f local %.1f/%.1f/%.1f",
 						e.actorID, e.actorBase, e.hullID, e.hullBase, kBoneNames[e.bone],
-						speed, kSnagAcceleration, e.breakStretch, hit.x, hit.y, hit.z);
+						speed, acceleration, e.breakStretch, hit.x, hit.y, hit.z);
 				}
 			}
 			else {
@@ -362,7 +391,8 @@ namespace Drivables::PedestrianImpact
 					RagdollSpring::ToWorld(target, hull, e.hullPivot);
 					hkVector4 delta(target.PS() - pivot.PS());
 					e.separation = Length(delta) * kGameUnitsPerHavok;
-					if (const char* reason = SnagRelease(e.elapsed, e.separation, e.breakStretch)) {
+					if (const char* reason = e.impaled ? ImpaleRelease(e.elapsed, e.separation, speed)
+													   : SnagRelease(e.elapsed, e.separation, e.breakStretch)) {
 						Clear(i, reason); continue;
 					}
 				}

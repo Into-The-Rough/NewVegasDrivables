@@ -136,6 +136,8 @@ unsigned riderID=0,companionID=0,mountID=0,vehicleBase=0,rootCalls=0;
 bool IsAiRootMotionDriver(unsigned id){return id==riderID;}
 bool SuppressCompanionRootMotion(unsigned id){return id==companionID;}
 bool IsActiveLivingMount(unsigned id){return id==mountID;}
+namespace HorseLead { bool OwnsMovement(unsigned){return false;} }
+namespace CowboyLasso { bool OwnsHorseMovement(unsigned){return false;} }
 bool IsWorkerVehicleBase(TESForm*base){return base && base->refID==vehicleBase;}
 bool NativeRoot(UInt8*,NiVector3*delta,Actor*,UInt32,UInt32){++rootCalls;*delta={3,7,2};return true;}
 auto s_originalRootMotion=&NativeRoot;

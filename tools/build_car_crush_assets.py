@@ -194,6 +194,8 @@ def main():
         from build_loader_loads import build as build_load
         build_load(target.with_suffix(".ccollision"))
         _, origin = source(reader, [ROOT / "mod"] if fleet else overrides, model if fleet else f"meshes\\vehicles\\{model}.nif")
+        if fleet and origin != "archive":
+            origin = Path(origin).relative_to(ROOT).as_posix()
         entry = dict(model=model, source=origin, sha256=digest.hex(), shapes=len(shapes),
                      vertices=sum(s[2] for s in shapes), bytes=len(blob))
         index = next((i for i, e in enumerate(report) if e["model"].lower() == model.lower()), len(report))

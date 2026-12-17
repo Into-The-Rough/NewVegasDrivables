@@ -3,9 +3,61 @@
 #include "HorseRiderTrace.h"
 #include "HorseAnimTrace.h"
 #include "OccupantSway.h"
+#if defined(DRIVABLES_BUILD_MODE) && DRIVABLES_BUILD_MODE == 0
+#include "nvse/GameProcess.h"
+#include "../dynamics/TumbleCore.h"
+#include "../dynamics/SkidMarks.h"
+#include "CoreState.h"
+#include "Log.h"
+#endif
 
 namespace HorseRiderTrace
 {
+#if defined(DRIVABLES_BUILD_MODE) && DRIVABLES_BUILD_MODE == 0
+	void Dialogue(bool open, bool changed, bool padReady, bool previousPad)
+	{
+		constexpr unsigned kSettlePolls = 30, kChoiceInterval = 300, kLastPoll = 1800;
+		static unsigned polls = 0;
+		if (changed) {
+			polls = 0;
+			const auto& ride = Drivables::s_playerSession;
+			const auto& gait = ride.mountMotion;
+			Log("mount dialogue: open %u pad ready %u previous %u speed %.1f canter %u gallop %u sprint %u jumping %u",
+				open, padReady, previousPad, ride.planarMotion.speed, gait.cantering, gait.galloping, gait.sprinting,
+				ride.mountJump.livingMountJumping);
+		} else {
+			if (!open || polls >= kLastPoll) return;
+			++polls;
+			if (polls != kSettlePolls && polls % kChoiceInterval) return;
+		}
+
+		auto* pc = PlayerCharacter::GetSingleton();
+		auto* root = pc ? pc->GetRefNiNode() : nullptr;
+		if (!root) return;
+		const char* phase = open ? "start" : "return";
+		Log("mount dialogue: %s requested third %u anim third %u body flags %08X poll %u",
+			changed ? phase : "settled", pc->byte64C, pc->IsThirdPerson(), root->m_flags, polls);
+		static NiFixedString names[] = {
+			NiFixedString::Intern("Bip01 Head"), NiFixedString::Intern("BSFaceGenNiNodeBiped"),
+			NiFixedString::Intern("BSFaceGenNiNodeSkinned"), NiFixedString::Intern("FaceGenFace"),
+			NiFixedString::Intern("FaceGenEyeLeft")};
+		for (auto& name : names) {
+			auto* node = root->GetObjectByName(&name);
+			if (!node) {
+				Log("mount dialogue: %s absent", name.Get());
+				continue;
+			}
+			const auto& world = node->m_transformWorld;
+			const auto* bound = node->m_kWorldBound;
+			Log("mount dialogue: %s flags %08X local %.4f world %.4f pos %.1f %.1f %.1f bound %.1f %.1f %.1f r %.1f",
+				name.Get(), node->m_flags, node->m_transformLocal.scale, world.scale,
+				world.translate.x, world.translate.y, world.translate.z,
+				bound ? bound->center.x : 0.f, bound ? bound->center.y : 0.f,
+				bound ? bound->center.z : 0.f, bound ? bound->radius : -1.f);
+		}
+	}
+#endif
+
 	void Eligibility(unsigned slot, bool enabled, bool eligible)
 	{
 #if DRIVABLES_BUILD_MODE != 0

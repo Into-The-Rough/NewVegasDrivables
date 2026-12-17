@@ -19,6 +19,8 @@ fixture = r'''
 #include <unordered_map>
 #include <limits>
 #include "drivables/HorseFalls.h"
+#include "dynamics/ContactFilter.h"
+#include <cstring>
 #define __fastcall
 #define __thiscall
 using UInt32 = unsigned;
@@ -63,10 +65,49 @@ struct Process {
  void FinishKnockdown(Actor*);
  void PushActorAway(Actor*,float,float,float,float);
 };
+struct NiFixedString {
+ const char* name;
+ static NiFixedString Intern(const char* name){return {name};}
+};
+struct hkpRigidBody {
+ bool pWorld=true, mobile=false;
+ unsigned layerType=8;
+ bool IsMobile(){return mobile;}
+};
+struct bhkRigidBody {
+ hkpRigidBody* refObject;
+ bhkRigidBody* GetRigidBody(){return this;}
+};
+struct bhkNiCollisionObject {bhkRigidBody* worldObj;};
+struct NiAVObject {bhkNiCollisionObject* m_collisionObject;};
+struct NiNode {
+ NiAVObject *left, *right;
+ NiAVObject* GetObjectByName(NiFixedString* name){
+  if(!strcmp(name->name,"Bip01 L Thigh"))return left;
+  if(!strcmp(name->name,"Bip01 R Thigh"))return right;
+  return nullptr;
+ }
+};
+namespace HorseMount {
+ bool death=false;
+ bool HoldsDeathRagdoll(unsigned){return death;}
+}
+static NiNode* restored=nullptr;
+static unsigned recoveries=0;
+void CdeclCall(unsigned address,NiNode* root,float phase){
+ assert(address==0xC9BDF0 && phase==1.0f);
+ restored=root;
+ ++recoveries;
+ Drivables::HorseFalls::Update(1.0f/75);
+}
 class Actor : public TESForm {
 public:
  TESForm* baseForm=nullptr; Process* baseProcess=nullptr; void* parentCell=(void*)100;
  NiVector3 position,rotation; bool inWater=false,isSwimming=false,dead=false,paralyzed=false,deleted=false,pushable=true,loaded=true;
+ enum {kLifeState_Restrained=5};
+ int lifeState=0;
+ NiNode* root=nullptr;
+ NiNode* GetRefNiNode(){return root;}
  Actor(){actor=true;}
  TESForm* GetBaseForm(){return baseForm;}
  bool GetDead(){return dead;} bool GetIsParalyzed(){return paralyzed;}
@@ -261,12 +302,88 @@ static void CheckNativeLanding(Actor& horse,bhkCharacterController& cc,hkpCharac
  cc.surfaceInfo.supportedState=2;cc.surfaceInfo.surfaceNormal={0,0,1,0};SetRidden(horse.refID);
  std::puts("native landings: delayed velocity, listener contact normal, takeoff exclusion and single delivery passed");
 }
+static void TestMountedLoad(Actor& horse){
+ constexpr float dt=1.0f/75;
+ hkpRigidBody left,right;
+ bhkRigidBody a{&left},b{&right};
+ bhkNiCollisionObject c{&a},d{&b};
+ NiAVObject l{&c},r{&d};
+ NiNode root{&l,&r};
+ horse.root=&root;
+ horse.lifeState=Actor::kLifeState_Restrained;
+ SetRidden(horse.refID,true);
+ for(int i=0;i<18;++i)Update(dt);
+ assert(!recoveries);
+ left={true,true,29};
+ Update(dt);
+ right={true,false,29};
+ Update(dt);
+ right={true,true,8};
+ Update(dt);
+ assert(!recoveries);
+ right={true,true,29};
+ Update(dt);
+ Update(dt);
+ assert(recoveries==1 && restored==&root);
+ SetRidden(horse.refID);
+ Update(dt);
+ SetRidden(horse.refID,true);
+ SetRidden(0);
+ Update(dt);
+ for(int i=0;i<6;++i){
+  SetRidden(horse.refID,true);
+  horse.paralyzed=i==0;
+  horse.baseProcess->knocked=i==1;
+  HorseMount::death=i==2;
+  horse.dead=i==3;
+  horse.lifeState=i==4?0:5;
+  horse.baseForm->refID=i==5?43:42;
+  Update(dt);
+ }
+ horse.baseForm->refID=42;
+ Update(dt);
+ SetRidden(horse.refID,true);
+ right.pWorld=false;
+ for(int i=0;i<50;++i)Update(dt);
+ right.pWorld=true;
+ Update(dt);
+ assert(recoveries==1);
+ //the load menu closed between the first live update and havok restoring both legs
+ SetRidden(horse.refID,true);
+ right.pWorld=false;
+ Update(.020086f);
+ SetRidden(horse.refID);
+ Update(dt);
+ right.pWorld=true;
+ Update(dt);
+ assert(recoveries==2 && restored==&root);
+ SetRidden(horse.refID);
+ Update(dt);
+ assert(recoveries==2);
+ //a refresh must neither extend the deadline nor transfer it to another ride
+ SetRidden(horse.refID,true);
+ right.pWorld=false;
+ for(int i=0;i<45;++i){Update(dt);SetRidden(horse.refID);}
+ right.pWorld=true;
+ Update(dt);
+ assert(recoveries==2);
+ SetRidden(horse.refID,true);
+ SetRidden(horse.refID+1);
+ SetRidden(horse.refID);
+ Update(dt);
+ assert(recoveries==2);
+ horse.lifeState=0;
+ horse.root=nullptr;
+ SetRidden(0);
+ std::puts("mounted load: delayed ragdoll, one-shot recovery, live state guards and cancellation passed");
+}
 int main(){
  s_ready=true;s_originalBase=BaseOriginal;s_originalPush=s_originalUpdate=NativeEligibility;
  TESActorBase base;base.refID=42;base.typeID=kFormType_TESCreature;
  hkpCharacterProxy proxy;bhkCharacterController cc;cc.refObject=&proxy;
  Process process;process.controller=&cc;
  Actor horse;horse.refID=100;horse.baseForm=&base;horse.baseProcess=&process;forms[100]=&horse;
+ TestMountedLoad(horse);
  Process otherProcess;Actor other;other.refID=101;other.baseForm=&base;other.baseProcess=&otherProcess;forms[101]=&other;
  assert(!PushCheck(&horse,nullptr));assert(BeginCrash(&horse));
  assert(PushCheck(&horse,nullptr));assert(!PushCheck(&other,nullptr));assert(base.baseData.noKnock);

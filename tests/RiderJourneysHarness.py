@@ -191,6 +191,20 @@ int main(){using namespace Drivables;using JourneyLedger::Stage;
   e.stage=stage;e.progress=6000;e.legs=3;JourneyLedger::Put(0,e);};
  auto tick=[](float dt=.3f){RiderJourneys::Update(dt);};
  JourneyLedger::Entry e;
+ World strip;strip.refID=77;Cell stripCell{&strip};
+ for(auto stage:{Stage::Activity,Stage::Riding}){
+  seed(stage);player.parentCell=&stripCell;
+  assert(JourneyLedger::Read(0,e));e.trip=e.physicalTrip=21;assert(JourneyLedger::Put(0,e));
+  tick();tick();RiderJourneys::BeforeSave();
+  assert(JourneyLedger::Read(0,e)&&e.stage==stage&&e.trip==21&&stops==0);
+  player.parentCell=&cell;tick();
+  assert(JourneyLedger::Read(0,e)&&e.stage==Stage::Finished);
+ }
+ seed(Stage::Riding);player.parentCell=&stripCell;
+ auto before=JourneyStops::placed;
+ tick();assert(JourneyStops::placed==before && live);
+ player.parentCell=&cell;tick();tick();
+ assert(JourneyStops::placed>before && JourneyLedger::Read(0,e)&&e.stage==Stage::Riding);
  seed(Stage::Parking);live=1;clear=false;tick();assert(live==1 && stops==0);
  clear=true;tick();assert(live==0 && stops==1 && !exitOther);
  //no level ground on the side he climbed on from: he steps off on the other

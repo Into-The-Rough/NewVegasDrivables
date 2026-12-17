@@ -22,34 +22,52 @@ namespace IdleCleanup
 			|| (data->queuedIdleAnim && ours(data->queuedIdleAnim->idleForm)));
 	}
 
-	//retires our queued and playing idles in any blend state, a foreign queued idle survives
 	template<class Ours>
-	inline void Release(AnimData* data, Ours ours, bool firstPerson = false)
+	inline void ReleaseRecords(AnimData* data, Ours ours, bool firstPerson)
 	{
-		if (!data) return;
-		auto continuation = Drivables::RideContinuation::Capture(data->actor, data, firstPerson);
-		if (data->queuedIdleAnim && ours(data->queuedIdleAnim->idleForm)) {
-			//0x498670 frees one animidle record, argument is the record's slot
-			ThisCall<int>(0x498670, data, &data->queuedIdleAnim);
-			if (!Drivables::RideContinuation::Current(continuation)) return;
+		if (!data || !data->actor || data->byte0CD || !data->nSceneRoot || !data->controllerMngr) return;
+		auto* actor = data->actor;
+		auto* root = data->nSceneRoot;
+		auto* manager = data->controllerMngr;
+		auto continuation = Drivables::RideContinuation::Capture(actor, data, firstPerson);
+		auto current = [&]() {
+			return Drivables::RideContinuation::Current(continuation) && data->actor == actor && !data->byte0CD
+				&& data->nSceneRoot == root && data->controllerMngr == manager;
+		};
+		if (!current()) return;
+		AnimIdle* active = data->idleAnim;
+		auto* sequence = active ? active->agSequence : nullptr;
+		if (data->queuedIdleAnim && ours(data->queuedIdleAnim)) {
+			ThisCall<void>(0x498670, data, &data->queuedIdleAnim);
+			if (!current()) return;
 		}
-		if (!data->idleAnim || !ours(data->idleAnim->idleForm)) return;
-		//0x498910 refuses an idle whose sequence is easing or transitioning in, blending the slot out first lets it through
-		for (UInt32 slot = 0; slot < sizeof(data->animSequence) / sizeof(data->animSequence[0]); ++slot) {
-			NiControllerSequence* sequence = data->animSequence[slot];
-			if (sequence && data->idleAnim && data->idleAnim->agSequence == sequence) {
+		if (!active || data->idleAnim != active || active->agSequence != sequence || !ours(active)) return;
+		//a promoted load must be cancelled before stop can park it
+		if (!sequence && !active->unk08 && !active->unk10) {
+			ThisCall<void>(0x498670, data, &data->idleAnim);
+			return;
+		}
+		//native stop refuses a published ease-in
+		if (sequence) {
+			for (UInt32 slot = 0; slot < sizeof(data->animSequence) / sizeof(data->animSequence[0]); ++slot) {
+				if (data->animSequence[slot] != sequence) continue;
 				data->BlendSequence(slot);
-				if (!Drivables::RideContinuation::Current(continuation)) return;
+				if (!current() || data->idleAnim != active || active->agSequence != sequence || !ours(active)) return;
 			}
 		}
-		if (!data->idleAnim || !ours(data->idleAnim->idleForm)) return;
-		//clearQueue false leaves a foreign queued idle to play next
+		//keep a foreign queue available for promotion
 		ThisCall<void>(0x498910, data, false, false);
 	}
 
-	inline void StopOwned(AnimData* data, UInt32 formID)
+	template<class Ours>
+	inline void Release(AnimData* data, Ours ours, bool firstPerson = false)
 	{
-		Release(data, [formID](TESIdleForm* form) { return formID && form && form->refID == formID; });
+		ReleaseRecords(data, [ours](AnimIdle* idle) { return ours(idle->idleForm); }, firstPerson);
+	}
+
+	inline void StopOwned(AnimData* data, UInt32 formID, bool firstPerson = false)
+	{
+		Release(data, [formID](TESIdleForm* form) { return formID && form && form->refID == formID; }, firstPerson);
 	}
 
 	inline void StopForm(AnimData* data, TESIdleForm* target, bool firstPerson = false)

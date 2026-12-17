@@ -48,6 +48,7 @@ static unsigned now=1000,s_flameBurnLogs=0;
 static UInt32 GetTickCount(){return now;}
 static TESForm* LookupForm(UInt32 id){auto it=refs.find(id);return it==refs.end()?nullptr:&it->second;}
 static Config* ProfileForForm(UInt32 id){auto it=profiles.find(id);return it==profiles.end()?nullptr:&it->second;}
+namespace KitFits {float DamageScale(UInt32 id){return id==999?0.85f:1.0f;}}
 namespace OneBody {
  constexpr float kMaxHealth=1600;
  struct Hull{float hp=1600;UInt32 profileForm=1;bool destroyPending=false;};
@@ -136,6 +137,10 @@ static float flameSurvival(float maxHealth, float burnRate, unsigned periodMs){
  return -1;
 }
 int main(){
+ reset();
+ add(999,false);
+ assert(OneBody::Damage(999,100)==1515);
+ assert(OneBody::Damage(999,100,false)==1415);
  reset();
  for (unsigned id=1;id<=4;++id) {
   add(id,false);

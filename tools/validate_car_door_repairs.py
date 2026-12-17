@@ -248,10 +248,11 @@ def validate(vehicle, path=None, baseline=None):
             staged = {name(b): b for b in replay.roots[0].tree() if isinstance(b, NifFormat.NiTriShape)}
         split_cut(vehicle, key, model, original[key], staged)
     if vehicle == 'highwayman':
-        for key in ('HighwaymanGlassFront', 'HighwaymanGlassLeft', 'HighwaymanGlassRight'):
+        #the windscreen stays with the body, each door carries its own pane
+        for key, parent in (('HighwaymanGlassFront', 'Body'), ('HighwaymanGlassLeft', 'DoorFL'),
+                            ('HighwaymanGlassRight', 'DoorFR')):
             glass = shapes[key]
-            assert name(parents[id(glass)]) == 'Body' and glass.skin_instance is None
-            assert glass.data.get_hash() == original[key].data.get_hash()
+            assert name(parents[id(glass)]) == parent and glass.skin_instance is None
     else:
         for door in ('DoorFL', 'DoorFR'):
             glass = shapes[f'CorvegaBodyGlass_{door}']

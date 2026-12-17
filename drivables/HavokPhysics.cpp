@@ -17,6 +17,7 @@
 #include "dynamics/TumbleCore.h"
 #include "dynamics/HavokBody.h"
 #include "dynamics/MotorcycleAirControl.h"
+#include "drivables/RideControls.h"
 #include "dynamics/MotorcycleRiderRelease.h"
 #include "drivables/MotorcycleTumbleTrace.h"
 #include "drivables/HullTouchTrace.h"
@@ -79,11 +80,13 @@
 #include "src/BicycleMass.h"
 #include "drivables/SupportRide.h"
 #include "drivables/DeckSlopeRuntime.h"
+#include "drivables/EasyBikes.h"
 #include "drivables/LooseBodies.h"
 #include "drivables/SupportHullFriction.h"
 #include "drivables/SupportContactDiagnostics.h"
 #include "drivables/SupportMeshWelding.h"
 #include "drivables/SupportEnergyDiagnostics.h"
+#include "drivables/TrackedRollTrace.h"
 
 namespace Drivables {
 
@@ -320,6 +323,13 @@ namespace Drivables {
 				(const hkpRigidBody*)other, added.point, a.ours, reject,
 				added.status == HavokContact::AddedEventPrefix::kReject,
 				added.type == HavokContact::AddedEventPrefix::kToi);
+		}
+		if (telemetry && other) {
+			const auto& added = *(const HavokContact::AddedEventPrefix*)ev;
+			TrackedRollTrace::CaptureContact((const hkpRigidBody*)ours, (const hkpRigidBody*)other,
+				added.body[a.ours ? 0 : 1], added.body[a.ours ? 1 : 0], added.point, a.ours,
+				added.type == HavokContact::AddedEventPrefix::kToi,
+				reject || added.status == HavokContact::AddedEventPrefix::kReject);
 		}
 		if (!reject && other && otherSide.layer == ContactFilter::kLayerDeadBiped) {
 			auto point = *(HavokContact::Point**)(ev + 0x10);
@@ -876,6 +886,8 @@ namespace Drivables {
 		HkResetSnag();
 		s_hkRollover = HavokBody::PhysicalRolloverState();
 		s_cur->motorcycleSideFallTime = 0;
+		s_cur->motorcycleAirBoostReleased = false;
+		s_cur->motorcycleLanding = {};
 		s_hkProxyID = 0;
 		s_hkLive = false;
 		s_hkMassGrace = 0;
@@ -1047,6 +1059,8 @@ namespace Drivables {
 		s_hkMountRightPending = false;
 		s_hkRollover = HavokBody::PhysicalRolloverState();
 		s_cur->motorcycleSideFallTime = 0;
+		s_cur->motorcycleAirBoostReleased = false;
+		s_cur->motorcycleLanding = {};
 		s_hkPrevCmdValid = false;
 		s_hkPrevVzValid = false;
 		s_cur->hkSuspensionDiagBody = s_cur->hkSuspensionDiagFrame = 0;
@@ -1916,13 +1930,14 @@ namespace Drivables {
 		}
 		s_hkPoseHandoff = false;
 		if (contactTelemetry) {
-			if (SupportRide::Enabled()) {
+			const bool supportRide = SupportRide::Enabled();
+			if (supportRide) {
 				const auto* rigid = (const hkpRigidBody*)body;
 				SupportContactDiagnostics::Bind(veh, s_hkProxyID, (hkpRigidBody*)body,
 					DrivablesFrame(), (UInt32(rigid->group) << 16) | LAYER_LINEOFSIGHT);
 			} else SupportContactDiagnostics::Reset();
-			if (SupportRide::Enabled() || s_cfg.nativeTyreCollision)
-				SupportMeshWelding::Bind((hkpRigidBody*)body, s_cfg.nativeTyreCollision);
+			if (!s_aiDriving && !s_cur->flightAuthority)
+				SupportMeshWelding::Bind((hkpRigidBody*)body, s_cfg, supportRide);
 		}
 		return true;
 	}
@@ -1948,14 +1963,29 @@ namespace Drivables {
 		return m[2] * normal[0] + m[5] * normal[1] + m[8] * normal[2] < kRolledUp;
 	}
 
+	//forward speed the body lost between the last drive command and this frame's readback
+	float HkDriveDrain(float seedFwd, float seedLeft)
+	{
+		if (!HkActive() || !s_hkPrevCmdValid || HkOffWheels() || DeckSlopeRuntime::AirHeld()) return 0;
+		const HavokBody::Frame& hf = s_hkFrame;
+		float dx = s_hkPrevCmdWX - (hf.fwdX * seedFwd + hf.leftX * seedLeft);
+		float dy = s_hkPrevCmdWY - (hf.fwdY * seedFwd + hf.leftY * seedLeft);
+		return hf.fwdX * dx + hf.fwdY * dy;
+	}
+
 	void HkApplyDriveDeltas(float newFwd, float newLeft, float newYaw,
 		float seedFwd, float seedLeft, float seedYaw, float headingDelta)
 	{
-		if (!HkActive() || HkOffWheels() || DeckSlopeRuntime::AirHeld()) return; //a rolled body tumbles freely
+		//a rolled body tumbles freely, and a command it never took is no base for the next drain
+		if (!HkActive() || HkOffWheels() || DeckSlopeRuntime::AirHeld()) {
+			s_hkPrevCmdValid = false;
+			return;
+		}
 		hkpRigidBody* body = (hkpRigidBody*)s_hkBody;
 		float massInv = body->motion.bodyMassInv;
 		if (massInv <= 0) return;
 		SupportEnergyDiagnostics::Observe(SupportEnergyDiagnostics::kOther);
+		TrackedRollTrace::StageScope rollTraceDrive(TrackedRollDiagnostic::kDrive);
 		//the solver reports its velocity in the heading it just advanced to, the seed is in
 		//the heading the frame started at. rotate back before differencing or the heading
 		//change reads as a velocity change of size forward*yawRate, and since it always
@@ -2083,6 +2113,8 @@ namespace Drivables {
 
 	void HkShiftMotorcycleAirWeight(float dt)
 	{
+		bool boostReleased = s_cur->motorcycleAirBoostReleased;
+		s_cur->motorcycleAirBoostReleased = false;
 		s_cur->motorcycleAirPitchInput = s_cur->motorcycleAirPitchDelta = 0;
 		if (!s_cfg.motorcycle || s_cfg.hoverBike || !HkActive()
 			|| s_cur != &s_playerSession || !s_driving || s_cur->passiveMotion
@@ -2092,8 +2124,9 @@ namespace Drivables {
 		for (int w = 0; w < 4; ++w)
 			if (s_cur->springs.fWheelGnd[w] || !std::isfinite(s_cur->springs.fWheelSupport[w])
 				|| s_cur->springs.fWheelSupport[w] > 0.01f) return;
-		float back = (std::max)(s_actions.reverse, s_actions.brake);
-		float command = MotorcycleAirControl::Command(s_actions.throttle, back);
+		float command = RideControls::MotorcycleAirLean(boostReleased);
+		s_cur->motorcycleAirBoostReleased = boostReleased;
+		if (command == 0) return;
 		hkpRigidBody* body = (hkpRigidBody*)s_hkBody;
 		const auto& rotation = body->motion.motionState.transform.rotation;
 		const auto& angular = body->motion.angVelocity;
@@ -2113,10 +2146,12 @@ namespace Drivables {
 	static void HkBalanceMotorcycle(float dt)
 	{
 		bool motorcycle = s_cfg.motorcycle && !s_cfg.hoverBike;
-		bool cycle = !motorcycle && SupportRide::Enabled() && SupportRide::SingleTrack();
+		bool singleTrack = SupportRide::SingleTrack() && SupportRide::Enabled();
+		bool cycle = !motorcycle && singleTrack;
+		bool flying = s_airborne && (EasyBikes::Active() || s_cur->motorcycleLanding.air);
 		if ((!motorcycle && !cycle) || s_cur->passiveMotion
-			|| s_airborne || s_rollover || s_hkRollover.active || s_jumpGrace > 0) return;
-		if (cycle && (!SupportRide::Touching() || DeckSlopeRuntime::AirHeld() || DeckSlopeRuntime::Turning())) return;
+			|| (s_airborne && !flying) || s_rollover || s_hkRollover.active || s_jumpGrace > 0) return;
+		if (cycle && ((!SupportRide::Touching() && !flying) || DeckSlopeRuntime::AirHeld() || DeckSlopeRuntime::Turning())) return;
 		hkpRigidBody* body = (hkpRigidBody*)s_hkBody;
 		const auto& a = body->motion.angVelocity;
 		const auto& rotation = body->motion.motionState.transform.rotation;
@@ -2124,20 +2159,29 @@ namespace Drivables {
 		for (unsigned r = 0; r < 3; ++r)
 			for (unsigned c = 0; c < 3; ++c) balanceMatrix[r * 3 + c] = rotation.cr[c][r];
 		float angular[3] = {a.x, a.y, a.z}, balanced[3];
-		float support = cycle
-			? SupportRide::TouchingSupport()
-			: (s_cur->springs.fWheelSupport[0] + s_cur->springs.fWheelSupport[1]
-				  + s_cur->springs.fWheelSupport[2] + s_cur->springs.fWheelSupport[3])
-				* 0.25f;
+		//the visual probes can miss the road while both rolling tyres carry the bike
+		float support = flying ? 1.0f : singleTrack ? SupportRide::TouchingSupport()
+													: (s_cur->springs.fWheelSupport[0] + s_cur->springs.fWheelSupport[1] + s_cur->springs.fWheelSupport[2] + s_cur->springs.fWheelSupport[3]) * 0.25f;
 		NiVector3 surface;
 		SupportRide::QueryUp(surface);
 		float up[3] = {surface.x, surface.y, surface.z};
 		float strength = 1;
 		//at strength 1 the single-track tipping torque beats the upright hold on level ground
-		if (SupportRide::Engaged() && surface.z > 0.9f
-			&& (motorcycle || s_cfg.handlingPreset != DrivingDynamics::kHandlingSim))
-			strength = s_cfg.handlingPreset == DrivingDynamics::kHandlingArcade ? 2.5f : 2.0f;
-		if (HavokBody::MotorcycleBalance(balanceMatrix, angular, support, dt, up, balanced, strength)) {
+		UInt32 preset = EasyBikes::Preset(s_cfg);
+		if ((flying || (SupportRide::Engaged() && surface.z > 0.9f))
+			&& (motorcycle || preset != DrivingDynamics::kHandlingSim))
+			strength = preset == DrivingDynamics::kHandlingArcade ? 2.5f : 2.0f;
+		bool changed = HavokBody::MotorcycleBalance(balanceMatrix, angular, support, dt, up, balanced, strength);
+		if (!changed)
+			for (int i = 0; i < 3; ++i) balanced[i] = angular[i];
+		float forward[3] = {balanceMatrix[0], balanceMatrix[3], balanceMatrix[6]}, left[3] = {balanceMatrix[1], balanceMatrix[4], balanceMatrix[7]};
+		float hullUp[3] = {balanceMatrix[2], balanceMatrix[5], balanceMatrix[8]}, held[3];
+		if (EasyBikes::Active()
+			&& EasyRoads::Upright(up, forward, left, hullUp, balanced, flying ? 1.0f : SupportFrameCore::LevelBlend(surface.z), held)) {
+			for (int i = 0; i < 3; ++i) balanced[i] = held[i];
+			changed = true;
+		}
+		if (changed) {
 			hkVector4 velocity(balanced[0], balanced[1], balanced[2], 0);
 			body->motion.SetAngularVelocity(&velocity);
 		}
@@ -2693,9 +2737,15 @@ namespace Drivables {
 		s_cur->hkSuspensionDiagFrame = DrivablesFrame();
 		s_cur->hkSuspensionDiagImpulse = totalZ;
 		s_cur->hkSuspensionDiagDeltaRaw = totalZ * massInv;
-		HkApplySuspensionImpulse(s_hkWorldObj, totalZ, tx * s_cfg.hkLeverScale, ty * s_cfg.hkLeverScale);
+		{
+			TrackedRollTrace::StageScope rollTraceSusp(TrackedRollDiagnostic::kSusp);
+			HkApplySuspensionImpulse(s_hkWorldObj, totalZ, tx * s_cfg.hkLeverScale, ty * s_cfg.hkLeverScale);
+		}
 		HkBalanceMotorcycle(dt);
-		TravelStop::Apply(veh, dt, front, rear, half);
+		{
+			TrackedRollTrace::StageScope rollTraceTravel(TrackedRollDiagnostic::kTravel);
+			TravelStop::Apply(veh, dt, front, rear, half);
+		}
 		BicycleStability::Update(dt, traceSuspension);
 	}
 
@@ -3253,6 +3303,7 @@ namespace Drivables {
 	{
 		if (!HkActive() || s_cfg.boat || s_cfg.fixedWing) {
 			s_cur->motorcycleSideFallTime = 0;
+			s_cur->motorcycleLanding = {};
 			return;
 		}
 		hkpRigidBody* body = (hkpRigidBody*)s_hkBody;
@@ -3294,12 +3345,27 @@ namespace Drivables {
 			&& !s_impactBailoutPending && s_cfg.motorcycle && s_cfg.bicycle && !s_cfg.hoverBike;
 		bool supported = riderEligible && (SupportRide::Engaged() || HkRecentBodyTouch(0.05f, riderTouch));
 		const auto& rotation = body->motion.motionState.transform.rotation;
+		auto& landing = s_cur->motorcycleLanding;
+		const auto& pitch = s_cur->motorcyclePitch;
+		bool balanced = riderEligible && s_cur == &s_playerSession && s_driving && !s_cur->flightAuthority
+			&& !s_rollover && !s_hkRollover.active && !s_cfgGlobal.easyRoads
+			&& s_cfg.handlingPreset == DrivingDynamics::kHandlingBalanced;
+		bool stunt = s_jumpGrace > 0 || pitch.raised || pitch.stoppie || pitch.gestureArmed || pitch.leanBack > 0;
+		bool separated = s_airborne && !s_landingGate.candidate && (clearAir || !supported);
+		MotorcycleRiderRelease::Advance(landing, balanced, stunt, s_landingGate.flight, separated, dt);
+		float supportUp = SupportRide::Up(s_hkFrame.upDot);
 		bool sideFall = MotorcycleRiderRelease::SlowSideFall(s_cur->motorcycleSideFallTime,
 			riderEligible, supported, nearGround, clearAir, rotation.cr[2][2], rotation.cr[1][2], linearSpeed, dt);
-		if (sideFall || MotorcycleRiderRelease::GroundedFall(riderEligible, supported, nearGround, clearAir, SupportRide::Up(s_hkFrame.upDot), dt)) {
+		bool fall = MotorcycleRiderRelease::GroundedFall(riderEligible, supported, nearGround, clearAir, supportUp, dt);
+		if (fall && MotorcycleRiderRelease::Recovering(landing, supportUp, s_hkFrame.upDot, angularSpeed)) {
+			if (landing.remaining == MotorcycleRiderRelease::kRecovery)
+				Log("motorcycle landing: catching support-up %.3f world-up %.3f rate %.2f", supportUp, s_hkFrame.upDot, angularSpeed);
+			fall = false;
+		}
+		if (sideFall || fall) {
 			s_impactBailoutPending = true;
 			Log("motorcycle fall: rider released at support-up %.3f world-up %.3f speed %.2f recovery-dwell %.3f side-rest %u/%.3f",
-				SupportRide::Up(s_hkFrame.upDot), s_hkFrame.upDot, linearSpeed, s_hkRollover.tippedTime,
+				supportUp, s_hkFrame.upDot, linearSpeed, s_hkRollover.tippedTime,
 				sideFall ? 1 : 0, s_cur->motorcycleSideFallTime);
 		}
 		HavokBody::PhysicalRolloverEvent event = HavokBody::AdvancePhysicalRollover(

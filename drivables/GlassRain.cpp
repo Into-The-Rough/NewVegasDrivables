@@ -1,6 +1,7 @@
 #include "nvse/GameAPI.h"
 #include "nvse/GameObjects.h"
 #include "GlassRain.h"
+#include "UserSettings.h"
 #include "GlassRainPolicy.h"
 #include "RoadWetness.h"
 #include "PostFx.h"
@@ -51,6 +52,10 @@ namespace Drivables::GlassRain {
 		if (!std::isfinite(dt) || dt <= 0) return;
 		if (!std::isfinite(speed)) speed = 0;
 		s_wet = GlassRainPolicy::Wet(s_wet, RoadWetness::Raining(), dt, s_tuning);
+		if (UserSettings::PotatoMode()) {
+			if (s_shown) Hide();
+			return;
+		}
 		float air = GlassRainPolicy::Air(speed, s_tuning);
 		float rate = GlassRainPolicy::Rate(air, s_tuning);
 		s_seconds = GlassRainPolicy::Wrap(s_seconds + dt);

@@ -6,6 +6,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1]
 hints = (root / 'drivables/Hints.cpp').read_text()
 controls = (root / 'drivables/RideControls.cpp').read_text()
+parts = (root / 'drivables/HungParts.cpp').read_text()
 
 
 def block(source, marker):
@@ -26,6 +27,7 @@ code = r'''
 #include <string>
 #include "drivables/Hints.h"
 #include "drivables/HintsPolicy.h"
+#include "drivables/MountNoun.h"
 using UInt8 = uint8_t;
 using UInt32 = uint32_t;
 constexpr size_t _TRUNCATE = size_t(-1);
@@ -47,18 +49,44 @@ namespace Drivables::ConfigMenu { unsigned ToggleKey(){return 68;} }
 namespace Drivables::RideControls {
 Binding keys[kActionCount];
 Binding KeyBinding(Action action){return action<Action::Count?keys[(unsigned)action]:Binding{};}
-Layout BuildLayout(Ride ride,Mode mode){return DefaultLayout(ride,mode);}
+Mode s_mode;
+Ride s_ride = Ride::Car;
+uint64_t s_absent;
+bool custom;
+Layout s_layout, s_kitLayout;
+Layout BuildLayout(Ride ride,Mode mode){
+ Layout layout=DefaultLayout(ride,mode);
+ if(custom && ride==Ride::Car && mode==Mode::WeaponDrawn) {
+  Put(layout,Action::Fire,PadButton(kPadLB));
+  Put(layout,Action::Aim,PadButton(kPadRB));
+ }
+ return layout;
+}
+bool PadUsedLast(){return true;}
+bool mouseAim;
+uint8_t heldButton;
+bool ControlKeyHeld(unsigned control){return control==kAimBlock && mouseAim;}
+bool PadHeldAction(Action action){return heldButton==ActionPadCode(s_layout,action,input.controllerBinds) && s_layout.present[(unsigned)action];}
 '''
-code += block(controls, 'void TipPadCodes(')
+for marker in ['static Layout RideLayout(', 'uint8_t PadCode(', 'uint8_t KitPadCode(', 'void TipPadCodes(']:
+    code += block(controls, marker) + '\n'
 code += r'''
+}
+namespace Drivables::HungParts {
+UInt32 GetPlayerVehicle(){return 1;}
+bool Armed(UInt32){return true;}
+''' + block(parts,'bool FreeLook(') + r'''
 }
 namespace Drivables::Hints {
 using namespace HintsPolicy;
+static Ride s_ride = Ride::OnFoot;
+static char s_mountNoun[24] = "horse", s_mountHorn[24] = "";
+static uint8_t s_mountAbilities = 0;
 static void ScanName(UInt32 scan,char (&out)[48]) {
  if(scan)snprintf(out,sizeof out,"KEY %u",scan);else strcpy_s(out,"UNBOUND");
 }
 '''
-for marker in ['static void MouseName(', 'static void BoundControl(', 'static bool Label(', 'static bool Format(', 'void TipText(']:
+for marker in ['static void MouseName(', 'static void BoundControl(', 'static bool Label(', 'static bool Format(', 'static uint64_t KitBindingsAvailable(', 'static bool Build(', 'unsigned TipsFor(', 'void TipText(']:
     code += block(hints, marker) + '\n'
 code += r'''
 }
@@ -89,6 +117,43 @@ int main(){
  input.controllerBinds[RC::kMenuMode]=RC::kPadB;
  for(unsigned i=0;i<RC::kActionCount;i++)RC::keys[i]=RC::DefaultKey((Action)i);
  char tip[512];
+ Hints::s_ride=Ride::Car;
+ for(bool remap : {false,true}) {
+  RC::custom=remap;
+  for(auto mode : {RC::Mode::Riding,RC::Mode::WeaponDrawn}) {
+   RC::s_mode=mode;
+   RC::s_layout=RC::RideLayout();
+   RC::heldButton=RC::kPadLT;
+   assert(!HungParts::FreeLook(1));
+   RC::mouseAim=true;
+   assert(HungParts::FreeLook(1) && !HungParts::FreeLook(2));
+   RC::mouseAim=false;
+   RC::heldButton=remap?RC::kPadRB:RC::kPadLB;
+   assert(HungParts::FreeLook(1)==(mode==RC::Mode::WeaponDrawn));
+   for(const char* id : {"kit.guns","kit.flames","kit.cannon"}) {
+    int i=Find(id);
+    Frame frame{};
+    frame.ride=Ride::Car;
+    frame.states=Bit(kHints[i].state);
+    frame.pad=true;
+    frame.kitAvailable=Hints::KitBindingsAvailable();
+    Runtime runtime{};
+    Hints::Card card;
+    assert(Eligible(runtime,Progress{},Settings{},frame,i));
+    assert(Hints::Build(i,1,false,card));
+    auto text=Flatten(card);
+    assert(text.find("[X]")!=std::string::npos);
+    assert(text.find(remap?"[LB]":"[RB]")!=std::string::npos);
+    if(strcmp(id,"kit.flames")) assert(text.find(remap?"Hold [RB]":"Hold [LB]")!=std::string::npos);
+    input.controllerBinds[RC::kReadyItem]=0xFF;
+    frame.kitAvailable=Hints::KitBindingsAvailable();
+    assert(!Available(runtime,frame,i) && !Hints::Build(i,1,false,card));
+    input.controllerBinds[RC::kReadyItem]=RC::kPadX;
+   }
+  }
+ }
+ RC::custom=false;
+ Hints::s_ride=Ride::OnFoot;
  Hints::TipText(Find("foot.stimpak"),Ride::OnFoot,tip,sizeof tip,true);
  assert(strstr(tip,"[Y]") && !strstr(tip,"KEY "));
  Hints::TipText(Find("car.service"),Ride::Car,tip,sizeof tip,true);
@@ -119,6 +184,16 @@ int main(){
  assert(strstr(tip,"Hold [X]"));
  Hints::TipText(Find("loader.boom"),Ride::Industrial,tip,sizeof tip,true);
  assert(strstr(tip,"[LEFT STICK LEFT]") && strstr(tip,"[LEFT STICK RIGHT]"));
+ {
+  uint8_t codes[RC::kActionCount]={};
+  RC::TipPadCodes(Ride::Car,codes);
+  codes[(unsigned)Action::WeaponToggle]=RC::kPadX;
+  codes[(unsigned)Action::Fire]=RC::kPadY;
+  Hints::Card card;
+  assert(Hints::Format(Find("kit.flames"),Ride::Car,true,codes,"mount",card));
+  auto text=Flatten(card);
+  assert(text.find("[X]")!=std::string::npos && text.find("hold [Y]")!=std::string::npos);
+ }
  Hints::TipText(Find("bike.sprint"),Ride::Bicycle,tip,sizeof tip,true);
  assert(strstr(tip,"[RB]"));
  Hints::TipText(Find("any.recover"),Ride::Hoverbike,tip,sizeof tip,true);
@@ -129,9 +204,33 @@ int main(){
  input.controllerBinds[RC::kActivate]=RC::kPadY;
  unsigned commands=Find("horse.commands");
  Hints::TipText(commands,Ride::OnFoot,tip,sizeof tip,false);
- assert(!strcmp(tip,"Tap [KEY 35] to ride your horse. Hold [KEY 35] for commands."));
+ assert(!strcmp(tip,"Tap [KEY 35] to ride your mount. Hold [KEY 35] for commands."));
  Hints::TipText(commands,Ride::OnFoot,tip,sizeof tip,true);
- assert(!strcmp(tip,"Tap [Y] to ride your horse. Hold [Y] for commands."));
+ assert(!strcmp(tip,"Tap [Y] to ride your mount. Hold [Y] for commands."));
+ Hints::s_ride=Ride::Horse;strcpy_s(Hints::s_mountNoun,"brahmin");
+ auto offered=[](const char* id){
+  unsigned list[kHintCount];
+  unsigned n=Hints::TipsFor(Ride::Horse,list,kHintCount);
+  for(unsigned i=0;i<n;i++) if(int(list[i])==Find(id))return true;
+  return false;
+ };
+ Hints::s_mountAbilities=kNeedHornClip|kNeedBond;
+ strcpy_s(Hints::s_mountHorn,"Moo");
+ assert(offered("mount.horn") && offered("mount.bond"));
+ for(auto id:{"horse.jump","horse.gait","horse.pace","horse.pat","horse.rear","horse.kick","horse.bond"})assert(!offered(id));
+ Hints::TipText(Find("mount.horn"),Ride::Horse,tip,sizeof tip,false);
+ assert(strstr(tip,"Moo"));
+ Hints::s_mountAbilities|=kNeedJump;
+ assert(offered("horse.jump") && !offered("horse.kick"));
+ strcpy_s(Hints::s_mountHorn,"Head butt");
+ Hints::TipText(Find("mount.horn"),Ride::Horse,tip,sizeof tip,true);
+ assert(strstr(tip,"Head butt"));
+ Hints::s_mountAbilities=kNeedCare|kNeedKick|kNeedRear|kNeedJump|kNeedGaitLadder|kNeedBond;
+ assert(offered("horse.kick") && offered("horse.pat") && offered("horse.bond") && offered("horse.gait"));
+ assert(!offered("mount.horn") && !offered("mount.bond"));
+ Hints::TipText(commands,Ride::OnFoot,tip,sizeof tip,true);
+ assert(!strcmp(tip,"Tap [Y] to ride your brahmin. Hold [Y] for commands."));
+ Hints::s_ride=Ride::OnFoot;
  input.keyBinds[RC::kActivate]=0x12;input.controllerBinds[RC::kActivate]=RC::kPadA;
  Hints::TipText(commands,Ride::OnFoot,tip,sizeof tip,false);
  assert(strstr(tip,"Tap [KEY 18]") && strstr(tip,"Hold [KEY 18]"));
@@ -159,7 +258,17 @@ int main(){
    uint8_t codes[RC::kActionCount]={};
    if(pad)RC::TipPadCodes(context,codes);
    Hints::Card card;
-   assert(Hints::Format(i,context,pad,codes,card));
+   assert(Hints::Format(i,context,pad,codes,"mount",card));
+   Hints::Card mount;
+   assert(Hints::Format(i,context,pad,codes,"brahmin",mount));
+   std::string named=Flatten(mount);
+   assert(named.find('{')==std::string::npos);
+   if(strstr(hint.text,"{mount}"))assert(named.find("brahmin")!=std::string::npos);
+   if(strstr(hint.text,"{@Horn}")&&context==Ride::Horse){
+    Hints::Card horn;
+    assert(Hints::Format(i,context,pad,codes,"bighorner",horn,"Head butt"));
+    assert(Flatten(horn).find("Head butt")!=std::string::npos&&Flatten(mount).find("Kick or call")!=std::string::npos);
+   }
    assert(card.count<=Hints::Card::kSegments);
    std::string rendered=Flatten(card);
    assert(rendered.find('{')==std::string::npos);

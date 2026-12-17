@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <optional>
 #include <sstream>
 #include <string>
 #include "RideViews.h"
@@ -52,6 +53,7 @@ namespace Drivables::RideViews {
 	constexpr unsigned kSaveDelayMs = 2000;
 
 	static View s_view[(unsigned)Class::Count];
+	static std::optional<bool> s_thirdPerson;
 	static bool s_loaded = false, s_dirty = false;
 	static unsigned s_changedAt = 0;
 
@@ -92,6 +94,11 @@ namespace Drivables::RideViews {
 			if (line.empty() || line[0] == ';' || line[0] == '[' || eq == std::string::npos) continue;
 			std::string key = line.substr(0, eq), value = line.substr(eq + 1);
 			while (!value.empty() && (value.back() == '\r' || value.back() == ' ')) value.pop_back();
+			if (key == "pov") {
+				if (value == "first") s_thirdPerson = false;
+				else if (value == "third") s_thirdPerson = true;
+				continue;
+			}
 			for (unsigned i = 0; i < (unsigned)Class::Count; i++) {
 				if (key != kClasses[i].name) continue;
 				for (unsigned j = 0; j < kClasses[i].count; j++)
@@ -106,6 +113,7 @@ namespace Drivables::RideViews {
 		UserFilePath(path, sizeof(path));
 		std::ostringstream text;
 		text << ";written by New Vegas Drivables when the camera view changes, safe to delete\n[Views]\n";
+		if (s_thirdPerson.has_value()) text << "pov=" << (*s_thirdPerson ? "third" : "first") << '\n';
 		for (unsigned i = 0; i < (unsigned)Class::Count; i++)
 			text << kClasses[i].name << '=' << kViewNames[(unsigned)s_view[i]] << '\n';
 		if (UserSettings::WriteText(path, text.str())) s_dirty = false;
@@ -131,12 +139,31 @@ namespace Drivables::RideViews {
 
 	bool FramesHull(const Config& c) { return MovesFor(c) == Moves::FrameGap; }
 
+	static void Changed()
+	{
+		s_dirty = true;
+		s_changedAt = GetTickCount();
+	}
+
+	bool EntryThirdPerson(bool fallbackThird)
+	{
+		EnsureLoaded();
+		return s_thirdPerson.value_or(fallbackThird);
+	}
+
+	void RememberPov(bool third)
+	{
+		EnsureLoaded();
+		if (s_thirdPerson == third) return;
+		s_thirdPerson = third;
+		Changed();
+	}
+
 	static void Set(Class type, View view)
 	{
 		if (s_view[(unsigned)type] == view) return;
 		s_view[(unsigned)type] = view;
-		s_dirty = true;
-		s_changedAt = GetTickCount();
+		Changed();
 	}
 
 	void EnterFromFirst(const Config& config)

@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE_CLASSES = {
-    'horse': list(range(21, 33)) + [59, 60, 61],
+    'horse': list(range(21, 33)) + [59, 60, 61, 66, 67],
     'bicycle': [3, 63, 64],
     'motorcycle': [4, 52, 53],
     'car': [1, 2, 7, 9, 10, 13, 14, 15, 16, 33, 34, 43, 44, 57, 58],
@@ -15,7 +15,7 @@ PROFILE_CLASSES = {
     'industrial': [49, 50],
     'other': [6, 8, 12, 17, 18],
     'trailer': [47, 48],
-    'aircraft': [20, 36, 37, 40, 45, 51, 54],
+    'aircraft': [20, 36, 37, 40, 45, 51, 54, 65],
     'boat': [35, 62],
 }
 

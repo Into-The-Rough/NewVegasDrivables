@@ -43,7 +43,7 @@ def main():
         (tmp / 'Boundary.h').write_text(BOUNDARY)
         for name in ['nvse/GameAPI.h', 'nvse/GameOSDepend.h', 'ConfigMenu.h', 'Plane.h', 'Log.h']:
             (tmp / name).write_text('#include "Boundary.h"\n')
-        for name in ['Hints.cpp', 'Hints.h', 'HintsPolicy.h', 'RideControls.h', 'RideControlsPolicy.h']:
+        for name in ['Hints.cpp', 'Hints.h', 'HintsPolicy.h', 'MountNoun.h', 'RideControls.h', 'RideControlsPolicy.h']:
             shutil.copyfile(ROOT / 'drivables' / name, tmp / name)
         for mode, flags in [('release', ['-O2']), ('sanitizers', ['-O1', '-g',
                     '-fsanitize=address,undefined', '-fno-omit-frame-pointer', '-no-pie'])]:

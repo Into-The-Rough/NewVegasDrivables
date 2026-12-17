@@ -53,6 +53,7 @@ namespace Drivables {
 	bool HorsePettingActive(UInt32) { return false; }
 	void PlayOneShotVol(const char*, float, const NiVector3*) { ++sounds; }
 	namespace HorseAppearance { bool IsBase(UInt32 id) { return id==42; } }
+	bool IsLivingMountActor(TESObjectREFR* ref) { return ref && ((Actor*)ref)->baseForm && HorseAppearance::IsBase(((Actor*)ref)->baseForm->refID); }
 	namespace HorseSocial { unsigned updates=0, resets=0; void Update(float,bool){++updates;} void Reset(){++resets;} }
 	namespace HorseCamp {void Reset(){}}
 	namespace HorseStandingGround {void Reset(){}}

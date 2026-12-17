@@ -4,6 +4,8 @@
 #include "nvse/GameAPI.h"
 #include "RideControls.h"
 #include "NativeTravellerFollow.h"
+#include "HorseLead.h"
+#include "CowboyLasso.h"
 #include "VehicleProfiles.h"
 #include "drivables/RideContinuation.h"
 #include "nvse/GameForms.h"
@@ -72,6 +74,8 @@
 #include "drivables/DriveCamera.h"
 #include "drivables/HorseGunPose.h"
 #include "drivables/HorseMount.h"
+#include "drivables/HorseExitContact.h"
+#include "drivables/HorseExitPose.h"
 #include "drivables/HorsePetting.h"
 #include "drivables/RiderArmIK.h"
 #include "drivables/WheelchairRider.h"
@@ -765,17 +769,20 @@ namespace Drivables
 	static void ClearDriverExitBlend(Actor* pc)
 	{
 		NiNode* root = pc ? pc->GetRefNiNode() : nullptr;
-		if (root && root == s_driverExitRoot) {
-			NiAVObject* pivot = (NiAVObject*)((UInt8*(__cdecl*)(UInt8*, const char*))
-				kAddr_GetObjectByName)((UInt8*)root, kRiderPivotName);
-			if (pivot) {
-				pivot->m_transformLocal.translate = { 0, 0, 0 };
-				pivot->m_transformLocal.rotate = { 1,0,0, 0,1,0, 0,0,1 };
-				UpdateSceneObject((UInt8*)pivot);
-			}
-		}
+		NiAVObject* pivot = root && root == s_driverExitRoot ? FindNode(root, kRiderPivotName) : nullptr;
+		bool horse = HorseExitContact::Active();
+		float floor = HorseExitContact::Floor();
+		if (horse && (s_playerSession.driving || !HorseExitContact::Owns(pc, pivot))) pivot = nullptr;
 		s_driverExitRoot = nullptr;
 		s_driverAlignmentWeight = 0;
+		if (horse) HorseExitPose::Clear(pc, root, pivot);
+		HorseExitContact::Reset();
+		if (!pivot) return;
+		pivot->m_transformLocal.translate = {0, 0, 0};
+		pivot->m_transformLocal.rotate = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+		UpdateSceneObject((UInt8*)pivot);
+		auto* player = PlayerCharacter::GetSingleton();
+		if (horse && player && player->GetRefNiNode() == root) HorseExitContact::Trace(player, "release", floor);
 	}
 
 	void BeginSeatedRiderExitBlend(Actor* pc)
@@ -815,6 +822,22 @@ namespace Drivables
 			s_driverExitRestPelvis.x, s_driverExitRestPelvis.y, s_driverExitRestPelvis.z);
 	}
 
+	void BeginHorseRiderExitBlend(Actor* pc, const NiVector3& landing)
+	{
+		if (!IsPlayerRider(pc) || s_driverExitRoot || !s_playerSession.driving || !s_playerSession.cfg.livingMount) return;
+		NiNode* root = pc->GetRefNiNode();
+		auto* pivot = root ? FindNode(root, kRiderPivotName) : nullptr;
+		auto* pelvis = pivot ? FindNode(root, "Bip01 Pelvis") : nullptr;
+		if (!pelvis || !HorseExitContact::Capture(pc, root, pivot, landing)) return;
+		HorseExitPose::Capture(pc, root, pivot);
+		s_driverExitRestPelvis = {};
+		s_driverExitFullPelvis = pelvis->m_transformLocal.translate;
+		s_driverExitAnchor = pivot->m_transformWorld;
+		s_driverExitRoot = root;
+		s_driverAlignmentWeight = 1;
+		s_driverExitStart = GetTickCount();
+	}
+
 	void ApplySeatedRiderExitBlend(Actor* pc)
 	{
 		if (!s_driverExitRoot) return;
@@ -825,6 +848,13 @@ namespace Drivables
 		}
 		NiAVObject* pivot = (NiAVObject*)((UInt8*(__cdecl*)(UInt8*, const char*))
 			kAddr_GetObjectByName)((UInt8*)root, kRiderPivotName);
+		const bool horse = HorseExitContact::Active();
+		if (horse && s_playerSession.driving && !HorseExitContact::Applied() && HorseExitContact::Owns(pc, pivot)
+			&& GetTickCount() - s_driverExitStart < 100) return;
+		if (horse && (s_playerSession.driving || !HorseExitContact::Owns(pc, pivot))) {
+			ClearDriverExitBlend(nullptr);
+			return;
+		}
 		NiAVObject* parent = pivot ? pivot->m_parent : nullptr;
 		NiAVObject* pelvis = (NiAVObject*)((UInt8*(__cdecl*)(UInt8*, const char*))
 			kAddr_GetObjectByName)((UInt8*)root, "Bip01 Pelvis");
@@ -838,10 +868,24 @@ namespace Drivables
 		float weight = RiderAlignment::PoseWeight(pelvis->m_transformLocal.translate,
 			s_driverExitRestPelvis, s_driverExitFullPelvis, s_driverAlignmentWeight);
 		//a later pose such as prone moves the pelvis too, so the weight only falls and the fade ends it
-		float fade = 1.0f - (GetTickCount() - s_driverExitStart) * .001f / kDriverExitFadeSeconds;
+		const auto now = GetTickCount();
+		bool first = horse && !HorseExitContact::Applied();
+		if (first) s_driverExitStart = now;
+		float elapsed = (now - s_driverExitStart) * .001f;
+		float fade = 1.0f - elapsed / kDriverExitFadeSeconds;
+		float poseWeight = -1.f;
+		if (horse) {
+			poseWeight = HorseExitPose::Apply(pc, root, pivot, elapsed);
+			auto* player = PlayerCharacter::GetSingleton();
+			if (!player || player != pc || player->GetRefNiNode() != root || s_driverExitRoot != root
+				|| s_playerSession.driving || !HorseExitContact::Owns(player, pivot)
+				|| FindNode(root, kRiderPivotName) != pivot || pivot->m_parent != parent) return;
+			weight = HorseExitContact::Weight(pc, root, pivot, weight);
+			fade = 1.f - std::fmax(0.f, elapsed - .16f) / .24f;
+		}
 		if (weight > s_driverAlignmentWeight) weight = s_driverAlignmentWeight;
 		if (weight > fade) weight = fade;
-		if (weight <= 0) {
+		if (weight <= 0 && poseWeight <= 0) {
 			ClearDriverExitBlend(pc);
 			Log("car transition exit alignment released at %s",
 				fade <= 0 ? "the end of its fade" : "neutral sampled pelvis");
@@ -857,9 +901,22 @@ namespace Drivables
 		((void(__thiscall*)(NiMatrix33*, NiMatrix33*, NiMatrix33*))kAddr_MatrixMultiply)(
 			&inverse, &target, &s_driverExitAnchor.rotate);
 		NiMatrix33 identity = { 1,0,0, 0,1,0, 0,0,1 };
-		BlendCameraRotation(identity, target, weight, pivot->m_transformLocal.rotate);
+		BlendCameraRotation(identity, target, poseWeight >= 0.f ? poseWeight : weight, pivot->m_transformLocal.rotate);
+		if (horse && !HorseExitContact::Place(pc, root, pivot, std::fmax(weight, poseWeight), fade)) {
+			ClearDriverExitBlend(pc);
+			return;
+		}
 		s_driverAlignmentWeight = weight;
 		UpdateSceneObject((UInt8*)pivot);
+		if (horse) {
+			auto* player = PlayerCharacter::GetSingleton();
+			if (player && player->GetRefNiNode() == root && HorseExitContact::Owns(player, pivot)) {
+				if (first) HorseExitContact::Trace(player, "placed", HorseExitContact::Floor());
+#if DRIVABLES_BUILD_MODE == 0
+				else HorseExitContact::TraceBlend(player, poseWeight);
+#endif
+			}
+		}
 	}
 
 	static void ResetSeatedRiderVisual(Actor* pc)
@@ -3687,7 +3744,7 @@ namespace Drivables
 			if (formID != kFormID_ChairDynamicIdle
 				&& s_seatedRiderIdleFormID == kFormID_ChairDynamicIdle
 				&& actor && actor->baseProcess)
-				IdleCleanup::StopOwned(actor->baseProcess->GetAnimData(), s_seatedRiderIdleFormID);
+				s_cur->driverIdle.Stop(actor->baseProcess->GetAnimData());
 			if (!RideContinuation::Current(continuation)) return;
 			s_seatedRiderIdleFormID = formID;
 			SetSeatedRiderAxis();
@@ -3760,6 +3817,7 @@ namespace Drivables
 		UInt32 baseID = OneBody::IsHull(veh->refID)
 			? OneBody::ProfileFormForHull(veh->refID) : veh->baseForm->refID;
 		s_seatedRiderBaseLow = BuiltinVehicleLow(baseID);
+		s_cur->driverIdle = {};
 		s_seatedRiderIdleFormID = 0;
 		s_seatedRiderIdleRequests = 0;
 		s_seatedRiderIdleRetry = 0;
@@ -3832,11 +3890,10 @@ namespace Drivables
 			Log("driver body anim data missing");
 			return;
 		}
-		animData->PlayIdle((TESIdleForm*)form);
+		if (!s_cur->driverIdle.Ready(animData, pc)) return;
 		s_seatedRiderIdleRequests = 1;
 		s_seatedRiderIdleRetry = 0.25f;
-		Log("driver body active base %06X seat %.1f/%.1f/%.1f", s_seatedRiderBaseLow,
-			s_seatedRiderSeatLocal.x, s_seatedRiderSeatLocal.y, s_seatedRiderSeatLocal.z);
+		s_cur->driverIdle.Submit(animData, (TESIdleForm*)form);
 	}
 	//the profile's left and right idles replace the centre idle by steer direction with
 	//hysteresis and a dwell, the engine's own idle blend carries the arms between the poses
@@ -3968,7 +4025,7 @@ namespace Drivables
 			&& (pc->baseProcess->GetWantsWeaponOut() || pc->baseProcess->IsWeaponOut())) {
 			if (CarAnim::Active(s_carAnim))
 				CarAnim::Suspend(s_carAnim, pc);
-			else IdleCleanup::StopOwned(animData, s_seatedRiderIdleFormID);
+			else s_cur->driverIdle.Stop(animData);
 			if (!RideContinuation::Current(continuation)) return;
 			s_seatedRiderIdleActive = false;
 			s_seatedRiderIdleRetry = 0;
@@ -3989,8 +4046,14 @@ namespace Drivables
 			if (s_seatedRiderIdleActive) s_seatedRiderIdleEverActive = true;
 			return;
 		}
-		if (animData->idleAnim && animData->idleAnim->idleForm
-			&& animData->idleAnim->idleForm->refID == s_seatedRiderIdleFormID) {
+		auto& request = s_cur->driverIdle;
+		if (request.Bind(animData)) {
+			s_seatedRiderIdleActive = s_seatedRiderIdleEverActive = false;
+			s_seatedRiderIdleRequests = 0;
+			s_seatedRiderIdleRetry = 0;
+		}
+		if (!request.Observe(animData, dt)) return;
+		if (IdleQueue::Playing(animData, s_seatedRiderIdleFormID)) {
 			s_seatedRiderIdleRetry = 0;
 			if (!s_seatedRiderIdleActive) {
 				s_seatedRiderIdleActive = true;
@@ -4005,9 +4068,10 @@ namespace Drivables
 			if (s_seatedRiderIdleRetry > 0) return;
 			TESForm* next = LookupForm(s_seatedRiderIdleFormID);
 			if (!next || next->typeID != kFormType_TESIdleForm || !animData->nSceneRoot) return;
-			animData->PlayIdle((TESIdleForm*)next);
-			if (!RideContinuation::Current(continuation)) return;
+			if (!request.Ready(animData, pc) || s_seatedRiderIdleRequests >= 4) return;
 			s_seatedRiderIdleRetry = 0.25f;
+			++s_seatedRiderIdleRequests;
+			request.Submit(animData, (TESIdleForm*)next);
 			return;
 		}
 		bool interrupted = s_seatedRiderIdleActive;
@@ -4031,11 +4095,10 @@ namespace Drivables
 		}
 		TESForm* form = LookupForm(s_seatedRiderIdleFormID);
 		if (!form || form->typeID != kFormType_TESIdleForm) return;
-		animData->PlayIdle((TESIdleForm*)form);
-		if (!RideContinuation::Current(continuation)) return;
+		if (!request.Ready(animData, pc)) return;
 		++s_seatedRiderIdleRequests;
 		s_seatedRiderIdleRetry = s_seatedRiderIdleEverActive ? 0.75f : 0.25f;
-		Log("driver body idle request %u", s_seatedRiderIdleRequests);
+		request.Submit(animData, (TESIdleForm*)form);
 	}
 	//animated is the actor the stop may dispatch animation on, none for a dying body
 	static void EndSeatedRider(Actor* pc, Actor* animated, bool restoreWeapon)
@@ -4067,7 +4130,7 @@ namespace Drivables
 					animData->queuedIdleAnim && animData->queuedIdleAnim->idleForm ? animData->queuedIdleAnim->idleForm->refID : 0,
 					animData->queuedIdleAnim && animData->queuedIdleAnim->agSequence ? animData->queuedIdleAnim->agSequence->state : 0);
 				continuation = RideContinuation::Capture(pc, animData);
-				IdleCleanup::StopOwned(animData, s_seatedRiderIdleFormID);
+				s_cur->driverIdle.Stop(animData);
 				if (!RideContinuation::Current(continuation)) return;
 				Log("driver body stopped, owned idle remaining %u",
 					IdleCleanup::Owns(animData, s_seatedRiderIdleFormID) ? 1u : 0u);
@@ -4079,6 +4142,7 @@ namespace Drivables
 			&& (s_seatedRiderSavedWantsWeaponOut || s_seatedRiderSavedWeaponOut))
 			animated->SetWantsWeaponOut(true);
 		s_seatedRiderActive = false;
+		s_cur->driverIdle = {};
 		s_seatedRiderIdleFormID = 0;
 		s_seatedRiderIdleRequests = 0;
 		s_seatedRiderIdleRetry = 0;
@@ -4126,6 +4190,8 @@ namespace Drivables
 		if (!actor) return;
 		bool player = IsPlayerRider(actor);
 		PlayerCharacter* pc = player ? (PlayerCharacter*)actor : nullptr;
+		r.handlebarIdle = {};
+		r.bodyIdle = {};
 		r.idleFormID = 0;
 		r.bodyIdleFormID = 0;
 		r.idleRequests = 0;
@@ -4207,11 +4273,11 @@ namespace Drivables
 			AnimData* bodyAnimData = actor->baseProcess->GetAnimData();
 			//PlayIdle on a rootless actor is an engine crash, MaintainBicycleBodyIdle
 			//requests once the 3d lands
-			if (bodyAnimData && bodyAnimData != animData && bodyAnimData->nSceneRoot) {
-				bodyAnimData->PlayIdle((TESIdleForm*)bodyForm);
+			if (bodyAnimData != animData && r.bodyIdle.Ready(bodyAnimData, actor)) {
 				r.bodyIdleRequests = 1;
 				r.bodyIdleRetry = 0.25f;
-				Log("bicycle body rider idle requested 1");
+				if (!r.bodyIdle.Submit(bodyAnimData, (TESIdleForm*)bodyForm)) return;
+				if (pc) animData = pc->animData1stPerson;
 			}
 		}
 		if (!player) return;
@@ -4223,10 +4289,10 @@ namespace Drivables
 			Log("bicycle handlebar idle deferred in 3rd person");
 			return;
 		}
-		animData->PlayIdle((TESIdleForm*)form);
+		if (!r.handlebarIdle.Ready(animData, pc)) return;
 		r.idleRequests = 1;
 		r.idleRetry = 0.25f;
-		Log("bicycle handlebar idle requested 1");
+		r.handlebarIdle.Submit(animData, (TESIdleForm*)form, true);
 	}
 	void StartBicycleRider(PlayerCharacter* pc, TESObjectREFR* veh)
 	{
@@ -4244,8 +4310,13 @@ namespace Drivables
 		AnimData* firstPerson = IsPlayerRider(actor)
 			? ((PlayerCharacter*)actor)->animData1stPerson : nullptr;
 		if (!animData || animData == firstPerson) return;
-		if (animData->idleAnim && animData->idleAnim->idleForm
-			&& animData->idleAnim->idleForm->refID == r.bodyIdleFormID) {
+		if (r.bodyIdle.Bind(animData)) {
+			r.bodyIdleActive = r.bodyIdleEverActive = false;
+			r.bodyIdleRequests = 0;
+			r.bodyIdleRetry = 0;
+		}
+		if (!r.bodyIdle.Observe(animData, dt, false)) return;
+		if (IdleQueue::Playing(animData, r.bodyIdleFormID)) {
 			r.bodyIdleRetry = 0;
 			if (!r.bodyIdleActive) {
 				r.bodyIdleActive = true;
@@ -4266,12 +4337,10 @@ namespace Drivables
 		}
 		TESForm* form = LookupForm(r.bodyIdleFormID);
 		if (!form || form->typeID != kFormType_TESIdleForm) return;
-		auto continuation = RideContinuation::Capture(actor, animData, false);
-		animData->PlayIdle((TESIdleForm*)form);
-		if (!RideContinuation::Current(continuation)) return;
+		if (!r.bodyIdle.Ready(animData, actor)) return;
 		++r.bodyIdleRequests;
 		r.bodyIdleRetry = 0.25f;
-		Log("bicycle body rider idle requested %u", r.bodyIdleRequests);
+		r.bodyIdle.Submit(animData, (TESIdleForm*)form, false);
 	}
 	void MaintainBicycleBodyIdle(PlayerCharacter* pc, float dt)
 	{
@@ -4284,6 +4353,12 @@ namespace Drivables
 		if (!r.idleFormID || !pc) return;
 		AnimData* animData = pc->animData1stPerson;
 		if (!animData) return;
+		if (r.handlebarIdle.Bind(animData)) {
+			r.idleActive = r.idleEverActive = false;
+			r.idleRequests = 0;
+			r.idleRetry = 0;
+		}
+		if (!r.handlebarIdle.Observe(animData, dt, true)) return;
 		if (IdleHandover::ForeignBusy(animData, [&r](TESIdleForm* form) {
 				return form && form->refID == r.idleFormID;
 			})) {
@@ -4295,8 +4370,7 @@ namespace Drivables
 			r.idleBlocked = false;
 			return;
 		}
-		if (animData->idleAnim && animData->idleAnim->idleForm
-			&& animData->idleAnim->idleForm->refID == r.idleFormID) {
+		if (IdleQueue::Playing(animData, r.idleFormID)) {
 			r.idleRetry = 0;
 			if (!r.idleActive) {
 				r.idleActive = true;
@@ -4311,12 +4385,10 @@ namespace Drivables
 		if (r.idleRetry > 0) return;
 		TESForm* form = LookupForm(r.idleFormID);
 		if (!form || form->typeID != kFormType_TESIdleForm) return;
-		auto continuation = RideContinuation::Capture(pc, animData, true);
-		animData->PlayIdle((TESIdleForm*)form);
-		if (!RideContinuation::Current(continuation)) return;
+		if (!r.handlebarIdle.Ready(animData, pc)) return;
 		++r.idleRequests;
 		r.idleRetry = 0.25f;
-		Log("bicycle handlebar idle requested %u", r.idleRequests);
+		r.handlebarIdle.Submit(animData, (TESIdleForm*)form, true);
 	}
 
 	void SuspendBicycleRiderIdle(PlayerCharacter* pc)
@@ -4327,7 +4399,7 @@ namespace Drivables
 		r.idleActive = false;
 		r.idleRetry = 0;
 		//the request may still be queued or easing in, either would play once 1st person returns
-		IdleCleanup::StopOwned(pc ? pc->animData1stPerson : nullptr, r.idleFormID);
+		r.handlebarIdle.Stop(pc ? pc->animData1stPerson : nullptr, true);
 		Log("bicycle handlebar idle suspended in 3rd person");
 	}
 
@@ -4371,17 +4443,19 @@ namespace Drivables
 			AnimData* animData = pc ? pc->animData1stPerson : nullptr;
 			if (IdleCleanup::Owns(animData, r.idleFormID)) {
 				auto firstPerson = RideContinuation::Capture(actor, animData, true);
-				IdleCleanup::StopOwned(animData, r.idleFormID);
+				r.handlebarIdle.Stop(animData, true);
 				if (!RideContinuation::Current(firstPerson)
 					|| !RideContinuation::Current(continuation)) return;
 			}
 			AnimData* bodyAnimData = actor->baseProcess ? actor->baseProcess->GetAnimData() : nullptr;
 			if (bodyAnimData != animData && IdleCleanup::Owns(bodyAnimData, r.bodyIdleFormID)) {
 				continuation = RideContinuation::Capture(actor, bodyAnimData);
-				IdleCleanup::StopOwned(bodyAnimData, r.bodyIdleFormID);
+				r.bodyIdle.Stop(bodyAnimData);
 				if (!RideContinuation::Current(continuation)) return;
 			}
 		}
+		r.handlebarIdle = {};
+		r.bodyIdle = {};
 		r.idleFormID = 0;
 		r.bodyIdleFormID = 0;
 		r.idleRequests = 0;
@@ -4830,7 +4904,9 @@ namespace Drivables
 		{
 			UInt32 flags = s_original(actor);
 			ActorMover* mover = actor ? actor->actorMover : nullptr;
-			if (!mover || !mover->forcedMoveMode || !IsActiveLivingMount(actor->refID))
+			if (!mover || !mover->forcedMoveMode
+				|| (!IsActiveLivingMount(actor->refID) && !HorseLead::OwnsMovement(actor->refID)
+					&& !CowboyLasso::OwnsHorseMovement(actor->refID)))
 				return flags;
 			//forcemovemode sets intent; getmovementflags reads the worker's last
 			//published result. pick the ridden gait from intent without touching
@@ -4862,7 +4938,9 @@ namespace Drivables
 		if (actor)
 			suppress = IsAiRootMotionDriver(actor->refID)
 				|| SuppressCompanionRootMotion(actor->refID)
-				|| (IsActiveLivingMount(actor->refID) && !NativeTravellerFollow::Moving(actor->refID))
+				|| ((IsActiveLivingMount(actor->refID) || HorseLead::OwnsMovement(actor->refID)
+						|| CowboyLasso::OwnsHorseMovement(actor->refID))
+					&& !NativeTravellerFollow::Moving(actor->refID))
 				|| IsWorkerVehicleBase(actor->baseForm);
 		bool result = s_originalRootMotion(animData, delta, actor, rotate, zeroZ);
 		if (delta && suppress)
@@ -4884,10 +4962,12 @@ namespace Drivables
 					delta->x, delta->y, delta->z);
 			}
 			memset(delta, 0, sizeof(*delta));
-		}
-		else if (result && !rotate && zeroZ)
+		} else if (result && !rotate && zeroZ) {
 			//0x9e9f2f feeds local displacement to the native character controller.
 			LimitHorsePetApproachStep(actor, delta);
+			HorseLead::LimitPlayerStep(actor, delta);
+			CowboyLasso::LimitPlayerStep(actor, delta);
+		}
 		return result;
 	}
 

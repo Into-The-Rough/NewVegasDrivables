@@ -6,6 +6,14 @@
 #include "FovProbe.h"
 #include "drivables/Log.h"
 #include "drivables/SceneApi.h"
+#if DRIVABLES_BUILD_MODE == 0
+#include "drivables/ActorAnimationApi.h"
+#include "drivables/HorseFalls.h"
+#include "drivables/RideApi.h"
+#include "drivables/ThermalView.h"
+#include "drivables/VehicleProfiles.h"
+#include "drivables/VehicleRefApi.h"
+#endif
 #include <cmath>
 #include <cstring>
 
@@ -15,9 +23,6 @@ namespace Drivables::FovProbe {
 	static float s_left = 0, s_next = 0;
 	static int s_lastPov = -1;
 	static AnimData* s_lastArms = nullptr;
-	static UInt16 s_groups[8] = {};
-	static float s_lastWorldFov = 0;
-	static bool s_animationChanged = false;
 
 	void Arm(const char* reason)
 	{
@@ -27,6 +32,82 @@ namespace Drivables::FovProbe {
 		s_reason = reason;
 		s_left = kWindow;
 		s_next = 0;
+	}
+
+#if DRIVABLES_BUILD_MODE == 0
+	static unsigned s_exitHorse;
+	static std::uint64_t s_exitGeneration;
+	static float s_exitAge;
+	static unsigned s_exitSample;
+
+	static void DumpHorse(PlayerCharacter* player, unsigned id, float age)
+	{
+		auto* ref = ResolveVehicleRef(id);
+		bool actor = ref && ref->IsActor();
+		bool deleted = ref && ref->IsDeleted();
+		bool disabled = ref && !deleted && ref->GetDisabled();
+		if (!actor || deleted || disabled) {
+			Log("horse exit visibility: %08X t %.2f resolved %u actor %u deleted %u disabled %u", id, age, ref != nullptr, actor, deleted, disabled);
+			return;
+		}
+		auto* horse = static_cast<Actor*>(ref);
+		auto motion = HorseFalls::Read(horse, reinterpret_cast<bhkCharacterController*>(GetCharCtrl(horse)));
+		auto* root = horse->GetRefNiNode();
+		static NiFixedString name = NiFixedString::Intern("Horse Body");
+		auto* shape = root ? root->GetObjectByName(&name) : nullptr;
+		auto* body = shape ? shape->GetNiGeometry() : nullptr;
+		auto* shader = body ? body->shaderProp : nullptr;
+		auto* fade = root ? root->GetFadeNode() : nullptr;
+		auto* bound = body ? body->m_kWorldBound : nullptr;
+		const NiVector3 absent(0, 0, 0);
+		const auto& pos = horse->position;
+		const auto& rootPos = root ? root->m_transformWorld.translate : absent;
+		const auto& center = bound ? bound->center : absent;
+		float x = -1, y = -1;
+		bool ahead = false;
+		bool projected = bound && ThermalView::WorldToView(center, &x, &y, &ahead);
+		int onScreen = projected ? int(ahead && x >= 0 && x <= 1 && y >= 0 && y <= 1) : -1;
+		float dx = player->position.x - pos.x, dy = player->position.y - pos.y;
+		float c = std::cos(horse->rotation.z), s = std::sin(horse->rotation.z);
+		Log("horse exit visibility: %08X t %.2f cell %08X life %u pos %.1f/%.1f/%.1f ctrl %u vel %.2f/%.2f/%.2f "
+			"root %p flags %08X at %.1f/%.1f/%.1f fade %.3f body %p flags %08X bound %.1f/%.1f/%.1f r %.1f alpha %.3f/%.3f "
+			"player side/fwd %.1f/%.1f center-on-screen %d uv %.2f/%.2f",
+			id, age, horse->parentCell ? horse->parentCell->refID : 0, horse->lifeState, pos.x, pos.y, pos.z,
+			motion.valid, motion.velocity.x, motion.velocity.y, motion.velocity.z,
+			root, root ? root->m_flags : 0, rootPos.x, rootPos.y, rootPos.z, fade ? fade->currentFade : -1.f,
+			body, body ? body->m_flags : 0, center.x, center.y, center.z, bound ? bound->radius : -1.f,
+			shader ? shader->alpha : -1.f, shader ? shader->fadeAlpha : -1.f,
+			dx * c - dy * s, dx * s + dy * c, onScreen, x, y);
+	}
+
+	static void TickHorse(PlayerCharacter* player, float dt)
+	{
+		if (!s_exitHorse) return;
+		if (s_exitGeneration != VehicleProfiles::LifetimeGeneration() || GetPlayerVehicle() || !player) {
+			s_exitHorse = 0;
+			return;
+		}
+		if (!std::isfinite(dt) || dt <= 0) return;
+		constexpr float window = 2.f;
+		float age = s_exitAge;
+		s_exitAge += dt;
+		if (age < s_exitSample * kInterval) return;
+		unsigned id = s_exitHorse;
+		if (age >= window) s_exitHorse = 0;
+		if (age >= window + kInterval) return;
+		s_exitSample = unsigned(age / kInterval) + 1;
+		DumpHorse(player, id, age);
+	}
+#endif
+
+	void HorseExit(unsigned horseID)
+	{
+#if DRIVABLES_BUILD_MODE == 0
+		s_exitHorse = horseID;
+		s_exitGeneration = VehicleProfiles::LifetimeGeneration();
+		s_exitAge = 0;
+		s_exitSample = 0;
+#endif
 	}
 
 	static const float* At(const void* base, UInt32 offset) { return (const float*)((const UInt8*)base + offset); }
@@ -159,6 +240,8 @@ namespace Drivables::FovProbe {
 	{
 #if DRIVABLES_BUILD_MODE != 0
 		return;
+#else
+		TickHorse(pc, dt);
 #endif
 		if (!pc) return;
 		AnimData* arms = pc->animData1stPerson;
@@ -166,28 +249,18 @@ namespace Drivables::FovProbe {
 			s_lastArms = arms;
 			if (arms) Arm("arms created");
 		}
-		if (arms && memcmp(s_groups, arms->animGroupIDs, sizeof(s_groups))) {
-			memcpy(s_groups, arms->animGroupIDs, sizeof(s_groups));
-			s_animationChanged = true;
-		}
-		if (fabsf(pc->worldFOV - s_lastWorldFov) > 0.5f) {
-			s_lastWorldFov = pc->worldFOV;
-			s_animationChanged = true;
-		}
 		int pov = pc->is3rdPerson ? 1 : 0;
 		if (s_lastPov != -1 && pov != s_lastPov && (!s_reason || strcmp(s_reason, "exit")))
 			Arm(pov ? "pov to 3rd" : "pov to 1st");
 		s_lastPov = pov;
 		s_next -= dt;
-		if (s_next <= 0 && (s_left > 0 || s_animationChanged)) {
+		if (s_next <= 0 && s_left > 0) {
 			s_next = kInterval;
-			if (s_left <= 0) s_reason = "animation";
 			Dump(pc);
 			DumpRig(pc);
 			DumpRenderCamera(pc);
 			DumpOffsets(pc);
 			DumpAnimation(arms);
-			s_animationChanged = false;
 		}
 		s_left -= dt;
 		if (s_left <= 0) {

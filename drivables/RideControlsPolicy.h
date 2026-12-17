@@ -18,6 +18,7 @@ namespace Drivables
 			Tank,
 			Industrial,
 			Balloon,
+			Glider,
 			Count
 		};
 
@@ -40,6 +41,8 @@ namespace Drivables
 			Thermal,
 			Footwork,
 			UseSkateboard,
+			AirLeanForward,
+			AirLeanBack,
 			Count
 		};
 
@@ -227,7 +230,10 @@ namespace Drivables
 			return Ride::Car;
 		}
 
-		inline bool IsMove(Action action) { return action <= Action::MoveRight; }
+		inline bool IsMove(Action action)
+		{
+			return action <= Action::MoveRight || action == Action::AirLeanForward || action == Action::AirLeanBack;
+		}
 
 		inline Binding DefaultKey(Action action)
 		{
@@ -240,6 +246,8 @@ namespace Drivables
 			case Action::Jump: return FromControl(kJump);
 			case Action::Crouch: return FromControl(kCrouch);
 			case Action::Boost: return FromKey(42);
+			case Action::AirLeanForward: return FromKey(42);
+			case Action::AirLeanBack: return FromKey(29);
 			case Action::Handbrake: return FromKey(56);
 			case Action::Horn: return FromKey(19);
 			case Action::Lights: return FromKey(38);
@@ -378,6 +386,8 @@ namespace Drivables
 				PutWeapons(layout, mode);
 				break;
 			case Ride::Motorbike:
+				KeyOnly(layout, Action::AirLeanForward);
+				KeyOnly(layout, Action::AirLeanBack);
 				Put(layout, Action::Jump, PadControl(kJump));
 				Put(layout, Action::Handbrake, drawn ? PadBinding{} : PadButton(kPadLB));
 				Put(layout, Action::Boost, drawn ? PadBinding{} : PadButton(kPadRB));
@@ -450,6 +460,10 @@ namespace Drivables
 				Put(layout, Action::Flare, PadButton(kPadLT));
 				KeyOnly(layout, Action::Boost);
 				break;
+			case Ride::Glider:
+				Put(layout, Action::Jump, PadButton(kPadRB));
+				Put(layout, Action::Crouch, PadButton(kPadLB));
+				break;
 			case Ride::Balloon:
 				Put(layout, Action::Jump, PadButton(kPadRB));
 				Put(layout, Action::Crouch, PadButton(kPadLB));
@@ -498,7 +512,7 @@ namespace Drivables
 		inline bool TriggersDrive(Ride ride)
 		{
 			return ride != Ride::OnFoot && ride != Ride::Parachute && ride != Ride::Vertibird
-				&& ride != Ride::Balloon && ride != Ride::Tank;
+				&& ride != Ride::Balloon && ride != Ride::Glider && ride != Ride::Tank;
 		}
 
 		inline bool HoldSatisfied(bool down, unsigned downSinceMs, unsigned nowMs)
@@ -523,20 +537,23 @@ namespace Drivables
 			case Action::MoveBack: return triggers ? pad.leftTrigger > kTriggerIntent : pad.leftY < -kStickThreshold;
 			case Action::MoveLeft: return pad.leftX < -kStickThreshold;
 			case Action::MoveRight: return pad.leftX > kStickThreshold;
+			case Action::AirLeanForward: return ride == Ride::Motorbike && PadHeld(pad, kPadLSUp);
+			case Action::AirLeanBack: return ride == Ride::Motorbike && PadHeld(pad, kPadLSDown);
 			default: return false;
 			}
 		}
 
 		constexpr const char* kRideNames[kRideCount] = {
 			"OnFoot", "Car", "Motorbike", "Bicycle", "Skateboard", "Hopper", "Horse",
-			"Hoverbike", "Vertibird", "Plane", "Boat", "Parachute", "Tank", "Industrial", "Balloon"};
+			"Hoverbike", "Vertibird", "Plane", "Boat", "Parachute", "Tank", "Industrial", "Balloon", "Glider"};
 
 		constexpr const char* kActionNames[kActionCount] = {
 			"MoveForward", "MoveBack", "MoveLeft", "MoveRight", "Exit", "Jump", "Crouch", "Boost",
 			"Handbrake", "Horn", "Lights", "RadioPower", "RadioNext", "LookBack", "Ignition", "Recover",
 			"WeaponToggle", "Reload", "Fire", "Aim", "Payload", "LandingGear", "Cruise", "FreeLook", "Map",
 			"HorseCare", "RudderLeft", "RudderRight", "TrimToggle", "TrimUp", "TrimDown", "TrimIn",
-			"TrimOut", "TrimReset", "Kick", "Throw", "Flare", "Camera", "Work", "Thermal", "Footwork", "UseSkateboard"};
+			"TrimOut", "TrimReset", "Kick", "Throw", "Flare", "Camera", "Work", "Thermal", "Footwork", "UseSkateboard",
+			"AirLeanForward", "AirLeanBack"};
 
 		struct PadOverride
 		{
@@ -600,8 +617,8 @@ namespace Drivables
 		}
 
 		constexpr const char* kRideLabels[kRideCount] = {
-			"ON FOOT", "CAR", "MOTORBIKE", "BICYCLE", "SKATEBOARD", "HOPPER", "HORSE",
-			"HOVERBIKE", "VERTIBIRD", "PLANE", "BOAT", "PARACHUTE", "TANK", "INDUSTRIAL", "BALLOON"};
+			"ON FOOT", "CAR", "MOTORBIKE", "BICYCLE", "SKATEBOARD", "HOPPER", "MOUNT",
+			"HOVERBIKE", "VERTIBIRD", "PLANE", "BOAT", "PARACHUTE", "TANK", "INDUSTRIAL", "BALLOON", "HANG GLIDER"};
 
 		inline const char* ActionLabel(Ride ride, Action action)
 		{
@@ -614,13 +631,17 @@ namespace Drivables
 					: ride == Ride::Skateboard                                     ? "Ollie"
 					: ride == Ride::Hopper                                         ? "Charged jump"
 					: ride == Ride::Hoverbike                                      ? "Hop"
+					: ride == Ride::Glider                                         ? "Launch"
 					: ride == Ride::Vertibird                                      ? "Climb"
 					: ride == Ride::Balloon                                        ? "Burner"
 																				   : "Jump";
 			case Action::Crouch:
-				return ride == Ride::Vertibird ? "Descend" : ride == Ride::Balloon ? "Crown vent"
-					: ride == Ride::Parachute                                      ? "Fast descent"
-																				   : "Crouch";
+				return ride == Ride::Glider ? "Air brake" : ride == Ride::Vertibird ? "Descend"
+					: ride == Ride::Balloon                                         ? "Crown vent"
+					: ride == Ride::Parachute                                       ? "Fast descent"
+																					: "Crouch";
+			case Action::AirLeanForward: return "Lean forward in air";
+			case Action::AirLeanBack: return "Lean back in air";
 			case Action::Boost:
 				return ride == Ride::Bicycle ? "Sprint" : ride == Ride::Skateboard ? "Sprint kick"
 					: ride == Ride::Horse ? "Gait up / sprint" : ride == Ride::Parachute ? "Dive" : "Boost";
@@ -628,7 +649,9 @@ namespace Drivables
 				return ride == Ride::Horse ? "Stop" : ride == Ride::Skateboard ? "Manual" : "Handbrake";
 			case Action::Horn:
 				return ride == Ride::Car ? "Horn / siren" : ride == Ride::Bicycle ? "Bell"
-					: ride == Ride::Horse ? "Hoof kick" : ride == Ride::Hoverbike ? "Repulsor" : "Horn";
+					: ride == Ride::Horse                                         ? "Kick or call"
+					: ride == Ride::Hoverbike                                     ? "Repulsor"
+																				  : "Horn";
 			case Action::Lights: return ride == Ride::Vertibird ? "Searchlight" : "Lights";
 			case Action::RadioPower: return "Radio on / off";
 			case Action::RadioNext: return "Next station";

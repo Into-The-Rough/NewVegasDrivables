@@ -76,10 +76,18 @@ namespace VehicleAudio
 			return t * t * (3.0f - 2.0f * t);
 		}
 
+		//choose recordings in source rpm and bend only the playback speed
+		float PlaybackRPM(const Profile& profile, float rpm)
+		{
+			if (profile.pitchRise <= 0) return rpm;
+			float rise = SmoothStep(profile.pitchRiseStartRPM, profile.pitchRiseEndRPM, rpm);
+			return rpm * (1.0f + profile.pitchRise * rise);
+		}
+
 		bool Represents(const Profile& profile, const RpmNode& node, float rpm)
 		{
 			if (!(node.rpm > 0) || !(rpm >= 0)) return false;
-			float ratio = rpm / node.rpm;
+			float ratio = PlaybackRPM(profile, rpm) / node.rpm;
 			return ratio >= profile.pitchMin && ratio <= profile.pitchMax;
 		}
 
@@ -221,6 +229,12 @@ namespace VehicleAudio
 		float physicalSpan = profile.physicalRedlineRPM - profile.physicalIdleRPM;
 		float sourceSpan = profile.sourceRedlineRPM - profile.sourceIdleRPM;
 		float t = (rpm - profile.physicalIdleRPM) / physicalSpan;
+		if (profile.midrangeLift > 0 && t > 0.2f && t < 1.0f) {
+			//zero slope at both joins keeps the low revs and redline on the original curve
+			float x = (t - 0.2f) * 1.25f;
+			float hump = 4.0f * x * (1.0f - x);
+			t += profile.midrangeLift * hump * hump;
+		}
 		return profile.sourceIdleRPM + t * sourceSpan;
 	}
 
@@ -327,8 +341,8 @@ namespace VehicleAudio
 		if (m_state != kState_Cranking) return;
 		m_state = kState_Running;
 		m_startPending = false;
+		if (m_startupHandoffTimer > 0) return;
 		m_startupHandoff = !m_engineVoicesCut;
-		m_startupHandoffTimer = 0;
 		m_engineEntryGain = m_startupHandoff ? 0 : 1.0f;
 	}
 
@@ -500,6 +514,9 @@ namespace VehicleAudio
 		float glideStart = fmaxf(m_profile->shiftGlideStart, m_shiftReadyPhase);
 		float glide = SmoothStep(glideStart, m_profile->shiftGlideEnd, phase);
 		float planned = m_shiftEntryRPM + (m_shiftDestinationRPM - m_shiftEntryRPM) * glide;
+		//the bike rev curves amplify a dip to road rpm while the clutch is still slipping
+		if (m_profile->MapsRPM() && m_shiftDestinationRPM < m_shiftEntryRPM)
+			planned = fmaxf(planned, fminf(m_shiftEntryRPM, m_mappedPhysicalRPM));
 		float settle = SmoothStep(kShiftSettleStart, kShiftSettleEnd, phase);
 		return planned + (m_mappedPhysicalRPM - planned) * settle;
 	}
@@ -522,7 +539,13 @@ namespace VehicleAudio
 			state = BankState();
 			return;
 		}
+		//a narrow load blend can cross its entire range in one clutch update
+		float loadStep = fminf(kMaxLoadStep, m_dt / kSwapFadeSeconds);
+		if (state.lower < 0) state.loadWeight = bankWeight;
+		else state.loadWeight = Clamp(bankWeight, state.loadWeight - loadStep, state.loadWeight + loadStep);
+		bankWeight = state.loadWeight * BankGainFor(*m_profile, bank);
 		float lifecycle = LifecycleGain() * m_pauseGain * m_shiftGain;
+		float playbackRPM = PlaybackRPM(*m_profile, m_rpm);
 		if (m_profile->switchNodes) {
 			if (state.lower >= 0 && (lower != state.lower || upper != state.upper)) m_intervalChanges++;
 			state.lower = lower;
@@ -546,7 +569,7 @@ namespace VehicleAudio
 				if (glideOwned) {
 					//swap one fade early so the departing donor never rides into its pitch clamp
 					float fade = ShiftSwapFadeSeconds();
-					float fadeSpan = m_shiftDuration > 0 ? fade / m_shiftDuration : 0;
+					float fadeSpan = m_shiftDuration > 0 ? fmaxf(fade, kMinFadeUpdates * m_dt) / m_shiftDuration : 0;
 					float ahead = ShiftPlannedRPM(Clamp01(m_authoritativeShiftProgress + fadeSpan));
 					if (!Represents(*m_profile, nodes[currentNode], m_rpm)
 						|| !Represents(*m_profile, nodes[currentNode], ahead)) {
@@ -557,7 +580,7 @@ namespace VehicleAudio
 							swap.bank = bank;
 							swap.fromRPM = nodes[currentNode].rpm;
 							swap.toRPM = nodes[wanted].rpm;
-							swap.ratio = nodes[wanted].rpm > 0 ? m_rpm / nodes[wanted].rpm : 0;
+							swap.ratio = nodes[wanted].rpm > 0 ? playbackRPM / nodes[wanted].rpm : 0;
 							swap.phase = m_authoritativeShiftProgress;
 						}
 					}
@@ -565,11 +588,28 @@ namespace VehicleAudio
 				else {
 					//direction from the slow trend, a bumpy road flips the per-frame delta
 					bool rising = m_rpm >= m_rpmTrend;
-					float currentRatio = m_rpm / nodes[currentNode].rpm;
+					float currentRatio = playbackRPM / nodes[currentNode].rpm;
 					bool nearLimit = rising ? currentRatio >= m_profile->pitchMax * 0.98f
 						: currentRatio <= m_profile->pitchMin * 1.02f;
-					if (!Represents(*m_profile, nodes[currentNode], m_rpm) || nearLimit)
+					bool covered = Represents(*m_profile, nodes[currentNode], m_rpm);
+					int previous = state.slotNode[1 - state.primary];
+					if (!covered && previous >= 0 && previous < (int)nodes.size() && Represents(*m_profile, nodes[previous], m_rpm))
+						StartSwitchFade(state, previous, kSwapFadeSeconds);
+					else if (!covered || nearLimit)
 						StartSwitchFade(state, NearestRepresentable(*m_profile, nodes, m_rpm), kSwapFadeSeconds);
+					else if (m_profile->nodeSwitchFraction > 0) {
+						//opposite thresholds leave a dead band around each midpoint
+						float threshold = m_profile->nodeSwitchFraction;
+						int wanted = currentNode;
+						if (currentNode < lower || currentNode > upper)
+							wanted = blend < 0.5f ? lower : upper;
+						else if (currentNode == lower && blend >= threshold)
+							wanted = upper;
+						else if (currentNode == upper && blend <= 1.0f - threshold)
+							wanted = lower;
+						if (wanted != currentNode && Represents(*m_profile, nodes[wanted], m_rpm))
+							StartSwitchFade(state, wanted, kSwapFadeSeconds);
+					}
 				}
 			}
 
@@ -587,8 +627,9 @@ namespace VehicleAudio
 			}
 
 			//levels are emitted before they advance, so a voice enters at zero and leaves after a zero frame
-			float step = state.swapFadeSeconds > 0 ? m_dt / state.swapFadeSeconds : 1.0f;
-			float outrunStep = fmaxf(step, m_dt / kMinSwapFadeSeconds);
+			int tail = state.slotNode[1 - state.primary];
+			bool outrun = state.swapBlocked || (tail >= 0 && tail < (int)nodes.size() && !Represents(*m_profile, nodes[tail], m_rpm));
+			float step = fminf(kMaxFadeStep, m_dt / (outrun ? kMinSwapFadeSeconds : state.swapFadeSeconds));
 			float levels[kSlotsPerBank] = { 0, 0 };
 			bool retire[kSlotsPerBank] = { false, false };
 			for (int slot = 0; slot < kSlotsPerBank; slot++) {
@@ -604,10 +645,7 @@ namespace VehicleAudio
 					retire[slot] = true;
 					continue;
 				}
-				//a tail the rpm has outrun, or one holding up a needed swap, leaves over a frame or two
-				bool outrun = state.swapBlocked || (node < (int)nodes.size()
-					&& !Represents(*m_profile, nodes[node], m_rpm));
-				state.slotLevel[slot] = fmaxf(0, levels[slot] - (outrun ? outrunStep : step));
+				state.slotLevel[slot] = fmaxf(0, levels[slot] - step);
 			}
 
 			for (int slot = 0; slot < kSlotsPerBank; slot++) {
@@ -624,7 +662,7 @@ namespace VehicleAudio
 				voice.path = nodes[node].path.c_str();
 				voice.active = true;
 				voice.gain = Clamp01(nodes[node].gain * level * bankWeight * layerGain * lifecycle);
-				voice.speed = PitchRatio(m_rpm, nodes[node].rpm, m_profile->pitchMin, m_profile->pitchMax);
+				voice.speed = PitchRatio(playbackRPM, nodes[node].rpm, m_profile->pitchMin, m_profile->pitchMax);
 				m_lastSpeed[base + slot] = voice.speed;
 			}
 			for (int slot = 0; slot < kSlotsPerBank; slot++) {
@@ -684,10 +722,10 @@ namespace VehicleAudio
 			voice.active = true;
 			voice.gain = Clamp01(nodes[node].gain * weight * bankWeight * layerGain * lifecycle * ramp);
 			if (ramp < 1.0f) {
-				ramp += kEntryRampSeconds > 0 ? m_dt / kEntryRampSeconds : 1.0f;
+				ramp += fminf(kMaxFadeStep, m_dt / kEntryRampSeconds);
 				state.slotRamp[slot] = ramp > 1.0f ? 1.0f : ramp;
 			}
-			voice.speed = PitchRatio(m_rpm, nodes[node].rpm, m_profile->pitchMin, m_profile->pitchMax);
+			voice.speed = PitchRatio(playbackRPM, nodes[node].rpm, m_profile->pitchMin, m_profile->pitchMax);
 			m_lastSpeed[base + slot] = voice.speed;
 		}
 	}
@@ -740,7 +778,14 @@ namespace VehicleAudio
 
 	void Mixer::UpdateStartupHandoff(Frame& frame)
 	{
-		if (!m_startupHandoff) return;
+		if (!m_startupHandoff) {
+			//short starters can finish before ignition, time the overlap from observed playback
+			if (m_state != kState_Cranking || m_engineVoicesCut || m_retained != kRetained_ObservedPlaying
+				|| !(m_profile->startSeconds > 0) || m_retainedTimer + kStartupHandoffSeconds < m_profile->startSeconds)
+				return;
+			m_startupHandoff = true;
+			if (!m_seeded && m_profile->MapsRPM()) m_rpm = m_profile->sourceIdleRPM;
+		}
 		m_startupHandoffTimer += m_dt;
 		float phase = kStartupHandoffSeconds > 0
 			? Clamp01(m_startupHandoffTimer / kStartupHandoffSeconds) : 1.0f;
@@ -924,8 +969,8 @@ namespace VehicleAudio
 			m_profile->loadCrossfadeWidth, offWeight, onWeight);
 		float engineGain = DbToLinear(m_profile->engineGainDb + m_profile->busTrimDb)
 			* IdleBoostGain(*m_profile, m_physicalRPM);
-		UpdateBank(0, kBank_EngineOff, offWeight * BankGainFor(*m_profile, 0), engineGain, frame);
-		UpdateBank(1, kBank_EngineOn, onWeight * BankGainFor(*m_profile, 1), engineGain, frame);
+		UpdateBank(0, kBank_EngineOff, offWeight, engineGain, frame);
+		UpdateBank(1, kBank_EngineOn, onWeight, engineGain, frame);
 
 		if (m_exhaust) {
 			float exhaustOff = 0, exhaustOn = 0;
@@ -933,8 +978,8 @@ namespace VehicleAudio
 				m_profile->HasBank(kBank_ExhaustOn), m_profile->useOnLoadForMissingOff,
 				m_profile->loadCrossfadeWidth, exhaustOff, exhaustOn);
 			float exhaustGain = DbToLinear(m_profile->exhaustGainDb + m_profile->busTrimDb);
-			UpdateBank(2, kBank_ExhaustOff, exhaustOff * BankGainFor(*m_profile, 2), exhaustGain, frame);
-			UpdateBank(3, kBank_ExhaustOn, exhaustOn * BankGainFor(*m_profile, 3), exhaustGain, frame);
+			UpdateBank(2, kBank_ExhaustOff, exhaustOff, exhaustGain, frame);
+			UpdateBank(3, kBank_ExhaustOn, exhaustOn, exhaustGain, frame);
 		}
 		else {
 			for (int bank = 2; bank < kMixedBanks; bank++) m_banks[bank] = BankState();

@@ -65,6 +65,27 @@ namespace HorseSlope
 		bool known = false, lastAir = false, blocked = true, assisted = false;
 	};
 
+	struct Travel {
+		unsigned world = 0;
+		float x = 0, y = 0, z = 0;
+
+		bool Nearby(const Travel& next) const
+		{
+			if (!world || next.world != world) return false;
+			float dx = next.x - x, dy = next.y - y, dz = next.z - z;
+			return dx * dx + dy * dy + dz * dz <= kProbeHalfSpan * kProbeHalfSpan;
+		}
+	};
+
+	inline void CrossCell(State& state, Grounding& ground)
+	{
+		//carry the pose and time off the ground, but require fresh terrain on either contact path
+		state.probeWait = state.target = state.targetHeight = 0;
+		ground.assisted = false;
+		ground.sample = {0, 0, kMissing};
+		ground.age = kNearGroundInterval;
+	}
+
 	inline const char* ReasonName(unsigned reason)
 	{
 		switch (reason) {
@@ -146,6 +167,17 @@ namespace HorseSlope
 		if (std::fabs(pitch - normalGrade) > 0.17453293f) return { 0, 0, kDiscontinuous };
 		if (std::fabs(pitch) < 0.00872665f) pitch = 0;
 		return { pitch, height, kSupported };
+	}
+
+	constexpr float kTurnBankLimit = 0.20943951f;
+	constexpr float kCombinedRollLimit = 0.26179939f;
+
+	inline float TurnBank(float speed, float yawRate)
+	{
+		if (!std::isfinite(speed) || !std::isfinite(yawRate) || speed <= 0) return 0;
+		//positive yaw turns right, positive terrain roll raises the right hoof
+		float acceleration = speed * (yawRate * 0.0174532925f);
+		return LivingMount::Clamp(-std::atan(acceleration / 1500.0f), -kTurnBankLimit, kTurnBankLimit);
 	}
 
 	inline float SideRoll(float grade, float pitch)

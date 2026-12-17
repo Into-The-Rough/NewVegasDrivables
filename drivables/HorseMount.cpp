@@ -28,6 +28,7 @@
 #include "drivables/CoreState.h"
 #include "drivables/RideContinuation.h"
 #include "drivables/IdleCleanup.h"
+#include "drivables/IdleQueue.h"
 #include "drivables/IdleHandover.h"
 #include "drivables/DriveCamera.h"
 #include "drivables/HorseAction.h"
@@ -46,6 +47,10 @@
 #include "drivables/HorseSocial.h"
 #include "drivables/HorseCrap.h"
 #include "drivables/HorseMount.h"
+#include "drivables/HorseExitLeanTrace.h"
+#include "drivables/HorseBoarding.h"
+#include "drivables/MountEntryAnchor.h"
+#include "drivables/MountStandPolicy.h"
 #include "drivables/Hints.h"
 #include "drivables/SeatNodeEpoch.h"
 #include "drivables/RiderOverlayNodes.h"
@@ -64,7 +69,9 @@
 #include "drivables/HorseReins.h"
 #include "drivables/HorseReinHold.h"
 #include "drivables/HorseSaddleGun.h"
+#include "drivables/MountAbility.h"
 #include "drivables/HorseAnimTrace.h"
+#include "HorseResumeTrace.h"
 #include "drivables/HorseFalls.h"
 #include "drivables/HorseSlope.h"
 #include "drivables/HavokPhysics.h"
@@ -116,6 +123,18 @@ namespace HorseMount
 		kPat,
 		kSwimIdle,
 		kSwimForward,
+		kShoulderLeft,
+		kShoulderRight,
+		kRunningLeft,
+		kRunningRight,
+		kJogLeft,
+		kJogRight,
+		kWalkMountLeft,
+		kWalkMountRight,
+		kHopMountLeft,
+		kHopMountRight,
+		kQuickDismountLeft,
+		kQuickDismountRight,
 		kClipCount,
 		kNoClip = 0xFF
 	};
@@ -205,38 +224,56 @@ namespace HorseMount
 	};
 
 	static const Entry kEntries[kClipCount] = {
-		{ "idle", "SpecialIdle_DrvHorse_Rider_Idle.kf", true },
-		{ "walk", "SpecialIdle_DrvHorse_Rider_Walk.kf", true },
-		{ "walk back", "SpecialIdle_DrvHorse_Rider_WalkBack.kf", true },
-		{ "trot", "SpecialIdle_DrvHorse_Rider_Trot.kf", true },
-		{ "walk left", "SpecialIdle_DrvHorse_Rider_WalkLeft.kf", true },
-		{ "walk right", "SpecialIdle_DrvHorse_Rider_WalkRight.kf", true },
-		{ "trot left", "SpecialIdle_DrvHorse_Rider_TrotLeft.kf", true },
-		{ "trot right", "SpecialIdle_DrvHorse_Rider_TrotRight.kf", true },
-		{ "sprint", "SpecialIdle_DrvHorse_Rider_Sprint.kf", true },
-		{ "sprint left", "SpecialIdle_DrvHorse_Rider_SprintLeft.kf", true },
-		{ "sprint right", "SpecialIdle_DrvHorse_Rider_SprintRight.kf", true },
-		{ "canter", "SpecialIdle_DrvHorse_Rider_Canter.kf", true },
-		{ "canter left", "SpecialIdle_DrvHorse_Rider_CanterLeft.kf", true },
-		{ "canter right", "SpecialIdle_DrvHorse_Rider_CanterRight.kf", true },
-		{ "jump", "SpecialIdle_DrvHorse_Rider_JumpForward.kf", false },
-		{ "sword right forward", "SpecialIdle_DrvHorse_Rider_SwordRightForward.kf", false },
-		{ "sword right backward", "SpecialIdle_DrvHorse_Rider_SwordRightBackward.kf", false },
-		{ "sword left forward", "SpecialIdle_DrvHorse_Rider_SwordLeftForward.kf", false },
-		{ "sword left backward", "SpecialIdle_DrvHorse_Rider_SwordLeftBackward.kf", false },
+		{"idle", "SpecialIdle_DrvHorse_Rider_Idle.kf", true},
+		{"walk", "SpecialIdle_DrvHorse_Rider_Walk.kf", true},
+		{"walk back", "SpecialIdle_DrvHorse_Rider_WalkBack.kf", true},
+		{"trot", "SpecialIdle_DrvHorse_Rider_Trot.kf", true},
+		{"walk left", "SpecialIdle_DrvHorse_Rider_WalkLeft.kf", true},
+		{"walk right", "SpecialIdle_DrvHorse_Rider_WalkRight.kf", true},
+		{"trot left", "SpecialIdle_DrvHorse_Rider_TrotLeft.kf", true},
+		{"trot right", "SpecialIdle_DrvHorse_Rider_TrotRight.kf", true},
+		{"sprint", "SpecialIdle_DrvHorse_Rider_Sprint.kf", true},
+		{"sprint left", "SpecialIdle_DrvHorse_Rider_SprintLeft.kf", true},
+		{"sprint right", "SpecialIdle_DrvHorse_Rider_SprintRight.kf", true},
+		{"canter", "SpecialIdle_DrvHorse_Rider_Canter.kf", true},
+		{"canter left", "SpecialIdle_DrvHorse_Rider_CanterLeft.kf", true},
+		{"canter right", "SpecialIdle_DrvHorse_Rider_CanterRight.kf", true},
+		{"jump", "SpecialIdle_DrvHorse_Rider_JumpForward.kf", false},
+		{"sword right forward", "SpecialIdle_DrvHorse_Rider_SwordRightForward.kf", false},
+		{"sword right backward", "SpecialIdle_DrvHorse_Rider_SwordRightBackward.kf", false},
+		{"sword left forward", "SpecialIdle_DrvHorse_Rider_SwordLeftForward.kf", false},
+		{"sword left backward", "SpecialIdle_DrvHorse_Rider_SwordLeftBackward.kf", false},
 		//the pack's left side mount, root motion carried in the pelvis keys from the
 		//ground beside the horse up to the seat, 50 frames
-		{ "mount left", "SpecialIdle_DrvHorse_Rider_MountLeft.kf", false },
-		{ "mount right", "SpecialIdle_DrvHorse_Rider_MountRight.kf", false },
-		{ "dismount left", "SpecialIdle_DrvHorse_Rider_DismountLeft.kf", false },
-		{ "dismount right", "SpecialIdle_DrvHorse_Rider_DismountRight.kf", false },
-		{ "gallop", "SpecialIdle_DrvHorse_Rider_Gallop.kf", true },
-		{ "gallop left", "SpecialIdle_DrvHorse_Rider_GallopLeft.kf", true },
-		{ "gallop right", "SpecialIdle_DrvHorse_Rider_GallopRight.kf", true },
-		{ "mounted pat", "SpecialIdle_DrvHorse_Rider_Pat.kf", false },
-		{ "swim idle", HorseRearJumpAssets::riderSwimIdleFile, true },
-		{ "swim forward", HorseRearJumpAssets::riderSwimForwardFile, true }
+		{"mount left", "SpecialIdle_DrvHorse_Rider_MountLeft.kf", false},
+		{"mount right", "SpecialIdle_DrvHorse_Rider_MountRight.kf", false},
+		{"dismount left", "SpecialIdle_DrvHorse_Rider_DismountLeft.kf", false},
+		{"dismount right", "SpecialIdle_DrvHorse_Rider_DismountRight.kf", false},
+		{"gallop", "SpecialIdle_DrvHorse_Rider_Gallop.kf", true},
+		{"gallop left", "SpecialIdle_DrvHorse_Rider_GallopLeft.kf", true},
+		{"gallop right", "SpecialIdle_DrvHorse_Rider_GallopRight.kf", true},
+		{"mounted pat", "SpecialIdle_DrvHorse_Rider_Pat.kf", false},
+		{"swim idle", HorseRearJumpAssets::riderSwimIdleFile, true},
+		{"swim forward", HorseRearJumpAssets::riderSwimForwardFile, true},
+		{"shoulder mount left", "SpecialIdle_DrvHorse_Rider_ShoulderMountLeft.kf", false},
+		{"shoulder mount right", "SpecialIdle_DrvHorse_Rider_ShoulderMountRight.kf", false},
+		{"running mount left", "SpecialIdle_DrvHorse_Rider_RunningMountLeft.kf", false},
+		{"running mount right", "SpecialIdle_DrvHorse_Rider_RunningMountRight.kf", false},
+		{"jog dismount left", "SpecialIdle_DrvHorse_Rider_JogDismountLeft.kf", false},
+		{"jog dismount right", "SpecialIdle_DrvHorse_Rider_JogDismountRight.kf", false},
+		{"walking mount left", "SpecialIdle_DrvHorse_Rider_WalkMountLeft.kf", false},
+		{"walking mount right", "SpecialIdle_DrvHorse_Rider_WalkMountRight.kf", false},
+		{"saddle hop left", "SpecialIdle_DrvHorse_Rider_HopMountLeft.kf", false},
+		{"saddle hop right", "SpecialIdle_DrvHorse_Rider_HopMountRight.kf", false},
+		{"quick dismount left", "SpecialIdle_DrvHorse_Rider_QuickDismountLeft.kf", false},
+		{"quick dismount right", "SpecialIdle_DrvHorse_Rider_QuickDismountRight.kf", false},
 	};
+
+	static bool IsBoardingClip(UInt8 clip)
+	{
+		return (clip >= kMountLeft && clip <= kDismountRight) || (clip >= kShoulderLeft && clip <= kQuickDismountRight);
+	}
+
 	static bool s_mountFromRight = false;
 	constexpr float kMountSeconds = 1.666667f;
 	//the seat idle is asked for this long before the climb runs out, so the engine
@@ -245,45 +282,39 @@ namespace HorseMount
 	constexpr float kDismountSeconds = 1.733333f;
 	constexpr float kReloadSeatReleaseMax = 1.5f;
 	constexpr float kPatSeconds = 3.0f;
-	//the clip's standing pelvis sits 37 units to the horse's left of the seat, 5.6
-	//behind it and 46 below, the feet another 60 down (forward kinematics through
-	//the finished KF), the rider faces the horse
-	constexpr float kMountStandSide = 37.0f;
-	constexpr float kMountStandBack = 5.6f;
-	constexpr float kMountStandDown = 106.0f;
 	//the hap sword swings are 26 frames at 30 fps
 	//paired jumps use matching complete takes at 30 fps; physics launch and
 	//landing gates stay on their existing horse frames
 	static const ActionEntry kActions[kActionCount] = {
-		{ "rear", "SpecialIdle_DrvHorse_Rider_Neigh.kf", "neigh.kf",
-			{ 20, 1.733333f, 1.0f, false, false, true, false, 0, false }, 1.0f, 0 },
-		{ "jump canter", "SpecialIdle_DrvHorse_Rider_JumpCanter.kf", "jump_canter.kf",
-			{ 30, 2.5f, 1.0f, false, false, false, true, 1.4f, true },
-			1.0f, 0.566667f },
-		{ "jump gallop", "SpecialIdle_DrvHorse_Rider_JumpGallop.kf", "jump_gallop.kf",
-			{ 30, 2.5f, 1.0f, false, false, false, true, 1.366667f, true },
-			1.0f, 0.4f },
-		{ "jump sprint", "SpecialIdle_DrvHorse_Rider_JumpSprint.kf", "jump_sprint.kf",
-			{ 30, 2.4f, 1.0f, false, false, false, true, 1.133333f, true },
-			1.0f, 0.433333f },
+		{"rear", "SpecialIdle_DrvHorse_Rider_Neigh.kf", "neigh.kf",
+			{20, 1.733333f, 1.0f, false, false, true, false, 0, false}, 1.0f, 0},
+		{"jump canter", "SpecialIdle_DrvHorse_Rider_JumpCanter.kf", "jump_canter.kf",
+			{30, 2.5f, 1.0f, false, false, false, true, 1.15f, true},
+			1.0f, 0.24f},
+		{"jump gallop", "SpecialIdle_DrvHorse_Rider_JumpGallop.kf", "jump_gallop.kf",
+			{30, 2.5f, 1.0f, false, false, false, true, 1.15f, true},
+			1.0f, 0.18f},
+		{"jump sprint", "SpecialIdle_DrvHorse_Rider_JumpSprint.kf", "jump_sprint.kf",
+			{30, 2.4f, 1.0f, false, false, false, true, 0.95f, true},
+			1.0f, 0.18f},
 		//the rear turns spin through a half circle in 42 frames, the rider holds the
 		//rear pose while the reducer sweeps the heading under the pair
-		{ "rear turn left", "SpecialIdle_DrvHorse_Rider_Neigh.kf", "turn_neigh_left.kf",
-			{ 20, 1.4f, 1.0f, false, false, true, false, 0, false }, 1.733333f / 1.4f, 0 },
-		{ "rear turn right", "SpecialIdle_DrvHorse_Rider_Neigh.kf", "turn_neigh_right.kf",
-			{ 20, 1.4f, 1.0f, false, false, true, false, 0, false }, 1.733333f / 1.4f, 0 },
+		{"rear turn left", "SpecialIdle_DrvHorse_Rider_Neigh.kf", "turn_neigh_left.kf",
+			{20, 1.4f, 1.0f, false, false, true, false, 0, false}, 1.733333f / 1.4f, 0},
+		{"rear turn right", "SpecialIdle_DrvHorse_Rider_Neigh.kf", "turn_neigh_right.kf",
+			{20, 1.4f, 1.0f, false, false, true, false, 0, false}, 1.733333f / 1.4f, 0},
 		//the pivots loop while the steer is held, coast keeps the steer input so the
 		//reducer turns the heading under them
-		{ "pivot left", "SpecialIdle_DrvHorse_Rider_TurnLeft.kf", "turn_left.kf",
-			{ 10, 0, 1.0f, true, true, true, false, 0, true }, 1.0f, 0 },
-		{ "pivot right", "SpecialIdle_DrvHorse_Rider_TurnRight.kf", "turn_right.kf",
-			{ 10, 0, 1.0f, true, true, true, false, 0, true }, 1.0f, 0 },
-		{ "rear jump ready", HorseRearJumpAssets::riderReadyFile, HorseRearJumpAssets::horseReadyFile,
-			{ 20, HorseRearJumpAssets::readyDuration, 1.0f, false, false, true, false, 0, false }, 1.0f, 0 },
-		{ "rear jump", HorseRearJumpAssets::riderJumpFile, HorseRearJumpAssets::horseJumpFile,
-			{ 30, HorseRearJumpAssets::duration, 1.0f, false, false, false, true,
-				HorseRearJumpAssets::minimumLanding, false }, 1.0f, HorseRearJumpAssets::launchTime }
-	};
+		{"pivot left", "SpecialIdle_DrvHorse_Rider_TurnLeft.kf", "turn_left.kf",
+			{10, 0, 1.0f, true, true, true, false, 0, true}, 1.0f, 0},
+		{"pivot right", "SpecialIdle_DrvHorse_Rider_TurnRight.kf", "turn_right.kf",
+			{10, 0, 1.0f, true, true, true, false, 0, true}, 1.0f, 0},
+		{"rear jump ready", HorseRearJumpAssets::riderReadyFile, HorseRearJumpAssets::horseReadyFile,
+			{20, HorseRearJumpAssets::readyDuration, 1.0f, false, false, true, false, 0, false}, 1.0f, 0},
+		{"rear jump", HorseRearJumpAssets::riderJumpFile, HorseRearJumpAssets::horseJumpFile,
+			{30, HorseRearJumpAssets::duration, 1.0f, false, false, false, true,
+				HorseRearJumpAssets::minimumLanding, false},
+			1.0f, HorseRearJumpAssets::launchTime}};
 	static const Entry kTetherEntries[kTetherClipCount] = {
 		{ "head shake", "head_shake.kf", false },
 		{ "look", "look.kf", false },
@@ -318,28 +349,29 @@ namespace HorseMount
 	};
 	//the turn clips had their root yaw stripped in the bake, the sweep puts it back
 	static const SoloEntry kSoloEntries[kSoloClipCount] = {
-		{ "walk start", "walk_start.kf", 1.333333f, 0 },
-		{ "walk end left", "walk_end_left.kf", 1.066667f, 0 },
-		{ "walk end right", "walk_end_right.kf", 1.066667f, 0 },
-		{ "walk left 135", "walk_left_135.kf", 1.066667f, -135.0f },
-		{ "walk right 135", "walk_right_135.kf", 1.066667f, 135.0f },
-		{ "walk left 180", "walk_left_180.kf", 2.133333f, -180.0f },
-		{ "walk right 180", "walk_right_180.kf", 2.133333f, 180.0f },
-		{ "trot left 135", "trot_left_135.kf", 0.8f, -135.0f },
-		{ "trot right 135", "trot_right_135.kf", 0.8f, 135.0f },
-		{ "canter left 135", "canter_left_135.kf", 0.666667f, -135.0f },
-		{ "canter right 135", "canter_right_135.kf", 0.666667f, 135.0f },
-		{ "front strike", "attack_front_legs.kf", 2.000000f, 0 },
-		{ "back kick", "attack_back_leg.kf", 1.033333f, 0 },
-		{ "double kick", "attack_back_legs.kf", 1.200000f, 0 },
-		{ "right kick", "attack_back_leg_right.kf", 1.033333f, 0 },
-		{ "swim idle", "swim_idle.kf", 1.0f, 0 },
-		{ "swim forward", "swim_forward.kf", 1.0f, 0 },
-		{ "swim back", "swim_back.kf", 1.0f, 0 },
-		{ "swim left", "swim_left.kf", 1.0f, 0 },
-		{ "swim right", "swim_right.kf", 1.0f, 0 },
-		{ "splash", "fall_enter_water.kf", 1.833333f, 0 }
-	};
+		{"walk start", "walk_start.kf", 1.333333f, 0},
+		{"walk end left", "walk_end_left.kf", 1.066667f, 0},
+		{"walk end right", "walk_end_right.kf", 1.066667f, 0},
+		{"walk left 135", "walk_left_135.kf", 1.066667f, -135.0f},
+		{"walk right 135", "walk_right_135.kf", 1.066667f, 135.0f},
+		{"walk left 180", "walk_left_180.kf", 2.133333f, -180.0f},
+		{"walk right 180", "walk_right_180.kf", 2.133333f, 180.0f},
+		{"trot left 135", "trot_left_135.kf", 0.8f, -135.0f},
+		{"trot right 135", "trot_right_135.kf", 0.8f, 135.0f},
+		{"canter left 135", "canter_left_135.kf", 0.666667f, -135.0f},
+		{"canter right 135", "canter_right_135.kf", 0.666667f, 135.0f},
+		{"front strike", "attack_front_legs.kf", 2.000000f, 0},
+		{"back kick", "attack_back_leg.kf", 1.033333f, 0},
+		{"double kick", "attack_back_legs.kf", 1.200000f, 0},
+		{"right kick", "attack_back_leg_right.kf", 1.033333f, 0},
+		{"swim idle", "swim_idle.kf", 1.0f, 0},
+		{"swim forward", "swim_forward.kf", 1.0f, 0},
+		{"swim back", "swim_back.kf", 1.0f, 0},
+		{"swim left", "swim_left.kf", 1.0f, 0},
+		{"swim right", "swim_right.kf", 1.0f, 0},
+		{"splash", "fall_enter_water.kf", 1.833333f, 0},
+		{"mount horn", nullptr, 0, 0},
+		{"mount horn run", nullptr, 0, 0}};
 	//clip lengths, the parked horse holds each idle this long before it is released
 	static const float kTetherSeconds[kTetherClipCount] = {
 		2.666667f, 3.333333f, 3.333333f, 5.166667f, 4.833333f, 3.8f, 2.2f, 11.366667f
@@ -359,6 +391,14 @@ namespace HorseMount
 	static TESIdleForm* s_actionHorseForms[kActionCount] = {};
 	static TESIdleForm* s_tetherForms[kTetherClipCount] = {};
 	static TESIdleForm* s_soloForms[kSoloClipCount] = {};
+	//profile horn clips by path, built on first use and never freed
+	struct HornForm {
+		char path[128];
+		TESIdleForm* form;
+	};
+	constexpr UInt32 kHornFormCapacity = 8;
+	static HornForm s_hornForms[kHornFormCapacity] = {};
+	static UInt32 s_hornFormCount = 0;
 	static TESIdleForm* s_deathRiderForms[kDeathClipCount] = {};
 	static TESIdleForm* s_deathHorseForms[kDeathClipCount] = {};
 	static TESIdleForm* s_hitRiderForms[kHitClipCount] = {};
@@ -411,6 +451,7 @@ namespace HorseMount
 		UInt32 riderRefID = 0;
 		UInt32 horseRefID = 0;
 		UInt8 desiredClip = kIdle;
+		IdleQueue::Request gait;
 		UInt8 currentClip = kNoClip;
 		TESIdleForm* current = nullptr;
 		UInt32 requests = 0;
@@ -450,6 +491,7 @@ namespace HorseMount
 		bool visualMissingLogged = false;
 		bool visualActive = false;
 		UInt32 visualTraceFrame = 0;
+		UInt8 standLoggedClip = kNoClip;
 		SInt32 lastPOV = -1;
 		HorseAction::State action;
 		UInt32 actionSerial = 0;
@@ -484,8 +526,10 @@ namespace HorseMount
 		HorseSlope::State slope;
 		float slopeRoll = 0;
 		HorseSlope::Grounding ground;
+		HorseSlope::Travel slopeTravel;
 		UInt32 slopeRoot = 0;
 		UInt32 slopeCell = 0;
+		float brakePose = 0;
 		bool slopeWritten = false;
 		bool slopeAttempted = false;
 		bool slopeUnavailable = false;
@@ -512,6 +556,10 @@ namespace HorseMount
 		bool hitHorseSeen = false;
 		bool hitRiderSeen = false;
 		bool hitBody = false;
+		bool reinsFittedVisible = false;
+		unsigned reinMask = 0;
+		float reinSag = 0;
+		float reinDt = 0;
 	};
 
 	struct HorseDeath
@@ -558,6 +606,7 @@ namespace HorseMount
 	static bool s_autonomousUpdating = false;
 
 	static Rider s_player;
+	static Drivables::MountEntryAnchor s_entryAnchor;
 	static Rider s_ai[Drivables::kMaxAiSessions];
 
 	static bool InitRiders()
@@ -1062,6 +1111,7 @@ namespace HorseMount
 		r.slopeAttempted = false;
 		r.slopeUnavailable = false;
 		r.slopeRoot = r.slopeCell = 0;
+		r.slopeTravel = {};
 	}
 
 	static void ResetHorseSlope(Rider& r)
@@ -1077,6 +1127,28 @@ namespace HorseMount
 			}
 		}
 		ForgetHorseSlope(r);
+	}
+
+	static void BindHorseSlope(Rider& r, Actor* horse, NiNode* root)
+	{
+		auto* parent = horse ? horse->parentCell : nullptr;
+		UInt32 cell = parent ? parent->refID : 0;
+		HorseSlope::Travel travel;
+		if (parent && parent->worldSpace) {
+			travel.world = parent->worldSpace->refID;
+			travel.x = horse->position.x;
+			travel.y = horse->position.y;
+			travel.z = horse->position.z;
+		}
+		if ((UInt32)root != r.slopeRoot || cell != r.slopeCell) {
+			if (r.player && root && (UInt32)root == r.slopeRoot && cell && r.slopeCell && !r.slopeUnavailable
+				&& r.slopeTravel.Nearby(travel))
+				HorseSlope::CrossCell(r.slope, r.ground);
+			else ResetHorseSlope(r);
+			r.slopeRoot = (UInt32)root;
+			r.slopeCell = cell;
+		}
+		r.slopeTravel = travel;
 	}
 
 	static HorseSlope::Reason SlopeContextReason(const Rider& r, Actor* horse,
@@ -1139,12 +1211,7 @@ namespace HorseMount
 		TESForm* riderForm = Drivables::LookupForm(r.riderRefID);
 		Actor* rider = riderForm && riderForm->IsActor() ? (Actor*)riderForm : nullptr;
 		NiNode* root = horse ? horse->GetRefNiNode() : nullptr;
-		UInt32 cell = horse && horse->parentCell ? horse->parentCell->refID : 0;
-		if ((UInt32)root != r.slopeRoot || cell != r.slopeCell) {
-			ResetHorseSlope(r);
-			r.slopeRoot = (UInt32)root;
-			r.slopeCell = cell;
-		}
+		BindHorseSlope(r, horse, root);
 		bool allowed = !jumping && !s_mountPhase && r.mountHold <= 0 && r.dismountHold <= 0
 			&& SlopeContextReason(r, horse, rider, root,
 			s_livingMountSolo != 0xFF) == HorseSlope::kSupported;
@@ -1198,12 +1265,7 @@ namespace HorseMount
 		TESForm* riderForm = Drivables::LookupForm(r.riderRefID);
 		Actor* rider = riderForm && riderForm->IsActor() ? (Actor*)riderForm : nullptr;
 		NiNode* root = horse ? horse->GetRefNiNode() : nullptr;
-		UInt32 cell = horse && horse->parentCell ? horse->parentCell->refID : 0;
-		if ((UInt32)root != r.slopeRoot || cell != r.slopeCell) {
-			ResetHorseSlope(r);
-			r.slopeRoot = (UInt32)root;
-			r.slopeCell = cell;
-		}
+		BindHorseSlope(r, horse, root);
 		bool nearGround = r.ground.assisted && signals.airborne && !signals.grounded;
 		r.ground.assisted = false;
 		HorseSlope::Reason reason = SlopeContextReason(r, horse, rider, root, signals.soloBusy);
@@ -1245,13 +1307,18 @@ namespace HorseMount
 		}
 		HorseSlope::Step(r.slope, eligible, dt);
 		float roll = 0;
-		if (eligible && (s_mountPhase || r.mountHold > 0 || r.dismountHold > 0
-			|| std::fabs(s_cur->planarMotion.speed) < 1) && r.ground.sample.reason == HorseSlope::kSupported
+		if (eligible && r.ground.sample.reason == HorseSlope::kSupported
 			&& std::atan(std::sqrt(r.ground.gradientX * r.ground.gradientX
-				+ r.ground.gradientY * r.ground.gradientY)) <= HorseSlope::kMaxPitch) {
+				   + r.ground.gradientY * r.ground.gradientY))
+				<= HorseSlope::kMaxPitch) {
 			float side = r.ground.gradientX * std::cos(horse->rotation.z)
 				- r.ground.gradientY * std::sin(horse->rotation.z);
 			roll = HorseSlope::SideRoll(side, r.slope.pitch);
+		}
+		if (eligible && r.player && !s_mountPhase && r.mountHold <= 0 && r.dismountHold <= 0
+			&& signals.grounded && !signals.airborne && !signals.footwork && !HorseAction::Active(r.action)) {
+			roll = LivingMount::Clamp(roll + HorseSlope::TurnBank(s_cur->planarMotion.speed, signals.yawRate),
+				-HorseSlope::kCombinedRollLimit, HorseSlope::kCombinedRollLimit);
 		}
 		r.slopeRoll += (roll - r.slopeRoll) * (1 - std::exp(-HorseSlope::kResponse * HorseSlope::FrameTime(dt)));
 		if (roll == 0 && std::fabs(r.slopeRoll) < .0001f) r.slopeRoll = 0;
@@ -1265,7 +1332,10 @@ namespace HorseMount
 			r.slopeRoot = (UInt32)root;
 			return false;
 		}
-		if (!root || (r.slope.pitch == 0 && r.slopeRoll == 0 && r.slope.height == 0 && !r.slopeWritten)) return false;
+		float pitchAngle = r.slope.pitch + r.brakePose * .08726646f;
+		float height = r.slope.height - r.brakePose * 2.f;
+		bool needsTilt = pitchAngle != 0 || r.slopeRoll != 0 || height != 0;
+		if (!root || (!needsTilt && !r.slopeWritten)) return false;
 		NiAVObject* bone = SlopeNode(root, "Bip01 NonAccum");
 		NiAVObject* pivot = SlopeNode(root, "##DrvHorseSlope");
 		if (!pivot && bone && !r.slopeAttempted) {
@@ -1282,7 +1352,7 @@ namespace HorseMount
 			r.slopeUnavailable = true;
 			return false;
 		}
-		if (r.slope.pitch == 0 && r.slopeRoll == 0 && r.slope.height == 0) {
+		if (!needsTilt) {
 			pivot->m_transformLocal.translate = { 0, 0, 0 };
 			ThisCall(Drivables::kAddr_MakeZRotation, &pivot->m_transformLocal.rotate, 0.0f);
 			Drivables::UpdateSceneObject((UInt8*)pivot);
@@ -1296,7 +1366,7 @@ namespace HorseMount
 		ThisCall(Drivables::kAddr_MakeZRotation, &yaw, horse->rotation.z);
 		ThisCall(Drivables::kAddr_MakeZRotation, &inverseYaw, -horse->rotation.z);
 		//fnv's positive x rotation lowers local +y; an uphill grade raises it.
-		ThisCall(Drivables::kAddr_MatrixFromEuler, &pitch, -r.slope.pitch, r.slopeRoll, 0.0f);
+		ThisCall(Drivables::kAddr_MatrixFromEuler, &pitch, -pitchAngle, r.slopeRoll, 0.0f);
 		worldTilt = SlopeProduct(SlopeProduct(yaw, pitch), inverseYaw);
 		inverseTilt = Transposed(worldTilt);
 		NiTransform inverseParent;
@@ -1307,10 +1377,10 @@ namespace HorseMount
 			parent->m_transformWorld.translate.y - horse->position.y,
 			parent->m_transformWorld.translate.z - horse->position.z };
 		NiVector3 tilted = SlopeVector(worldTilt, delta);
-		delta = { tilted.x - delta.x, tilted.y - delta.y, tilted.z - delta.z + r.slope.height };
+		delta = {tilted.x - delta.x, tilted.y - delta.y, tilted.z - delta.z + height};
 		pivot->m_transformLocal.translate = Drivables::WorldDeltaToLocal(parent, delta);
 		Drivables::UpdateSceneObject((UInt8*)pivot);
-		r.slopeWritten = r.slope.pitch != 0 || r.slopeRoll != 0 || r.slope.height != 0;
+		r.slopeWritten = true;
 		return true;
 	}
 
@@ -1368,7 +1438,15 @@ namespace HorseMount
 	using Drivables::RiderFirstPerson::FirstPersonBone;
 	using Drivables::RiderFirstPerson::SetFirstPersonBone;
 	static FirstPersonBone s_firstPersonHead, s_firstPersonLeftArm, s_firstPersonRightArm;
-	enum RiderView { kNativeArmsView, kThirdPersonView, kMountedBodyView, kMountedWeaponView, kMountingView };
+	enum RiderView {
+		kNativeArmsView,
+		kThirdPersonView,
+		kMountedBodyView,
+		kMountedWeaponView,
+		kMountingView,
+		kEntryBodyView,
+		kHiddenThirdPersonView
+	};
 
 	static void ResetFirstPersonBones()
 	{
@@ -1377,7 +1455,7 @@ namespace HorseMount
 		SetFirstPersonBone(s_firstPersonRightArm, nullptr, false);
 	}
 
-	static void SetVisibility(Rider& r, Actor* rider, bool mountedPose)
+	static void SetVisibility(Rider& r, Actor* rider, bool mountedPose, bool entryPose = false)
 	{
 		if (!rider) return;
 		bool thirdPerson = !r.player || ((PlayerCharacter*)rider)->IsThirdPerson();
@@ -1393,17 +1471,18 @@ namespace HorseMount
 			BaseProcess* process = pc->baseProcess;
 			AnimData* anim = BodyAnimData(r, rider);
 			mountedBody = mountedBody && body && anim && anim->nHead;
-			weaponArms = mountedBody && !mountingView && pc->node1stPerson && process
+			//focusonactor clears the animation pov even when dialogue requests third person
+			bool externalDialogue = mountedBody && pc->byte64C && DialogMenu::Get();
+			weaponArms = mountedBody && !externalDialogue && !mountingView && pc->node1stPerson && process
 				&& (process->IsWeaponOut() || process->GetWantsWeaponOut());
 			if (NiNode* firstPerson = pc->node1stPerson)
 				firstPerson->SetHidden(thirdPerson || mountingView || (mountedBody && !weaponArms));
 			if (mountedBody && pc->bipedAnims)
 				for (auto& part : pc->bipedAnims->slotData)
 					if (part.object) part.object->SetHidden(false);
-			//the mounting camera still sees the rider from outside while it approaches the eyes.
-			SetFirstPersonBone(s_firstPersonHead, anim ? anim->nHead : nullptr, mountedBody && !mountingView);
-			//skinned armor follows bone transforms, not the bone's visibility bit.
-			//keep native weapon arms while armed, and the riding arms while holstered.
+			bool externalMount = Drivables::s_cameraTransition.active && Drivables::s_cameraTransition.mode == 1;
+			SetFirstPersonBone(s_firstPersonHead, anim ? anim->nHead : nullptr, mountedBody && !externalMount && !externalDialogue);
+			//skinned armor follows bone transforms
 			static NiFixedString leftName = NiFixedString::Intern("Bip01 L Clavicle");
 			static NiFixedString rightName = NiFixedString::Intern("Bip01 R Clavicle");
 			NiAVObject* left = body && (weaponArms || s_firstPersonLeftArm.node)
@@ -1413,7 +1492,9 @@ namespace HorseMount
 			SetFirstPersonBone(s_firstPersonLeftArm, left, weaponArms);
 			SetFirstPersonBone(s_firstPersonRightArm, right, weaponArms);
 		}
-		if (body) body->SetHidden(!(thirdPerson || mountedBody) || !mountedPose);
+		bool showEntry = r.player && thirdPerson && entryPose;
+		bool showBody = showEntry || ((thirdPerson || mountedBody) && mountedPose);
+		if (body) body->SetHidden(!showBody);
 		//the mount clip starts the moment the seated body is first shown
 		if (r.player && r.mountArmed && thirdPerson && mountedPose) {
 			r.mountArmed = false;
@@ -1422,14 +1503,20 @@ namespace HorseMount
 			Log("%s: %s climbs into the seat over %.2fs", r.tag, kEntries[r.mountClip].name,
 				kMountSeconds);
 		}
-		SInt32 pov = thirdPerson ? kThirdPersonView : mountedBody
-			? (mountingView ? kMountingView : weaponArms ? kMountedWeaponView : kMountedBodyView) : kNativeArmsView;
+		RiderView pov = kNativeArmsView;
+		if (thirdPerson) {
+			pov = showEntry && !mountedPose ? kEntryBodyView : kThirdPersonView;
+			if (!body || !showBody) pov = kHiddenThirdPersonView;
+		} else if (mountedBody) {
+			pov = mountingView ? kMountingView : weaponArms ? kMountedWeaponView
+															: kMountedBodyView;
+		}
 		if (r.active && pov != r.lastPOV) {
+			static constexpr const char* views[] = {
+				"native arms", "mounted body visible", "mounted body and riding hands visible",
+				"mounted body and weapon arms visible", "complete mounting body visible", "approach body visible", "body hidden"};
 			r.lastPOV = pov;
-			Log("%s: pov %s, %s visible", r.tag, thirdPerson ? "3rd" : "1st",
-				thirdPerson ? "mounted body" : mountedBody
-					? (mountingView ? "complete mounting body" : weaponArms ? "mounted body and weapon arms" : "mounted body and riding hands")
-					: "normal arms and weapon");
+			Log("%s: pov %s, %s", r.tag, thirdPerson ? "3rd" : "1st", views[pov]);
 		}
 	}
 
@@ -1452,7 +1539,7 @@ namespace HorseMount
 
 	static bool Request(Rider& r, AnimData* animData, UInt8 clip)
 	{
-		if (clip >= kClipCount || !CanRequest(r, animData)) return false;
+		if (clip >= kClipCount || !CanRequest(r, animData) || !r.gait.Ready(animData, animData->actor)) return false;
 		TESIdleForm* form = s_forms[clip];
 		if (!form) return false;
 		Log("%s: %s -> %s", r.tag, r.currentClip < kClipCount
@@ -1467,10 +1554,17 @@ namespace HorseMount
 		UInt32 horseID = r.horseRefID;
 		TESForm* horseForm = Drivables::LookupForm(horseID);
 		Actor* horse = horseForm && horseForm->IsActor() ? static_cast<Actor*>(horseForm) : nullptr;
+		if (horse && IsBoardingClip(clip)) {
+			const Drivables::Config& config = Drivables::s_cur->cfg;
+			NiAVObject* saddle = SlopeNode(horse->GetRefNiNode(), config.mountNode[0] ? config.mountNode : "Saddle");
+			Log("%s: %s stand, saddle %.1f above the mount, side %.1f down %.1f", r.tag, kEntries[clip].name,
+				saddle ? saddle->m_transformWorld.translate.z - horse->position.z : 0.f, config.mountStandSide,
+				config.mountStandDown);
+		}
 		auto requestToken = Drivables::RideContinuation::Capture(animData->actor, animData);
 		auto horseToken = Drivables::RideContinuation::Capture(horse);
 		auto rideToken = Drivables::RideContinuation::CapturePlayer(horse);
-		animData->PlayIdle(form);
+		if (!r.gait.Submit(animData, form)) return false;
 		if (!Drivables::RideContinuation::Current(requestToken)
 			|| !Drivables::RideContinuation::Current(horseToken)
 			|| (r.player && !Drivables::RideContinuation::CurrentPlayer(rideToken))
@@ -1591,8 +1685,10 @@ namespace HorseMount
 		Log("horse pat: %08X %s at %.2fs", horseRefID, reason, progress);
 		bool gained = Drivables::HorseAffinity::CompleteCare(horseRefID, affinityToken, completed);
 		if (completed) {
-			Drivables::CornerMessage(gained ? "Your horse trusts you a little more."
-				: "Your horse enjoys the attention.");
+			char message[80];
+			Drivables::CornerMessage(Drivables::MountNoun::Expand(gained ? "Your {mount} trusts you a little more."
+																		 : "Your {mount} enjoys the attention.",
+				Drivables::s_cur ? Drivables::s_cur->cfg.mountNoun : nullptr, message));
 		}
 	}
 
@@ -1609,6 +1705,7 @@ namespace HorseMount
 	bool RequestPat(PlayerCharacter* pc)
 	{
 		Rider& r = s_player;
+		if (!Drivables::MountAbility::Care(Drivables::s_cur->cfg)) return false;
 		if (!r.active || !pc || pc->refID != r.riderRefID || r.pat.active
 			|| r.mountArmed || r.mountHold > 0 || r.dismountHold > 0
 			|| r.deathActive || r.hitActive || r.swingHold > 0
@@ -1646,7 +1743,9 @@ namespace HorseMount
 		r.pat.elapsed += dt;
 		if (r.pat.elapsed > (r.pat.requested ? 5.0f : 10.0f)) {
 			StopPat(r, rider, false, "timeout");
-			Drivables::CornerMessage("Couldn't finish petting. Try again when the horse is settled.");
+			char message[80];
+			Drivables::CornerMessage(Drivables::MountNoun::Expand("Couldn't finish petting. Try again when the {mount} is settled.",
+				Drivables::s_cur->cfg.mountNoun, message));
 			return false;
 		}
 		if (!r.pat.holstering) {
@@ -1720,12 +1819,18 @@ namespace HorseMount
 		Drivables::RideContinuation::Token rider;
 		Drivables::RideContinuation::Token horse;
 		Drivables::RideContinuation::PlayerToken ride;
+		const void* riderRoot = nullptr;
+		const void* riderManager = nullptr;
+		const void* horseRoot = nullptr;
+		const void* horseManager = nullptr;
 
 		bool Current() const
 		{
 			return Drivables::RideContinuation::Current(rider)
 				&& Drivables::RideContinuation::Current(horse)
-				&& (!ride.selected || Drivables::RideContinuation::CurrentPlayer(ride));
+				&& (!ride.selected || Drivables::RideContinuation::CurrentPlayer(ride))
+				&& (!riderRoot || (rider.animation->nSceneRoot == riderRoot && rider.animation->controllerMngr == riderManager && !rider.animation->byte0CD && rider.animation->actor == rider.actor))
+				&& (!horseRoot || (horse.animation->nSceneRoot == horseRoot && horse.animation->controllerMngr == horseManager && !horse.animation->byte0CD && horse.animation->actor == horse.actor));
 		}
 	};
 
@@ -1737,8 +1842,9 @@ namespace HorseMount
 		return {
 			Drivables::RideContinuation::Capture(riderData ? riderData->actor : nullptr, riderData),
 			Drivables::RideContinuation::Capture(horseData ? horseData->actor : nullptr, horseData),
-			ride
-		};
+			ride,
+			riderData ? riderData->nSceneRoot : nullptr, riderData ? riderData->controllerMngr : nullptr,
+			horseData ? horseData->nSceneRoot : nullptr, horseData ? horseData->controllerMngr : nullptr};
 	}
 
 	static PairContinuation CapturePair(Actor* rider, TESObjectREFR* horse,
@@ -1750,8 +1856,9 @@ namespace HorseMount
 		return {
 			Drivables::RideContinuation::Capture(rider, riderData),
 			Drivables::RideContinuation::Capture(horse && horse->IsActor() ? (Actor*)horse : nullptr, horseData),
-			ride
-		};
+			ride,
+			riderData ? riderData->nSceneRoot : nullptr, riderData ? riderData->controllerMngr : nullptr,
+			horseData ? horseData->nSceneRoot : nullptr, horseData ? horseData->controllerMngr : nullptr};
 	}
 
 	static bool StopActionForms(AnimData* riderData, AnimData* horseData,
@@ -1801,8 +1908,11 @@ namespace HorseMount
 		HorseLife::Clear(r.slot);
 		if (!Drivables::RideContinuation::Current(continuation)) return;
 		HorseReins::Clear(r.slot);
+		HorseReinHold::Clear(r.horseRefID);
 		HorseSaddleGun::Clear(r.slot);
 		r.reinsInHand = false;
+		r.reinsFittedVisible = false;
+		r.reinMask = 0;
 		if (!Drivables::RideContinuation::Current(continuation)) return;
 		r.suspended = true;
 		r.currentClip = kNoClip;
@@ -1936,8 +2046,16 @@ namespace HorseMount
 	static void RequestHitPair(const Rider& r, AnimData* riderData,
 		AnimData* horseData, UInt8 clip)
 	{
-		riderData->PlayIdle(s_hitRiderForms[clip]);
-		if (!r.hitBody) horseData->PlayIdle(s_hitHorseForms[clip]);
+		auto pair = CapturePair(riderData, horseData);
+		UInt32 serial = r.actionSerial;
+		auto* riderForm = s_hitRiderForms[clip];
+		auto* horseForm = s_hitHorseForms[clip];
+		if (!FormOwned(riderData, riderForm) && IdleQueue::Available(riderData, riderData->actor))
+			riderData->PlayIdle(riderForm);
+		if (!pair.Current() || r.actionSerial != serial || !r.hitActive || r.hitClip != clip) return;
+		if (!r.hitBody && !FormOwned(horseData, horseForm) && IdleQueue::Available(horseData, horseData->actor))
+			horseData->PlayIdle(horseForm);
+		if (!pair.Current() || r.actionSerial != serial || !r.hitActive || r.hitClip != clip) return;
 		Log("%s: paired %s requested, horse on the %s", r.tag, kHitEntries[clip].name,
 			Drivables::HorseHitLayer::Name(r.hitBody));
 	}
@@ -1976,8 +2094,10 @@ namespace HorseMount
 		r.hitRetry = 0.1f;
 		r.hitHorseSeen = false;
 		r.hitRiderSeen = false;
-		r.hitBody = HorseWasMoving((Actor*)horse) && Drivables::HorseHitLayer::Begin(horse->refID, clip, 0);
-		if (!continuation.Current()) return true;
+		UInt32 serial = r.actionSerial;
+		bool body = HorseWasMoving((Actor*)horse) && Drivables::HorseHitLayer::Begin(horse->refID, clip, 0);
+		if (!continuation.Current() || r.actionSerial != serial || !r.hitActive || r.hitClip != clip) return true;
+		r.hitBody = body;
 		RequestHitPair(r, riderData, horseData, clip);
 		return true;
 	}
@@ -2007,8 +2127,11 @@ namespace HorseMount
 				? horseSeq->lastScaledTime
 				: r.hitElapsed;
 			auto continuation = CapturePair(rider, horse, riderData, horseData);
-			r.hitBody = Drivables::HorseHitLayer::Begin(r.horseRefID, r.hitClip, phase);
-			if (!continuation.Current()) return false;
+			UInt32 serial = r.actionSerial;
+			UInt8 clip = r.hitClip;
+			bool body = Drivables::HorseHitLayer::Begin(r.horseRefID, clip, phase);
+			if (!continuation.Current() || serial != r.actionSerial || !r.hitActive || r.hitClip != clip) return false;
+			r.hitBody = body;
 			if (r.hitBody) {
 				IdleCleanup::StopForm(horseData, horseForm);
 				if (!continuation.Current()) return false;
@@ -2021,10 +2144,12 @@ namespace HorseMount
 		if (r.hitElapsed <= 0.45f) {
 			r.hitRetry -= dt;
 			if (r.hitRetry <= 0 && riderData && horseData) {
-				if (!FormOwned(riderData, riderForm)) riderData->PlayIdle(riderForm);
-				if (r.hitBody) Drivables::HorseHitLayer::Begin(r.horseRefID, r.hitClip, r.hitElapsed);
-				else if (!FormOwned(horseData, horseForm)) horseData->PlayIdle(horseForm);
 				r.hitRetry = 0.1f;
+				auto pair = CapturePair(riderData, horseData);
+				UInt32 serial = r.actionSerial;
+				RequestHitPair(r, riderData, horseData, r.hitClip);
+				if (pair.Current() && r.actionSerial == serial && r.hitActive && r.hitBody)
+					Drivables::HorseHitLayer::Begin(r.horseRefID, r.hitClip, r.hitElapsed);
 			}
 			return true;
 		}
@@ -2053,7 +2178,9 @@ namespace HorseMount
 		AnimData* animData = HorseAnimData(horse);
 		if (!animData || !animData->nSceneRoot) return false;
 		bool moving = HorseWasMoving(horse);
+		auto token = Drivables::RideContinuation::Capture(horse, animData);
 		IdleCleanup::Release(animData, IsHorseAction);
+		if (!Drivables::RideContinuation::Current(token) || !IdleQueue::Live(animData, horse)) return false;
 		UInt32 slot = kHitSlots;
 		for (UInt32 i = 0; i < kHitSlots; ++i)
 			if (!s_horseHits[i].refID) { slot = i; break; }
@@ -2063,13 +2190,13 @@ namespace HorseMount
 		s_horseHits[slot].elapsed = 0;
 		s_horseHits[slot].retry = 0.1f;
 		s_horseHits[slot].seen = false;
-		s_horseHits[slot].body = moving && Drivables::HorseHitLayer::Begin(horse->refID, clip, 0);
-		if (!s_horseHits[slot].body) {
-			animData = HorseAnimData(horse);
-			if (animData) animData->PlayIdle(s_hitHorseForms[clip]);
-		}
-		Log("horsemount: horse %08X begins %s on the %s", horse->refID,
-			kHitEntries[clip].name, Drivables::HorseHitLayer::Name(s_horseHits[slot].body));
+		UInt32 refID = horse->refID;
+		bool body = moving && Drivables::HorseHitLayer::Begin(refID, clip, 0);
+		if (!Drivables::RideContinuation::Current(token) || s_horseHits[slot].refID != refID || s_horseHits[slot].clip != clip) return true;
+		s_horseHits[slot].body = body;
+		Log("horsemount: horse %08X begins %s on the %s", refID,
+			kHitEntries[clip].name, Drivables::HorseHitLayer::Name(body));
+		if (!body && IdleQueue::Available(animData, horse)) animData->PlayIdle(s_hitHorseForms[clip]);
 		return true;
 	}
 
@@ -2093,10 +2220,14 @@ namespace HorseMount
 				? sequence->lastScaledTime
 				: state.elapsed;
 			UInt32 refID = state.refID;
-			state.body = Drivables::HorseHitLayer::Begin(refID, state.clip, phase);
-			animData = HorseAnimData(horse);
-			if (state.body && animData) {
+			UInt8 clip = state.clip;
+			auto token = Drivables::RideContinuation::Capture(horse, animData);
+			bool body = Drivables::HorseHitLayer::Begin(refID, clip, phase);
+			if (!Drivables::RideContinuation::Current(token) || state.refID != refID || state.clip != clip) return;
+			state.body = body;
+			if (body) {
 				IdleCleanup::StopForm(animData, hitForm);
+				if (!Drivables::RideContinuation::Current(token) || state.refID != refID || state.clip != clip) return;
 				Log("horsemount: horse %08X %s legs moving, handed to the body layer at %.2fs",
 					refID, kHitEntries[state.clip].name, phase);
 			}
@@ -2104,22 +2235,23 @@ namespace HorseMount
 		if (!state.seen && state.elapsed <= 0.45f) {
 			state.retry -= dt;
 			if (state.retry <= 0 && animData && state.body) {
+				state.retry = 0.1f;
 				Drivables::HorseHitLayer::Begin(state.refID, state.clip, state.elapsed);
-				state.retry = 0.1f;
 			} else if (state.retry <= 0 && animData && !FormOwned(animData, hitForm)) {
-				animData->PlayIdle(hitForm);
 				state.retry = 0.1f;
+				if (IdleQueue::Available(animData, horse)) animData->PlayIdle(hitForm);
 			}
 			return;
 		}
 		bool failed = !state.seen;
 		if (!failed && state.elapsed < kHitEntries[state.clip].seconds) return;
-		if (state.body) Drivables::HorseHitLayer::Stop(state.refID, state.clip);
-		else IdleCleanup::StopForm(animData, hitForm);
 		Log("horsemount: horse %08X %s %s on the %s after %.2fs", state.refID,
 			kHitEntries[state.clip].name, failed ? "failed" : "completed",
 			Drivables::HorseHitLayer::Name(state.body), state.elapsed);
+		auto finished = state;
 		state = HorseHit();
+		if (finished.body) Drivables::HorseHitLayer::Stop(finished.refID, finished.clip);
+		else IdleCleanup::StopForm(animData, hitForm);
 	}
 
 	static bool SetDeathHold(UInt32 refID, bool held)
@@ -2182,8 +2314,16 @@ namespace HorseMount
 	static void RequestDeathPair(const Rider& r, AnimData* riderData,
 		AnimData* horseData, UInt8 clip)
 	{
-		riderData->PlayIdle(s_deathRiderForms[clip]);
-		horseData->PlayIdle(s_deathHorseForms[clip]);
+		auto pair = CapturePair(riderData, horseData);
+		UInt32 serial = r.actionSerial;
+		auto* riderForm = s_deathRiderForms[clip];
+		auto* horseForm = s_deathHorseForms[clip];
+		if (!FormOwned(riderData, riderForm) && IdleQueue::Available(riderData, riderData->actor))
+			riderData->PlayIdle(riderForm);
+		if (!pair.Current() || r.actionSerial != serial || !r.deathActive || r.deathClip != clip) return;
+		if (!FormOwned(horseData, horseForm) && IdleQueue::Available(horseData, horseData->actor))
+			horseData->PlayIdle(horseForm);
+		if (!pair.Current() || r.actionSerial != serial || !r.deathActive || r.deathClip != clip) return;
 		Log("%s: paired %s requested", r.tag, kDeathEntries[clip].name);
 	}
 
@@ -2199,7 +2339,7 @@ namespace HorseMount
 		AnimData* riderData = BodyAnimData(r, rider);
 		AnimData* horseData = HorseAnimData(horse);
 		if (clip >= kDeathClipCount || !CanRequest(r, riderData)
-			|| !horseData || !horseData->nSceneRoot || !SetDeathHold(horse->refID, true))
+			|| !horseData || !horseData->nSceneRoot)
 			return false;
 		ResetHorseSlope(r);
 		auto continuation = CapturePair(rider, horse, riderData, horseData);
@@ -2217,6 +2357,7 @@ namespace HorseMount
 			IdleCleanup::Release(horseData, IsHorseAction);
 			if (!continuation.Current()) return false;
 		}
+		if (!SetDeathHold(horse->refID, true)) return false;
 		ResetActionState(r);
 		r.currentClip = kNoClip;
 		r.current = nullptr;
@@ -2228,9 +2369,11 @@ namespace HorseMount
 		r.deathRetry = 0.1f;
 		r.deathHorseSeen = false;
 		r.deathRiderSeen = false;
+		UInt32 serial = r.actionSerial;
 		RequestDeathPair(r, riderData, horseData, clip);
-		Log("%s: %s begins at %s speed", r.tag, kDeathEntries[clip].name,
-			moving ? "moving" : "stationary");
+		if (continuation.Current() && r.actionSerial == serial && r.deathActive && r.deathClip == clip)
+			Log("%s: %s begins at %s speed", r.tag, kDeathEntries[clip].name,
+				moving ? "moving" : "stationary");
 		return true;
 	}
 
@@ -2260,9 +2403,8 @@ namespace HorseMount
 		if (r.deathElapsed <= 0.45f) {
 			r.deathRetry -= dt;
 			if (r.deathRetry <= 0 && riderData && horseData) {
-				if (!FormOwned(riderData, riderForm)) riderData->PlayIdle(riderForm);
-				if (!FormOwned(horseData, horseForm)) horseData->PlayIdle(horseForm);
 				r.deathRetry = 0.1f;
+				RequestDeathPair(r, riderData, horseData, r.deathClip);
 			}
 			return true;
 		}
@@ -2302,7 +2444,9 @@ namespace HorseMount
 		AnimData* animData = HorseAnimData(horse);
 		if (clip >= kDeathClipCount || !animData || !animData->nSceneRoot)
 			return false;
+		auto token = Drivables::RideContinuation::Capture(horse, animData);
 		IdleCleanup::Release(animData, IsHorseAction);
+		if (!Drivables::RideContinuation::Current(token) || !IdleQueue::Live(animData, horse)) return false;
 		UInt32 slot = kDeathSlots;
 		for (UInt32 i = 0; i < kDeathSlots; ++i)
 			if (!s_horseDeaths[i].refID) { slot = i; break; }
@@ -2312,9 +2456,9 @@ namespace HorseMount
 		s_horseDeaths[slot].elapsed = 0;
 		s_horseDeaths[slot].retry = 0.1f;
 		s_horseDeaths[slot].seen = false;
-		animData->PlayIdle(s_deathHorseForms[clip]);
 		Log("horsemount: horse %08X begins %s at %s speed", horse->refID,
 			kDeathEntries[clip].name, moving ? "moving" : "stationary");
+		if (IdleQueue::Available(animData, horse)) animData->PlayIdle(s_deathHorseForms[clip]);
 		return true;
 	}
 
@@ -2336,19 +2480,19 @@ namespace HorseMount
 		if (!state.seen && state.elapsed <= 0.45f) {
 			state.retry -= dt;
 			if (state.retry <= 0 && animData && !FormOwned(animData, deathForm)) {
-				animData->PlayIdle(deathForm);
 				state.retry = 0.1f;
+				if (IdleQueue::Available(animData, horse)) animData->PlayIdle(deathForm);
 			}
 			return;
 		}
 		bool failed = !state.seen;
 		if (!failed && state.elapsed < kDeathEntries[state.clip].seconds) return;
-		IdleCleanup::StopForm(animData, deathForm);
 		Log("horsemount: horse %08X %s %s after %.2fs", state.refID,
 			kDeathEntries[state.clip].name, failed ? "failed" : "completed",
 			state.elapsed);
 		SetDeathHold(state.refID, false);
 		state = HorseDeath();
+		IdleCleanup::StopForm(animData, deathForm);
 	}
 
 	static bool RequestActionPair(const Rider& r, AnimData* riderData,
@@ -2357,10 +2501,14 @@ namespace HorseMount
 		auto continuation = CapturePair(riderData, horseData);
 		UInt32 horseID = r.horseRefID;
 		UInt32 serial = r.actionSerial;
-		riderData->PlayIdle(s_actionRiderForms[action]);
+		if (!IdleQueue::Available(riderData, riderData->actor) || !IdleQueue::Available(horseData, horseData->actor)) return false;
+		if (!IdleQueue::Playing(riderData, s_actionRiderForms[action]))
+			riderData->PlayIdle(s_actionRiderForms[action]);
 		if (!continuation.Current() || r.horseRefID != horseID
 			|| r.action.id != action || r.actionSerial != serial) return false;
-		horseData->PlayIdle(s_actionHorseForms[action]);
+		if (!IdleQueue::Available(horseData, horseData->actor)) return false;
+		if (!IdleQueue::Playing(horseData, s_actionHorseForms[action]))
+			horseData->PlayIdle(s_actionHorseForms[action]);
 		if (!continuation.Current() || r.horseRefID != horseID
 			|| r.action.id != action || r.actionSerial != serial) return false;
 		Log("%s: paired %s request %u horse %08X rider %08X", r.tag,
@@ -2453,7 +2601,13 @@ namespace HorseMount
 		r.currentClip = kNoClip;
 		r.current = nullptr;
 		r.seenActive = false;
-		HorseAction::BeginPair(r.actionPair);
+		bool fastJump = action == kJumpCanter || action == kJumpGallop || action == kJumpSprint;
+		HorseAction::BeginPair(r.actionPair, fastJump ? 0.08f : 0.25f);
+		if (!IdleQueue::Available(riderData, rider) || !IdleQueue::Available(horseData, (Actor*)horse)) {
+			r.actionPair.attempts = 0;
+			r.actionPair.retry = 0;
+			return true;
+		}
 		return RequestActionPair(r, riderData, horseData, action);
 	}
 
@@ -2475,7 +2629,7 @@ namespace HorseMount
 		bool needsSeat = returnTo && riderData && !riderData->idleAnim && !riderData->queuedIdleAnim;
 		r.actionStopElapsed += dt;
 		r.actionStopRetry -= dt;
-		if (riderOwned || horseOwned || needsSeat) {
+		if (riderOwned || horseOwned || (needsSeat && r.actionStopElapsed < IdleQueue::kPatience)) {
 			r.actionClearFrames = 0;
 			if (r.actionStopRetry <= 0) {
 				auto continuation = CapturePair(rider, horse, riderData, horseData);
@@ -2484,6 +2638,9 @@ namespace HorseMount
 				if (!StopActionForms(riderData, horseData, action, returnTo) || !continuation.Current()
 					|| r.action.id != action || r.actionSerial != serial || !r.actionStopping) return false;
 				if (returnTo && FormOwned(riderData, returnTo) && r.current != returnTo) {
+					r.gait.Bind(riderData);
+					if (riderData->queuedIdleAnim && riderData->queuedIdleAnim->idleForm == returnTo)
+						r.gait.queued = {riderData->queuedIdleAnim, returnTo};
 					r.currentClip = kIdle;
 					r.current = returnTo;
 					r.requests = 1;
@@ -2497,8 +2654,12 @@ namespace HorseMount
 		}
 		if ((action == kPivotLeft || action == kPivotRight)
 			&& (HorsePivotNative::Active(horseData, false) || HorsePivotNative::Active(riderData, true))) {
-			r.actionClearFrames = 0;
-			return true;
+			bool reversingPivot = (action == kPivotLeft && r.pendingAction == kPivotRight)
+				|| (action == kPivotRight && r.pendingAction == kPivotLeft);
+			if ((!reversingPivot && r.actionStopElapsed < IdleQueue::kPatience) || r.actionStopElapsed < 0.16f) {
+				r.actionClearFrames = 0;
+				return true;
+			}
 		}
 		if (++r.actionClearFrames < 2) return true;
 		Log("%s: paired %s ended (%s) at %.3fs, clear %.3fs", r.tag,
@@ -2540,8 +2701,8 @@ namespace HorseMount
 			s_actionRiderForms[action]);
 		BSAnimGroupSequence* animal = FormSequence(horseData,
 			s_actionHorseForms[action]);
-		bool riderPlaying = SequenceActive(riderSeq);
-		bool horsePlaying = SequenceActive(animal);
+		bool riderPlaying = IdleQueue::Playing(riderData, s_actionRiderForms[action]);
+		bool horsePlaying = IdleQueue::Playing(horseData, s_actionHorseForms[action]);
 		if (r.player && (action == kPivotLeft || action == kPivotRight)) {
 			HorsePivotTrace::Frame frame {
 				HorsePivotTrace::Capture(horseData, s_actionHorseForms[action], horsePlaying),
@@ -2554,6 +2715,9 @@ namespace HorseMount
 			r.poseEverActive = true;
 		}
 		float rate = action == kPivotLeft || action == kPivotRight ? r.pivotRate : 1.0f;
+		if (r.player && r.actionLaunched && airborne && !grounded && controllerValid
+			&& (action == kJumpCanter || action == kJumpGallop || action == kJumpSprint))
+			rate = HorseAnimClock::JumpFlightRate(animal, riderSeq, r.action.elapsed - entry.launchTime);
 		if (riderPlaying) Drivables::SetSequenceFrequency(riderSeq, entry.riderFrequency * rate);
 		if (horsePlaying) Drivables::SetSequenceFrequency(animal, entry.spec.frequency * rate);
 		if (!controllerValid) {
@@ -2566,8 +2730,10 @@ namespace HorseMount
 			return true;
 		}
 		if (!r.action.started) {
+			bool fastJump = action == kJumpCanter || action == kJumpGallop || action == kJumpSprint;
 			HorseAction::PairResult pair = HorseAction::StepPair(r.actionPair,
-				horsePlaying, riderPlaying, dt);
+				horsePlaying, riderPlaying, dt, fastJump ? 0.08f : 0.25f, fastJump ? 13u : 4u,
+				!IdleQueue::Available(riderData, rider) || !IdleQueue::Available(horseData, (Actor*)horse));
 			if (pair == HorseAction::kPairRequest) {
 				if (!CanRequest(r, riderData) || !horseData || !horseData->nSceneRoot) {
 					BeginActionStop(r, "animation tree lost");
@@ -2587,12 +2753,21 @@ namespace HorseMount
 		bool wasStarted = r.action.started;
 		HorseAction::Result result = HorseAction::Step(r.action, entry.spec,
 			horsePlaying, riderPlaying, grounded, airborne, dt);
-		if (!wasStarted && r.action.started)
+		if (!wasStarted && r.action.started) {
+			float gatherTrim = action == kJumpCanter ? 0.32f
+				: action == kJumpGallop              ? 0.22f
+				: action == kJumpSprint              ? 0.25f
+													 : 0.0f;
+			if (gatherTrim > 0 && horseData && riderData) {
+				HorseAnimClock::SeedJump(animal, gatherTrim, horseData->timePassed);
+				HorseAnimClock::SeedJump(riderSeq, gatherTrim, riderData->timePassed);
+			}
 			Log("%s: paired %s active after %.3fs horse %p/%u/%s rider %p/%u/%s", r.tag,
 				entry.name, r.actionPair.elapsed, animal, animal ? animal->state : 0xFFFFFFFFu,
 				animal && animal->sequenceName ? animal->sequenceName : "none",
 				riderSeq, riderSeq ? riderSeq->state : 0xFFFFFFFFu,
 				riderSeq && riderSeq->sequenceName ? riderSeq->sequenceName : "none");
+		}
 		if (!wasStarted && r.action.started && IsRearAction(action))
 			Drivables::HorseVoice::Reserve(r.horseRefID, Drivables::HorseVoice::Alarm, 2.5f);
 		if (!wasStarted && r.action.started && IsRearAction(action)) {
@@ -2644,6 +2819,7 @@ namespace HorseMount
 			Drivables::HorseStandingGround::Release(horseID);
 			return false;
 		}
+		r.gait = {};
 		r.desiredClip = kIdle;
 		r.currentClip = kNoClip;
 		r.current = nullptr;
@@ -2770,20 +2946,23 @@ namespace HorseMount
 			rearPressed = signals.rear && !r.rearKeyDown;
 			r.rearKeyDown = signals.rear;
 		}
-		if (signals.jumpTakeoff && !signals.soloBusy
-			&& StartAction(r, rider, horse, JumpActionForGroup(signals.animationGroup),
-				signals.grounded)) return;
+		if (signals.jumpTakeoff && !signals.soloBusy) {
+			if (StartAction(r, rider, horse, JumpActionForGroup(signals.animationGroup), signals.grounded)
+				|| !continuation.Current()) return;
+		}
 		UInt8 rearAction = RearActionForSide(signals.rearSide);
 		if (r.player && signals.manualRear && rearAction == kRear
 			&& Drivables::s_cur->cfg.mountRearJump && HorseRearJumpAssets::assetReady
 			&& s_actionRiderForms[kRearJumpReady] && s_actionHorseForms[kRearJumpReady]
 			&& s_actionRiderForms[kRearJump] && s_actionHorseForms[kRearJump])
 			rearAction = kRearJumpReady;
-		if (rearPressed && signals.canRear && !signals.soloBusy
-			&& StartAction(r, rider, horse, rearAction,
-				signals.grounded)) {
-			if (r.player) Drivables::Hints::Used("horse.rear");
-			return;
+		if (rearPressed && signals.canRear && !signals.soloBusy) {
+			bool started = StartAction(r, rider, horse, rearAction, signals.grounded);
+			if (!continuation.Current()) return;
+			if (started) {
+				if (r.player) Drivables::Hints::Used("horse.rear");
+				return;
+			}
 		}
 		float pivot = std::isfinite(signals.pivot) ? signals.pivot : 0;
 		bool pivoting = HorseAction::Active(r.action)
@@ -2810,12 +2989,13 @@ namespace HorseMount
 				r.pendingGrounded = signals.grounded;
 			}
 			if (!r.actionStopping || wantedPivot < kActionCount)
-				r.pivotRate = std::fmax(0.05f, std::fmin(1.0f, std::fabs(pivot)));
+				r.pivotRate = std::fmax(0.35f, std::fmin(1.0f, std::fabs(pivot)));
 		}
 		else if (wantedPivot != kActionCount && signals.canRear
 			&& !HorseAction::Active(r.action)) {
 			r.pivotRate = std::fmin(1.0f, std::fabs(pivot));
 			StartAction(r, rider, horse, wantedPivot, signals.grounded);
+			if (!continuation.Current()) return;
 		}
 		bool action = UpdateAction(r, rider, horse, signals.grounded, signals.airborne,
 			signals.controllerValid, rearHandoff ? 0 : dt);
@@ -2848,7 +3028,7 @@ namespace HorseMount
 			} else if (r.mountClipRunning) {
 				if (!SequenceActive(climb)) r.mountHold = 0;
 			} else if (bool left = asked && r.seenActive && !SequenceActive(climb);
-				left || (asked && (r.mountStall += dt) >= kMountSeconds)) {
+				left || (r.mountStall += dt) >= kMountSeconds) {
 				TESIdleForm* idle = climbData && climbData->idleAnim ? climbData->idleAnim->idleForm : nullptr;
 				Log("%s: %s %s after %.2fs, seq %p state %u weight %.2f blend %.3f-%.3f clock %.3f, idle %08X (%s)",
 					r.tag, kEntries[r.mountClip].name,
@@ -2879,6 +3059,17 @@ namespace HorseMount
 		}
 
 		AnimData* animData = BodyAnimData(r, rider);
+		if (r.gait.Bind(animData)) {
+			r.requests = 0;
+			r.retry = 0;
+			r.seenActive = r.poseEverActive = false;
+		}
+		if (!IdleQueue::Live(animData, rider) || !r.gait.Observe(animData, dt)) return;
+		if (r.currentClip != r.desiredClip && r.currentClip < kClipCount && IsBoardingClip(r.currentClip)
+			&& r.gait.queued.Matches(animData->queuedIdleAnim) && r.gait.queued.form == r.current) {
+			r.gait.Withdraw(animData);
+			return;
+		}
 		if (r.player && r.swingReleasing && r.swingHold > 0) {
 			auto pair = CapturePair(rider, horse, animData, HorseAnimData(horse));
 			auto continuation = Drivables::RideContinuation::Capture(rider, animData);
@@ -2957,11 +3148,15 @@ namespace HorseMount
 			return;
 		}
 		BSAnimGroupSequence* sequence = RiderSequence(r, animData);
-		bool playingOurs = SequenceActive(sequence);
+		bool playingOurs = IdleQueue::Playing(animData, r.current);
 		if (playingOurs) {
 			if (!r.seenActive) {
 				r.seenActive = true;
 				r.poseEverActive = true;
+#if DRIVABLES_BUILD_MODE == 0
+				if (r.player && r.currentClip == r.dismountClip)
+					Drivables::HorseExitLeanTrace::Clip(kEntries[r.currentClip].file);
+#endif
 				Log("%s: %s active after %u request(s), seq %p/%u/%s", r.tag,
 					kEntries[r.currentClip].name, r.requests, sequence,
 					sequence->state, sequence->sequenceName);
@@ -3001,14 +3196,12 @@ namespace HorseMount
 				slot, slot ? slot->state : 0xFFFFFFFFu,
 				slot && slot->sequenceName ? slot->sequenceName : "none");
 		}
-		if (!r.poseEverActive && r.requests >= 4) return;
+		if ((!r.poseEverActive && r.requests >= 4) || !r.gait.Ready(animData, rider)) return;
 		r.retry -= dt;
 		if (r.retry > 0 || !CanRequest(r, animData)) return;
-		auto* requested = r.current;
-		animData->PlayIdle(requested);
-		if (!continuation.Current() || r.current != requested) return;
 		++r.requests;
 		r.retry = r.poseEverActive ? 0.1f : 0.25f;
+		r.gait.Submit(animData, r.current);
 	}
 
 	bool RequestSwing(PlayerCharacter* pc, uint32_t serial, bool left, bool backward)
@@ -3121,6 +3314,7 @@ namespace HorseMount
 		char path[512];
 		UInt32 built = 0;
 		for (UInt32 i = 0; i < kSoloClipCount; ++i) {
+			if (!kSoloEntries[i].file) continue;
 			snprintf(path, sizeof(path), "Data\\meshes\\%s%s", SoloRoot(i),
 				kSoloEntries[i].file);
 			if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) {
@@ -3139,17 +3333,45 @@ namespace HorseMount
 		return built != 0;
 	}
 
+	static TESIdleForm* HornFormFor(const char* path)
+	{
+		if (!path || !path[0]) return nullptr;
+		for (UInt32 i = 0; i < s_hornFormCount; ++i)
+			if (!_stricmp(s_hornForms[i].path, path)) return s_hornForms[i].form;
+		if (s_hornFormCount >= kHornFormCapacity) return nullptr;
+		HornForm& entry = s_hornForms[s_hornFormCount++];
+		strncpy_s(entry.path, path, _TRUNCATE);
+		entry.form = nullptr;
+		char disk[512];
+		snprintf(disk, sizeof(disk), "Data\\meshes\\%s", path);
+		TESForm* source = Drivables::LookupForm(kChairDynamicIdle);
+		if (GetFileAttributesA(disk) == INVALID_FILE_ATTRIBUTES)
+			Log("horsemount: horn clip unavailable, missing %s", disk);
+		else if (!source || source->typeID != kFormType_TESIdleForm)
+			Log("horsemount: horn idle template missing");
+		else if (!(entry.form = BuildForm((TESIdleForm*)source, entry.path, false)))
+			Log("horsemount: could not create horn form %s", entry.path);
+		return entry.form;
+	}
+
+	//the horse's table then the profile horn forms
+	constexpr UInt32 kSoloFormSlots = kSoloClipCount + kHornFormCapacity;
+	static TESIdleForm* SoloFormAt(UInt32 i)
+	{
+		return i < kSoloClipCount ? s_soloForms[i] : s_hornForms[i - kSoloClipCount].form;
+	}
+
 	bool SoloClipActive(TESObjectREFR* horse)
 	{
 		AnimData* animData = HorseAnimData(horse);
 		if (!animData) return false;
-		for (UInt32 i = 0; i < kSoloClipCount; ++i) {
-			TESIdleForm* form = s_soloForms[i];
+		for (UInt32 i = 0; i < kSoloFormSlots; ++i) {
+			TESIdleForm* form = SoloFormAt(i);
 			if (!form) continue;
 			if (animData->queuedIdleAnim
 				&& animData->queuedIdleAnim->idleForm == form) return true;
-			if (animData->idleAnim && animData->idleAnim->idleForm == form)
-				return SequenceActive(animData->idleAnim->agSequence);
+			if (animData->idleAnim && animData->idleAnim->idleForm == form
+				&& SequenceActive(animData->idleAnim->agSequence)) return true;
 		}
 		return false;
 	}
@@ -3157,9 +3379,20 @@ namespace HorseMount
 	static bool IsSolo(TESIdleForm* form)
 	{
 		if (!form) return false;
-		for (UInt32 i = 0; i < kSoloClipCount; ++i)
-			if (form == s_soloForms[i]) return true;
+		for (UInt32 i = 0; i < kSoloFormSlots; ++i)
+			if (form == SoloFormAt(i)) return true;
 		return false;
+	}
+
+	static bool IsHornSlot(unsigned clip) { return clip == kSoloMountHorn || clip == kSoloMountHornRun; }
+
+	//the horn form now on this mount, whichever profile built it
+	static TESIdleForm* PlayingHornForm(AnimData* animData)
+	{
+		TESIdleForm* form = animData && animData->idleAnim ? animData->idleAnim->idleForm : nullptr;
+		for (UInt32 i = 0; form && i < s_hornFormCount; ++i)
+			if (form == s_hornForms[i].form) return form;
+		return nullptr;
 	}
 
 	bool StopSoloClip(TESObjectREFR* horse)
@@ -3173,27 +3406,37 @@ namespace HorseMount
 		return !animData->idleAnim || !IsSolo(animData->idleAnim->idleForm);
 	}
 
-	bool PlaySoloClip(TESObjectREFR* horse, unsigned clip)
+	bool PlaySoloClip(TESObjectREFR* horse, unsigned clip, const Drivables::Config* profile)
 	{
 		if (!horse || clip >= kSoloClipCount) return false;
-		if (!s_soloBuildAttempted) s_soloBuildOk = BuildSoloForms();
-		if (!s_soloBuildOk || !s_soloForms[clip]) return false;
+		TESIdleForm* form = nullptr;
+		if (IsHornSlot(clip))
+			form = profile ? HornFormFor(clip == kSoloMountHornRun ? profile->mountHornRunClip : profile->mountHornClip) : nullptr;
+		else {
+			if (!horse->baseForm || !Drivables::HorseAppearance::IsBase(horse->baseForm->refID)) return false;
+			if (!s_soloBuildAttempted) s_soloBuildOk = BuildSoloForms();
+			form = s_soloBuildOk ? s_soloForms[clip] : nullptr;
+		}
+		if (!form) return false;
 		AnimData* animData = HorseAnimData(horse);
-		if (!animData || !animData->nSceneRoot || SoloClipActive(horse)) return false;
-		animData->PlayIdle(s_soloForms[clip]);
+		if (!IdleQueue::Available(animData, (Actor*)horse) || SoloClipActive(horse)) return false;
+		animData->PlayIdle(form);
 		return true;
 	}
 
 	void HoldSoloClipRate(TESObjectREFR* horse, unsigned clip, float frequency)
 	{
-		if (clip >= kSoloClipCount || !s_soloForms[clip]) return;
+		if (clip >= kSoloClipCount) return;
 		AnimData* animData = HorseAnimData(horse);
-		BSAnimGroupSequence* sequence = FormSequence(animData, s_soloForms[clip]);
+		TESIdleForm* form = IsHornSlot(clip) ? PlayingHornForm(animData) : s_soloForms[clip];
+		BSAnimGroupSequence* sequence = form ? FormSequence(animData, form) : nullptr;
 		if (sequence) Drivables::SetSequenceFrequency(sequence, frequency);
 	}
 
-	float SoloClipSeconds(unsigned clip)
+	float SoloClipSeconds(unsigned clip, const Drivables::Config* profile)
 	{
+		if (clip == kSoloMountHorn) return profile ? profile->mountHornSeconds : 0;
+		if (clip == kSoloMountHornRun) return profile ? profile->mountHornRunSeconds : 0;
 		return clip < kSoloClipCount ? kSoloEntries[clip].seconds : 0;
 	}
 
@@ -3252,9 +3495,9 @@ namespace HorseMount
 		ThisCall(Drivables::kAddr_MakeZRotation, &riderYaw, yaw);
 		ThisCall(Drivables::kAddr_MatrixFromEuler, &tilt, -pose.pitch, pose.roll, 0.0f);
 		auto basis = SlopeProduct(SlopeProduct(SlopeProduct(heading, tilt), inverseHeading), riderYaw);
-		float side = fromRight ? kMountStandSide : -kMountStandSide;
-		NiVector3 offset = { config.riderSideOffset + side, config.riderFwdOffset - kMountStandBack,
-			config.riderZOffset - kMountStandDown };
+		float side = fromRight ? config.mountStandSide : -config.mountStandSide;
+		NiVector3 offset = {config.riderSideOffset + side, config.riderFwdOffset - Drivables::MountStandPolicy::kAuthoredBack,
+			config.riderZOffset - config.mountStandDown};
 		auto delta = SlopeVector(basis, offset);
 		outFeet = { saddle->m_transformWorld.translate.x + delta.x,
 			saddle->m_transformWorld.translate.y + delta.y, saddle->m_transformWorld.translate.z + delta.z };
@@ -3269,20 +3512,83 @@ namespace HorseMount
 		if (!s_forms[r.dismountClip]) return 0;
 		r.mountHold = 0;
 		r.mountArmed = false;
-		r.dismountHold = kDismountSeconds;
+		r.brakePose = 0;
+		r.dismountHold = kDismountSeconds + (r.player ? Drivables::HorseBoarding::kExitClockGrace : 0.f);
 		Log("%s: %s steps down over %.2fs", r.tag, kEntries[r.dismountClip].name, kDismountSeconds);
 		return kDismountSeconds;
 	}
 
-	float BeginDismountClip()
+	using Drivables::HorseBoarding::Move;
+
+	static Clip BoardingClip(Move move, bool right)
 	{
-		s_player.fromRight = s_mountFromRight;
-		return BeginDismountClipFor(s_player);
+		switch (move) {
+			case Move::Shoulder: return right ? kShoulderRight : kShoulderLeft;
+			case Move::Alongside: return right ? kRunningRight : kRunningLeft;
+			case Move::Walk: return right ? kWalkMountRight : kWalkMountLeft;
+			case Move::Hop: return right ? kHopMountRight : kHopMountLeft;
+			case Move::Jog: return right ? kJogRight : kJogLeft;
+			case Move::Quick: return right ? kQuickDismountRight : kQuickDismountLeft;
+			default: return kNoClip;
+		}
 	}
 
-	float MountClipSeconds()
+	bool VariantAvailable(unsigned id, Move move, bool right)
 	{
-		return kMountSeconds;
+		auto clip = BoardingClip(move, right);
+		if (clip == kNoClip || !id) return false;
+		if (Drivables::HorseBoarding::AuthoredExit(move))
+			return s_player.active && s_player.horseRefID == id && s_forms[clip];
+		if (s_buildAttempted) return s_forms[clip] != nullptr;
+		char path[512];
+		snprintf(path, sizeof(path), "Data\\meshes\\%s%s", kPackRoot, kEntries[clip].file);
+		return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
+	}
+
+	int ShoulderStep()
+	{
+		const auto& r = s_player;
+		if (!r.active || r.mountHold <= 0) return -1;
+		if (r.mountClip >= kWalkMountLeft && r.mountClip <= kHopMountRight) return 0;
+		if (r.mountClip < kShoulderLeft || r.mountClip > kRunningRight) return -1;
+		return r.mountClipRunning && r.mountHold <= Drivables::HorseBoarding::kShoulderSeconds - kMountHandover - .45f ? 1 : 0;
+	}
+
+	float ExitClipPhase()
+	{
+		auto* player = PlayerCharacter::GetSingleton();
+		auto& r = s_player;
+		if (!player || !r.active || r.dismountClip == kNoClip) return -1;
+		return OwnedPhase(BodyAnimData(r, player), s_forms[r.dismountClip]);
+	}
+
+	float BeginDismountClip()
+	{
+		auto& r = s_player;
+		r.fromRight = s_mountFromRight;
+		auto move = Drivables::HorseBoarding::Current(r.horseRefID);
+		if (Drivables::HorseBoarding::AuthoredExit(move) && VariantAvailable(r.horseRefID, move, r.fromRight)) {
+			float seconds = Drivables::HorseBoarding::Seconds(move);
+			r.mountHold = 0;
+			r.mountArmed = false;
+			r.brakePose = 0;
+			r.dismountClip = BoardingClip(move, r.fromRight);
+			r.dismountHold = seconds + Drivables::HorseBoarding::kExitClockGrace;
+			Log("%s: %s over %.2fs", r.tag, kEntries[r.dismountClip].name, seconds);
+			return seconds;
+		}
+		return BeginDismountClipFor(r);
+	}
+
+	float MountClipSeconds(unsigned id)
+	{
+		float seconds = Drivables::HorseBoarding::Seconds(Drivables::HorseBoarding::Current(id));
+		return seconds > 0 ? seconds : kMountSeconds;
+	}
+
+	float DismountClipSeconds()
+	{
+		return kDismountSeconds;
 	}
 
 	bool DismountClipActive()
@@ -3320,8 +3626,8 @@ namespace HorseMount
 			if (!form) continue;
 			if (animData->queuedIdleAnim
 				&& animData->queuedIdleAnim->idleForm == form) return true;
-			if (animData->idleAnim && animData->idleAnim->idleForm == form)
-				return SequenceActive(animData->idleAnim->agSequence);
+			if (animData->idleAnim && animData->idleAnim->idleForm == form
+				&& SequenceActive(animData->idleAnim->agSequence)) return true;
 		}
 		return false;
 	}
@@ -3341,18 +3647,21 @@ namespace HorseMount
 
 	bool PlayTetherIdle(TESObjectREFR* horse, unsigned variation)
 	{
-		if (!AmbientHorseAnimData(horse)) return false;
+		if (!horse || !horse->baseForm || !Drivables::HorseAppearance::IsBase(horse->baseForm->refID)
+			|| !AmbientHorseAnimData(horse)) return false;
 		if (!s_tetherBuildAttempted) s_tetherBuildOk = BuildTetherForms();
 		if (!s_tetherBuildOk) return false;
 		AnimData* animData = AmbientHorseAnimData(horse);
-		if (!animData || !animData->nSceneRoot || TetherIdleActive(horse))
+		if (!IdleQueue::Available(animData, (Actor*)horse) || TetherIdleActive(horse))
 			return false;
 		UInt32 refID = horse->refID;
+		auto token = Drivables::RideContinuation::Capture((Actor*)horse, animData);
+		auto* root = animData->nSceneRoot;
+		auto* manager = animData->controllerMngr;
 		StopTetherIdle(horse);
-		TESForm* form = Drivables::LookupForm(refID);
-		horse = form && form->IsActor() ? (Actor*)form : nullptr;
-		animData = AmbientHorseAnimData(horse);
-		if (!animData) return false;
+		if (!Drivables::RideContinuation::Current(token) || AmbientHorseAnimData(horse) != animData
+			|| !IdleQueue::Available(animData, (Actor*)horse) || root != animData->nSceneRoot
+			|| manager != animData->controllerMngr) return false;
 		UInt32 clip = variation % kTetherClipCount;
 		animData->PlayIdle(s_tetherForms[clip]);
 		Log("horsemount: tether horse %08X -> %s", refID,
@@ -3477,7 +3786,8 @@ namespace HorseMount
 			//slot 7 leaves the base idle available when the gesture blends out
 			if (form) form->data.groupFlags = TESIdleForm::eIFgf_groupSpecialIdle;
 		}
-		if (!form) return false;
+		if (!form || WhistleAnimData(player, thirdPerson) != data || data->idleAnim
+			|| !IdleQueue::Available(data, player)) return false;
 		data->PlayIdle(form);
 		return true;
 	}
@@ -3520,13 +3830,8 @@ namespace HorseMount
 
 	bool FeedIdleActive(TESObjectREFR* horse)
 	{
-		AnimData* animData = HorseAnimData(horse);
-		TESIdleForm* form = s_tetherForms[kTetherEat];
-		if (!animData || !form) return false;
-		if (animData->queuedIdleAnim
-			&& animData->queuedIdleAnim->idleForm == form) return true;
-		return animData->idleAnim && animData->idleAnim->idleForm == form
-			&& SequenceActive(animData->idleAnim->agSequence);
+		//ambient eat and commanded feeding share the same form
+		return horse && Drivables::HorseFeedingRefID() == horse->refID;
 	}
 
 	void StopFeedIdle(TESObjectREFR* horse)
@@ -3536,12 +3841,21 @@ namespace HorseMount
 
 	bool PlayFeedIdle(TESObjectREFR* horse)
 	{
-		if (!horse) return false;
+		if (!horse || !horse->baseForm || !Drivables::HorseAppearance::IsBase(horse->baseForm->refID)) return false;
 		if (!s_tetherBuildAttempted) s_tetherBuildOk = BuildTetherForms();
 		if (!s_tetherBuildOk || !s_tetherForms[kTetherEat]) return false;
 		AnimData* animData = HorseAnimData(horse);
-		if (!animData || !animData->nSceneRoot) return false;
-		if (TetherIdleActive(horse)) StopTetherIdle(horse);
+		if (!IdleQueue::Live(animData, (Actor*)horse)) return false;
+		UInt32 refID = horse->refID;
+		if (TetherIdleActive(horse)) {
+			auto token = Drivables::RideContinuation::Capture((Actor*)horse, animData);
+			auto* root = animData->nSceneRoot;
+			auto* manager = animData->controllerMngr;
+			StopTetherIdle(horse);
+			if (!Drivables::RideContinuation::Current(token) || HorseAnimData(horse) != animData
+				|| root != animData->nSceneRoot || manager != animData->controllerMngr) return false;
+		}
+		if (!IdleQueue::Available(animData, (Actor*)horse)) return false;
 		for (UInt32 i = 0; i < kAutonomousHorseSlots; ++i) {
 			AutonomousHorse& state = s_autonomousHorses[i];
 			if (state.refID != horse->refID) continue;
@@ -3557,7 +3871,7 @@ namespace HorseMount
 			break;
 		}
 		animData->PlayIdle(s_tetherForms[kTetherEat]);
-		Log("horsemount: feed horse %08X -> eat", horse->refID);
+		Log("horsemount: feed horse %08X -> eat", refID);
 		return true;
 	}
 
@@ -3710,7 +4024,7 @@ namespace HorseMount
 				if (active) state.seen = true;
 				if (!state.seen && state.elapsed <= 0.45f) {
 					state.retry -= dt;
-					if (state.retry <= 0 && !owned && animData
+					if (state.retry <= 0 && idle && !owned && IdleQueue::Available(animData, horse)
 						&& !animData->idleAnim && !animData->queuedIdleAnim) {
 						state.retry = 0.1f;
 						animData->PlayIdle(idle);
@@ -3737,7 +4051,12 @@ namespace HorseMount
 				state.delay = 0.5f;
 				continue;
 			}
-			if (!s_tetherBuildAttempted) s_tetherBuildOk = BuildTetherForms();
+			if (!s_tetherBuildAttempted) {
+				auto token = Drivables::RideContinuation::Capture(horse, animData);
+				s_tetherBuildOk = BuildTetherForms();
+				if (!Drivables::RideContinuation::Current(token) || state.refID != horse->refID) return;
+			}
+			if (!IdleQueue::Available(animData, horse) || animData->idleAnim) continue;
 			if (!s_tetherBuildOk) {
 				state.delay = 2.0f;
 				continue;
@@ -3797,6 +4116,10 @@ namespace HorseMount
 	static void TraceVisual(Rider& r, Actor* rider, TESObjectREFR* horse, NiNode* riderRoot)
 	{
 		if (!r.player) return;
+#if defined(DRIVABLES_BUILD_MODE) && DRIVABLES_BUILD_MODE == 0
+		if (HorseResumeTrace::Active(r.horseRefID))
+			HorseResumeTrace::Visual(horse, rider, HorseAnimData(horse), BodyAnimData(r, rider));
+#endif
 		auto* frame = HorseAnimTrace::Current();
 		if (!frame) return;
 		static NiFixedString pelvisName = NiFixedString::Intern("Bip01 Pelvis");
@@ -3879,6 +4202,39 @@ namespace HorseMount
 				thighBefore[2], a.cr[0][0], a.cr[1][1], a.cr[2][2], pelvisBefore.x, pelvisBefore.y, pelvisBefore.z, p.x,
 				p.y, p.z);
 		}
+	}
+
+	static bool ApplyMountEntryAnchor(Rider& r, Actor* rider, NiNode* root)
+	{
+		if (!r.player || !s_entryAnchor.scene) return false;
+		if (r.mountHold <= 0 || r.hitActive || r.deathActive || r.suspended
+			|| !static_cast<PlayerCharacter*>(rider)->IsThirdPerson() || r.mountClip >= kClipCount) {
+			s_entryAnchor.scene = nullptr;
+			return false;
+		}
+		float phase = OwnedPhase(BodyAnimData(r, rider), s_forms[r.mountClip]);
+		constexpr float kEntryBlendPhase = .12f;
+		float t = LivingMount::Clamp(phase / kEntryBlendPhase, 0.f, 1.f);
+		if (t >= 1 && root == s_entryAnchor.scene) {
+			if (r.mountClipRunning && r.poseEverActive) s_entryAnchor.scene = nullptr;
+			return true;
+		}
+		return s_entryAnchor.Apply(root, r.visualPivot, t * t * (3.f - 2.f * t));
+	}
+
+	//the pelvis in nonaccum space, the compatibility skeleton hangs five nodes between the two
+	static bool PelvisUnderNonAccum(NiAVObject* pelvis, NiAVObject* nonAccum, NiVector3& out, UInt32& between)
+	{
+		out = pelvis->m_transformLocal.translate;
+		between = 0;
+		for (NiAVObject* node = pelvis->m_parent; node && between < 8; node = node->m_parent, ++between) {
+			if (node == nonAccum) return true;
+			NiVector3 turned = SlopeVector(node->m_transformLocal.rotate, out);
+			float scale = node->m_transformLocal.scale;
+			const NiVector3& at = node->m_transformLocal.translate;
+			out = {at.x + turned.x * scale, at.y + turned.y * scale, at.z + turned.z * scale};
+		}
+		return false;
 	}
 
 	static bool ApplyVisualRider(Rider& r, Actor* rider)
@@ -3995,7 +4351,13 @@ namespace HorseMount
 
 		float heading = horse->rotation.z;
 		NiMatrix33 terrainTilt, inverseTerrainTilt;
+#if defined(DRIVABLES_BUILD_MODE) && DRIVABLES_BUILD_MODE == 0
+		if (r.player) HorseResumeTrace::Terrain(r.horseRefID, (NiNode*)horseRoot, false);
+#endif
 		bool tilted = ApplyHorseSlope(r, horse, (NiNode*)horseRoot, terrainTilt, inverseTerrainTilt);
+#if defined(DRIVABLES_BUILD_MODE) && DRIVABLES_BUILD_MODE == 0
+		if (r.player) HorseResumeTrace::Terrain(r.horseRefID, (NiNode*)horseRoot, true);
+#endif
 		NiMatrix33 saddleRotation(r.saddle->m_transformWorld.rotate);
 		if (tilted) saddleRotation = SlopeProduct(inverseTerrainTilt, saddleRotation);
 		float saddleYaw = SaddleHeading(saddleRotation, heading);
@@ -4051,6 +4413,50 @@ namespace HorseMount
 			+ targetRotation.cr[1][1] * trim.y + targetRotation.cr[1][2] * trim.z;
 		target.z += targetRotation.cr[2][0] * trim.x
 			+ targetRotation.cr[2][1] * trim.y + targetRotation.cr[2][2] * trim.z;
+		if (tilted && r.player && r.slope.pitch != 0 && r.mountHold <= 0 && r.dismountHold <= 0 && !r.mountArmed) {
+			float moving = LivingMount::Clamp(std::fabs(Drivables::s_cur->planarMotion.speed)
+					/ std::fmax(1.0f, config.animSpeedBase),
+				0, 1);
+			NiVector3 side = {std::cos(heading), -std::sin(heading), 0};
+			NiMatrix33 brace(AxisComponent(terrainTilt, side, -0.5f * moving, 0.26f));
+			targetRotation = SlopeProduct(brace, targetRotation);
+		}
+		if (r.brakePose > 0) {
+			NiMatrix33 brace;
+			ThisCall(Drivables::kAddr_MatrixFromEuler, &brace, -r.brakePose * .10471976f, 0.f, 0.f);
+			targetRotation = SlopeProduct(targetRotation, brace);
+		}
+		if (!IsBoardingClip(r.currentClip)) {
+			r.standLoggedClip = kNoClip;
+		} else if (NiAVObject* pelvis = (NiAVObject*)((UInt8 * (__cdecl*)(UInt8*, const char*)) Drivables::kAddr_GetObjectByName)((UInt8*)riderRoot, "Bip01 Pelvis")) {
+			//the pelvis still holds last frame's animation here
+			NiVector3 at;
+			UInt32 between = 0;
+			if (!PelvisUnderNonAccum(pelvis, nonAccum, at, between)) {
+				if (r.standLoggedClip != r.currentClip)
+					Log("%s: %s stand shift off, pelvis sits under %s", r.tag, kEntries[r.currentClip].name,
+						NodeName(pelvis->m_parent));
+				r.standLoggedClip = r.currentClip;
+			} else {
+				auto extra = Drivables::MountStandPolicy::Extra({at.x, at.y, at.z}, config.mountStandSide,
+					config.mountStandDown);
+				if (extra.y != 0 || extra.z != 0) {
+					NiMatrix33 wrapper;
+					ThisCall(Drivables::kAddr_MakeZRotation, &wrapper, -1.5707963f);
+					NiVector3 local = {extra.x, extra.y, extra.z};
+					NiVector3 world = SlopeVector(SlopeProduct(targetRotation, wrapper), local);
+					float scale = parent->m_transformWorld.scale;
+					target.x += world.x * scale;
+					target.y += world.y * scale;
+					target.z += world.z * scale;
+				}
+				if (r.standLoggedClip != r.currentClip && std::fabs(at.y) >= Drivables::MountStandPolicy::kAuthoredSide) {
+					Log("%s: %s stand shift, pelvis %.1f/%.1f/%.1f through %u node(s), out %.1f up %.1f", r.tag,
+						kEntries[r.currentClip].name, at.x, at.y, at.z, between, extra.y, extra.z);
+					r.standLoggedClip = r.currentClip;
+				}
+			}
+		}
 		if (!std::isfinite(target.x) || !std::isfinite(target.y)
 			|| !std::isfinite(target.z)) {
 			SetVisibility(r, rider, false);
@@ -4118,6 +4524,11 @@ namespace HorseMount
 		r.lastTargetRotation = targetRotation;
 		r.lastTargetValid = true;
 		auto hoofContinuation = CapturePair(rider, horse);
+		bool entryPose = false;
+		if (r.player && s_entryAnchor.scene) {
+			entryPose = ApplyMountEntryAnchor(r, rider, riderRoot);
+			if (!hoofContinuation.Current()) return false;
+		}
 		HorseHoofContact::Capture(r.slot, horse);
 		if (!hoofContinuation.Current()) return false;
 		TraceVisual(r, rider, horse, riderRoot);
@@ -4222,18 +4633,20 @@ namespace HorseMount
 				rightFootWorld.x, rightFootWorld.y, rightFootWorld.z);
 		}
 		r.visualActive = true;
-		//the climb blends in from the seat over its blend frames, the body stays hidden
-		//until the clip is animating so no seated frame shows before it
 		bool easingIn = r.mountHold > 0 && !r.mountClipRunning;
-		SetVisibility(r, rider, r.poseEverActive && !easingIn);
+		SetVisibility(r, rider, r.poseEverActive && !easingIn, entryPose);
 		if (r.active && !r.suspended && !r.deathActive && !r.hitActive && !r.pat.active
 			&& !r.weaponTransition && !HorseAction::Active(r.action)
 			&& !Drivables::HorseMovingCare::OwnsPose(r.horseRefID, r.riderRefID)
 			&& r.mountHold <= 0 && r.dismountHold <= 0 && r.swingHold <= 0)
 			HorseInertia::Apply(r.slot, rider, riderRoot, r.visualPivot);
 		else HorseInertia::Clear(r.slot);
-		if (r.reinsInHand && !r.suspended) HorseReinHold::Apply(horse, rider);
-		HorseSaddleGun::Apply(r.slot, r.saddle, rider, riderRoot, r.active && !r.suspended && !r.deathActive && !r.weaponTransition && r.mountHold <= 0 && r.dismountHold <= 0 && r.swingHold <= 0);
+		if (r.reinsFittedVisible && !r.suspended) {
+			float reinDt = r.reinDt;
+			r.reinDt = 0;
+			HorseReinHold::Apply(horse, rider, r.reinMask, reinDt, r.reinSag);
+		}
+		HorseSaddleGun::Apply(r.slot, Drivables::MountAbility::SaddleGun(Drivables::s_cur->cfg) ? r.saddle : nullptr, rider, riderRoot, r.active && !r.suspended && !r.deathActive && !r.weaponTransition && r.mountHold <= 0 && r.dismountHold <= 0 && r.swingHold <= 0);
 		return r.poseEverActive;
 	}
 
@@ -4284,8 +4697,11 @@ namespace HorseMount
 		HorseLife::Clear(r.slot);
 		if (!continuation.Current()) return false;
 		HorseReins::Clear(r.slot);
+		HorseReinHold::Clear(r.horseRefID);
 		HorseSaddleGun::Clear(r.slot);
 		r.reinsInHand = false;
+		r.reinsFittedVisible = false;
+		r.reinMask = 0;
 		if (!continuation.Current()) return false;
 		if (r.action.id < kActionCount
 			&& (!StopActionForms(animData, horseData, r.action.id) || !continuation.Current())) return false;
@@ -4312,6 +4728,7 @@ namespace HorseMount
 		Drivables::SetLivingMountRootMotionRef(r.slot, 0);
 		r.riderRefID = 0;
 		r.horseRefID = 0;
+		r.gait = {};
 		r.desiredClip = kIdle;
 		r.currentClip = kNoClip;
 		r.current = nullptr;
@@ -4364,8 +4781,24 @@ namespace HorseMount
 
 	bool Begin(PlayerCharacter* pc, TESObjectREFR* horse, bool animateMount)
 	{
+		Drivables::MountEntryAnchor entry;
+		entry.Capture(animateMount && pc && pc->IsThirdPerson() ? pc->GetRefNiNode() : nullptr);
 		s_player.fromRight = s_mountFromRight;
-		return BeginRider(s_player, pc, horse, animateMount);
+		if (!BeginRider(s_player, pc, horse, animateMount)) return false;
+#if defined(DRIVABLES_BUILD_MODE) && DRIVABLES_BUILD_MODE == 0
+		if (!animateMount && Drivables::MountAbility::HorseBody(Drivables::s_cur->cfg))
+			HorseResumeTrace::Begin(horse, s_player.riderRefID);
+#endif
+		s_entryAnchor = entry;
+		auto move = Drivables::HorseBoarding::Current(s_player.horseRefID);
+		auto clip = BoardingClip(move, s_player.fromRight);
+		if (animateMount && clip != kNoClip && !Drivables::HorseBoarding::AuthoredExit(move) && s_forms[clip]) {
+			float seconds = Drivables::HorseBoarding::Seconds(move);
+			s_player.desiredClip = s_player.mountClip = clip;
+			s_player.mountHold = seconds - kMountHandover;
+			Log("%s: %s over %.2fs", s_player.tag, kEntries[clip].name, seconds);
+		}
+		return true;
 	}
 
 	static void UpdateMotion(Rider& r, Actor* rider, TESObjectREFR* horse,
@@ -4378,10 +4811,11 @@ namespace HorseMount
 			return r.player ? Drivables::DriveByArmed((PlayerCharacter*)rider)
 				: process && (process->IsWeaponOut() || process->GetWantsWeaponOut());
 		};
-		bool moving = r.active && !r.suspended && !r.deathActive && !r.hitActive
+		bool supported = (signals.grounded && !signals.airborne) || signals.terrainSupported;
+		bool gaitSafe = r.active && !r.suspended && !r.deathActive && !r.hitActive
 			&& !r.pat.active && !r.weaponTransition && !HorseAction::Active(r.action)
-			&& r.mountHold <= 0 && r.dismountHold <= 0 && r.swingHold <= 0
-			&& !signals.soloBusy && ((signals.grounded && !signals.airborne) || signals.terrainSupported) && !weaponOut()
+			&& r.mountHold <= 0 && r.dismountHold <= 0 && r.swingHold <= 0;
+		bool moving = gaitSafe && !signals.soloBusy && supported && !weaponOut()
 			&& signals.controllerValid && mount && !mount->idleAnim
 			&& HorseMotion::GaitForGroup(signals.animationGroup) < HorseMotion::GaitCount;
 		bool eligible = moving && r.seenActive && !r.carryPending && !r.carryVerify
@@ -4404,8 +4838,8 @@ namespace HorseMount
 			&& r.mountHold <= 0 && r.dismountHold <= 0 && r.swingHold <= 0
 			&& signals.grounded && !signals.airborne;
 		bool holdSafe = handsFree && !HorseAction::Active(r.action) && !signals.soloBusy;
-		bool poseReady = r.seenActive && !r.carryPending && !r.carryVerify
-			&& (r.currentClip <= kCanterRight || (r.currentClip >= kGallop && r.currentClip <= kGallopRight));
+		bool seatClip = r.currentClip <= kCanterRight || (r.currentClip >= kGallop && r.currentClip <= kGallopRight);
+		bool poseReady = r.seenActive && !r.carryPending && !r.carryVerify && seatClip;
 		bool held = holdSafe && poseReady;
 		unsigned gait = LifeGait(r.currentClip);
 		if (r.player) {
@@ -4427,32 +4861,66 @@ namespace HorseMount
 			&& !r.deathActive && !r.hitActive && !HorseAction::Active(r.action) && !armed
 			&& !r.carryPending && !r.carryVerify && r.mountHold <= 0 && r.dismountHold <= 0
 			&& r.swingHold <= 0 && signals.grounded && !signals.airborne));
-		lifeSafe = lifeSafe && !signals.footwork && signals.controllerValid && mount
+		bool gaitOwner = !signals.footwork && signals.controllerValid && mount
 			&& (!mount->idleAnim || (transition && mount->idleAnim->idleForm == s_soloForms[solo]));
+		lifeSafe = lifeSafe && gaitOwner;
 		HorseLife::Frame life = { (Actor*)horse, rider, mount, body, RiderSequence(r, body), gait,
 			Drivables::s_cur->planarMotion.speed, stamina.initialized ? 1 - stamina.current / Drivables::kHorseStaminaCapacity : 0, dt,
 			Drivables::s_cur->cfg.mountLife && Drivables::s_cur->cfg.mountRiderPhaseCarry,
 			r.active && !r.suspended && lifeSafe && !carePose && !(transition && gait == HorseLife::Idle), false, { 1,0,0 } };
 		life.continuousCanter = HorseMotion::CurveWeights(r.slot, life.curves);
 		life.inertia = Drivables::s_cur->cfg.mountRiderInertia && Drivables::s_cur->cfg.mountRiderPhaseCarry;
-		bool inertiaEligible = life.eligible;
+		using Mode = HorseInertia::Mode;
+		Mode inertia = life.eligible ? Mode::Riding : Mode::Off;
 		life.eligible = life.eligible && HorseMotion::OverlayReady(r.slot) && !hitLayer;
 		HorseLife::Update(r.slot, life);
 		if (!continuation.Current()) return;
-		HorseRiderTrace::Eligibility(r.slot, life.inertia, inertiaEligible);
-		HorseInertia::Update(r.slot, rider, horse, body, dt, life.inertia && inertiaEligible);
+		if (inertia == Mode::Off && life.inertia && r.player && gaitSafe && seatClip && r.poseEverActive
+			&& !armed && !hitLayer && !carePose && gaitOwner && !signals.jumpTakeoff
+			&& !signals.rear && (!signals.soloBusy || (transition && !signals.airborne))
+			&& ((signals.animationGroup == LivingMount::kIdleGroup && signals.grounded && !signals.airborne)
+				|| HorseMotion::GaitForGroup(signals.animationGroup) < HorseMotion::GaitCount)
+			&& Drivables::MountAbility::HorseBody(Drivables::s_cur->cfg) && !Drivables::s_cur->mountSwimming.livingMountSwimming
+			&& body && body->idleAnim && IsSeatLoop(body->idleAnim->idleForm)) {
+			if (signals.airborne) inertia = Mode::Air;
+			else if (signals.grounded && (transition || !poseReady)) inertia = Mode::Blend;
+		}
+		HorseRiderTrace::Eligibility(r.slot, life.inertia, inertia != Mode::Off);
+		HorseInertia::Stride stride;
+		if (r.player && life.inertia && inertia != Mode::Off && !signals.soloBusy
+			&& Drivables::MountAbility::HorseBody(Drivables::s_cur->cfg)) {
+			stride.gait = gait;
+			if (poseReady && inertia == Mode::Riding && (gait == HorseLife::Walk || gait == HorseLife::Trot)) {
+				stride.phase = OwnedPhase(body, r.current);
+				stride.speed = Drivables::s_cur->planarMotion.speed;
+			}
+		}
+		HorseInertia::Update(r.slot, rider, horse, body, dt, life.inertia ? inertia : Mode::Off, stride);
 		if (!continuation.Current()) return;
 		//the rider keeps the reins whenever both hands are free of a weapon, a pat, a climb, a swing or the water
 		auto reinClip = [](UInt8 clip) {
 			return clip == kNoClip || clip <= kJumpForward || (clip >= kGallop && clip <= kGallopRight);
 		};
-		bool reinsHeld = !r.deathActive && !r.pat.active && !r.weaponTransition && !armed && r.mountHold <= 0 && r.dismountHold <= 0
+		bool reinsBase = !r.deathActive && !r.pat.active && !r.weaponTransition && r.mountHold <= 0 && r.dismountHold <= 0
 			&& r.swingHold <= 0 && r.poseEverActive && reinClip(r.currentClip) && !Drivables::s_cur->mountSwimming.livingMountSwimming;
+		bool leftOnlyRein = reinsBase && armed && r.player && HorseGunPose::HoldsLeftRein();
+		bool reinsHeld = reinsBase && !armed;
 		bool reinsFitted = (Drivables::s_cur->cfg.mountContinuousCanter || Drivables::s_cur->cfg.mountLife)
 			&& Drivables::s_cur->cfg.mountRiderPhaseCarry && Drivables::HorseAppearance::TackVisible(horse);
 		bool reinsVisible = r.active && !r.suspended && r.poseEverActive;
-		r.reinsInHand = reinsFitted && reinsVisible && reinsHeld;
-		HorseReins::Update(r.slot, {(Actor*)horse, rider, mount, body, reinsFitted, reinsVisible, reinsHeld});
+		r.reinsInHand = reinsFitted && reinsVisible && (reinsHeld || leftOnlyRein);
+		r.reinsFittedVisible = reinsFitted && reinsVisible;
+		r.reinMask = reinsFitted && reinsVisible ? (reinsHeld ? 3u : leftOnlyRein ? 1u
+																				  : 0u)
+												 : 0u;
+		float turnFrac = signals.turnCapacity > 0.01f ? std::fmin(1.0f, std::fabs(signals.yawRate) / signals.turnCapacity) : 0;
+		float speedFrac = Drivables::s_cur->cfg.topSpeed > 0.01f
+			? std::fmin(1.0f, std::fabs(Drivables::s_cur->planarMotion.speed) / (Drivables::s_cur->cfg.mountRunThreshold > 0 ? Drivables::s_cur->cfg.mountRunThreshold : Drivables::s_cur->cfg.topSpeed))
+			: 0;
+		r.brakePose = r.player ? Drivables::s_playerSession.mountMotion.hardStop.pose : 0;
+		r.reinSag = (1.f - r.brakePose) * std::fmax(0.0f, 1.0f - std::fmax(speedFrac, turnFrac));
+		r.reinDt = dt;
+		HorseReins::Update(r.slot, {(Actor*)horse, rider, mount, body, reinsFitted, reinsVisible, reinsHeld || leftOnlyRein});
 		if (!continuation.Current()) return;
 		bool contactSafe = r.active && !r.suspended && r.poseEverActive && !r.deathActive && !r.hitActive
 			&& r.mountHold <= 0 && r.dismountHold <= 0 && signals.controllerValid
@@ -4460,19 +4928,31 @@ namespace HorseMount
 			&& !Drivables::s_cur->mountSwimming.livingMountSwimming;
 		HorseHoofContact::Update(r.slot, (Actor*)horse, rider,
 			Drivables::s_cfgGlobal.horseHoofDust && contactSafe, Drivables::s_cur->planarMotion.speed,
-			{Drivables::s_cfgGlobal.horseWetHoofSeconds, Drivables::s_cfgGlobal.horseWaterStepGain});
+			{Drivables::s_cfgGlobal.horseWetHoofSeconds, Drivables::s_cfgGlobal.horseWaterStepGain},
+			r.player && Drivables::s_playerSession.mountMotion.hardStop.active);
 	}
 
 	void Update(PlayerCharacter* pc, TESObjectREFR* horse,
 		const Signals& signals, float dt)
 	{
+#if defined(DRIVABLES_BUILD_MODE) && DRIVABLES_BUILD_MODE == 0
+		HorseResumeTrace::Update(horse, dt);
+#endif
 		auto continuation = CapturePair(pc, horse);
 		HorseSaddleGun::Tick(s_player.slot, dt);
-		UpdateRider(s_player, pc, horse, signals, dt);
+		Signals effective = signals;
+		if (!Drivables::MountAbility::HorseBody(Drivables::s_cur->cfg)) {
+			//non-horse mounts keep their own creature KFs and skip horse-skeleton paired actions
+			effective.pivot = 0;
+			effective.rear = false;
+			effective.canRear = false;
+			effective.jumpTakeoff = false;
+		}
+		UpdateRider(s_player, pc, horse, effective, dt);
 		if (!continuation.Current()) return;
-		UpdateMotion(s_player, pc, horse, signals, dt);
+		UpdateMotion(s_player, pc, horse, effective, dt);
 		if (!continuation.Current()) return;
-		UpdateSlope(s_player, signals, dt);
+		UpdateSlope(s_player, effective, dt);
 		if (auto* frame = HorseAnimTrace::Current()) {
 			frame->control = 1;
 			frame->driveDt = dt;
@@ -4499,6 +4979,7 @@ namespace HorseMount
 
 	bool BeginDeath(PlayerCharacter* pc, TESObjectREFR* horse, bool moving)
 	{
+		if (!horse || !horse->baseForm || !Drivables::HorseAppearance::IsBase(horse->baseForm->refID)) return false;
 		return BeginDeathRider(s_player, pc, horse, moving);
 	}
 
@@ -4585,7 +5066,8 @@ namespace HorseMount
 
 	bool Stumble(PlayerCharacter* player, Actor* horse)
 	{
-		if (!player || !horse || s_player.horseRefID != horse->refID) return false;
+		if (!player || !horse || !horse->baseForm || !Drivables::HorseAppearance::IsBase(horse->baseForm->refID)
+			|| s_player.horseRefID != horse->refID) return false;
 		if (!s_hitBuildAttempted) s_hitBuildOk = BuildHitForms();
 		return s_hitBuildOk && BeginHitRider(s_player, player, horse, HorseHitDirection::kFrontLeft);
 	}
@@ -4689,7 +5171,7 @@ namespace HorseMount
 
 	bool CanPairJump()
 	{
-		return CanPairJumpRider(s_player);
+		return Drivables::MountAbility::HorseBody(Drivables::s_cur->cfg) && CanPairJumpRider(s_player);
 	}
 
 	bool TakeJumpLaunch()
@@ -4699,7 +5181,15 @@ namespace HorseMount
 
 	bool ApplyVisual(PlayerCharacter* pc)
 	{
-		return ApplyVisualRider(s_player, pc);
+		if (!ApplyVisualRider(s_player, pc)) return false;
+		if (pc->byte64C && DialogMenu::Get()) {
+			//the skinned face sits outside the seat pivot and still bounds the unseated pose
+			static NiFixedString name = NiFixedString::Intern("BSFaceGenNiNodeSkinned");
+			auto* root = pc->GetRefNiNode();
+			if (auto* face = root ? root->GetObjectByName(&name) : nullptr)
+				face->UpdateTransformAndBounds(NiUpdateData{});
+		}
+		return true;
 	}
 
 	bool FacingYaw(float& out)
@@ -4796,9 +5286,16 @@ namespace HorseMount
 		if (Rider* r = AiRider(index)) {
 			auto continuation = CapturePair(rider, horse);
 			HorseSaddleGun::Tick(r->slot, dt);
-			UpdateRider(*r, rider, horse, signals, dt);
+			Signals effective = signals;
+			if (!Drivables::MountAbility::HorseBody(Drivables::s_cur->cfg)) {
+				effective.pivot = 0;
+				effective.rear = false;
+				effective.canRear = false;
+				effective.jumpTakeoff = false;
+			}
+			UpdateRider(*r, rider, horse, effective, dt);
 			if (!continuation.Current()) return;
-			UpdateMotion(*r, rider, horse, signals, dt);
+			UpdateMotion(*r, rider, horse, effective, dt);
 			if (!continuation.Current()) return;
 			UpdateSlope(*r, signals, dt);
 		}
@@ -4884,7 +5381,7 @@ namespace HorseMount
 	bool AiCanPairJump(unsigned index)
 	{
 		Rider* r = AiRider(index);
-		return r && r->active && !r->suspended && CanPairJumpRider(*r);
+		return r && r->active && !r->suspended && Drivables::MountAbility::HorseBody(Drivables::s_cur->cfg) && CanPairJumpRider(*r);
 	}
 
 	bool AiTakeJumpLaunch(unsigned index)

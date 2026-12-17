@@ -14,6 +14,9 @@ namespace Drivables::HorseReactionAnimation
 		HitRight,
 		HitBackLeft,
 		HitBackRight,
+		SpookFront,
+		SpookLeft,
+		SpookRight,
 		Count
 	};
 	enum Lane : unsigned {

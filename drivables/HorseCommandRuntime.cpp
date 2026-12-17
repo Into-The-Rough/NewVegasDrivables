@@ -13,8 +13,11 @@
 #include "HorseCoatPolicy.h"
 #include "HorseWhistle.h"
 #include "HorseOwnership.h"
+#include "WildHorses.h"
+#include "HorseLead.h"
 #include "HorseMount.h"
 #include "HorseTethers.h"
+#include "HorseTetherRest.h"
 #include "Trailer.h"
 #include "HorsePetApproach.h"
 #include "HorseStaminaRuntime.h"
@@ -27,6 +30,8 @@
 #include "EngineUI.h"
 #include "MountInput.h"
 #include "RideContinuation.h"
+#include "MountAbility.h"
+#include "VehicleProfiles.h"
 #include "Log.h"
 #include <cmath>
 #include <cstdio>
@@ -208,9 +213,7 @@ namespace Drivables
 
 	bool HorseInteractionActive(UInt32 refID)
 	{
-		return refID && (s_pendingHorseActivation.horseRefID == refID
-			|| HorseCareMounting(refID) || HorseWhistleRefID() == refID || AnySessionDriving(refID)
-			|| s_horseFeeding.horseRefID == refID || HorsePettingActive(refID));
+		return refID && (s_pendingHorseActivation.horseRefID == refID || HorseCareMounting(refID) || HorseWhistleRefID() == refID || AnySessionDriving(refID) || s_horseFeeding.horseRefID == refID || HorsePettingActive(refID) || HorseLead::Active(refID));
 	}
 
 	void ReleaseHorseWaitForThreat(UInt32 refID)
@@ -445,20 +448,49 @@ namespace Drivables
 		return RideControls::ControlHeld(eCtrlID_Activate);
 	}
 
-	static bool UseHorseFeed(Actor* horse)
+	static void MountView(HorseCommandMenu::View& view, Actor* horse)
+	{
+		const Config* profile = ProfileForVehicle(horse);
+		view.care = profile && MountAbility::Care(*profile);
+		view.lead = HorseLead::Leadable(horse);
+		view.bond = profile && MountAbility::Bond(*profile);
+		strncpy_s(view.noun, MountAbility::Noun(profile), _TRUNCATE);
+	}
+
+	static bool LoadContext(HorseCommandMenu::View& view, Actor* horse)
+	{
+		if (!view.stabled || !view.canInventory) return true;
+		const Config* profile = ProfileForVehicle(horse);
+		return !profile || RiderFitness::DescribeLoad(horse, *profile, view.inventoryContext, sizeof(view.inventoryContext));
+	}
+
+	static bool UseHorseFeed(Actor* horse, bool mounted = false)
 	{
 		static bool busy = false;
 		if (busy) return false;
 		busy = true;
 		struct Guard { bool& busy; ~Guard() { busy = false; } } guard { busy };
-		if (!HorseCommandCanUseInventory(horse)) {
-			CornerMessage("This horse cannot be fed right now.");
+		char refusal[64];
+		MountNoun::Expand("This {mount} cannot be fed right now.", MountNounOf(horse), refusal);
+		if (mounted) {
+			if (!horse || horse->IsDeleted() || horse->GetDead() || !HorseCareMountedRidden(horse->refID)) {
+				CornerMessage(refusal);
+				return false;
+			}
+			if (const char* reason = HorseCareMountedBlockReason(horse->refID, false)) {
+				CornerMessage(reason);
+				return false;
+			}
+		} else if (!HorseCommandCanUseInventory(horse)) {
+			CornerMessage(refusal);
 			return false;
 		}
 		TESForm* feed = HorseFeedForm();
 		PlayerCharacter* player = PlayerCharacter::GetSingleton();
-		if (!feed || !player || RefItemCount(player, feed) <= 0) {
-			CornerMessage("You have no Horse Feed.");
+		SInt32 saddlebags = feed && horse ? RefItemCount(horse, feed) : 0;
+		SInt32 carried = feed && player ? RefItemCount(player, feed) : 0;
+		if (!feed || !player || saddlebags + carried <= 0) {
+			CornerMessage("No Livestock Feed in your pack or saddlebags.");
 			return false;
 		}
 		float staminaBefore = HorseCareRestingStamina(horse);
@@ -466,7 +498,9 @@ namespace Drivables
 			CornerMessage("Health and stamina are already full.");
 			return false;
 		}
-		SInt32 countBefore = RefItemCount(player, feed);
+		bool fromSaddlebags = saddlebags > 0;
+		TESObjectREFR* source = fromSaddlebags ? (TESObjectREFR*)horse : player;
+		SInt32 countBefore = fromSaddlebags ? saddlebags : carried;
 		UInt32 horseID = horse->refID, feedID = feed->refID;
 		auto horseLease = RideContinuation::Capture(horse);
 		auto playerLease = RideContinuation::Capture(player);
@@ -475,13 +509,13 @@ namespace Drivables
 				&& LookupForm(feedID) == feed && !horse->IsDeleted() && !horse->GetDead();
 		};
 		auto affinityToken = HorseAffinity::BeginCare(horseID, HorseAffinity::Care::Feed);
-		RefRemoveItem(player, feed, 1);
+		RefRemoveItem(source, feed, 1);
 		if (!current()) { HorseAffinity::CompleteCare(horseID, affinityToken, false); return false; }
-		if (RefItemCount(player, feed) != countBefore - 1) {
+		if (RefItemCount(source, feed) != countBefore - 1) {
 			HorseAffinity::CompleteCare(horse->refID, affinityToken, false);
 			Log("horse feed: item removal failed for %08X count %d",
 				horse->refID, countBefore);
-			CornerMessage("Horse Feed could not be used.");
+			CornerMessage("Livestock Feed could not be used.");
 			return false;
 		}
 		float maximumHealth = VehicleBaseHealth(horse);
@@ -499,22 +533,25 @@ namespace Drivables
 		HorseAffinity::CompleteCare(horse->refID, affinityToken, true,
 			(std::isfinite(healthBefore) && std::isfinite(healthAfter) && healthAfter > healthBefore)
 			|| (std::isfinite(staminaBefore) && std::isfinite(staminaAfter) && staminaAfter > staminaBefore));
-		ReleaseHorseWaitForInteraction(horse->refID);
-		if (!current()) return true;
-		if (s_horseFollow.horseRefID == horse->refID)
-			ClearHorseFollowPackage(true, "feeding");
-		if (!current()) return true;
-		if (s_horseFeeding.horseRefID)
-			StopHorseFeeding(true, "new-feed");
-		if (!current()) return true;
-		bool playing = HorseMount::PlayFeedIdle(horse);
-		if (!current()) return true;
-		if (playing) {
-			s_horseFeeding.horseRefID = horse->refID;
-			s_horseFeeding.remaining = HorseMount::FeedIdleSeconds();
+		if (!mounted) {
+			ReleaseHorseWaitForInteraction(horse->refID);
+			if (!current()) return true;
+			if (s_horseFollow.horseRefID == horse->refID)
+				ClearHorseFollowPackage(true, "feeding");
+			if (!current()) return true;
+			if (s_horseFeeding.horseRefID)
+				StopHorseFeeding(true, "new-feed");
+			if (!current()) return true;
+			bool playing = HorseMount::PlayFeedIdle(horse);
+			if (!current()) return true;
+			if (playing) {
+				s_horseFeeding.horseRefID = horse->refID;
+				s_horseFeeding.remaining = HorseMount::FeedIdleSeconds();
+			}
 		}
 		const char* name = HorseOwnership::DisplayName(horse);
-		if (!name || !*name) name = "Horse";
+		char fallback[32];
+		if (!name || !*name) name = MountNoun::Expand("{Mount}", MountNounOf(horse), fallback);
 		char message[160];
 		if (HorseCareStaminaEnabled())
 			sprintf_s(message, "%s fed. Health %.0f / %.0f | Stamina %.0f%%",
@@ -522,28 +559,40 @@ namespace Drivables
 				staminaAfter / kHorseStaminaCapacity * 100.0f);
 		else sprintf_s(message, "%s fed. Health %.0f / %.0f",
 			name, healthAfter, maximumHealth);
-		Log("horse feed: %08X health %.1f->%.1f/%.1f stamina %.1f->%.1f item %d->%d",
+		Log("horse feed: %08X health %.1f->%.1f/%.1f stamina %.1f->%.1f %s%s",
 			horse->refID, healthBefore, healthAfter, maximumHealth,
-			staminaBefore, staminaAfter, countBefore, RefItemCount(player, feed));
+			staminaBefore, staminaAfter, fromSaddlebags ? "saddlebags" : "player",
+			mounted ? " (mounted)" : "");
 		CornerMessage(message);
 		if (current()) ContextActionAudio::Play(horseID, ContextActionAudio::Cue::Feed);
 		return true;
 	}
 
-	static bool OpenHorseSaddlebags(Actor* horse)
+	static bool OpenHorseSaddlebags(Actor* horse, bool mounted = false)
 	{
-		if (!HorseCommandCanUseInventory(horse)) {
+		if (mounted) {
+			if (!horse || horse->IsDeleted() || horse->GetDead() || !HorseCareMountedRidden(horse->refID)) {
+				CornerMessage("The saddlebags are unavailable right now.");
+				return false;
+			}
+			if (const char* reason = HorseCareMountedBlockReason(horse->refID, true)) {
+				CornerMessage(reason);
+				return false;
+			}
+		} else if (!HorseCommandCanUseInventory(horse)) {
 			CornerMessage("The saddlebags are unavailable right now.");
 			return false;
 		}
 		UInt32 horseID = horse->refID;
 		auto continuation = RideContinuation::Capture(horse);
-		ReleaseHorseWaitForInteraction(horseID);
-		if (!RideContinuation::Current(continuation)) return false;
-		if (s_horseFollow.horseRefID == horseID)
-			ClearHorseFollowPackage(true, "saddlebags");
-		if (!RideContinuation::Current(continuation)) return false;
-		Log("horse wheel: opening saddlebags for %08X", horse->refID);
+		if (!mounted) {
+			ReleaseHorseWaitForInteraction(horseID);
+			if (!RideContinuation::Current(continuation)) return false;
+			if (s_horseFollow.horseRefID == horseID)
+				ClearHorseFollowPackage(true, "saddlebags");
+			if (!RideContinuation::Current(continuation)) return false;
+		}
+		Log("horse wheel: opening saddlebags for %08X%s", horse->refID, mounted ? " (mounted)" : "");
 		int opened = ((int(__cdecl*)(TESObjectREFR*, int))0x704ED0)(
 			horse, kHorseContainerModeTeammate);
 		if (!opened) CornerMessage("The saddlebags could not be opened.");
@@ -567,13 +616,70 @@ namespace Drivables
 			return;
 		}
 		HorseOwnership::StableHorseInfo info;
-		if (!HorseOwnership::GetHorseInfo(refID, info) || !info.stabled
+		bool mounted = HorseCareMountedRidden(refID);
+		bool allowUnstabled = action == HorseCommandMenu::kActionClaim
+			|| action == HorseCommandMenu::kActionRide
+			|| action == HorseCommandMenu::kActionDismount
+			|| (mounted && action == HorseCommandMenu::kActionPet);
+		if (!HorseOwnership::GetHorseInfo(refID, info)
+			|| (!info.stabled && !allowUnstabled)
 			|| info.dead || info.hostile) {
 			Log("horse wheel: discarded action %u for %08X", (UInt32)action, refID);
 			return;
 		}
 		Actor* horse = ResolveWhistleHorse(refID);
+		if (action == HorseCommandMenu::kActionDismount) {
+			if (mounted) HorseCareMountedDismount();
+			return;
+		}
+		if (action == HorseCommandMenu::kActionHitch) {
+			if (mounted) HorseCareMountedHitch(refID);
+			return;
+		}
+		if (action == HorseCommandMenu::kActionClaim) {
+			if (HorseLead::Active(refID)) HorseLead::Stop("claim", false);
+			const char* noun = MountNounOf(horse);
+			HorseOwnership::StableResult result = HorseOwnership::AddHorseToStable(refID);
+			char message[96], fallback[32];
+			if (result == HorseOwnership::kStableAdded) {
+				snprintf(message, sizeof(message), "%s added to your stable.",
+					info.name.displayName[0] ? info.name.displayName : MountNoun::Expand("{Mount}", noun, fallback));
+				CornerMessage(message);
+				ContextActionAudio::Acknowledge(refID);
+			} else if (result == HorseOwnership::kStableAlreadyRegistered) {
+				CornerMessage(MountNoun::Expand("That {mount} is already in your stable.", noun, message));
+			} else if (result == HorseOwnership::kStableFull) {
+				CornerMessage("Your stable is full.");
+			} else if (result == HorseOwnership::kStableHostile) {
+				CornerMessage(MountNoun::Expand("A frightened {mount} cannot be claimed.", noun, message));
+			} else if (result != HorseOwnership::kStableTheftPrompt) {
+				CornerMessage(MountNoun::Expand("That {mount} could not be claimed right now.", noun, message));
+			}
+			return;
+		}
+		if (action == HorseCommandMenu::kActionRename) {
+			ConfigMenu::RequestHorseRename(refID);
+			return;
+		}
+		if (action == HorseCommandMenu::kActionLead) {
+			if (mounted || !HorseLead::Leadable(horse)) return;
+			if (HorsePettingRefID()) StopHorsePetting(false, "lead");
+			HorseLead::Begin(horse);
+			return;
+		}
+		if (action == HorseCommandMenu::kActionReleaseLead) {
+			if (HorseLead::Active(refID))
+				HorseLead::Stop("wheel", true, "Released lead.");
+			return;
+		}
 		if (action == HorseCommandMenu::kActionPet) {
+			const Config* profile = ProfileForVehicle(horse);
+			if (!profile || !MountAbility::Care(*profile)) return;
+			if (mounted) {
+				TryHorseCareKey();
+				return;
+			}
+			if (HorseLead::Active(refID)) HorseLead::Stop("pet", false);
 			BeginHorsePetting(horse);
 			return;
 		}
@@ -581,16 +687,26 @@ namespace Drivables
 		if (HorsePettingRefID()) StopHorsePetting(false, "new-command");
 		if (!RideContinuation::Current(continuation)) return;
 		if (action == HorseCommandMenu::kActionFeed) {
-			UseHorseFeed(horse);
+			if (HorseLead::Active(refID)) HorseLead::Stop("feed", false);
+			UseHorseFeed(horse, mounted);
 			return;
 		}
 		if (action == HorseCommandMenu::kActionStimpak) {
-			if (HorseCommandCanUseInventory(horse)) HorseStimpak::Use(horse);
-			else CornerMessage("This horse cannot be treated right now.");
+			if (HorseLead::Active(refID)) HorseLead::Stop("stimpak", false);
+			if (mounted) {
+				if (const char* reason = HorseCareMountedBlockReason(refID, false))
+					CornerMessage(reason);
+				else HorseStimpak::Use(horse);
+			} else if (HorseCommandCanUseInventory(horse)) HorseStimpak::Use(horse);
+			else {
+				char message[64];
+				CornerMessage(MountNoun::Expand("This {mount} cannot be treated right now.", MountNounOf(horse), message));
+			}
 			return;
 		}
 		if (action == HorseCommandMenu::kActionInventory) {
-			OpenHorseSaddlebags(horse);
+			if (HorseLead::Active(refID)) HorseLead::Stop("inventory", false);
+			OpenHorseSaddlebags(horse, mounted);
 			return;
 		}
 		if (action == HorseCommandMenu::kActionRide) {
@@ -598,18 +714,23 @@ namespace Drivables
 			return;
 		}
 		if (action == HorseCommandMenu::kActionMakeActive) {
+			char suffix[48];
 			if (HorseOwnership::SetActiveHorse(refID))
-				WhistleHorseMessage(horse, "is now your active horse.");
+				WhistleHorseMessage(horse, MountNoun::Expand("is now your active {mount}.", MountNounOf(horse), suffix));
 			return;
 		}
 		if (action == HorseCommandMenu::kActionUntether) {
-			if (horse) HorseTethers::Release(horse);
+			if (horse && HorseTethers::Release(horse) && RideContinuation::Current(continuation) && !horse->IsDeleted())
+				HorseTetherRest::NotifyMountOrUntether(refID, HorseOwnership::DisplayName(horse));
 			return;
 		}
 		if (action == HorseCommandMenu::kActionFollow) {
+			if (HorseLead::Active(refID)) HorseLead::Stop("follow", false);
 			UInt32 previous = HorseOwnership::FollowingHorseRefID();
 			ReleaseHorseWaitForInteraction(refID);
+			if (!RideContinuation::Current(continuation)) return;
 			if (horse && HorseIsTethered(horse)) HorseTethers::Release(horse);
+			if (!RideContinuation::Current(continuation)) return;
 			if (HorseWhistleRefID() == refID)
 				ClearHorseWhistle(true, "follow-command");
 			if (!HorseOwnership::SetCommand(refID, HorseOwnership::kCommandFollow)) return;
@@ -625,6 +746,7 @@ namespace Drivables
 			return;
 		}
 		if (action == HorseCommandMenu::kActionWait) {
+			if (HorseLead::Active(refID)) HorseLead::Stop("wait", false);
 			if (!HorseOwnership::SetCommand(refID, HorseOwnership::kCommandWait)) return;
 			if (s_horseFollow.horseRefID == refID)
 				ClearHorseFollowPackage(true, "wait-command");
@@ -639,7 +761,9 @@ namespace Drivables
 	bool QueueHorseCommandActivation(Actor* horse)
 	{
 		if (!horse || !HorseCommandMenu::Available()
-			|| !HorseOwnership::IsStabled(horse->refID)) return false;
+			|| horse->GetDead() || LivingMountHostile(horse)
+			|| AnySessionDriving(horse->refID)
+			|| WildHorses::Untamed(horse->refID)) return false;
 		if (s_pendingHorseActivation.horseRefID == horse->refID) return true;
 		ReleaseHorseWaitForInteraction(horse->refID);
 		s_pendingHorseActivation.horseRefID = horse->refID;
@@ -668,7 +792,8 @@ namespace Drivables
 			return;
 		HorseOwnership::StableHorseInfo info;
 		Actor* horse = ResolveWhistleHorse(refID);
-		if (!horse || !HorseOwnership::GetHorseInfo(refID, info) || !info.stabled
+		if (!horse || !HorseOwnership::GetHorseInfo(refID, info)
+			|| (!info.stabled && (info.ridden || WildHorses::Untamed(refID)))
 			|| info.dead || info.hostile) {
 			s_pendingHorseActivation = PendingHorseActivation();
 			Log("horse wheel: activation %08X expired", refID);
@@ -677,7 +802,21 @@ namespace Drivables
 		HorseCommandMenu::View view;
 		view.refID = refID;
 		strncpy_s(view.name, info.name.displayName, _TRUNCATE);
+		MountView(view, horse);
+		view.stabled = info.stabled;
+		view.stolen = info.stolen;
+		view.requiresTheft = info.requiresTheft;
+		view.canClaim = !info.stabled && !info.dead && !info.hostile && !info.ridden
+			&& !WildHorses::Untamed(refID);
+		view.awaitsName = info.stabled && HorseOwnership::AwaitsName(refID);
 		view.active = info.active;
+		view.wellRested = HorseTetherRest::IsWellRested(refID);
+		view.leading = info.stabled && HorseLead::Active(refID);
+		const char* leadReason = info.stabled && !view.leading
+			? HorseLead::BeginReason(horse)
+			: nullptr;
+		view.canLead = info.stabled && !view.leading && leadReason == nullptr;
+		if (leadReason) strncpy_s(view.leadContext, leadReason, _TRUNCATE);
 		view.following = info.command == HorseOwnership::kCommandFollow;
 		view.waiting = info.command == HorseOwnership::kCommandWait;
 		view.tethered = HorseIsTethered(horse);
@@ -687,9 +826,9 @@ namespace Drivables
 		const char* petReason = HorsePettingReason(horse);
 		view.canPet = petReason == nullptr;
 		view.brushing = HorseCoat::Dirt(refID) >= HorseCoatPolicy::kBrushMinimum;
-		strncpy_s(view.petContext, petReason ? petReason : view.brushing
-			? "Brush dust from your horse's coat and build trust."
-			: "Stroke your horse's neck and build trust.", _TRUNCATE);
+		if (petReason) strncpy_s(view.petContext, petReason, _TRUNCATE);
+		else MountNoun::Expand(view.brushing ? "Brush dust from your {mount}'s coat and build trust." : "Stroke your {mount}'s neck and build trust.",
+			view.noun, view.petContext);
 		const auto& experience = info.experience;
 		sprintf_s(view.traits, "Speed %u/5 | Endurance %u/5 | Nerve %u/5",
 			experience.speed, experience.endurance, experience.nerve);
@@ -705,17 +844,75 @@ namespace Drivables
 		view.staminaFraction = HorseCareRestingStamina(horse) / kHorseStaminaCapacity;
 		TESForm* feed = HorseFeedForm();
 		PlayerCharacter* player = PlayerCharacter::GetSingleton();
-		view.feedCount = feed && player ? RefItemCount(player, feed) : 0;
+		view.feedCount = feed ? (player ? RefItemCount(player, feed) : 0) + RefItemCount(horse, feed) : 0;
 		HorseStimpak::Status stimpak = HorseStimpak::Read(horse);
 		view.canStimpak = view.canFeed;
 		view.needsStimpak = stimpak.needed;
 		view.stimpakCount = stimpak.count;
 		RiderFitness::LameLegs(horse, view.lame, sizeof(view.lame));
 		s_pendingHorseActivation = PendingHorseActivation();
+		if (!LoadContext(view, horse)) return;
 		if (!HorseCommandMenu::Show(view)) {
 			Log("horse wheel: open failed, mounting %08X", refID);
 			BeginHorseCommandMount(refID);
 		} else HorseIntroduction::CommandsUsed();
+	}
+
+	bool OpenMountedHorseCommandMenu(Actor* horse)
+	{
+		if (!horse || !HorseCommandMenu::Available() || HorseCommandMenu::IsOpen()
+			|| !HorseCareMountedRidden(horse->refID))
+			return false;
+		UInt32 refID = horse->refID;
+		HorseOwnership::StableHorseInfo info;
+		if (!HorseOwnership::GetHorseInfo(refID, info) || info.dead || info.hostile)
+			return false;
+		HorseCommandMenu::View view;
+		view.refID = refID;
+		strncpy_s(view.name, info.name.displayName, _TRUNCATE);
+		MountView(view, horse);
+		view.mounted = true;
+		view.stabled = info.stabled;
+		view.stolen = info.stolen;
+		view.requiresTheft = info.requiresTheft;
+		view.canClaim = !info.stabled && !info.dead && !info.hostile && !WildHorses::Untamed(refID);
+		view.awaitsName = info.stabled && HorseOwnership::AwaitsName(refID);
+		view.active = info.active;
+		view.wellRested = HorseTetherRest::IsWellRested(refID);
+		view.trailerHitched = Trailer::IsHitched(refID);
+		view.canHitch = HorseTethers::NearestPost(horse) != nullptr;
+		const char* careBlock = HorseCareMountedBlockReason(refID, false);
+		const char* bagBlock = HorseCareMountedBlockReason(refID, true);
+		view.canFeed = careBlock == nullptr;
+		if (careBlock) strncpy_s(view.feedContext, careBlock, _TRUNCATE);
+		view.canStimpak = careBlock == nullptr;
+		if (careBlock) strncpy_s(view.stimpakContext, careBlock, _TRUNCATE);
+		view.canInventory = bagBlock == nullptr;
+		if (bagBlock) strncpy_s(view.inventoryContext, bagBlock, _TRUNCATE);
+		PlayerCharacter* player = PlayerCharacter::GetSingleton();
+		bool canPat = player && !player->GetDead() && !player->GetHasKnockedState()
+			&& !horse->GetHasKnockedState() && !ActorInWater(player) && !ActorInWater(horse);
+		view.canPet = canPat;
+		MountNoun::Expand(canPat ? "Pat your {mount}'s neck or calm its nerves from the saddle." : "Wait until you and the {mount} are safe.",
+			view.noun, view.petContext);
+		const auto& experience = info.experience;
+		sprintf_s(view.traits, "Speed %u/5 | Endurance %u/5 | Nerve %u/5",
+			experience.speed, experience.endurance, experience.nerve);
+		view.affinity = info.affinity;
+		view.companion = info.companion;
+		view.health = VehicleCurrentHealth(horse);
+		view.maximumHealth = VehicleBaseHealth(horse);
+		view.staminaEnabled = HorseCareStaminaEnabled();
+		view.staminaFraction = HorseCareRestingStamina(horse) / kHorseStaminaCapacity;
+		TESForm* feed = HorseFeedForm();
+		view.feedCount = feed ? (player ? RefItemCount(player, feed) : 0) + RefItemCount(horse, feed) : 0;
+		HorseStimpak::Status stimpak = HorseStimpak::Read(horse);
+		view.needsStimpak = stimpak.needed;
+		view.stimpakCount = stimpak.count;
+		RiderFitness::LameLegs(horse, view.lame, sizeof(view.lame));
+		if (!LoadContext(view, horse) || !HorseCommandMenu::Show(view)) return false;
+		HorseIntroduction::CommandsUsed();
+		return true;
 	}
 
 	UInt32 HorseFollowRefID() { return s_horseFollow.horseRefID; }

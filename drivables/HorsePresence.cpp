@@ -11,6 +11,7 @@
 #include "Config.h"
 #include "RideApi.h"
 #include "SceneApi.h"
+#include "VehicleProfiles.h"
 #include "MapIcons.h"
 #include "Log.h"
 #endif
@@ -33,8 +34,7 @@ namespace Drivables::HorsePresence
 		TESForm* form = refID ? LookupForm(refID) : nullptr;
 		if (!form || !form->IsActor()) return nullptr;
 		Actor* horse = (Actor*)form;
-		return !horse->IsDeleted() && horse->baseForm
-			&& HorseAppearance::IsBase(horse->baseForm->refID) ? horse : nullptr;
+		return !horse->IsDeleted() && IsLivingMountActor(horse) ? horse : nullptr;
 	}
 
 	void Reset()

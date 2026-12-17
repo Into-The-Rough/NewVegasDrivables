@@ -6,6 +6,7 @@
 #include "tests/CarNavigationHarness.cpp"
 #undef main
 #include <cstring>
+#include "IvanpahPileup.h"
 #include <cstdlib>
 
 //havok keeps hulls apart in game, the model alone would let them drive through each other.
@@ -34,7 +35,7 @@ static void Separate(Car& a,Car& b,DrivingDynamics::State& sa,DrivingDynamics::S
 		if (sb) { bx-=closing*share*normal.x; by-=closing*share*normal.y; local(*sb,bx,by); b.speed=sb->forward; }
 	}
 }
-static void Circuit(const Parameters& parameters,float dt,unsigned count,bool obstacle)
+static void Circuit(const Parameters& parameters,float dt,unsigned count,bool obstacle, bool pileup = false)
 {
 	Car cars[4]; Driver drivers[4]; Nav::State navigation[4]; DrivingDynamics::State physical[4];
 	Progress progress[4]; EscapeLease leases[4]; float rack[4]{}; World world;
@@ -48,6 +49,13 @@ static void Circuit(const Parameters& parameters,float dt,unsigned count,bool ob
 		cars[i].topSpeed=33.04f; cars[i].wheelbase=(parameters.frontDistance+parameters.rearDistance)*70;
 		cars[i].cornerAcceleration=corner;
 		drivers[i].personality={std::fmod(.3f+i*.15f+seed*.11f,1.0f),.65f,.8f,.7f};
+		if (pileup) {
+			cars[i].p = IvanpahPileup::positions[i];
+			cars[i].distance = IvanpahPileup::distance[i];
+			cars[i].lateral = IvanpahPileup::lateral[i];
+			cars[i].heading = IvanpahPileup::heading[i];
+			drivers[i].personality = IvanpahPileup::people[i];
+		}
 		drivers[i].lane=drivers[i].laneTarget=cars[i].lateral;
 		Reset(physical[i],parameters); physical[i].positionX=cars[i].p.x/70;physical[i].positionY=cars[i].p.y/70;
 		physical[i].heading=RaceCore::kPi/2-cars[i].heading;
@@ -57,6 +65,7 @@ static void Circuit(const Parameters& parameters,float dt,unsigned count,bool ob
 	unsigned finished=0,after=count-1;
 	unsigned laps=std::getenv("LAPS")?(unsigned)(std::max)(1,std::atoi(std::getenv("LAPS"))):3;
 	float timeLimit=(std::max)(360.0f,laps*track.length/(kUnits*10));
+	if (pileup) timeLimit = 60;
 	bool trace=std::getenv("TRACE")!=nullptr; float traced=-1;
 	for (;time<timeLimit && finished<count;time+=dt) {
 		if(trace && time>=traced+1){traced=time;for(unsigned i=0;i<count;++i)if(!progress[i].finished)
@@ -121,7 +130,12 @@ static void Circuit(const Parameters& parameters,float dt,unsigned count,bool ob
 			stationary[i]=Distance(car.p,before[i].p)<dt*10 ? stationary[i]+dt : 0;
 			longestStationary=(std::max)(longestStationary,stationary[i]);
 			if(std::fabs(car.lateral)+car.halfWidth>track.halfWidth)offRoad+=dt;
-			if(Advance(track,progress[i],before[i].p,car.p,laps,time,dt) && progress[i].finished)++finished;
+			if (!pileup && Advance(track,progress[i],before[i].p,car.p,laps,time,dt) && progress[i].finished)++finished;
+		}
+		if (pileup) {
+			finished = 0;
+			for (unsigned i = 0; i < count; ++i)
+				if (cars[i].distance >= IvanpahPileup::distance[i] + 1000) ++finished;
 		}
 	}
 	printf("physical Ivanpah dt %.2f cars %u obstacle %u finished %u time %.1f longest recovery %.1f stationary %.1f offroad %.1f\n",dt,count,obstacle,finished,time,longestWait,longestStationary,offRoad);
@@ -140,5 +154,10 @@ int main(int argc,char** argv)
 		if(!std::strncmp(line,"gate ",5)){auto& g=track.gates[track.gateCount++];assert(std::sscanf(line+5,"%f %f %f %f %f %f %f",&g.distance,&g.p.x,&g.p.y,&g.p.z,&g.forward.x,&g.forward.y,&g.halfWidth)==7);}
 	}
 	std::fclose(file);assert(count==track.count);BuildLine(track);
+	assert(track.halfWidth == 316);
+	if (!std::getenv("SEED") || !std::atoi(std::getenv("SEED"))) {
+		std::printf("production pile-up half-width %.0f\n", track.halfWidth);
+		for (float dt : {.02f, .1f}) Circuit(parameters, dt, 3, false, true);
+	}
 	for(float dt:{.02f,.1f})for(unsigned cars:{1u,4u})for(bool obstacle:{false,true})Circuit(parameters,dt,cars,obstacle);
 }

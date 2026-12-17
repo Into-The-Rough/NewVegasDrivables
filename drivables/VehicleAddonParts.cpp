@@ -25,6 +25,9 @@ namespace Drivables::VehicleAddonParts
 			VehicleGlass::ShapeContract glass[VehicleGlass::kPanelCapacity]{};
 			unsigned glassCount = 0;
 			bool meshPicking = false;
+			SteeringWheelContract steeringWheel{};
+			RoadInstrumentPolicy::Dial gauges[RoadInstrumentPolicy::kMaxDials]{};
+			unsigned gaugeCount = 0;
 		};
 
 		struct Prop
@@ -45,6 +48,7 @@ namespace Drivables::VehicleAddonParts
 		};
 
 		std::unique_ptr<const Catalog> s_catalog;
+		unsigned s_generation = 0;
 
 		const Entry* Find(unsigned form)
 		{
@@ -119,6 +123,23 @@ namespace Drivables::VehicleAddonParts
 				entry.glass[entry.glassCount++] = { part.shape.c_str(), part.group };
 				entry.meshPicking |= part.meshPicking;
 			}
+			for (const auto& part : catalog.definitions.steeringWheels)
+				if (part.parts == parts) {
+					if (entry.steeringWheel.node) return false;
+					entry.steeringWheel = {part.node.c_str(), part.lockDegrees};
+				}
+			for (const auto& part : catalog.definitions.gauges)
+				if (part.parts == parts) {
+					if (entry.gaugeCount == RoadInstrumentPolicy::kMaxDials) return false;
+					auto& dial = entry.gauges[entry.gaugeCount++];
+					dial.node = part.node.c_str();
+					dial.reading = part.reading;
+					dial.units = part.units;
+					dial.maximum = part.maximum;
+					dial.start = part.start;
+					dial.sweep = part.sweep;
+					dial.slide = part.slide;
+				}
 			for (unsigned i = 0; i < entry.bumpers.count; ++i) if (!entry.bumpers.parts[i].propLow) return false;
 			for (unsigned i = 0; i < entry.rearLights.count; ++i) if (!entry.lamp[i]) return false;
 			return true;
@@ -173,6 +194,7 @@ namespace Drivables::VehicleAddonParts
 			if (form) candidate->rearLights.push_back(form);
 		}
 		s_catalog = std::move(candidate);
+		++s_generation;
 		return true;
 	}
 
@@ -310,5 +332,18 @@ namespace Drivables::VehicleAddonParts
 	{
 		count = s_catalog ? static_cast<unsigned>(s_catalog->rearLights.size()) : 0;
 		return count ? s_catalog->rearLights.data() : nullptr;
+	}
+	unsigned Generation() { return s_generation; }
+
+	const SteeringWheelContract* SteeringWheel(unsigned form)
+	{
+		const auto* entry = Find(form);
+		return entry && entry->steeringWheel.node ? &entry->steeringWheel : nullptr;
+	}
+	const RoadInstrumentPolicy::Dial* Gauges(unsigned form, unsigned& count)
+	{
+		const auto* entry = Find(form);
+		count = entry ? entry->gaugeCount : 0;
+		return count ? entry->gauges : nullptr;
 	}
 }

@@ -59,7 +59,7 @@ struct Actor:TESObjectREFR {};
 struct Explosion:TESObjectREFR {float radius=500,unk100=100;};
 struct BGSExplosion:TESForm {float force=60;};
 namespace ShipWeapons {bool FlareAbsorbs(const NiVector3&,UInt32){return false;}}
-namespace Drivables::HorseReactions {void Frighten(unsigned,float){}}
+namespace Drivables::HorseReactions {void Frighten(unsigned,float,int=0){}}
 #include "drivables/SessionLimits.h"
 #include "drivables/VehicleDamageFx.h"
 #include "drivables/HorseExperiencePolicy.h"
@@ -68,7 +68,7 @@ namespace Drivables::HorseReactions {void Frighten(unsigned,float){}}
 #include "dynamics/HavokBody.h"
 UInt32 threadID=77,tick=1000;UInt32 GetCurrentThreadId(){return threadID;}UInt32 GetTickCount(){Log("tick %u",tick);return tick;}
 namespace Drivables {
-struct Config {bool combatDamage=true;float combatDamageMult=1;bool livingMount=false,mountGhoul=false,humanPowered=false,bicycle=false,motorcycle=false,damageFx=true,detonatesOnShot=false,critical=false;};
+struct Config {bool combatDamage=true;float combatDamageMult=1;bool livingMount=false,mountGhoul=false,humanPowered=false,bicycle=false,motorcycle=false,damageFx=true,detonatesOnShot=false,critical=false,hangGlider=false;};
 Config s_cfgGlobal;
 struct VehicleSessionState {bool driving=false;UInt32 vehRefID=0;Config cfg;float heading=0,livingMountPanic=0,livingMountPanicControl=0,livingMountPanicAway=0,livingMountPanicCooldown=0;bool livingMountPanicRear=false;};
 VehicleSessionState s_playerSession,s_aiSessions[kMaxAiSessions];VehicleSessionState* s_cur=&s_playerSession;

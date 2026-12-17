@@ -14,7 +14,29 @@ int main(int argc, char** argv)
 	assert(!Current());
 	Tick(true, true, 42, .01f);
 	assert(Current());
-	if (!std::strcmp(argv[1], "capacity")) {
+	if (!std::strcmp(argv[1], "reload")) {
+		Reset("load reset");
+		assert(!Current());
+		{
+			UpdateScope timing;
+			Tick(true, true, 42, 1.f / 75);
+			assert(Current(42) && !Current(43));
+			Current()->laneMs = 4;
+			Current()->blockerMs = 3;
+			Current()->camera.x = 11;
+			Current()->cameraRotation[4] = 1;
+			RecordCamera(*Current(), 123);
+		}
+		{
+			UpdateScope timing;
+			Tick(true, true, 42, 1.f / 75);
+			assert(!Current()->cameraCalls);
+		}
+		Reset("load reset");
+		Tick(true, true, 42, 1.f / 75);
+		assert(Current(42));
+		End("game exit");
+	} else if (!std::strcmp(argv[1], "capacity")) {
 		for (unsigned i = 1; i < kCapacity + 7; ++i) Tick(true, true, 42, .01f);
 		assert(!Current());
 		End("capacity test");

@@ -64,7 +64,8 @@ namespace Drivables::OccupantSway
 		unsigned count = driver ? kBones : 1;
 		for (unsigned i = 0; i < count; i++) {
 			auto node = nodes[i] = (i ? nodes[0] : root)->GetObjectByName(&Names()[i]);
-			if (!node || !node->m_parent || node->m_collisionObject
+			//biped ragdoll bones carry a passive bhkBlendCollisionObject while alive, so only reject external-geom nodes
+			if (!node || !node->m_parent
 				|| (node->m_flags & NiAVObject::kNiFlag_SaveExternalGeomData)
 				|| !Finite(node->LocalRotate()) || !Finite(node->WorldRotate())
 				|| !Finite(node->m_parent->WorldRotate())
@@ -85,8 +86,10 @@ namespace Drivables::OccupantSway
 			elbows[side] = nodes[arm + 1]->WorldTranslate();
 			handRotations[side] = nodes[arm + 2]->WorldRotate();
 		}
-		float gain = 1;
-		for (unsigned attempt = 0; attempt < (forwardY ? 4u : 3u); attempt++, gain *= 0.5f) {
+		static constexpr float kGains[4] = {1.0f, 0.65f, 0.35f, 0.15f};
+		unsigned maxAttempts = forwardY ? 4u : 3u;
+		for (unsigned attempt = 0; attempt < maxAttempts; attempt++) {
+			float gain = kGains[attempt];
 			diagnostic.attempts = attempt + 1;
 			if (attempt) {
 				for (unsigned i = 0; i < count; i++) nodes[i]->LocalRotate() = state.bones[i].before;

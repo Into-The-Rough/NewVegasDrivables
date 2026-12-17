@@ -78,31 +78,32 @@ namespace HorseAction
 		return true;
 	}
 
-	inline void BeginPair(PairStart& pair)
+	inline void BeginPair(PairStart& pair, float retryInterval = 0.25f)
 	{
 		pair.attempts = 1;
 		pair.elapsed = 0;
-		pair.retry = 0.25f;
+		pair.retry = retryInterval;
 		pair.lead = 0;
 	}
 
 	inline PairResult StepPair(PairStart& pair, bool horsePlaying,
-		bool riderPlaying, float dt)
+		bool riderPlaying, float dt, float retryInterval = 0.25f, unsigned maxAttempts = 4, bool blocked = false)
 	{
 		float frameTime = std::isfinite(dt) && dt > 0 ? dt : 0;
 		pair.elapsed += frameTime;
 		pair.retry -= frameTime;
 		if (pair.elapsed > 1.25f) return kPairTimeout;
 		if (horsePlaying && riderPlaying) return kPairReady;
+		if (blocked) return kPairWaiting;
 		unsigned lead = horsePlaying ? 1u : riderPlaying ? 2u : 0u;
 		if (lead && !pair.lead) {
 			pair.lead = lead;
 			return kPairWaiting;
 		}
 		if (lead || pair.lead || pair.retry <= 0) {
-			if (pair.attempts >= 4) return kPairTimeout;
+			if (pair.attempts >= maxAttempts) return kPairTimeout;
 			pair.attempts++;
-			pair.retry = 0.25f;
+			pair.retry = retryInterval;
 			pair.lead = 0;
 			return kPairRequest;
 		}

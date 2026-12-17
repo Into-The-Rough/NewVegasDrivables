@@ -7,8 +7,10 @@
 #include "drivables/CycleAnim.h"
 #include "drivables/RaceDynamite.h"
 #include "drivables/Log.h"
+#include "src/BuildMode.h"
 #include "dynamics/CycleCadence.h"
 #include <Windows.h>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -163,7 +165,7 @@ namespace CycleAnim
 		AnimData* animData = actor->baseProcess->GetAnimData();
 		//a freshly spawned rider reaches here before its skeleton streams in, and
 		//PlayIdle on a rootless actor is an engine crash, the machine waits for the 3d
-		if (!animData || !animData->nSceneRoot) return nullptr;
+		if (!animData || animData->actor != actor || !animData->nSceneRoot || !animData->controllerMngr || animData->byte0CD) return nullptr;
 		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
 		if (actor == (Actor*)pc && animData == pc->animData1stPerson) return nullptr;
 		return animData;
@@ -179,6 +181,124 @@ namespace CycleAnim
 	bool Crank(Actor* actor, float& angle) { return Crank(s_player, actor, angle); }
 	float Cadence() { return s_player.active && s_player.clock.pedal ? s_player.clock.rpm : 0; }
 
+	static bool Pending(AnimIdle* idle)
+	{
+		return idle && !idle->unk08 && !idle->unk10 && !idle->agSequence && IsOurs(idle->idleForm);
+	}
+
+	static bool BusyActive(AnimData* data)
+	{
+		//the native busy check also blocks easing sequences and can skip an occupied queue
+		return data->idleAnim && !data->idleAnim->agSequence && ThisCall<bool>(0x498F80, data);
+	}
+
+	static bool SameBody(const IdleWait& wait, AnimData* data)
+	{
+		return wait.body == data && wait.root == data->nSceneRoot && wait.manager == data->controllerMngr;
+	}
+
+	static bool WaitingFor(const IdleWait& wait, AnimData* data, AnimIdle* idle, bool queued)
+	{
+		return idle && wait.record == idle && wait.queued == queued && wait.form == idle->idleForm && SameBody(wait, data);
+	}
+
+	static void Observe(Rider& r, AnimData* data, float dt)
+	{
+		auto& wait = r.wait;
+		if constexpr (Drivables::BuildMode::Developer) {
+			if (wait.queued && SameBody(wait, data) && (wait.record == data->object12C || wait.record == data->object130)) {
+				++r.parked;
+				Log("cycleanim: pending pose retired, parked %u retries %u", r.parked, r.retries);
+			}
+		}
+		AnimIdle* idle = data->queuedIdleAnim;
+		bool queued = idle != nullptr;
+		if (queued ? !Pending(idle) : !BusyActive(data)) {
+			wait = {};
+			return;
+		}
+		if (!queued) idle = data->idleAnim;
+		if (!WaitingFor(wait, data, idle, queued)) {
+			wait = {data, data->nSceneRoot, data->controllerMngr, idle, idle->idleForm, queued};
+		} else if (wait.seconds < CycleTransition::kPatience) {
+			wait.seconds += dt;
+			if constexpr (Drivables::BuildMode::Developer) {
+				if (wait.seconds >= CycleTransition::kPatience)
+					Log("cycleanim: %s timeout after %.2f s, serial %u", queued ? "queue" : "active", wait.seconds, r.serial);
+			}
+		}
+	}
+
+	static bool Blocked(const Rider& r, AnimData* data)
+	{
+		if (data->queuedIdleAnim) return true;
+		return BusyActive(data) && !(r.wait.seconds >= CycleTransition::kPatience && WaitingFor(r.wait, data, data->idleAnim, false));
+	}
+
+	static void RetireQueued(AnimData* data)
+	{
+		std::chrono::steady_clock::time_point started{};
+		if constexpr (Drivables::BuildMode::Developer) started = std::chrono::steady_clock::now();
+		ThisCall<int>(0x498670, data, &data->queuedIdleAnim);
+		if constexpr (Drivables::BuildMode::Developer) {
+			std::chrono::duration<double, std::milli> elapsed = std::chrono::steady_clock::now() - started;
+			Log("cycleanim: queued release took %.3f ms", elapsed.count());
+		}
+	}
+
+	static void CancelPending(Rider& r, Actor* actor, AnimData* data)
+	{
+		const auto wait = r.wait;
+		r.wait = {};
+		unsigned serial = r.serial;
+		auto continuation = Drivables::RideContinuation::Capture(actor, data);
+		//current also checks the actor against the form table
+		if (!Drivables::RideContinuation::Current(continuation) || r.serial != serial || !r.active || data->byte0CD
+			|| !WaitingFor(wait, data, data->queuedIdleAnim, true) || !Pending(data->queuedIdleAnim)) return;
+		RetireQueued(data);
+	}
+
+	static bool CancelAction(Rider& r, Actor* actor, AnimData* data)
+	{
+		if (r.currentLoop || !r.current || !r.wait.queued || r.wait.form != r.current) return false;
+		Clear(r.machine);
+		r.current = nullptr;
+		r.seenActive = false;
+		r.serial = ++s_serial;
+		CancelPending(r, actor, data);
+		return true;
+	}
+
+	static bool Playing(AnimData* data, TESIdleForm* form)
+	{
+		auto* sequence = data->animSequence[AnimData::kSequence_SpecialIdle];
+		return form && data->idleAnim && data->idleAnim->idleForm == form
+			&& sequence && sequence == data->idleAnim->agSequence
+			&& (sequence->state == NiControllerSequence::kState_Animating
+				|| sequence->state == NiControllerSequence::kState_EaseIn
+				|| sequence->state == NiControllerSequence::kState_TransDest);
+	}
+
+	static void Submit(Rider& r, AnimData* data)
+	{
+		if (Blocked(r, data)) return;
+		if (r.currentLoop && Playing(data, r.current)) {
+			r.seenActive = true;
+			return;
+		}
+		if (r.requests || r.seenActive) {
+			r.clock.phase = CycleClock::Phase(r.clock, data, r.current);
+			CycleClock::Request(r.clock, data, r.clock.pedal);
+			if constexpr (Drivables::BuildMode::Developer) {
+				++r.retries;
+				Log("cycleanim: retry %u, parked %u serial %u", r.retries, r.parked, r.serial);
+			}
+		}
+		++r.requests;
+		r.retry = 0.25f;
+		data->PlayIdle(r.current);
+	}
+
 	static void Play(Rider& r, AnimData* animData, UInt8 before, UInt8 state, UInt8 group)
 	{
 		bool loop = true;
@@ -192,11 +312,15 @@ namespace CycleAnim
 			form->anim.nifPath.m_data ? form->anim.nifPath.m_data : "?");
 		r.current = form;
 		r.currentLoop = loop;
-		r.requests = 1;
-		r.retry = 0.25f;
+		r.requests = 0;
+		r.retry = 0;
 		r.seenActive = false;
 		r.oneshotCap = loop ? 0 : 2.5f;
-		animData->PlayIdle(form);
+		if constexpr (Drivables::BuildMode::Developer) {
+			if (loop && r.wait.queued && r.wait.form != form && Playing(animData, form))
+				Log("cycleanim: returned to playing loop with another pose pending, serial %u", r.serial);
+		}
+		Submit(r, animData);
 	}
 
 	static void Release(Rider& r, Actor* actor, AnimData* data)
@@ -207,26 +331,21 @@ namespace CycleAnim
 		auto* root = data->nSceneRoot;
 		auto* manager = data->controllerMngr;
 		if (data->queuedIdleAnim && IsOurs(data->queuedIdleAnim->idleForm)) {
-			ThisCall<int>(0x498670, data, &data->queuedIdleAnim);
+			RetireQueued(data);
 			if (!Drivables::RideContinuation::Current(continuation) || r.serial != serial
-				|| data->nSceneRoot != root || data->controllerMngr != manager) return;
+				|| data->byte0CD || data->nSceneRoot != root || data->controllerMngr != manager) return;
 		}
 		//stopidle's wrapper cannot force an easing idle without also clearing a foreign queue
 		if (data->idleAnim && IsOurs(data->idleAnim->idleForm))
 			ThisCall<void>(0x498910, data, false, true);
 	}
+
 	static BSAnimGroupSequence* KickSequence(const Rider& r, AnimData* data)
 	{
-		if (!data || !r.current || (r.machine.state != kSKickL && r.machine.state != kSKickR)
-			|| !data->idleAnim || data->idleAnim->idleForm != r.current)
-			return nullptr;
-		BSAnimGroupSequence* sequence = data->animSequence[AnimData::kSequence_SpecialIdle];
-		//the engine renames sequences to meshes paths; animidle owns the live clip
-		if (!sequence || sequence != data->idleAnim->agSequence || (sequence->state != NiControllerSequence::kState_Animating
-			&& sequence->state != NiControllerSequence::kState_EaseIn
-			&& sequence->state != NiControllerSequence::kState_TransDest)) return nullptr;
-		return sequence;
+		if (!data || (r.machine.state != kSKickL && r.machine.state != kSKickR) || !Playing(data, r.current)) return nullptr;
+		return data->animSequence[AnimData::kSequence_SpecialIdle];
 	}
+
 	bool StartKick(Rider& r, Actor* actor, int side)
 	{
 		if (actor && Drivables::Dynamite::Busy(actor->refID)) return false;
@@ -236,7 +355,7 @@ namespace CycleAnim
 			|| r.machine.state == kSWheelie) return false;
 		AnimData* data = BodyAnimData(actor);
 		if (!data || !data->idleAnim || data->idleAnim->idleForm != r.current
-			|| (data->queuedIdleAnim && !IsOurs(data->queuedIdleAnim->idleForm))) return false;
+			|| Blocked(r, data)) return false;
 		UInt8 group = side < 0 ? kGKickL : kGKickR;
 		if (!GroupCount(group)) return false;
 		UInt8 before = r.machine.state;
@@ -354,6 +473,9 @@ namespace CycleAnim
 		r.retry = 0;
 		r.oneshotCap = 0;
 		r.yieldIdle = false;
+		r.wait = {};
+		r.parked = 0;
+		r.retries = 0;
 		r.clock = {};
 		r.transition = {};
 		r.clock.phase = -CycleCadence::kCrankAtTop / CycleCadence::kTurn;
@@ -377,6 +499,7 @@ namespace CycleAnim
 		PaceDismount(r, animData, false);
 		r.rate = 0;
 		r.active = false;
+		r.wait = {};
 		r.serial = ++s_serial;
 		Clear(r.machine);
 		r.current = nullptr;
@@ -399,12 +522,20 @@ namespace CycleAnim
 		Stand(r.machine, in, dt);
 		AnimData* animData = BodyAnimData(actor);
 		if (!animData) {
+			r.wait = {};
 			CycleTransition::Step(r.transition, false, 0, dt);
 			return;
 		}
 		if (!std::isfinite(dt) || dt < 0) dt = 0;
+		Observe(r, animData, dt);
 		bool foreign = (animData->queuedIdleAnim && !IsOurs(animData->queuedIdleAnim->idleForm))
 			|| ((r.seenActive || r.yieldIdle) && animData->idleAnim && !IsOurs(animData->idleAnim->idleForm));
+		if (r.wait.queued && r.wait.seconds >= CycleTransition::kPatience) {
+			if (r.transition.stopping || r.wait.form == r.current)
+				CycleTransition::Step(r.transition, false, 0, dt);
+			if (!CancelAction(r, actor, animData)) CancelPending(r, actor, animData);
+			return;
+		}
 		if (foreign) {
 			r.transition = {};
 			if (r.yieldIdle) return;
@@ -429,6 +560,7 @@ namespace CycleAnim
 		Advance(r.machine, dt);
 		bool kick = r.machine.state == kSKickL || r.machine.state == kSKickR;
 		if (kick && in.airborne) {
+			if (CancelAction(r, actor, animData)) return;
 			bool release = KickSequence(r, animData) != nullptr;
 			Clear(r.machine);
 			r.current = nullptr;
@@ -438,11 +570,7 @@ namespace CycleAnim
 			return;
 		}
 		auto* sequence = animData->animSequence[AnimData::kSequence_SpecialIdle];
-		bool playing = r.current && animData->idleAnim && animData->idleAnim->idleForm == r.current
-			&& sequence && sequence == animData->idleAnim->agSequence
-			&& (sequence->state == NiControllerSequence::kState_Animating
-				|| sequence->state == NiControllerSequence::kState_EaseIn
-				|| sequence->state == NiControllerSequence::kState_TransDest);
+		bool playing = Playing(animData, r.current);
 		PaceDismount(r, animData, !r.transition.done);
 		if (playing) {
 			if (sequence->state == NiControllerSequence::kState_Animating) r.transition.visible = true;
@@ -464,8 +592,10 @@ namespace CycleAnim
 				Log("cycleanim: dismount stop timed out at %.2f m/s", in.speedMS);
 			return;
 		}
-		if (CycleTransition::Step(r.transition, playing, playing ? sequence->lastScaledTime : 0, dt)
-			&& r.transition.kind == CycleTransition::kMount) {
+		bool finished = CycleTransition::Step(r.transition, playing, playing ? sequence->lastScaledTime : 0, dt);
+		if (r.transition.done && (r.machine.state == kSMount || r.machine.state == kSDismount)
+			&& CancelAction(r, actor, animData)) return;
+		if (finished && r.transition.kind == CycleTransition::kMount) {
 			UInt8 before = r.machine.state;
 			Decision decision = Request(r.machine, kSIdle, kGIdle);
 			Play(r, animData, before, decision.state, decision.group);
@@ -474,7 +604,8 @@ namespace CycleAnim
 		if (r.transition.kind == CycleTransition::kDismount && r.transition.done) return;
 		bool transition = CycleTransition::Active(r.transition);
 		if (!transition && r.current && !r.currentLoop && !playing
-			&& (r.seenActive || r.requests >= 4 || r.machine.stateTime > r.oneshotCap)) {
+			&& (r.seenActive || (r.requests >= 4 && !animData->queuedIdleAnim && r.retry <= 0) || r.machine.stateTime > r.oneshotCap)) {
+			if (CancelAction(r, actor, animData)) return;
 			Clear(r.machine);
 			r.current = nullptr;
 		}
@@ -483,17 +614,13 @@ namespace CycleAnim
 		UInt8 before = r.machine.state;
 		Decision decision = transition ? Decision{} : Step(r.machine, in, dt, have, r.seenActive);
 		if (decision.request) {
+			if (kick && CancelAction(r, actor, animData)) return;
 			Play(r, animData, before, decision.state, decision.group);
 			return;
 		}
-		bool queued = r.current && animData->queuedIdleAnim && animData->queuedIdleAnim->idleForm == r.current;
-		if (!r.current || playing || queued || (!r.seenActive && r.requests >= 4)) return;
+		if (!r.current || playing || animData->queuedIdleAnim) return;
 		r.retry -= dt;
-		if (r.retry > 0) return;
-		r.requests++;
-		r.retry = .25f;
-		r.clock.phase = CycleClock::Phase(r.clock, animData, r.current);
-		CycleClock::Request(r.clock, animData, r.clock.pedal);
-		animData->PlayIdle(r.current);
+		if (!r.seenActive && r.requests >= 4) return;
+		if (r.retry <= 0) Submit(r, animData);
 	}
 }

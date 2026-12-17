@@ -68,6 +68,10 @@ template<class T> T CdeclCall(unsigned address,int material){assert(address==0x8
 constexpr unsigned LAYER_CAMERAPICK=37;
 static HorseMotion::PoseClock published;static int motion=0;
 namespace HorseMotion {int PublishedPose(unsigned,Actor*,AnimData*,PoseClock& out){out=published;return motion;}}
+namespace Drivables::UserSettings {
+	bool potato = false;
+	bool PotatoMode() { return potato; }
+}
 namespace Drivables {
 	namespace HorseHoofAudio {
 		Bank published[9]{};
@@ -118,15 +122,22 @@ namespace Drivables {
 	 }
  }
 }
-static unsigned contacts[4],results[HorseHoofTraceContact::kCount];
+static unsigned contacts[4], skidPrints[4], results[HorseHoofTraceContact::kCount];
 namespace HorseHoofTraceContact {
  void Begin(){} void End(const char*){}
- void Add(const Row& r){++rows;++results[r.result];if(r.result==kDust)++contacts[r.hoof];}
+ void Add(const Row& r)
+ {
+	 ++rows;
+	 ++results[r.result];
+	 if (r.result == kDust) ++contacts[r.hoof];
+	 if (r.variant == HorseHoofEffort::kScuff && (r.result == kDust || r.result == kSnow || r.result == kSplash)) ++skidPrints[r.hoof];
+ }
 }
 #include <production.inc>
 #include <samples.inc>
 struct Rig {
  float speed=0;
+ bool hardStop = false;
  Actor horse,rider;TESObjectCELL cell;NiNode root;NiControllerManager manager;NiControllerSequence seq;
  AnimData data,body;Process hp{&data},rp{&body};TESIdleForm form{};Idle idle{&seq,&form};
  Rig(){horse.refID=1;rider.refID=2;horse.parentCell=&cell;horse.baseProcess=&hp;rider.baseProcess=&rp;data.actor=&horse;data.nSceneRoot=&root;data.controllerMngr=&manager;data.animSequence[0]=&seq;body.actor=&rider;seq.manager=&manager;}
@@ -136,7 +147,13 @@ struct Rig {
   float phase=time/p.duration;unsigned ix=std::min(239u,(unsigned)(phase*240));
   for(unsigned h=0;h<4;++h){auto& t=root.feet[h].m_transformWorld.translate;const auto& offset=HorseHoofProfiles::kSoles[h];t={horse.position.x+poses[profile][ix][h][0]-offset[0],horse.position.y+poses[profile][ix][h][1]-offset[1],(frozen?0:poses[profile][ix][h][2])-offset[2]};}
  }
- void Frame(unsigned profile,float time,float dt,bool playing=true,bool eligible=true,bool frozen=false,unsigned slot=0){HorseHoofContact::BeginFrame(dt,playing);HorseHoofContact::Update(slot,&horse,&rider,eligible,speed);Pose(profile,time,frozen);HorseHoofContact::Capture(slot,&horse);}
+ void Frame(unsigned profile, float time, float dt, bool playing = true, bool eligible = true, bool frozen = false, unsigned slot = 0)
+ {
+	 HorseHoofContact::BeginFrame(dt, playing);
+	 HorseHoofContact::Update(slot, &horse, &rider, eligible, speed, {}, hardStop);
+	 Pose(profile, time, frozen);
+	 HorseHoofContact::Capture(slot, &horse);
+ }
 };
 static void Reset()
 {
@@ -145,6 +162,7 @@ static void Reset()
 	effects = rays = rows = 0;
 	Drivables::waterSteps = 0;
 	std::fill(contacts, contacts + 4, 0);
+	std::fill(skidPrints, skidPrints + 4, 0);
 	std::fill(results, results + HorseHoofTraceContact::kCount, 0);
 	known = true;
 	rawMaterial = 2;
@@ -164,6 +182,19 @@ static void Ride(Rig& rig,unsigned profile,unsigned hz,float seconds,bool frozen
 int main(){
  setvbuf(stdout,nullptr,_IONBF,0);
  using namespace HorseHoofContact;
+ {
+	 Reset();
+	 Rig rig;
+	 water = true;
+	 Drivables::UserSettings::potato = true;
+	 std::fill(s_attempted, s_attempted + kAssets, false);
+	 Ride(rig, 0, 60, 3);
+	 assert(std::none_of(s_attempted, s_attempted + kAssets, [](bool tried) { return tried; }));
+	 assert(!effects && Drivables::waterSteps > 0);
+	 Drivables::UserSettings::potato = false;
+	 Ride(rig, 0, 60, 3);
+	 assert(effects > 0);
+ }
  {
 	 Reset();
 	 Rig rig;
@@ -348,6 +379,24 @@ int main(){
   for(unsigned i=0;i<hz;++i){rig.speed=0;rig.Frame(profile,fmod((6*hz+i)*dt,duration),dt,false);}
   assert(!s_states[0].effort.valid);
  }
+ for (unsigned hz : {30u, 60u, 144u})
+	 for (unsigned surface : {0u, 1u, 2u, 3u}) {
+		 Reset();
+		 Rig rig;
+		 unsigned profile = Named("Gallop");
+		 float duration = HorseHoofProfiles::kProfiles[profile].duration, dt = 1.f / hz;
+		 water = surface == 2;
+		 terrainID = surface == 1 ? 0x00143ABF : 0;
+		 if (surface == 3) rawMaterial = 0;
+		 for (unsigned i = 0; i < hz * 2; ++i) {
+			 rig.hardStop = i >= hz;
+			 rig.speed = rig.hardStop ? 620.f - 450.f * (i - hz) * dt : 620.f;
+			 rig.horse.position.x += rig.speed * dt;
+			 rig.Frame(profile, std::fmod(i * dt, duration), dt);
+		 }
+		 assert(!skidPrints[0] && !skidPrints[1]);
+		 assert(skidPrints[2] == (surface != 3) && skidPrints[3] == (surface != 3));
+	 }
  {auto matrix=Rotation({.2f,.3f,1},{0,1,0});
   for(unsigned a=0;a<3;++a)for(unsigned b=0;b<3;++b){float dot=0;for(unsigned r=0;r<3;++r)dot+=matrix.m[r][a]*matrix.m[r][b];assert(std::fabs(dot-(a==b?1:0))<1e-5f);}
   assert(matrix.m[1][0]>0);

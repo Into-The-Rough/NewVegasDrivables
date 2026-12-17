@@ -53,6 +53,8 @@ namespace Drivables::UserSettings {
 	//writes every marked change in one replace, false keeps them marked
 	bool Flush();
 	bool Dirty();
+	bool PotatoMode();
+	bool SetPotatoMode(bool enabled);
 	//a .tmp beside the target then one rename, no write-through
 	bool WriteText(const char* path, const std::string& text);
 }

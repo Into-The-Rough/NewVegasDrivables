@@ -41,10 +41,22 @@ namespace Drivables::MountSeat
 
 	float Height(const Config& config, bool firstPerson, float saddleHeight)
 	{
-		if (firstPerson) return config.seat1stZ;
 		if (config.mountLowSeat && saddleHeight > 0) return saddleHeight - kLowSeatDrop;
-		return config.seatZOffset;
+		return firstPerson ? config.seat1stZ : config.seatZOffset;
 	}
+	void Resume(State& state, Actor* mount, PlayerCharacter* rider, const Config& config)
+	{
+		state.resumeHeight = 0;
+		state.smoothedSaddleHeight = 0;
+		float x = rider->position.x - mount->position.x, y = rider->position.y - mount->position.y;
+		float height = rider->position.z - mount->position.z;
+		if (config.mountLowSeat && mount->parentCell && mount->parentCell == rider->parentCell
+			&& x * x + y * y < 128.f * 128.f && height > 0 && height <= config.seatZOffset)
+			state.resumeHeight = height;
+		state.firstPersonLift = state.resumeHeight > 0 ? config.seat1stZ - state.resumeHeight : 0;
+		Log("mount: saved seat height %.1f, resume height %.1f", height, state.resumeHeight);
+	}
+
 	float Place(State& state, Actor* mount, PlayerCharacter* pc, const Config& config,
 		float heading, bool firstPerson, float dt)
 	{
@@ -62,7 +74,8 @@ namespace Drivables::MountSeat
 			}
 			saddle = state.smoothedSaddleHeight;
 		}
-		float seatHeight = Height(config, firstPerson, saddle);
+		if (saddle > 0 && std::isfinite(saddle)) state.resumeHeight = 0;
+		float seatHeight = config.mountLowSeat && state.resumeHeight > 0 ? state.resumeHeight : Height(config, firstPerson, saddle);
 		if (config.mountLowSeat) MountProxyPair::Bind(pc, mount);
 		NiVector3 seat = mount->position;
 		seat.x += sinf(heading) * seatForward;
@@ -115,6 +128,7 @@ namespace Drivables::MountSeat
 			seat.y += cosf(heading) * seatForward;
 			seat.z += seatHeight;
 		}
+		state.firstPersonLift = config.mountLowSeat ? config.seat1stZ - seatHeight : 0;
 		TeleportActor(pc, seat);
 		return seatHeight;
 	}

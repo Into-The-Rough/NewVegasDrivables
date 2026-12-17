@@ -1,5 +1,7 @@
 #pragma once
 
+#include "IdleQueue.h"
+
 #include "../dynamics/DeckPolicy.h"
 
 class Actor;
@@ -15,6 +17,7 @@ namespace DeckAnim
 	struct Rider
 	{
 		bool active = false;
+		IdleQueue::Request idle;
 		DeckPolicy::Machine machine;
 		TESIdleForm* current = nullptr;
 		bool currentLoop = false;

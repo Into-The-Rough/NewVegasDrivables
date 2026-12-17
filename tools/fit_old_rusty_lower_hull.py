@@ -12,6 +12,7 @@ from pyffi.formats.nif import NifFormat as N
 from build_vehicle_onebody import ROOT, load, body_summary
 from build_phys_proxy import convex_shape, compound_belly_points
 from fit_pedestrian_bonnet_collision import clipped, render_contract
+from fit_sedan_clearance import fit as fit_clearance
 from make_esp import write_atomic
 
 DIRECTORY = ROOT / "mod/meshes/drivables/old_rusty_car"
@@ -186,6 +187,7 @@ def main():
 		model = load(path)
 		changed, counts = fit(model, planes)
 		changed = fit_front(model, boundary, front_planes) or changed
+		changed = fit_clearance(model, "old_rusty_car") or changed
 		if changed:
 			stream = io.BytesIO()
 			model.write(stream)

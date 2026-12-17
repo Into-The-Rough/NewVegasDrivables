@@ -31,6 +31,7 @@ def block(s, marker):
 
 fixture = r'''
 #include <cassert>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -46,6 +47,7 @@ static_assert(sizeof(UInt32)==4);
 #else
 using UInt32=unsigned long;using UInt8=unsigned char;
 #endif
+#include "src/BuildMode.h"
 #include "drivables/CarAnim.h"
 struct NiFixedString {const char* value=nullptr;operator const char*()const{return value;}};
 #include "drivables/CarAnimAddonAssets.h"
@@ -67,20 +69,21 @@ struct NiControllerSequence {
 };
 using BSAnimGroupSequence=NiControllerSequence;
 struct NiControllerManager {NiControllerSequence* GetSequenceByName(const char*){return nullptr;}struct Array {struct Iterator {operator bool()const{return false;}void operator++(){}NiControllerSequence* operator*(){return nullptr;}};Iterator Begin(){return {};}}sequences;};
-struct TESIdleForm {UInt32 refID=0;struct {struct {const char* m_data="fixture";}nifPath;}anim;};
-struct AnimIdle {TESIdleForm* idleForm=nullptr;NiControllerSequence* agSequence=nullptr;};
+struct TESIdleForm {UInt32 refID=0;unsigned typeID=1;struct {struct {const char* m_data="fixture";}nifPath;}anim;};
+struct AnimIdle {TESIdleForm* idleForm=nullptr;NiControllerSequence* agSequence=nullptr;unsigned unk08=0,unk10=0;};
 std::function<void()> callback;unsigned nativeCalls=0,staleCalls=0;bool invalidated=false;
 void Native(){++nativeCalls;if(invalidated)++staleCalls;if(callback){auto run=callback;callback={};run();}}
 struct AnimData {
  enum {kSequence_Idle=0,kSequence_Movement=1,kSequence_SpecialIdle=7};
  Actor* actor=nullptr;void* nSceneRoot=this;NiControllerManager* controllerMngr=nullptr;
  AnimIdle* idleAnim=nullptr;AnimIdle* queuedIdleAnim=nullptr;NiControllerSequence* animSequence[8]={};UInt8 noBlend=0;
- void PlayIdle(TESIdleForm*){Native();}
+ unsigned byte0CD=0;void* object12C=nullptr;void* object130=nullptr;
+ void PlayIdle(TESIdleForm*){assert(!queuedIdleAnim);Native();}
  void StopIdle(){Native();}
  void BlendSequence(UInt32){Native();}
 };
-struct BaseProcess {AnimData* data=nullptr;AnimData* GetAnimData(){return data;}void StopIdle(Actor*){Native();}};
-struct Actor {UInt32 refID=14;BaseProcess* baseProcess=nullptr;};
+struct BaseProcess {bool IsWeaponOut(){return false;} bool GetWantsWeaponOut(){return false;} AnimData* data=nullptr;AnimData* GetAnimData(){return data;}void StopIdle(Actor*){Native();}};
+struct Actor {void SetWantsWeaponOut(bool){} UInt32 refID=14;BaseProcess* baseProcess=nullptr;};
 struct PlayerCharacter:Actor {bool pcInCombat=false;AnimData* animData1stPerson=nullptr;static PlayerCharacter* singleton;static PlayerCharacter* GetSingleton(){return singleton;}};
 PlayerCharacter* PlayerCharacter::singleton=nullptr;
 #include "drivables/RideContinuation.h"
@@ -91,7 +94,7 @@ namespace Drivables::Dynamite {bool Busy(unsigned){return false;}}
 namespace Drivables::RideContinuation {
  unsigned generation=0;
  Token Capture(Actor* actor,AnimData* animation,bool firstPerson){Token t;t.generation=generation;t.actor=actor;t.process=actor?actor->baseProcess:nullptr;t.animation=animation;t.firstPerson=firstPerson;return t;}
- bool Current(const Token& t){return t.generation==generation&&(!t.actor||(t.actor->baseProcess==t.process&&(!t.animation||(t.process&&t.actor->baseProcess->GetAnimData()==t.animation))));}
+ bool Current(const Token& t){if(t.firstPerson)return t.generation==generation&&t.actor==PlayerCharacter::singleton&&t.animation==PlayerCharacter::singleton->animData1stPerson;return t.generation==generation&&(!t.actor||(t.actor->baseProcess==t.process&&(!t.animation||(t.process&&t.actor->baseProcess->GetAnimData()==t.animation))));}
 }
 template<class...A>void Log(const char*,A...){}
 namespace CarAnimAssets {
@@ -104,12 +107,13 @@ namespace CarAnimAssets {
 }
 template<class R,class...A>R ThisCall(UInt32 address,AnimData* data,A... args){
 
- if constexpr(sizeof...(A)==0){assert(address==0x4985F0);return R(!data->idleAnim&&!data->queuedIdleAnim);}
+ if constexpr(sizeof...(A)==0){if(address==0x498F80)return R(data->idleAnim->unk08!=3);assert(address==0x4985F0);return R(!data->idleAnim&&!data->queuedIdleAnim);}
  assert(address==0x498670||address==0x498910);
  if constexpr(sizeof...(A)==1)if(address==0x498670)*(AnimIdle**)(args,...)=nullptr;
  Native();return R();}
 '''
 fixture += 'namespace IdleCleanup' + read('IdleCleanup.h').split('namespace IdleCleanup', 1)[1]
+fixture += 'namespace IdleQueue' + read('IdleQueue.cpp').split('namespace IdleQueue', 1)[1]
 fixture += 'namespace IdleHandover' + read('IdleHandover.h').split('namespace IdleHandover', 1)[1]
 for name in ['CycleAnim', 'DeckAnim', 'CarAnim']:
     source = read(name + '.cpp')
@@ -130,10 +134,36 @@ for name in ['CycleAnim', 'DeckAnim', 'CarAnim']:
         assert calls == 1, 'the head trace call is taken out of the fixture'
     fixture += '\n' + source
 fixture += r'''
+namespace Drivables {
+using TESForm=TESIdleForm;
+constexpr unsigned kFormType_TESIdleForm=1;
+TESIdleForm seat{55};
+TESForm* LookupForm(UInt32 id){return id==seat.refID?&seat:nullptr;}
+bool IsPlayerRider(Actor* actor){return actor==PlayerCharacter::singleton;}
+struct BicycleRider {
+ IdleQueue::Request handlebarIdle,bodyIdle;
+ UInt32 idleFormID=55,bodyIdleFormID=55,idleRequests=0,bodyIdleRequests=0;
+ bool idleActive=false,idleEverActive=false,idleBlocked=false,bodyIdleActive=false,bodyIdleEverActive=false;
+ float idleRetry=0,bodyIdleRetry=0;
+} s_player;
+namespace SeatedBody {
+struct Pose {
+ IdleQueue::Request idle;
+ UInt32 idleFormID=55,idleRequests=0;
+ bool player=false,armsManaged=false,armsWanted=false,idleOwned=false,idleActive=false,idleEverActive=false,rootHeld=false,refused=false;
+ float idleRetry=0,playing=0,startTime=0;
+ struct {bool laid=false;} seatPart;
+};
+'''
+fixture += re.search(r'constexpr UInt32 kIdleRequestBudget = .*?;',read('SeatedBody.cpp'))[0]
+fixture += block(read('SeatedBody.cpp'),'static void MaintainIdle(')+'\n}\n'
+fixture += block(read('RiderAnim.cpp'),'void MaintainBicycleBodyIdle(BicycleRider&')+'\n'
+fixture += block(read('RiderAnim.cpp'),'void MaintainBicycleRider(')+'\n}\n'
+fixture += r'''
 unsigned checks=0,failures=0;
 void Check(bool condition,const char* path){++checks;if(!condition){++failures;std::printf("FAIL %s\n",path);}}
-struct World {PlayerCharacter actor;BaseProcess process,replacement;AnimData data,other;AnimIdle idle;NiControllerSequence sequence;
- World(){callback={};nativeCalls=staleCalls=0;invalidated=false;process.data=&data;replacement.data=&other;actor.baseProcess=&process;data.actor=&actor;PlayerCharacter::singleton=&actor;idle.agSequence=&sequence;data.animSequence[7]=&sequence;}
+struct World {NiControllerManager manager;PlayerCharacter actor;BaseProcess process,replacement;AnimData data,other;AnimIdle idle;NiControllerSequence sequence;
+ World(){data.controllerMngr=&manager;callback={};nativeCalls=staleCalls=0;invalidated=false;process.data=&data;replacement.data=&other;actor.baseProcess=&process;data.actor=&actor;PlayerCharacter::singleton=&actor;idle.agSequence=&sequence;data.animSequence[7]=&sequence;}
 };
 TESIdleForm replacementIdle;
 template<class Rider,class Call>void Invalid(Rider& rider,World& world,Call call,const char* path,unsigned mode){
@@ -165,6 +195,10 @@ int main(){
   CarAnim::ClearTransitionSlot(r,&w.actor,&w.data);
   Check(nativeCalls&&arms.idleAnim==&foreign,"car body cleanup preserves first-person idle");}
  for(unsigned mode=0;mode<3;++mode){
+  {World w;CycleAnim::Rider r;r.active=true;r.current=&cycleForms[0];r.currentLoop=true;r.machine.state=CyclePolicy::kSIdle;
+   w.idle.idleForm=r.current;w.idle.agSequence=nullptr;w.data.queuedIdleAnim=&w.idle;
+   CycleAnim::Signals sig;CycleAnim::Update(r,&w.actor,sig,.01f);
+   Invalid(r,w,[&]{CycleAnim::Update(r,&w.actor,sig,CycleTransition::kPatience);},"cycle timeout release",mode);}
   for(bool loop:{false,true}){
    {World w;CycleAnim::Rider r;r.active=true;r.current=&cycleForms[0];r.currentLoop=loop;r.oneshotCap=2.5f;
     r.machine.state=loop?CyclePolicy::kSIdle:CyclePolicy::kSKickL;
@@ -205,6 +239,109 @@ int main(){
   CycleAnim::End(r,&w.actor);
   Check(nativeCalls==1&&!staleCalls,"cycle cleanup stops after same-actor request/root/manager replacement");
   if(mode==0)Check(r.active&&r.current==&replacementIdle,"cycle cleanup preserves reentrant request");
+ }
+ for(bool grind:{false,true}){
+  World w;DeckAnim::Rider r;r.active=true;DeckAnim::Signals in;in.speedMS=5;
+  AnimIdle queued;
+  callback=[&]{queued.idleForm=r.current;w.data.queuedIdleAnim=&queued;};
+  DeckAnim::Update(r,&w.actor,in,.016f);
+  for(int i=1;i<=16;++i){in.grinding=grind&&i==16;DeckAnim::Update(r,&w.actor,in,.016f);}
+  Check(nativeCalls==1 && r.requests==unsigned(!grind) && (r.current!=queued.idleForm)==grind,"pending skateboard load preserves latest pose");
+  w.data.queuedIdleAnim=nullptr;
+  DeckAnim::Update(r,&w.actor,in,.016f);
+  Check(nativeCalls==2,"skateboard resumes once");
+ }
+ for(bool brake:{false,true}){
+  World w;CarAnim::Rider r;r.active=true;r.pack=0;CarAnim::Signals in;in.speedMS=5;
+  CarAnim::Update(r,&w.actor,in,.016f);
+  w.idle.idleForm=r.current;w.data.idleAnim=&w.idle;
+  CarAnim::Update(r,&w.actor,in,.016f);
+  w.data.idleAnim=nullptr;in.brake=brake;in.steer=brake?0:1;
+  CarAnim::Update(r,&w.actor,in,brake?.016f:.1f);
+  Check(nativeCalls==2&&r.current!=w.idle.idleForm,"car decides before retry");
+ }
+ {
+  World w;IdleQueue::Request req;AnimIdle own,other;own.idleForm=other.idleForm=&Drivables::seat;
+  callback=[&]{w.data.queuedIdleAnim=&own;};
+  Check(req.Submit(&w.data,&Drivables::seat),"loading chair recorded");
+  callback={};w.data.idleAnim=&own;w.data.queuedIdleAnim=&other;
+  req.Stop(&w.data);
+  Check(!w.data.idleAnim&&w.data.queuedIdleAnim==&other,"promoted loading chair cancelled without parking or touching a foreign queue");
+ }
+ for(int changes=0;changes<4;++changes){
+  World w;IdleQueue::Request req;AnimIdle own,other;own.idleForm=other.idleForm=&carForms[0];
+  callback=[&]{w.data.queuedIdleAnim=&own;};
+  Check(req.Submit(&w.data,own.idleForm),"record captured");
+  if(changes==1)w.data.queuedIdleAnim=&other;
+  if(changes==2)w.data.nSceneRoot=&w.other;
+  if(changes==3)w.data.byte0CD=1;
+  req.Observe(&w.data,2.6f);
+  Check((w.data.queuedIdleAnim==nullptr)==(changes==0),"only the original failed load is withdrawn");
+ }
+ for(unsigned mode=0;mode<6;++mode){
+  World w;IdleQueue::Request req;AnimIdle own,other;own.idleForm=other.idleForm=&Drivables::seat;
+  callback=[&]{w.data.queuedIdleAnim=&own;};
+  Check(req.Submit(&w.data,own.idleForm),"capture before withdrawal");
+  if(mode==1)own.unk08=1;
+  if(mode==2)own.unk10=1;
+  if(mode==3)own.agSequence=&w.sequence;
+  if(mode==4)w.data.queuedIdleAnim=&other;
+  if(mode==5)w.data.controllerMngr=nullptr;
+  req.Withdraw(&w.data);
+  Check(nativeCalls==(mode?1u:2u)&&w.data.queuedIdleAnim==(mode==4?&other:mode?&own:nullptr),"withdraw requires an owned pending load");
+ }
+ for(int mode=0;mode<5;++mode){
+  using namespace Drivables;
+  World w;SeatedBody::Pose pose;AnimIdle pending;pending.idleForm=&seat;
+  if(mode==1)w.data.queuedIdleAnim=&pending;
+  if(mode==2)w.data.idleAnim=&pending;
+  if(mode==3)callback=[&]{w.data.queuedIdleAnim=&pending;};
+  if(mode==4){w.idle.idleForm=&seat;w.data.idleAnim=&w.idle;}
+  for(int i=0;i<101;i++)SeatedBody::MaintainIdle(pose,&w.actor,false,.05f);
+  Check(pose.refused==(mode!=4)&&pose.idleEverActive==(mode==4),"passenger deadline requires a published sequence");
+  Check(pose.idleRequests==(mode==0?4:mode==3?1:0),"only actual submissions spend passenger attempts");
+  Check((w.data.queuedIdleAnim==&pending)==(mode==1),"same-form foreign passenger queue preserved");
+ }
+ for(unsigned mode=0;mode<5;++mode){
+  using namespace Drivables;
+  World w;SeatedBody::Pose pose;
+  if(mode==0)w.data.nSceneRoot=nullptr;
+  if(mode==1)w.data.controllerMngr=nullptr;
+  if(mode==2)w.data.byte0CD=1;
+  if(mode==3)w.process.data=nullptr;
+  if(mode==4)w.data.actor=nullptr;
+  for(int i=0;i<100;++i)SeatedBody::MaintainIdle(pose,&w.actor,false,.05f);
+  Check(!pose.refused&&!pose.startTime&&!pose.idleRequests&&!nativeCalls,"streaming time cannot exhaust the body deadline");
+  w.process.data=&w.data;w.data.actor=&w.actor;w.data.nSceneRoot=&w.data;w.data.controllerMngr=&w.manager;w.data.byte0CD=0;
+  SeatedBody::MaintainIdle(pose,&w.actor,false,.05f);
+  Check(nativeCalls==1&&pose.idleRequests==1&&!pose.refused,"first eligible body request after streaming");
+ }
+ {
+  using namespace Drivables;
+  World w;SeatedBody::Pose pose;AnimIdle foreign;foreign.idleForm=&seat;w.data.queuedIdleAnim=&foreign;
+  for(int i=0;i<45;++i)SeatedBody::MaintainIdle(pose,&w.actor,false,.05f);
+  w.data.nSceneRoot=&w.other;w.data.queuedIdleAnim=nullptr;
+  SeatedBody::MaintainIdle(pose,&w.actor,false,.3f);
+  Check(!pose.refused&&pose.idleRequests==1&&nativeCalls==1,"tree replacement gets a new start deadline");
+ }
+ for(unsigned trial=0;trial<2000;++trial){
+  using namespace Drivables;
+  World w;AnimData arms;arms.actor=&w.actor;arms.controllerMngr=&w.manager;w.actor.animData1stPerson=&arms;
+  s_player={};AnimIdle body,handle;body.idleForm=handle.idleForm=&seat;
+  callback=[&]{w.data.queuedIdleAnim=&body;};
+  MaintainBicycleBodyIdle(s_player,&w.actor,.016f);
+  callback=[&]{arms.queuedIdleAnim=&handle;};
+  MaintainBicycleRider(&w.actor,.016f);
+  const float dt=trial%2?.016f:.033f;
+  for(float t=0;t<.05f+.001f*(trial%2000);t+=dt){
+   MaintainBicycleBodyIdle(s_player,&w.actor,dt);
+   MaintainBicycleRider(&w.actor,dt);
+  }
+  Check(nativeCalls==2 && s_player.idleRequests==1 && s_player.bodyIdleRequests==1,"independent fallback queues");
+  arms.idleAnim=arms.queuedIdleAnim;arms.queuedIdleAnim=nullptr;handle.agSequence=&w.sequence;arms.animSequence[7]=&w.sequence;
+  AnimIdle foreign;foreign.idleForm=&seat;arms.queuedIdleAnim=&foreign;
+  s_player.handlebarIdle.Stop(&arms,true);
+  Check(nativeCalls==4&&arms.queuedIdleAnim==&foreign&&w.data.queuedIdleAnim==&body,"first person cleanup reaches native stop and preserves foreign queue");
  }
  std::printf("RiderRuntimeLifetime: %u checks, %u failures\n",checks,failures);return failures?1:0;
 }

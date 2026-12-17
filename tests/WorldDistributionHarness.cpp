@@ -5,6 +5,9 @@
 #include <limits>
 
 static std::map<UInt32, TESObjectREFR> refs;
+static std::map<UInt32, Actor> creatures;
+static std::map<UInt32, TESForm> bases;
+static std::set<UInt32> stabled, owned, led, tied;
 static std::map<UInt32, float> fuel;
 static std::map<UInt32, std::string> faults;
 static unsigned lookups, writes, queued;
@@ -43,14 +46,41 @@ static TESForm* Find(UInt32 id)
 	if (id == 0x22109) return missingPart ? nullptr : &sensorModule;
 	if (id == (loadPrefix | Drivables::VehicleServicePolicy::kCarRepairToolsLocal))
 		return missingTools ? nullptr : &repairTools;
+	if (creatures.count(id)) return &creatures.at(id);
 	auto it = refs.find(id);
 	return it == refs.end() ? nullptr : &it->second;
+}
+
+static bool deferred;
+
+static void Drain()
+{
+	//0x5aa720 drains enables first, each parent changes its children synchronously
+	for (auto request : {TESObjectREFR::Enable, TESObjectREFR::Disable}) {
+		for (auto& [id, ref] : refs) {
+			if (ref.pending != request) continue;
+			ref.pending = TESObjectREFR::None;
+			bool disable = request == TESObjectREFR::Disable;
+			if (ref.disabled == disable) continue;
+			ref.disabled = disable;
+			for (auto link : replacements) {
+				if (id != (loadPrefix | link.parent)) continue;
+				refs.at(loadPrefix | link.vehicle).disabled = disable;
+				refs.at(link.scenery).disabled = !disable;
+			}
+		}
+	}
 }
 
 void Queue(UInt32 address, TESObjectREFR* parent)
 {
 	assert(address == 0x5AA5D0 || address == 0x5AA580 || address == 0x5AA500);
 	++queued;
+	if (deferred) {
+		if (address == 0x5AA5D0) parent->pending = TESObjectREFR::None;
+		else parent->pending = address == 0x5AA580 ? TESObjectREFR::Enable : TESObjectREFR::Disable;
+		return;
+	}
 	if (address == 0x5AA580) parent->disabled = false;
 	if (address == 0x5AA500) parent->disabled = true;
 }
@@ -58,6 +88,16 @@ void Queue(UInt32 address, TESObjectREFR* parent)
 namespace Drivables
 {
 	void CornerMessage(const char*) {}
+	namespace HorseOwnership {
+		bool IsStabled(UInt32 id) { return stabled.count(id); }
+		bool IsOwned(TESObjectREFR* ref) { return owned.count(ref->refID); }
+	}
+	namespace HorseLead { bool Active(UInt32 id) { return led.count(id); } }
+	namespace HorseTethers { bool Contains(UInt32 id) { return tied.count(id); } }
+	namespace CowboyLasso {
+		bool OwnsHorseMovement(UInt32) { return false; }
+		bool HorseHasStowedCaptive(UInt32) { return false; }
+	}
 	namespace OwbHoverBike {
 		void Bind() {} void Reset() {}
 		bool Completed() { return owbComplete; }
@@ -162,6 +202,7 @@ int main()
 	using namespace Drivables;
 	using namespace WorldDistributionPolicy;
 	namespace W = WorldDistribution;
+	constexpr unsigned kSaveLength = 4 + 5 * kCount + 4;
 	//placements from first on whose tank the plugin sets
 	constexpr auto seededFrom = [](unsigned first) {
 		unsigned n = 0;
@@ -182,6 +223,12 @@ int main()
 	Config config;
 	auto makeRefs = [] {
 		refs.clear();
+		creatures.clear();
+		bases.clear();
+		stabled.clear();
+		owned.clear();
+		led.clear();
+		tied.clear();
 		parts.clear();
 		requirements.clear();
 		retained.clear();
@@ -199,6 +246,19 @@ int main()
 			refs[loadPrefix | kVehicleIDs[i]] = TESObjectREFR();
 			refs[loadPrefix | kParentIDs[i]] = TESObjectREFR();
 		}
+		auto place = [](TESObjectREFR& ref, UInt32 id, UInt32 base, UInt8 type) {
+			ref.refID = loadPrefix | id;
+			ref.typeID = type == kFormType_TESCreature ? kFormType_Creature : kFormType_TESObjectREFR;
+			ref.baseForm = &bases[base];
+			ref.baseForm->refID = loadPrefix | base;
+			ref.baseForm->typeID = type;
+			ref.disabled = false;
+		};
+		place(refs[loadPrefix | 0xE1A], 0xE1A, 0xE17, kFormType_TESObjectCONT);
+		for (unsigned id : {0xE79, 0xE7B}) place(refs[loadPrefix | id], id, 0xE77, kFormType_TESObjectARMO);
+		for (unsigned id : {0xE7C, 0xE7E, 0xE7F}) place(refs[loadPrefix | id], id, 0xE75, kFormType_TESObjectMISC);
+		for (unsigned id : {0xE86, 0xE87, 0xE88, 0xE89})
+			place(creatures[loadPrefix | id], id, id < 0xE88 ? 0xE84 : 0xE85, kFormType_TESCreature);
 		for (auto& item : refs) item.second.refID = item.first;
 		scramblerBase.refID = loadPrefix | 0xDB4;
 		refs[loadPrefix | kVehicleIDs[kKhanLab]].baseForm = &scramblerBase;
@@ -238,7 +298,7 @@ int main()
 	W::Claim(bike);
 	NVSESerializationInterface saved;
 	W::Save(&saved);
-	assert(saved.data.size() == 4 + 5 * kCount && saved.version == kSaveVersion);
+	assert(saved.data.size() == kSaveLength && saved.version == kSaveVersion);
 	W::OnWorldReset(true);
 	W::PrepareLoad();
 	W::Update(config);
@@ -283,7 +343,7 @@ int main()
 	assert(fuel[loadPrefix | kVehicleIDs[2]] == 37 && !refs[loadPrefix | kParentIDs[2]].disabled);
 	NVSESerializationInterface rebuilt;
 	W::Save(&rebuilt);
-	assert(rebuilt.data.size() == 4 + 5 * kCount);
+	assert(rebuilt.data.size() == kSaveLength);
 	W::OnWorldReset(true);
 	W::PrepareLoad();
 	W::Load(&rebuilt, rebuilt.version, rebuilt.data.size());
@@ -383,12 +443,12 @@ int main()
 		{
 			NVSESerializationInterface whole;
 			W::Save(&whole);
-			assert(whole.data.size() == 4 + 5 * kCount);
+			assert(whole.data.size() == kSaveLength);
 		}
 		{
 			NVSESerializationInterface whole;
 			W::Save(&whole);
-			assert(whole.data.size() == 4 + 5 * kCount);
+			assert(whole.data.size() == kSaveLength);
 		}
 	}
 
@@ -428,7 +488,7 @@ int main()
 	assert(writes == priorWrites + fuelCount - kNoveltyCount);
 	NVSESerializationInterface cars;
 	W::Save(&cars);
-	assert(cars.version == kSaveVersion && cars.data.size() == 4 + 5 * kCount);
+	assert(cars.version == kSaveVersion && cars.data.size() == kSaveLength);
 	faults[patrol] = "Ignition damaged. Repair 50 required.";
 	W::OnWorldReset(true); W::PrepareLoad();
 	W::Load(&cars, cars.version, cars.data.size()); W::OnPostLoad(true); W::Update(config);
@@ -456,7 +516,7 @@ int main()
 		{
 			NVSESerializationInterface whole;
 			W::Save(&whole);
-			assert(whole.data.size() == 4 + 5 * kCount);
+			assert(whole.data.size() == kSaveLength);
 		}
 	}
 
@@ -503,7 +563,7 @@ int main()
 	{
 		NVSESerializationInterface whole;
 		W::Save(&whole);
-		assert(whole.data.size() == 4 + 5 * kCount);
+		assert(whole.data.size() == kSaveLength);
 	}
 
 	//v4 preserves earlier rides; the two new references initialize independently
@@ -547,7 +607,7 @@ int main()
 	{
 		NVSESerializationInterface whole;
 		W::Save(&whole);
-		assert(whole.data.size() == 4 + 5 * kCount);
+		assert(whole.data.size() == kSaveLength);
 	}
 
 	//v5 migration adds the existing launch without changing fuel, faults or earlier claims
@@ -576,7 +636,7 @@ int main()
 		W::Claim(boat); config.worldBoat = false; W::Update(config);
 		assert(!refs[boatParent].disabled);
 		NVSESerializationInterface boats; W::Save(&boats);
-		assert(boats.version == kSaveVersion && boats.data.size() == 4 + 5 * kCount);
+		assert(boats.version == kSaveVersion && boats.data.size() == kSaveLength);
 		W::OnWorldReset(true); W::PrepareLoad();
 		W::Load(&boats, boats.version, boats.data.size()); W::OnPostLoad(true); W::Update(config);
 		assert(!refs[boatParent].disabled && writes == priorWrites + kSeeded - kMcCarranCount - 1);
@@ -592,7 +652,7 @@ int main()
 		{
 			NVSESerializationInterface whole;
 			W::Save(&whole);
-			assert(whole.data.size() == 4 + 5 * kCount);
+			assert(whole.data.size() == kSaveLength);
 		}
 	}
 
@@ -620,7 +680,7 @@ int main()
 	fuel[cart] = 9; W::Claim(cart); config.worldGolfCart = false; W::Update(config);
 	assert(!refs[cartParent].disabled && fuel[cart] == 9);
 	NVSESerializationInterface carts; W::Save(&carts);
-	assert(carts.version == kSaveVersion && carts.data.size() == 4 + 5 * kCount);
+	assert(carts.version == kSaveVersion && carts.data.size() == kSaveLength);
 	W::OnWorldReset(true); W::PrepareLoad();
 	W::Load(&carts, carts.version, carts.data.size()); W::OnPostLoad(true); W::Update(config);
 	assert(!refs[cartParent].disabled && fuel[cart] == 9 && writes == priorWrites + kSeeded - kBoatCount);
@@ -635,7 +695,7 @@ int main()
 	{
 		NVSESerializationInterface whole;
 		W::Save(&whole);
-		assert(whole.data.size() == 4 + 5 * kCount);
+		assert(whole.data.size() == kSaveLength);
 	}
 
 	//v7 preserves the Searchlight patrol car and initializes only the new highway car
@@ -663,7 +723,7 @@ int main()
 	assert(!refs[highwayParent].disabled && fuel[highway] == 0 && W::RepairRequirement(highway) == 0);
 	fuel[highway] = 8;
 	NVSESerializationInterface highwaySave; W::Save(&highwaySave);
-	assert(highwaySave.version == kSaveVersion && highwaySave.data.size() == 4 + 5 * kCount);
+	assert(highwaySave.version == kSaveVersion && highwaySave.data.size() == kSaveLength);
 	W::OnWorldReset(true); W::PrepareLoad();
 	W::Load(&highwaySave, highwaySave.version, highwaySave.data.size()); W::OnPostLoad(true); W::Update(config);
 	assert(!refs[highwayParent].disabled && fuel[highway] == 8 && writes == priorWrites + kSeeded - kCampGolfCount);
@@ -679,7 +739,7 @@ int main()
 	{
 		NVSESerializationInterface whole;
 		W::Save(&whole);
-		assert(whole.data.size() == 4 + 5 * kCount);
+		assert(whole.data.size() == kSaveLength);
 	}
 
 	//v8 adds the crash-site aircraft without draining or breaking existing rides
@@ -707,7 +767,7 @@ int main()
 	assert(!refs[vertiParent].disabled && fuel[verti] == 0);
 	fuel[verti] = 19;
 	NVSESerializationInterface vertiSave; W::Save(&vertiSave);
-	assert(vertiSave.version == kSaveVersion && vertiSave.data.size() == 4 + 5 * kCount);
+	assert(vertiSave.version == kSaveVersion && vertiSave.data.size() == kSaveLength);
 	W::OnWorldReset(true); W::PrepareLoad();
 	W::Load(&vertiSave, vertiSave.version, vertiSave.data.size()); W::OnPostLoad(true); W::Update(config);
 	assert(!refs[vertiParent].disabled && fuel[verti] == 19 && faults[verti].empty());
@@ -723,7 +783,7 @@ int main()
 	{
 		NVSESerializationInterface whole;
 		W::Save(&whole);
-		assert(whole.data.size() == 4 + 5 * kCount);
+		assert(whole.data.size() == kSaveLength);
 	}
 
 	//missing restoration component must leave the aircraft disabled and uninitialized
@@ -945,7 +1005,7 @@ int main()
 	config.worldApocalypticBuggy = false; config.worldPlacements = false; W::Update(config);
 	assert(!refs[buggyParent].disabled && fuel[buggy] == 20);
 	NVSESerializationInterface buggySave; W::Save(&buggySave);
-	assert(buggySave.version == kSaveVersion && buggySave.data.size() == 4 + 5 * kCount);
+	assert(buggySave.version == kSaveVersion && buggySave.data.size() == kSaveLength);
 	W::OnWorldReset(true); W::PrepareLoad();
 	W::Load(&buggySave, buggySave.version, buggySave.data.size()); W::OnPostLoad(true); W::Update(config);
 	assert(!refs[buggyParent].disabled && fuel[buggy] == 20 && writes == priorWrites + kSeeded - kB29Count);
@@ -962,7 +1022,7 @@ int main()
 	{
 		NVSESerializationInterface whole;
 		W::Save(&whole);
-		assert(whole.data.size() == 4 + 5 * kCount);
+		assert(whole.data.size() == kSaveLength);
 	}
 	W::OnWorldReset(false); fuel.clear(); faults.clear(); makeRefs(); W::Update(config);
 	//v13 initializes the Brooks buggy and Highwayman and retains all previous fuel and claims
@@ -994,7 +1054,7 @@ int main()
 	config.worldType736 = false; config.worldPlacements = false; W::Update(config);
 	assert(!refs[type736Parent].disabled && fuel[type736] == 20);
 	NVSESerializationInterface type736Save; W::Save(&type736Save);
-	assert(type736Save.version == kSaveVersion && type736Save.data.size() == 4 + 5 * kCount);
+	assert(type736Save.version == kSaveVersion && type736Save.data.size() == kSaveLength);
 	W::OnWorldReset(true); W::PrepareLoad();
 	W::Load(&type736Save, type736Save.version, type736Save.data.size()); W::OnPostLoad(true); W::Update(config);
 	assert(!refs[type736Parent].disabled && fuel[type736] == 20 && faults[type736].empty() && writes == priorWrites + kSeeded - kApocalypticBuggyCount);
@@ -1010,7 +1070,7 @@ int main()
 	{
 		NVSESerializationInterface whole;
 		W::Save(&whole);
-		assert(whole.data.size() == 4 + 5 * kCount);
+		assert(whole.data.size() == kSaveLength);
 	}
 	W::OnWorldReset(false); fuel.clear(); faults.clear(); makeRefs();
 	missingTools = true; config = Config(); W::Update(config);
@@ -1093,7 +1153,7 @@ int main()
 	W::Claim(novacHopper); config.worldHopperNovac=false; config.worldPlacements=false; W::Update(config);
 	assert(refs[vaultParent].disabled && !refs[novacParent].disabled && writes == priorWrites + kSeeded - kHighwaymanCount);
 	NVSESerializationInterface hoppers; W::Save(&hoppers);
-	assert(hoppers.version == kSaveVersion && hoppers.data.size() == 4 + 5 * kCount);
+	assert(hoppers.version == kSaveVersion && hoppers.data.size() == kSaveLength);
 	W::OnWorldReset(true); W::PrepareLoad(); W::Load(&hoppers,hoppers.version,hoppers.data.size()); W::OnPostLoad(true); W::Update(config);
 	assert(refs[vaultParent].disabled && !refs[novacParent].disabled && writes == priorWrites + kSeeded - kHighwaymanCount);
 	W::OnWorldReset(true); W::PrepareLoad(); W::OnPostLoad(false); W::Update(config);
@@ -1179,7 +1239,7 @@ int main()
 	config.worldHotrod=false; config.worldPlacements=false; W::Update(config);
 	assert(!refs[hotrodParent].disabled && fuel[hotrod]==40);
 	NVSESerializationInterface hotrodSave; W::Save(&hotrodSave);
-	assert(hotrodSave.version == kSaveVersion && hotrodSave.data.size() == 4 + 5 * kCount);
+	assert(hotrodSave.version == kSaveVersion && hotrodSave.data.size() == kSaveLength);
 	W::OnWorldReset(true); W::PrepareLoad();
 	W::Load(&hotrodSave,hotrodSave.version,hotrodSave.data.size()); W::OnPostLoad(true); W::Update(config);
 	W::OnWorldReset(true); W::PrepareLoad(); W::OnPostLoad(false); W::Update(config);
@@ -1197,7 +1257,7 @@ int main()
 	{
 		NVSESerializationInterface whole;
 		W::Save(&whole);
-		assert(whole.data.size() == 4 + 5 * kCount);
+		assert(whole.data.size() == kSaveLength);
 	}
 	W::OnWorldReset(false); makeRefs(); fuel.clear(); faults.clear(); config=Config(); missingTools=true;
 	W::Update(config); assert(refs[hotrodParent].disabled && !fuel.count(hotrod));
@@ -1257,7 +1317,7 @@ int main()
 		config.worldPlacements=false; config.worldTruckJunction=false; config.worldTruckPowder=false; W::Update(config);
 		assert(!refs[junctionParent].disabled && refs[powderParent].disabled && fuel[junction]==40 && faults[junction].empty());
 		NVSESerializationInterface trucks; W::Save(&trucks);
-		assert(trucks.version == kSaveVersion && trucks.data.size() == 4 + 5 * kCount);
+		assert(trucks.version == kSaveVersion && trucks.data.size() == kSaveLength);
 		W::OnWorldReset(true); W::PrepareLoad(); W::Load(&trucks,trucks.version,trucks.data.size()); W::OnPostLoad(true); W::Update(config);
 		assert(!refs[junctionParent].disabled && refs[powderParent].disabled && fuel[junction] == 40 && writes == priorWrites + kSeeded - kHotrodCount);
 		W::OnWorldReset(true); W::PrepareLoad(); W::OnPostLoad(false); W::Update(config);
@@ -1274,7 +1334,7 @@ int main()
 		{
 			NVSESerializationInterface whole;
 			W::Save(&whole);
-			assert(whole.data.size() == 4 + 5 * kCount);
+			assert(whole.data.size() == kSaveLength);
 		}
 	}
 	puts("Flatbed Truck restoration, separate settings, retention and v18/v19/v20 saves passed");
@@ -1364,7 +1424,7 @@ int main()
 	assert(!refs[desotoParent].disabled && writes == priorWrites + kSeeded - kInterceptorCount);
 	faults[desoto].clear();W::Claim(desoto);fuel[desoto]=40;refs[desoto].position={100,200,300};
 	NVSESerializationInterface desotoSave;W::Save(&desotoSave);
-	assert(desotoSave.version == kSaveVersion && desotoSave.data.size() == 4 + 5 * kCount && desotoSave.data[8 + 5 * kDeSoto] == 3);
+	assert(desotoSave.version == kSaveVersion && desotoSave.data.size() == kSaveLength && desotoSave.data[8 + 5 * kDeSoto] == 3);
 	config.worldPlacements=false;config.worldDeSoto=false;
 	W::OnWorldReset(true);W::PrepareLoad();W::Load(&desotoSave,desotoSave.version,desotoSave.data.size());W::OnPostLoad(true);W::Update(config);
 	assert(!refs[desotoParent].disabled && faults[desoto].empty() && fuel[desoto] == 40 && refs[desoto].position.x == 100 && writes == priorWrites + kSeeded - kInterceptorCount);
@@ -1400,7 +1460,7 @@ int main()
 	assert(refs[pershingParent].disabled && !refs[loadPrefix | CoverParent(kPershing)].disabled && W::CoveredRepairAvailable(pershing) && writes == priorWrites + kSeeded - kDeSotoCount);
 	faults[pershing].clear();W::Claim(pershing);fuel[pershing]=80;refs[pershing].position={200,300,400};
 	NVSESerializationInterface pershingSave;W::Save(&pershingSave);
-	assert(pershingSave.version == kSaveVersion && pershingSave.data.size() == 4 + 5 * kCount && pershingSave.data[8 + 5 * kPershing] == 3);
+	assert(pershingSave.version == kSaveVersion && pershingSave.data.size() == kSaveLength && pershingSave.data[8 + 5 * kPershing] == 3);
 	config.worldPlacements=false;config.worldPershing=false;
 	W::OnWorldReset(true);W::PrepareLoad();W::Load(&pershingSave,pershingSave.version,pershingSave.data.size());W::OnPostLoad(true);W::Update(config);
 	assert(!refs[pershingParent].disabled && faults[pershing].empty() && fuel[pershing] == 80 && refs[pershing].position.x == 200 && writes == priorWrites + kSeeded - kDeSotoCount);
@@ -1414,7 +1474,7 @@ int main()
 	{
 		NVSESerializationInterface whole;
 		W::Save(&whole);
-		assert(whole.data.size() == 4 + 5 * kCount);
+		assert(whole.data.size() == kSaveLength);
 	}
 	W::OnWorldReset(false);makeRefs();fuel.clear();faults.clear();config=Config();owbComplete=false;volare.questFlags=0;
 	W::Update(config);config.worldPershing=false;W::Update(config);
@@ -1442,7 +1502,7 @@ int main()
 	assert(W::AlienRecovered()&&!refs[alienParent].disabled&&refs[0x174383].disabled&&faults[alien].empty());
 	assert(!W::FinishAlienRepair(alien)&&W::RecoverRestored(alien,false));
 	NVSESerializationInterface alienSave;W::Save(&alienSave);
-	assert(alienSave.version == kSaveVersion && alienSave.data.size() == 4 + 5 * kCount && alienSave.data[8 + 5 * kAlien] == 7);
+	assert(alienSave.version == kSaveVersion && alienSave.data.size() == kSaveLength && alienSave.data[8 + 5 * kAlien] == 7);
 	config.worldPlacements=false;config.worldAlienCraft=false;refs[alien].position={10,20,30};
 	W::OnWorldReset(true);
 	W::PrepareLoad();
@@ -1467,7 +1527,7 @@ int main()
 	{
 		NVSESerializationInterface whole;
 		W::Save(&whole);
-		assert(whole.data.size() == 4 + 5 * kCount);
+		assert(whole.data.size() == kSaveLength);
 	}
 	W::OnWorldReset(false);makeRefs();fuel.clear();faults.clear();config=Config();
 	W::Update(config);config.worldAlienCraft=false;W::Update(config);assert(!refs[0x174383].disabled&&refs[alienParent].disabled);
@@ -1536,7 +1596,7 @@ int main()
 	}
 	NVSESerializationInterface khanSave;
 	W::Save(&khanSave);
-	assert(khanSave.version == kSaveVersion && khanSave.data.size() == 4 + 5 * kCount);
+	assert(khanSave.version == kSaveVersion && khanSave.data.size() == kSaveLength);
 	assert(khanSave.data[8 + 5 * kKhanLab] == (kInitialized | kClaimed | kFuelSeeded));
 	assert(khanSave.data[8 + 5 * kKhanLonghouse] == (kInitialized | kClaimed | kFuelSeeded));
 	W::OnWorldReset(true);
@@ -1574,7 +1634,7 @@ int main()
 	W::OnPostLoad(true);
 	NVSESerializationInterface migrated;
 	W::Save(&migrated);
-	assert(migrated.version == kSaveVersion && migrated.data.size() == 4 + 5 * kCount);
+	assert(migrated.version == kSaveVersion && migrated.data.size() == kSaveLength);
 	assert(std::equal(v30.data.begin() + 4, v30.data.end(), migrated.data.begin() + 4));
 	assert(!migrated.data[8 + 5 * kKhanLab] && !migrated.data[8 + 5 * kKhanLonghouse]);
 	priorWrites = writes;
@@ -1672,7 +1732,7 @@ int main()
 	assert(!refs[jet].disabled && writes == priorWrites + fuelCount && !fuel.count(jet));
 	NVSESerializationInterface jetSave;
 	W::Save(&jetSave);
-	assert(jetSave.version == kSaveVersion && jetSave.data.size() == 4 + 5 * kCount);
+	assert(jetSave.version == kSaveVersion && jetSave.data.size() == kSaveLength);
 	assert(jetSave.data[8 + 5 * kFighterJet] == (kInitialized | kClaimed));
 	W::OnWorldReset(true);
 	W::PrepareLoad();
@@ -1708,7 +1768,7 @@ int main()
 		assert(refs[jet].disabled == !flown && writes == priorWrites + seededFrom(kKhanCount) && (!flown || fuel[jet] == 77));
 		NVSESerializationInterface after;
 		W::Save(&after);
-		assert(after.data.size() == 4 + 5 * kCount && after.data[8] == kInitialized);
+		assert(after.data.size() == kSaveLength && after.data[8] == kInitialized);
 		assert(after.data[8 + 5 * kFighterJet] == (kInitialized | (flown ? kClaimed : 0)));
 	}
 	puts("Nellis jet: own switch and master gate, switched as its own reference, found reserve kept, claimed retention and 47-row v32 migration passed");
@@ -1741,7 +1801,7 @@ int main()
 	assert(!refs[hovercraft].disabled && writes == priorWrites + fuelCount && !fuel.count(hovercraft));
 	NVSESerializationInterface hovercraftSave;
 	W::Save(&hovercraftSave);
-	assert(hovercraftSave.version == kSaveVersion && hovercraftSave.data.size() == 4 + 5 * kCount);
+	assert(hovercraftSave.version == kSaveVersion && hovercraftSave.data.size() == kSaveLength);
 	assert(hovercraftSave.data[8 + 5 * kHovercraft] == (kInitialized | kClaimed));
 	W::OnWorldReset(true);
 	W::PrepareLoad();
@@ -1776,7 +1836,7 @@ int main()
 		assert(refs[hovercraft].disabled == !driven && writes == priorWrites + seededFrom(kFighterJetCount) && (!driven || fuel[hovercraft] == 12));
 		NVSESerializationInterface after;
 		W::Save(&after);
-		assert(after.data.size() == 4 + 5 * kCount && after.data[8] == kInitialized);
+		assert(after.data.size() == kSaveLength && after.data[8] == kInitialized);
 		assert(after.data[8 + 5 * kHovercraft] == (kInitialized | (driven ? kClaimed : 0)));
 	}
 	puts("Fisherman's Pride hovercraft: own switch and master gate, switched as its own reference, found reserve kept, claimed retention and 48-row v33 migration passed");
@@ -1809,7 +1869,7 @@ int main()
 	assert(!refs[tandem].disabled && writes == priorWrites + fuelCount);
 	NVSESerializationInterface tandemSave;
 	W::Save(&tandemSave);
-	assert(tandemSave.version == kSaveVersion && tandemSave.data.size() == 4 + 5 * kCount);
+	assert(tandemSave.version == kSaveVersion && tandemSave.data.size() == kSaveLength);
 	assert(tandemSave.data[8 + 5 * kTandem188] == (kInitialized | kClaimed));
 	W::OnWorldReset(true);
 	W::PrepareLoad();
@@ -1841,13 +1901,57 @@ int main()
 		W::OnPostLoad(true);
 		priorWrites = writes;
 		W::Update(config);
-		assert(refs[tandem].disabled == !ridden && writes == priorWrites + (ridden ? 0 : seededFrom(kHovercraftCount)) && fuel[tandem] == 0);
+		assert(refs[tandem].disabled == !ridden && writes == priorWrites + seededFrom(kHovercraftCount) - (ridden ? 1 : 0) && fuel[tandem] == 0);
 		NVSESerializationInterface after;
 		W::Save(&after);
-		assert(after.data.size() == 4 + 5 * kCount && after.data[8] == kInitialized);
+		assert(after.data.size() == kSaveLength && after.data[8] == kInitialized);
 		assert(after.data[8 + 5 * kTandem188] == (kInitialized | (ridden ? kClaimed : 0)));
 	}
 	puts("188 tandem: own switch and master gate, switched as its own reference, tank seeded empty as the other bicycles, claimed retention and 49-row v34 migration passed");
+
+	W::OnWorldReset(false);
+	makeRefs();
+	fuel.clear();
+	faults.clear();
+	config = Config();
+	config.worldPlacements = false;
+	UInt32 flea = loadPrefix | kVehicleIDs[kFusionFlea];
+	assert(kVehicleIDs[kFusionFlea] == 0xE1A && kParentIDs[kFusionFlea] == kVehicleIDs[kFusionFlea]);
+	refs[flea].disabled = false;
+	NVSESerializationInterface v35;
+	v35.WriteRecord32(kTandemCount);
+	for (unsigned i = 0; i < kTandemCount; ++i) {
+		v35.WriteRecord32(loadPrefix | kVehicleIDs[i]);
+		if (SeedsFuel(i)) fuel[loadPrefix | kVehicleIDs[i]] = 30;
+		v35.WriteRecord8(i == kTandem188 ? kInitialized | kClaimed : kInitialized);
+	}
+	W::OnWorldReset(true);
+	W::PrepareLoad();
+	W::Load(&v35, 35, v35.data.size());
+	W::OnPostLoad(true);
+	priorWrites = writes;
+	W::Update(config);
+	assert(!refs[tandem].disabled && refs[flea].disabled && writes == priorWrites + 1);
+	assert(fuel.count(flea) && fuel[flea] == 0 && W::RepairRequirement(flea) == 40 && !parts.count(flea));
+	assert(!W::RepairRequirement(loadPrefix | 0x030F06));
+	config.worldPlacements = true;
+	W::Update(config);
+	assert(!refs[flea].disabled);
+	faults.erase(flea);
+	fuel[flea] = 17;
+	W::Claim(flea);
+	config.worldPlacements = false;
+	W::Update(config);
+	NVSESerializationInterface fleaSave;
+	W::Save(&fleaSave);
+	assert(fleaSave.data[8 + 5 * kFusionFlea] == (kInitialized | kClaimed));
+	W::OnWorldReset(true);
+	W::PrepareLoad();
+	W::Load(&fleaSave, fleaSave.version, fleaSave.data.size());
+	W::OnPostLoad(true);
+	W::Update(config);
+	assert(!refs[flea].disabled && fuel[flea] == 17 && !W::RepairRequirement(flea) && writes == priorWrites + 1);
+	puts("REPCONN Flea: v35 migration, master setting, skill-only repair, fuel and claimed retention passed");
 
 	W::OnWorldReset(false);
 	makeRefs();
@@ -1877,4 +1981,252 @@ int main()
 	assert(gifts == 1 && notices[VehicleAwards::B29] == priorNotices && refs[bomberParent].disabled && refs[bomber].disabled);
 	giftsSucceed = false;
 	puts("World rewards: successful ownership/notification, destroyed rejection and stored-parent protection passed");
+
+	W::OnWorldReset(false);
+	makeRefs();
+	fuel.clear();
+	faults.clear();
+	config = Config();
+	config.worldFusionFlea = false;
+	W::Update(config);
+	assert(refs[flea].disabled);
+	config.worldFusionFlea = true;
+	W::Update(config);
+	assert(!refs[flea].disabled);
+	config.worldPlacements = false;
+	config.worldMountsOnly = true;
+	W::Update(config);
+	assert(refs[flea].disabled);
+	for (auto& entry : creatures) assert(!entry.second.disabled);
+	for (unsigned id : {0xE79, 0xE7B, 0xE7C, 0xE7E, 0xE7F}) assert(refs.at(loadPrefix | id).disabled);
+	config.worldMountsOnly = false;
+	W::Update(config);
+	for (auto& entry : creatures) assert(entry.second.disabled);
+	NVSESerializationInterface switchSave;
+	W::Save(&switchSave);
+	assert(switchSave.version == kSaveVersion && switchSave.data.size() == kSaveLength);
+	W::OnWorldReset(true);
+	W::PrepareLoad();
+	W::Load(&switchSave, switchSave.version, switchSave.data.size());
+	W::OnPostLoad(true);
+	W::OnWorldReset(true);
+	W::PrepareLoad();
+	W::OnPostLoad(false);
+	config.worldPlacements = true;
+	W::Update(config);
+	for (auto& entry : creatures) assert(!entry.second.disabled);
+	for (unsigned id : {0xE79, 0xE7B, 0xE7C, 0xE7E, 0xE7F, 0xE1A}) assert(!refs.at(loadPrefix | id).disabled);
+
+	auto loadSwitches = [&](NVSESerializationInterface record, unsigned version) {
+		record.cursor = 0;
+		W::OnWorldReset(true);
+		W::PrepareLoad();
+		W::Load(&record, version, record.data.size());
+		W::OnPostLoad(true);
+		W::Update(config);
+	};
+	auto oldSwitches = switchSave;
+	oldSwitches.data.resize(kSaveLength - 4);
+	refs.at(loadPrefix | 0xE79).disabled = true;
+	loadSwitches(oldSwitches, 36);
+	assert(refs.at(loadPrefix | 0xE79).disabled && W::RepairRequirement(flea) == 40);
+	auto corruptSwitches = switchSave;
+	corruptSwitches.data.back() |= 128;
+	refs.at(flea).disabled = true;
+	auto& usedPack = refs.at(loadPrefix | 0xE7E);
+	usedPack.disabled = usedPack.taken = true;
+	loadSwitches(corruptSwitches, 37);
+	assert(!refs.at(flea).disabled && usedPack.disabled);
+	usedPack.disabled = usedPack.taken = false;
+	assert(!refs.at(loadPrefix | 0xE79).disabled);
+	for (bool callback : {true, false}) for (bool consumed : {false, true}) {
+		config.worldPlacements = config.worldMountsOnly = false;
+		W::Update(config);
+		assert(refs.at(loadPrefix | 0xE79).disabled && refs.at(flea).disabled);
+		for (auto& entry : creatures) assert(entry.second.disabled);
+		usedPack.taken = consumed;
+		W::OnWorldReset(true);
+		if (callback) W::PrepareLoad();
+		W::OnPostLoad(true);
+		config.worldPlacements = true;
+		W::Update(config);
+		for (auto& entry : creatures) assert(!entry.second.disabled);
+		assert(!refs.at(flea).disabled && usedPack.disabled == consumed);
+		for (unsigned id : {0xE79, 0xE7B, 0xE7C, 0xE7F}) assert(!refs.at(loadPrefix | id).disabled);
+		usedPack.disabled = usedPack.taken = false;
+	}
+	refs.at(flea).disabled = true;
+	retained.insert(flea);
+	loadSwitches(corruptSwitches, 37);
+	assert(refs.at(flea).disabled);
+	retained.erase(flea);
+	faults.erase(flea);
+	fuel[flea] = 17;
+	loadSwitches(corruptSwitches, 37);
+	assert(refs.at(flea).disabled && fuel[flea] == 17 && !W::RepairRequirement(flea));
+
+	W::OnWorldReset(false);
+	makeRefs();
+	fuel.clear();
+	faults.clear();
+	refs.at(loadPrefix | 0xE79).disabled = true;
+	refs.at(loadPrefix | 0xE7B).taken = true;
+	refs.at(loadPrefix | 0xE7C).deleted = true;
+	refs.at(loadPrefix | 0xE7E).baseForm = &bases.at(0xE77);
+	refs.at(loadPrefix | 0xE7F).typeID = kFormType_Creature;
+	refs.at(flea).disabled = true;
+	creatures.at(loadPrefix | 0xE86).dead = true;
+	retained.insert(loadPrefix | 0xE87);
+	stabled.insert(loadPrefix | 0xE88);
+	busyVehicle = loadPrefix | 0xE89;
+	config.worldPlacements = false;
+	W::Update(config);
+	for (auto& entry : creatures) assert(!entry.second.disabled);
+	for (unsigned id : {0xE7B, 0xE7C, 0xE7E, 0xE7F}) assert(!refs.at(loadPrefix | id).disabled);
+	config.worldPlacements = true;
+	W::Update(config);
+	assert(refs.at(loadPrefix | 0xE79).disabled && refs.at(flea).disabled);
+	busyVehicle = 0;
+	stabled.clear();
+	retained.clear();
+	config.worldPlacements = false;
+	W::Update(config);
+	for (auto& entry : creatures) assert(!entry.second.disabled);
+
+	W::OnWorldReset(false);
+	makeRefs();
+	fuel.clear();
+	faults.clear();
+	W::Claim(loadPrefix | 0xE86);
+	owned.insert(loadPrefix | 0xE87);
+	led.insert(loadPrefix | 0xE88);
+	tied.insert(loadPrefix | 0xE89);
+	W::Update(config);
+	for (auto& entry : creatures) assert(!entry.second.disabled);
+	puts("Loose placement identity, ownership, mounts-only, other disables, Flea switch and DWPL v36/v37 rollback passed");
+
+	W::OnWorldReset(false);
+	makeRefs();
+	fuel.clear();
+	faults.clear();
+	config = Config();
+	giftsSucceed = owbComplete = true;
+	volare.questFlags = TESQuest::kFlag_Completed;
+	W::Update(config);
+	assert(W::FinishAlienRepair(alien));
+	W::Update(config);
+	assert(retained.count(bomber) && retained.count(alien) && retained.count(loadPrefix | kVehicleIDs[kHoverBike]));
+	const unsigned crushed[] = {kB29, kAlien, kHoverBike, kKhanLab, kFighterJet, kHovercraft, kTandem188, kFusionFlea};
+	for (unsigned index : crushed) W::Claim(loadPrefix | kVehicleIDs[index]);
+	NVSESerializationInterface beforePress;
+	W::Save(&beforePress);
+	for (unsigned index : crushed) {
+		UInt32 id = loadPrefix | kVehicleIDs[index];
+		refs[id].disabled = true;
+		retained.erase(id);
+		fuel.erase(id);
+		faults.erase(id);
+		W::Scrap(id);
+	}
+	unsigned oldGifts = gifts, oldMoves = owbMoves;
+	auto oldNotices = notices;
+	auto checkScrap = [&]() {
+		for (unsigned index : crushed) {
+			UInt32 id = loadPrefix | kVehicleIDs[index];
+			assert(refs[id].disabled && refs[loadPrefix | kParentIDs[index]].disabled);
+			assert(!retained.count(id) && !fuel.count(id));
+		}
+		assert(W::PlacedRefForBase(scramblerBase.refID) == (loadPrefix | kVehicleIDs[kKhanLonghouse]));
+		assert(gifts == oldGifts && notices == oldNotices && owbMoves == oldMoves);
+		assert(W::AlienRecovered() && refs[AlienRecovery::kShip].disabled);
+	};
+	W::Update(config);
+	checkScrap();
+	NVSESerializationInterface afterPress;
+	W::Save(&afterPress);
+	assert(afterPress.version == kSaveVersion && afterPress.data.size() == kSaveLength);
+	for (unsigned index : crushed) {
+		auto state = afterPress.data[8 + 5 * index];
+		assert(Valid(state) && (state & kScrapped) && !Enabled(state, true, true));
+		refs[loadPrefix | kVehicleIDs[index]].disabled = false;
+		refs[loadPrefix | kParentIDs[index]].disabled = false;
+	}
+	loadSwitches(afterPress, afterPress.version);
+	checkScrap();
+	for (bool enabled : {false, true}) {
+		config.worldPlacements = enabled;
+		W::Update(config);
+		checkScrap();
+	}
+	W::OnWorldReset(true);
+	W::PrepareLoad();
+	W::Load(&beforePress, beforePress.version, beforePress.data.size());
+	W::OnPostLoad(false);
+	W::Update(config);
+	checkScrap();
+	assert(!Valid(kScrapped) && !Valid(kScrapped | kInitialized) && !Valid(kScrapped | kClaimed));
+	loadSwitches(beforePress, 37);
+	assert(!refs[tandem].disabled && !refs[bomberParent].disabled && retained.count(bomber) && retained.count(alien));
+	loadSwitches(afterPress, 37);
+	assert(!refs[tandem].disabled);
+	puts("Scrapped placements stay disabled through settings, saves and failed loads, with legacy claims preserved");
+
+	W::OnWorldReset(false);
+	makeRefs();
+	fuel.clear();
+	faults.clear();
+	config = Config();
+	W::Update(config);
+	deferred = true;
+	for (unsigned i = 0; i < kCount; ++i) {
+		bool inverse = std::any_of(std::begin(replacements), std::end(replacements), [i](auto link) {
+			return link.parent == kParentIDs[i] && link.vehicle == kVehicleIDs[i];
+		});
+		assert(ReplacesScenery(i) == inverse);
+	}
+	for (auto link : replacements) {
+		if (!refs.count(loadPrefix | link.parent)) continue;
+		refs.at(loadPrefix | link.parent).disabled = false;
+		auto& scenery = refs[link.scenery];
+		scenery.refID = link.scenery;
+		scenery.extraDataList.link = &refs.at(loadPrefix | link.parent);
+		UInt32 id = loadPrefix | link.vehicle;
+		refs.at(id).disabled = true;
+		W::Scrap(id);
+	}
+	auto checkSwaps = [&]() {
+		Drain();
+		for (auto link : replacements) {
+			if (!refs.count(loadPrefix | link.parent)) continue;
+			assert(refs.at(link.scenery).disabled);
+			assert(!refs.at(loadPrefix | link.parent).disabled);
+			assert(refs.at(loadPrefix | link.vehicle).disabled);
+		}
+	};
+	W::Update(config);
+	checkSwaps();
+	NVSESerializationInterface swaps;
+	W::Save(&swaps);
+	for (bool pending : {false, true}) {
+		for (auto link : replacements) {
+			if (!refs.count(loadPrefix | link.parent)) continue;
+			auto& parent = refs.at(loadPrefix | link.parent);
+			parent.disabled = true;
+			refs.at(link.scenery).disabled = false;
+			if (pending) Queue(0x5AA580, &parent);
+		}
+		loadSwitches(swaps, swaps.version);
+		checkSwaps();
+	}
+	for (bool enabled : {false, true}) {
+		config.worldPlacements = enabled;
+		W::Update(config);
+		checkSwaps();
+	}
+	auto& wreck = refs.at(kCrashWreck);
+	wreck.extraDataList.link = nullptr;
+	wreck.disabled = false;
+	W::UpdateRecovery(.1f);
+	checkSwaps();
+	puts("Scrapped replacements keep inverse scenery hidden through native queue order, reload and settings changes");
 }

@@ -1,4 +1,5 @@
 #include "../dynamics/DynamicsCore.h"
+#include "../src/EngineCalibration.h"
 
 #include <algorithm>
 #include <cmath>
@@ -23,6 +24,7 @@ struct Profile
 struct RunResult
 {
 	float speed = 0;
+	float timeTo60Mph = -1;
 	float distance = 0;
 	float maxSlip = 0;
 	float maxUtil = 0;
@@ -31,6 +33,7 @@ struct RunResult
 	float maxRPM = 0;
 	float limiterFraction = 0;
 	float cruiseLimiterFraction = 0;
+	float longestUpshift = 0;
 	std::uint32_t gear = 1;
 	std::uint32_t shifts = 0;
 	std::uint32_t bad = 0;
@@ -174,7 +177,7 @@ static const char* Name(const std::string& section)
 	return index >= 1 && index <= 17 && names[index][0] ? names[index] : "Unknown";
 }
 
-static Parameters BuildParameters(const Profile& profile)
+static Parameters BuildParameters(const Profile& profile, bool qualifiedForms = false)
 {
 	Parameters p;
 	p.bicycle = Integer(profile, "bBicycle") != 0;
@@ -226,10 +229,6 @@ static Parameters BuildParameters(const Profile& profile)
 	p.limiterShiftDwell = Number(profile, "fLimiterShiftDwell", 0.20f);
 	p.reverseGovernorGain = Number(profile, "fReverseGovernorGain", 5.0f);
 	if (pedal) {
-		p.engineFriction = 0.30f;
-		p.engineFrictionRPM = 0.10f;
-		p.engineIdleTorque = 0;
-		p.engineIdleGain = 0;
 		p.wheelInertiaF = Integer(profile, "bHumanPowered") ? 0.02f : 0.20f;
 		p.wheelInertiaR = 0.25f;
 		p.wheelDamping = Integer(profile, "bHumanPowered") ? 0.005f : 0.02f;
@@ -251,13 +250,26 @@ static Parameters BuildParameters(const Profile& profile)
 	float minimumReverseSpeed = pedal ? 0.25f : 3.0f;
 	if (reverseSpeed < minimumReverseSpeed) reverseSpeed = minimumReverseSpeed;
 	p.reverseMaxSpeed = reverseSpeed;
+	if (p.tracked) {
+		p.wheelInertiaF = p.wheelInertiaR = Number(profile, "fWheelInertia", p.wheelInertiaR);
+		p.longitudinalStiffness = Number(profile, "fTireLongitudinalStiffness", p.longitudinalStiffness);
+		p.lowSpeedStiffness = Number(profile, "fTireLowSpeedStiffness", p.lowSpeedStiffness);
+		p.allWheelDrive = Integer(profile, "bAllWheelDrive") != 0;
+	}
+	FitRunningGear(p, std::max(Number(profile, "fMass", 1500.0f), minimumMass),
+		!p.tracked || !profile.value.count("fTireLongitudinalStiffness"),
+		!p.tracked || !profile.value.count("fTireLowSpeedStiffness"),
+		!p.tracked || !profile.value.count("fWheelInertia"));
 	p.engineTorque = Number(profile, "fEngineTorque");
-	float minimumTorque = pedal ? 1.0f : (p.bicycle ? 25.0f : 110.0f);
+	bool heavy = p.tracked || Integer(profile, "bMonsterTruck");
+	bool small = (qualifiedForms || Integer(profile, "bIndustrialMachine")) && !p.bicycle && !heavy;
+	float minimumTorque = pedal || small ? 1.0f : (p.bicycle ? 25.0f : 110.0f);
 	float maximumTorque = pedal ? (p.directDrive ? 300.0f : 80.0f)
-		: (p.bicycle ? 180.0f : 1000.0f);
+								: (p.bicycle ? 180.0f : heavy ? 4000.0f
+															  : 1000.0f);
 	p.engineTorque = Clamp(p.engineTorque, minimumTorque, maximumTorque);
-	p.engineInertia = pedal ? 0.15f : 0.32f + p.engineTorque * 0.0002f;
-	p.clutchCapacity = p.engineTorque * 1.65f;
+	FitEngine(p, pedal, Number(profile, "fEngineInertia"));
+	p.shiftClutchTorque = Number(profile, "fShiftClutchTorque", p.shiftClutchTorque);
 	float power = Number(profile, "fPower", 1.0f);
 	float boost = power > 0.01f ? Number(profile, "fBoostPower", power) / power : 1.5f;
 	p.boostTorque = Clamp(boost, 1.0f, 2.0f);
@@ -280,7 +292,7 @@ static void SetSupport(FrameInput& input, const Parameters& p, float friction)
 }
 
 static RunResult RunDrive(const Parameters& p, float friction, bool boost, float pitch,
-	float duration = 10.0f)
+	float duration = 10.0f, bool measuredLoad = false, float runUp = 0, bool hillStart = false)
 {
 	State state;
 	Reset(state, p);
@@ -293,19 +305,41 @@ static RunResult RunDrive(const Parameters& p, float friction, bool boost, float
 	input.throttle = 1.0f;
 	input.boost = boost;
 	input.driveDirection = 1.0f;
-	input.gradeAcceleration = RoadPitchGradeAcceleration(pitch);
-	input.normalAcceleration = 9.81f * std::cos(pitch);
+	float grade = RoadPitchGradeAcceleration(pitch);
+	float normal = 9.81f * std::cos(pitch);
 	SetSupport(input, p, friction);
 	RunResult result;
-	int frameCount = static_cast<int>(duration * 75.0f + 0.5f);
+	int start = static_cast<int>(runUp * 75.0f + 0.5f);
+	int frameCount = start + static_cast<int>(duration * 75.0f + 0.5f);
 	int limiterFrames = 0;
 	int cruiseLimiterFrames = 0;
 	int cruiseFrames = 0;
 	std::uint32_t previousGear = state.gear;
-	for (int frame = 0; frame < frameCount; frame++) {
+	float settling = -1;
+	for (int frame = hillStart ? -75 : 0; frame < frameCount; frame++) {
+		if (hillStart) {
+			input.parkHold = frame < 0;
+			input.brake = frame < 0 ? 1.0f : 0;
+			input.driveDirection = input.throttle = frame < 0 ? 0 : 1.0f;
+			input.positivePowerAllowed = frame >= 0;
+		}
+		input.gradeAcceleration = frame >= 0 && frame < start ? 0 : grade;
+		input.normalAcceleration = frame >= 0 && frame < start ? 9.81f : normal;
+		if (measuredLoad) {
+			//support ride supplies the total in newtons and the solver splits it between tyres
+			input.suspensionLoadMeasured = true;
+			input.suspensionLoadAuthority = true;
+			for (float& load : input.suspensionLoad) load = p.mass * input.normalAcceleration * .25f;
+		}
 		input.loadTargetLong = state.contactAccelerationLong;
 		input.loadTargetLat = state.contactAccelerationLat;
 		if (!StepFrame(state, p, input)) result.bad++;
+		if (frame < 0) {
+			if (std::fabs(state.positionX) > .01f || std::fabs(state.forward) > .01f) ++result.bad;
+			continue;
+		}
+		if (result.timeTo60Mph < 0 && state.forward >= 26.8224f)
+			result.timeTo60Mph = (frame + 1) * input.dt;
 		float rpm = OmegaToRPM(state.engineOmega);
 		result.maxRPM = std::max(result.maxRPM, rpm);
 		if (state.limiterActive) limiterFrames++;
@@ -314,8 +348,15 @@ static RunResult RunDrive(const Parameters& p, float friction, bool boost, float
 			if (state.limiterActive) cruiseLimiterFrames++;
 		}
 		if (state.gear != previousGear) {
+			settling = state.gear > previousGear ? 0.0f : -1.0f;
 			result.shifts++;
 			previousGear = state.gear;
+		}
+		if (settling >= 0) {
+			float coupled = RoadCoupledRPM(state.forward, p.wheelRadiusR, std::fabs(TransmissionRatio(state, p)));
+			if (state.clutch > 0.9f && std::fabs(rpm - coupled) < 150.0f) settling = -1;
+			else settling += input.dt;
+			result.longestUpshift = std::max(result.longestUpshift, settling);
 		}
 		for (int wheel = 0; wheel < kPatchCount; wheel++) {
 			result.maxSlip = std::max(result.maxSlip, std::fabs(state.patch[wheel].slipRatio));
@@ -671,7 +712,9 @@ int main(int argc, char** argv)
 	bool pass = true;
 	std::cout << "section\tname\tmass\tgears\ttop_target\ttop_measured\ttarget_rpm\tfinal_rpm\tmax_rpm\tcruise_limiter\tshifts\ttorque\tbrake\taero_drag\tlaunch\tboost\thill17\tbrake_from\tbrake_s\tbrake_m\tturn_g\tturn_exit\tlimit_turn_g\tlimit_turn_exit\tmax_slip\tmax_util\tspring_hz\tfuel_min\tbad\n";
 	for (const Profile& profile : profiles) {
-		if (Integer(profile, "bLivingMount") != 0 || Integer(profile, "bIndustrialMachine") != 0) continue;
+		if (Integer(profile, "bLivingMount") || Integer(profile, "bIndustrialMachine")
+			|| Integer(profile, "bTrailer") || Integer(profile, "bFixedWing")
+			|| Integer(profile, "bBoat") || Integer(profile, "bHoverBike")) continue;
 		Parameters p = BuildParameters(profile);
 		bool humanPowered = Integer(profile, "bHumanPowered") != 0
 			|| (Integer(profile, "bBicycle") != 0
@@ -680,7 +723,20 @@ int main(int argc, char** argv)
 		float friction = Number(profile, "fGripHard", 1.0f);
 		RunResult launch = RunDrive(p, friction, false, 0);
 		RunResult boost = RunDrive(p, friction, true, 0);
-		RunResult hill = RunDrive(p, friction, false, 0.30f);
+		bool measured = Integer(profile, "bSupportRide") && Integer(profile, "bHavokDrive") && !Integer(profile, "bNativeTyreCollision");
+		RunResult hill = RunDrive(p, friction, false, .30f, 10, measured);
+		bool hillPass = humanPowered || hill.speed > 0;
+		if (profile.section == "Vehicle33") {
+			auto standing = RunDrive(p, friction, false, .25f, 10, measured);
+			auto rolling = RunDrive(p, friction, false, .30f, 10, measured, 1);
+			auto held = RunDrive(p, friction, false, .30f, 10, measured, 0, true);
+			hillPass = hill.speed > 1 && hill.distance > 10 && !held.bad && held.speed > 1 && held.distance > 10
+				&& std::isfinite(standing.speed) && standing.speed > 3
+				&& std::isfinite(rolling.speed) && rolling.speed > 1 && !standing.bad && !rolling.bad;
+			std::cerr << "chariot uphill 17 degrees standing " << hill.speed << ", after brake hold " << held.speed
+				<< ", rolling " << rolling.speed
+				<< ", 14 degrees standing " << standing.speed << (hillPass ? " PASS\n" : " FAIL\n");
+		}
 		float topSpeed = Number(profile, "fTopSpeed") / 70.0f;
 		RunResult measuredTop = RunDrive(p, friction, false, 0, 60.0f);
 		std::uint32_t gearCount = GearCount(p);
@@ -856,7 +912,7 @@ int main(int argc, char** argv)
 			|| !std::isfinite(hill.speed) || !std::isfinite(measuredTop.speed)
 			|| !std::isfinite(brake.distance)
 			|| !std::isfinite(turn.peakG) || !std::isfinite(limitTurn.peakG)
-			|| launch.speed <= 0 || (!humanPowered && hill.speed <= 0)
+			|| launch.speed <= 0 || !hillPass
 			|| !chairPass || !skateboardPass || !bicyclePass || !motorcyclePass
 			|| !drivetrainPass || !directDrivePass)
 			pass = false;

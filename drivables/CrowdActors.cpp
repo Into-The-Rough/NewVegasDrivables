@@ -4,6 +4,7 @@
 #include "nvse/GameData.h"
 #include "PluginFiles.h"
 #include "nvse/GameProcess.h"
+#include "drivables/IdleQueue.h"
 #include "CrowdActors.h"
 #include "ActorPlacementApi.h"
 #include "SceneApi.h"
@@ -98,9 +99,9 @@ namespace Drivables::CrowdActors
 		if (retry > 0 || actor->GetDead() || actor->IsInCombat(false) || !actor->baseProcess) return;
 		AnimData* animData = actor->baseProcess->GetAnimData();
 		//PlayIdle on an actor whose skeleton has not streamed in yet is an engine crash
-		if (!animData || !animData->nSceneRoot) return;
+		if (!IdleQueue::Available(animData, actor)) return;
 		retry = kReplayRetry;
-		if (animData->idleAnim && animData->idleAnim->idleForm == s_idle[variant]) return;
+		if (!s_idle[variant] || IdleQueue::Playing(animData, s_idle[variant])) return;
 		animData->PlayIdle(s_idle[variant]);
 	}
 

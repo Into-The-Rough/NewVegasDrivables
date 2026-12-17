@@ -19,7 +19,7 @@
 namespace Drivables::WorldSupplies
 {
 	constexpr UInt32 kRecordType = 'DWSP';
-	constexpr UInt32 kRecordVersion = 4;
+	constexpr UInt32 kRecordVersion = 5;
 	constexpr UInt32 kSetRefPersists = 0x565480;
 	constexpr UInt32 kGameHeapSingleton = 0x11F6238;
 	constexpr UInt32 kTorresNpc = 0x000E27E5;
@@ -29,6 +29,7 @@ namespace Drivables::WorldSupplies
 	constexpr UInt8 kKindCoolant = 0x02;
 	constexpr UInt8 kKindAll = kKindJerry | kKindCoolant;
 	constexpr UInt32 kSavedRowsMax = 64;
+	constexpr UInt32 kWingsuit = 2, kGlider = 3;
 	constexpr unsigned kFeedMax = 3;
 	constexpr float kPollSeconds = 2.0f;
 	constexpr float kFeedRadius = 70.0f;
@@ -64,15 +65,32 @@ namespace Drivables::WorldSupplies
 	};
 	constexpr unsigned kVendorCount = sizeof kVendors / sizeof *kVendors;
 
+	struct AerialVendorStock {
+		UInt32 chestRef;
+		UInt32 containerBase;
+		bool wingsuit;
+	};
+
+	//verified kService_Apparel + kService_Misc respawning chests
+	constexpr AerialVendorStock kAerialVendors[] = {
+		{0x001731AF, 0x001731B8, true}, //boomer munitions manager
+		{0x0015C54C, 0x0015C54B, true}, //quartermaster bardon
+		{0x000FD56D, 0x000FD56C, true}, //blake
+		{0x001731AF, 0x001731B8, false} //boomer munitions manager
+	};
+	constexpr unsigned kAerialVendorCount = sizeof kAerialVendors / sizeof *kAerialVendors;
+
 	struct Post { UInt32 refID = 0; double dropped = 0; UInt32 feed[kFeedMax] = {}; };
 	static std::vector<Post> s_posts;
 	static double s_toppedUp[kVendorCount];
+	static bool s_aerialSeeded[kAerialVendorCount];
 	static bool s_injected;
 	static bool s_resolved;
 	static UInt8 s_vendorMigrated;
 	static float s_poll;
 	static TESGlobal* s_jerryChance;
 	static TESGlobal* s_coolantChance;
+	static TESObjectMISC* s_jerrycan;
 	static TESNPC* s_torres;
 	static UInt32 s_torresServices;
 
@@ -149,6 +167,10 @@ namespace Drivables::WorldSupplies
 			float none = config.vendorCoolant ? 0.0f : 100.0f;
 			if (s_coolantChance->data != none) s_coolantChance->data = none;
 		}
+		if (s_jerrycan) {
+			UInt32 value = (UInt32)(config.jerrycanValue + 0.5f);
+			if (s_jerrycan->value.value != value) s_jerrycan->value.value = value;
+		}
 		//HVTorres lacks kService_Misc so BarterMenu hides MISC coolant
 		if (s_torres) {
 			UInt32 services = config.vendorCoolant ? s_torresServices | kServiceMisc : s_torresServices;
@@ -160,6 +182,8 @@ namespace Drivables::WorldSupplies
 	{
 		if (s_injected) return;
 		s_injected = true;
+		TESForm* jerrycan = Base("DrvJerrycan");
+		if (jerrycan && jerrycan->typeID == kFormType_TESObjectMISC) s_jerrycan = (TESObjectMISC*)jerrycan;
 		TESForm* jerryList = Base("DrvVendorJerrycan");
 		TESForm* jerryChance = Base("DrvVendorJerrycanChance");
 		TESForm* coolantList = Base("DrvVendorCoolant");
@@ -184,6 +208,15 @@ namespace Drivables::WorldSupplies
 			TESForm* form = LookupForm(stock.containerBase);
 			if (!form || form->typeID != kFormType_TESObjectCONT) continue;
 			AppendContainerEntry(((TESObjectCONT*)form)->container, stock.coolant ? coolantList : jerryList, stock.count);
+		}
+		TESForm* wingsuitList = Base("DrvVendorWingsuit");
+		TESForm* gliderList = Base("DrvVendorHangGliderPack");
+		for (const AerialVendorStock& stock : kAerialVendors) {
+			TESForm* list = stock.wingsuit ? wingsuitList : gliderList;
+			if (!list || list->typeID != kFormType_TESLevItem) continue;
+			TESForm* form = LookupForm(stock.containerBase);
+			if (!form || form->typeID != kFormType_TESObjectCONT) continue;
+			AppendContainerEntry(((TESObjectCONT*)form)->container, list, 1);
 		}
 	}
 
@@ -215,6 +248,20 @@ namespace Drivables::WorldSupplies
 			if (topUp) last = now;
 		}
 		s_vendorMigrated |= migrate;
+
+		TESForm* wingsuit = Base("DrvWingsuit");
+		TESForm* glider = Base("DrvHangGliderPack");
+		for (unsigned i = 0; i < kAerialVendorCount; i++) {
+			if (s_aerialSeeded[i]) continue;
+			const AerialVendorStock& stock = kAerialVendors[i];
+			TESForm* item = stock.wingsuit ? wingsuit : glider;
+			if (!item) continue;
+			TESObjectREFR* chest = Ref(stock.chestRef);
+			if (!chest || !chest->baseForm || chest->baseForm->refID != stock.containerBase) continue;
+			s_aerialSeeded[i] = true;
+			if (!chest->extraDataList.HasType(kXData_ExtraContainerChanges)) continue;
+			if (RefItemCount(chest, item) <= 0) chest->AddItem(item, nullptr, 1);
+		}
 	}
 
 	static void Resolve()
@@ -289,10 +336,45 @@ namespace Drivables::WorldSupplies
 		if (config.horseFeedDrops) UpdatePosts(now, respawn);
 	}
 
+	struct SupplySnapshot {
+		std::vector<Post> posts;
+		double toppedUp[kVendorCount];
+		bool aerial[kAerialVendorCount];
+		bool active, resolved;
+		UInt8 migrated;
+	};
+	static SupplySnapshot s_before;
+
+	void BeginLoad()
+	{
+		if (s_before.active) return;
+		s_before.active = true;
+		s_before.posts = s_posts;
+		s_before.resolved = s_resolved;
+		s_before.migrated = s_vendorMigrated;
+		for (unsigned i = 0; i < kVendorCount; ++i) s_before.toppedUp[i] = s_toppedUp[i];
+		for (unsigned i = 0; i < kAerialVendorCount; ++i) s_before.aerial[i] = s_aerialSeeded[i];
+	}
+
+	void OnPostLoad(bool succeeded)
+	{
+		if (!s_before.active) return;
+		s_before.active = false;
+		if (!succeeded) {
+			s_posts.swap(s_before.posts);
+			s_resolved = s_before.resolved;
+			s_vendorMigrated = s_before.migrated;
+			for (unsigned i = 0; i < kVendorCount; ++i) s_toppedUp[i] = s_before.toppedUp[i];
+			for (unsigned i = 0; i < kAerialVendorCount; ++i) s_aerialSeeded[i] = s_before.aerial[i];
+		}
+		s_before.posts.clear();
+	}
+
 	void Reset()
 	{
 		s_posts.clear();
 		for (double& last : s_toppedUp) last = 0;
+		for (bool& seeded : s_aerialSeeded) seeded = false;
 		s_resolved = false;
 		s_vendorMigrated = 0;
 		s_poll = 0;
@@ -302,6 +384,7 @@ namespace Drivables::WorldSupplies
 	{
 		UInt32 stamped = 0;
 		for (double last : s_toppedUp) stamped += last > 0;
+		for (bool seeded : s_aerialSeeded) stamped += seeded;
 		if ((s_posts.empty() && !s_vendorMigrated && !stamped) || !ser->OpenRecord(kRecordType, kRecordVersion)) return;
 		ser->WriteRecord32((UInt32)s_posts.size());
 		for (const Post& post : s_posts) {
@@ -316,6 +399,13 @@ namespace Drivables::WorldSupplies
 			ser->WriteRecord32(kVendors[i].chestRef);
 			ser->WriteRecord32(kVendors[i].coolant ? 1 : 0);
 			ser->WriteRecordData(&s_toppedUp[i], sizeof s_toppedUp[i]);
+		}
+		for (unsigned i = 0; i < kAerialVendorCount; ++i) {
+			if (!s_aerialSeeded[i]) continue;
+			ser->WriteRecord32(kAerialVendors[i].chestRef);
+			ser->WriteRecord32(kAerialVendors[i].wingsuit ? kWingsuit : kGlider);
+			double unused = 0;
+			ser->WriteRecordData(&unused, sizeof unused);
 		}
 	}
 
@@ -356,12 +446,19 @@ namespace Drivables::WorldSupplies
 			s_vendorMigrated = migrated & kKindAll;
 			for (UInt32 i = 0; i < rows; i++) {
 				UInt32 saved = ser->ReadRecord32(), chest = 0;
-				UInt32 coolant = ser->ReadRecord32();
+				UInt32 kind = ser->ReadRecord32();
 				double last = 0;
 				ser->ReadRecordData(&last, sizeof last);
-				if (!saved || !ser->ResolveRefID(saved, &chest) || coolant > 1 || !std::isfinite(last) || last <= 0) continue;
+				if (!saved || !ser->ResolveRefID(saved, &chest) || !std::isfinite(last)) continue;
+				if (version >= 5 && (kind == kWingsuit || kind == kGlider)) {
+					for (unsigned j = 0; j < kAerialVendorCount; ++j)
+						if (kAerialVendors[j].chestRef == chest && kAerialVendors[j].wingsuit == (kind == kWingsuit))
+							s_aerialSeeded[j] = true;
+					continue;
+				}
+				if (kind > 1 || last <= 0) continue;
 				for (unsigned j = 0; j < kVendorCount; j++)
-					if (kVendors[j].chestRef == chest && kVendors[j].coolant == (coolant != 0)) s_toppedUp[j] = last;
+					if (kVendors[j].chestRef == chest && kVendors[j].coolant == (kind != 0)) s_toppedUp[j] = last;
 			}
 		}
 		s_resolved = true;

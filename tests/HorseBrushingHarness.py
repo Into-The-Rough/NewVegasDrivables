@@ -100,7 +100,10 @@ struct NVSESerializationInterface {
  bool ResolveRefID(unsigned id,unsigned* out){*out=id;return id!=99;}
 };
 namespace Drivables {
-struct Config {bool horseAffinity=true,horseAffinityMilestones=true;float horseAffinityGain=1;} s_cfgGlobal;
+struct Config {bool horseAffinity=true,horseAffinityMilestones=true;float horseAffinityGain=1;bool livingMount=true,horseAppearance=true;char mountNoun[24]="horse";} s_cfgGlobal;
+struct {Config cfg;} s_session,*s_cur=&s_session;
+namespace MountAbility {bool HorseBody(const Config& c){return c.livingMount&&c.horseAppearance;}bool Care(const Config& c){return HorseBody(c);}}
+const char* MountNounOf(const void*){return "horse";}
 HorseOwnershipPolicy::State saved;
 std::function<void()> onMaterial,onMaterialRead,onMaterialClear,onStop,onLife,onFeedback,onDependency,onContact;
 std::vector<std::string> messages;unsigned contacts=0,materialCalls=0,feedbacks=0;
@@ -213,17 +216,24 @@ pet_parts += "\n".join(block(pet, signature) for signature in (
 ui_fixture = r'''
 namespace Drivables {
 constexpr unsigned kHorseCommandHoldMS=350;constexpr float kHorseStaminaCapacity=100;
+static void MountView(HorseCommandMenu::View&,Actor*){}
+bool loadCurrent=true;
+static bool LoadContext(HorseCommandMenu::View&,Actor*){return loadCurrent;}
 unsigned GetTickCount(){return 1000;}bool HorseCommandInputHeld(){return true;}bool BeginHorseCommandMount(unsigned){return true;}
 bool HorseIsTethered(Actor*){return false;}float VehicleCurrentHealth(Actor*){return 100;}float VehicleBaseHealth(Actor*){return 100;}
 bool HorseCareStaminaEnabled(){return true;}float HorseCareRestingStamina(Actor*){return 100;}
-TESForm* HorseFeedForm(){return nullptr;}int RefItemCount(PlayerCharacter*,TESForm*){return 0;}
+TESForm* HorseFeedForm(){return nullptr;}int RefItemCount(TESObjectREFR*,TESForm*){return 0;}
 namespace HorseStimpak {struct Status{bool needed=false;int count=0;};Status Read(Actor*){return {};}}
 namespace RiderFitness {void LameLegs(Actor*,char* text,unsigned){*text=0;}}
 namespace Trailer {bool IsHitched(unsigned){return false;}}
+namespace HorseTetherRest {bool IsWellRested(unsigned){return false;}}
+namespace HorseLead {bool Active(unsigned){return false;}const char* BeginReason(Actor*){return nullptr;}}
+namespace WildHorses {bool Untamed(unsigned){return false;}}
 namespace HorseOwnership {
  enum {kCommandFollow=1,kCommandWait=2};
- struct StableHorseInfo {HorseCompanionDisplay::View companion;bool stabled=true,dead=false,hostile=false,active=false;unsigned command=0;
+ struct StableHorseInfo {HorseCompanionDisplay::View companion;bool stabled=true,dead=false,hostile=false,active=false,stolen=false,requiresTheft=false,ridden=false;unsigned command=0;
   struct {char displayName[64]="Horse";} name;HorseExperiencePolicy::State experience;HorseAffinity::Display affinity;};
+ bool AwaitsName(unsigned){return false;}
  bool GetHorseInfo(unsigned id,StableHorseInfo& info){auto* e=saved.Find(id);if(!e)return false;info.experience=e->experience;info.affinity=HorseAffinity::Describe(AffinityView(id));return true;}
 }
 namespace HorseCommandMenu {
@@ -365,6 +375,7 @@ int main(){
  Fresh();onDependency=[](){onDependency={};WorldReset();};Check(!BeginHorsePetting(live[0])&&!PendingCount());
  Fresh();onLife=[](){onLife={};WorldReset();};Check(!BeginHorsePetting(live[0])&&!PendingCount()&&!s_horsePetting.horseRefID);
  Fresh();onMaterialRead=[](){onMaterialRead={};WorldReset();};Check(!BeginHorsePetting(live[0])&&!PendingCount()&&!s_horsePetting.horseRefID);
+ Fresh();loadCurrent=false;Wheel();Check(!HorseCommandMenu::shown);loadCurrent=true;
  Fresh();Wheel();HorseCommandMenu::HorseCommandWheel menu{HorseCommandMenu::lastView};Check(HorseCommandMenu::shown==1&&menu.SlotEnabled(5));Check(!strcmp(menu.SlotLabel(5),"Brush")&&strstr(menu.SlotContext(5),"Brush dust")&&menu.SlotAction(5)==HorseCommandMenu::kActionPet);
  Check(BeginHorsePetting(live[0]));Contact();Finish();Wheel();menu.view=HorseCommandMenu::lastView;Check(menu.SlotEnabled(5)&&!strcmp(menu.SlotLabel(5),"Pet")&&strstr(menu.SlotContext(5),"few minutes"));
  Fresh(0);Wheel();menu.view=HorseCommandMenu::lastView;Check(!strcmp(menu.SlotLabel(5),"Pet")&&strstr(menu.SlotContext(5),"Stroke"));

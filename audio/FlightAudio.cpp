@@ -14,8 +14,8 @@ namespace Drivables::FlightAudio
 {
 	void Update(SessionAudio::State& audio, const Config& config, const Frame& frame, float dt)
 	{
-		//a balloon moves with the air, there is no airspeed wind and no downwash
-		if (!IsVtolAircraft(config) || IsBalloon(config)) return;
+		//a balloon moves with the air and a hang glider owns its own silent wind rush
+		if (!IsVtolAircraft(config) || IsBalloon(config) || IsHangGlider(config)) return;
 		bool rotors = UsesRotorcraftPresentation(config);
 		float rotorSpeed = Rotorcraft::Get(frame.vehicle).speed;
 		bool on = rotorSpeed > 0.01f && frame.phase == 0;

@@ -232,6 +232,8 @@ namespace TractorBeam {void Release(const char*){}}
 namespace SaucerFx {void Release(){}}
 namespace BoostFx {void Release(){}}
 namespace Balloon {void Release(){}}
+namespace RideControls {void SwallowActivate(){}}
+namespace HangGlider {void Release(){}}
 namespace FlatTyreFeel {void Release(){}}
 void StopMissileFlights(){calls+='M';}
 void ReleaseSlowmo(){assert(s_cur==&s_playerSession);calls+='W';}

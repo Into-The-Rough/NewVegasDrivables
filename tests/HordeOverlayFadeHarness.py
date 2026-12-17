@@ -60,7 +60,9 @@ void DrawHUD(ImDrawList* d,const ImVec2&,int){
 }
 namespace SightView {void Draw(ImDrawList*,const ImVec2&) {}}
 namespace Balloon {void DrawGauge(ImDrawList*,const ImVec2&) {}}
+namespace HangGlider {void DrawGauge(ImDrawList*,const ImVec2&) {}}
 namespace SeatGauge {void Draw(ImDrawList*,const ImVec2&) {}}
+namespace TrainHud {void Draw(ImDrawList*,const ImVec2&) {}}
 namespace TrafficDraw {void Draw(ImDrawList*,const ImVec2&) {}}
 namespace RaceStandings {void Draw(ImDrawList*,const ImVec2&,const Card& c,bool pad){Fading(c,pad);}}
 namespace HorseAffinityFeedback {void Draw(ImDrawList*,const ImVec2&,const Card& c,bool pad,float,float){Fading(c,pad);}}
@@ -68,7 +70,7 @@ namespace AwardNotification {void Draw(ImDrawList*,const ImVec2&,const Card& c,b
 namespace Overlays {
 struct Frame {
  bool hordeShown=true,sightShown=false,standingsShown=false,hintShown=false,showShown=false,
- bannerShown=false,bigShown=false,affinityShown=false,balloonShown=false,seatShown=false,trafficShown=false,awardShown=false;
+ bannerShown=false,bigShown=false,affinityShown=false,balloonShown=false,gliderShown=false,trainShown=false,seatShown=false,trafficShown=false,awardShown=false;
  unsigned alertCount=0;
  Card hint,alerts[2],standings,show,banner,big,affinity,award;
  int horde=0;

@@ -37,8 +37,11 @@ def main():
     for name in ('OnWorldReset(loadingSave)', 'Save(ser)', 'PrepareLoad()', 'Load(ser, version, length)',
                  'ClearPersistent(loadingSave)', 'OnPostLoad(succeeded)', 'Update()'):
         assert f'ArenaVehicleAccess::{name}' in core
-    spawn = function(core, 'UInt32 SpawnVehicle(UInt32 baseFormID, TESObjectREFR* at)')
-    assert spawn.index('ArenaVehicleAccess::Refusal') < spawn.index('kAddr_PlaceAtMe')
+    spawn = function(core, 'static UInt32 CreateVehicle(')
+    for call in ('kAddr_PlaceAtMe', '0x4698A0'):
+        assert spawn.index('ArenaVehicleAccess::Refusal') < spawn.index(call)
+    for wrapper in ('UInt32 SpawnVehicle(', 'UInt32 SpawnVehicleBeside('):
+        assert 'CreateVehicle(' in function(core, wrapper)
     travel = (ROOT / 'drivables/RaceTravel.cpp').read_text()
     for name in ('bool Begin(', 'bool Go(', 'bool Return('):
         assert 'ArenaVehicleAccess::MayTravel' in function(travel, name)

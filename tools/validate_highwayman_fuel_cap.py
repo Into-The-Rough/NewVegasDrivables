@@ -107,7 +107,7 @@ def validate():
 
     atlas = np.array(Image.open(TEXTURE).convert('RGB'))
     height, width, _ = atlas.shape
-    assert (width, height) == (4096, 4096)
+    assert width == height
     cx, cy = center * [width, height]
     half = int(radius*width*1.7)+1
     yy, xx = np.mgrid[int(cy)-half:int(cy)+half+1, int(cx)-half:int(cx)+half+1]

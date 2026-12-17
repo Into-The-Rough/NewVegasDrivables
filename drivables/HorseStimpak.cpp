@@ -8,6 +8,8 @@
 #include "HorseOwnership.h"
 #include "RideContinuation.h"
 #include "SceneApi.h"
+#include "VehicleProfiles.h"
+#include "MountNoun.h"
 #include "VehicleServiceTransactions.h"
 #include "Hints.h"
 #include "Log.h"
@@ -113,7 +115,8 @@ namespace Drivables::HorseStimpak
 			if (!current()) return false;
 		}
 		const char* name = HorseOwnership::DisplayName(horse);
-		if (!name || !*name) name = "Horse";
+		char fallback[32];
+		if (!name || !*name) name = MountNoun::Expand("{Mount}", MountNounOf(horse), fallback);
 		char message[160];
 		sprintf_s(message, "%s patched up. Health %.0f / %.0f", name,
 			VehicleCurrentHealth(horse), VehicleBaseHealth(horse));

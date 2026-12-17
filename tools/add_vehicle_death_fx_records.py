@@ -23,10 +23,10 @@ def explosion_data(model, light=0, sound_high=0, sound_low=0, radius=0.0,
 		subrecord(b"EDID", model[0]),
 		subrecord(b"OBND", b"\0" * 12),
 		subrecord(b"MODL", model[1]),
-		subrecord(b"DATA", data),
 	]
 	if image_space:
 		parts.append(subrecord(b"MNAM", struct.pack("<I", image_space)))
+	parts.append(subrecord(b"DATA", data))
 	return b"".join(parts)
 
 

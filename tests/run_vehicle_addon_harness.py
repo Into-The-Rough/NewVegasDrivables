@@ -45,7 +45,7 @@ def main():
                 command += source_paths + ["-o", str(executable)]
             subprocess.run(command, cwd=temporary, check=True)
             if name == "VehicleAddonRegistry":
-                for mode in ("happy", "load_order", "optional", "conflicts", "dependencies", "undeclared", "policy", "reserved", "immutable", "builtin_doors", "builtin_doorless"):
+                for mode in ("happy", "load_order", "optional", "conflicts", "dependencies", "undeclared", "policy", "reserved", "immutable", "builtin_doors", "builtin_doorless", "builtin_one_door", "instruments"):
                     subprocess.run([str(executable), mode, str(root / "tools/author_kit/examples")], cwd=temporary, check=True)
             else:
                 subprocess.run([str(executable)], cwd=temporary, check=True)

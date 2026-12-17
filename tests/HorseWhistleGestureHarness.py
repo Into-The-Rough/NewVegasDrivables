@@ -39,10 +39,11 @@ struct NiControllerSequence { enum { kState_Animating=1,kState_EaseIn=2,kState_T
 struct BSAnimGroupSequence : NiControllerSequence {
  unsigned state=1; float lastScaledTime=0,beginKeyTime=0,endKeyTime=2,frequency=1;
 } sequence,bodySequence;
-struct AnimIdle { TESIdleForm* idleForm=&ownForm; BSAnimGroupSequence* agSequence=&sequence; } ownIdle,bodyIdle,foreignIdle;
+struct AnimIdle { TESIdleForm* idleForm=&ownForm; BSAnimGroupSequence* agSequence=&sequence; unsigned unk08=1,unk10=0;} ownIdle,bodyIdle,foreignIdle;
 unsigned plays=0,holsters=0,calls=0,stops=0;
 bool deferStop=false,reenterHolster=false,reenterPlay=false,reenterCall=false,available=true;
 struct AnimData {
+ void* controllerMngr=this;unsigned byte0CD=0;
  Actor* actor=nullptr; void* nSceneRoot=(void*)1;
  AnimIdle* idleAnim=nullptr; AnimIdle* queuedIdleAnim=nullptr;
  BSAnimGroupSequence* animSequence[8]={};
@@ -86,6 +87,7 @@ template<class R> R ThisCall(unsigned address,AnimData* d,bool cancelQueue,bool 
 void AnimData::StopIdle(){++stops;if(!deferStop)idleAnim=queuedIdleAnim=nullptr;}
 void StartHorseWhistle(bool animate);
 class TESObjectREFR {};
+namespace IdleQueue {bool Live(AnimData*d,Actor*a){return d&&a&&d->actor==a&&!d->byte0CD&&d->nSceneRoot&&d->controllerMngr;}bool Available(AnimData*d,Actor*a){return Live(d,a)&&!d->queuedIdleAnim;}}
 #include "drivables/RideContinuation.h"
 namespace Drivables {
  void* s_cur=nullptr; unsigned s_cycleAPGeneration=0,s_vehRefID=0;

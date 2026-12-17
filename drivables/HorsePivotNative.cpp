@@ -68,14 +68,14 @@ namespace HorsePivotNative
 	bool Stop(AnimData* data, TESIdleForm* form, TESIdleForm* returnTo)
 	{
 		if (!data || !form) return true;
-		if (s_stopping) return false;
+		if (s_stopping || !data->actor || data->byte0CD || !data->nSceneRoot || !data->controllerMngr) return false;
 		StopScope scope;
 		auto token = Drivables::RideContinuation::Capture(data->actor, data);
 		auto* root = data->nSceneRoot;
 		auto* manager = data->controllerMngr;
 		auto current = [&]() {
 			return Drivables::RideContinuation::Current(token)
-				&& data->nSceneRoot == root && data->controllerMngr == manager;
+				&& !data->byte0CD && data->nSceneRoot == root && data->controllerMngr == manager;
 		};
 		TempNiRefObject rootLease(root), managerLease(manager);
 		auto seat = [&]() {
@@ -96,7 +96,11 @@ namespace HorsePivotNative
 			if (!current()) return false;
 		}
 		if (!data->idleAnim || data->idleAnim->idleForm != form || data->idleAnim->agSequence != sequence) return seat();
-		if (!manager || !sequence || manager->GetSequenceByName(name) != sequence
+		if (!sequence && !data->idleAnim->unk08 && !data->idleAnim->unk10) {
+			ThisCall<int>(0x498670, data, &data->idleAnim);
+			return current() && seat();
+		}
+		if (!sequence || manager->GetSequenceByName(name) != sequence
 			|| sequence->manager != manager) return true;
 		float level = 1;
 		bool entering = sequence->state == NiControllerSequence::kState_EaseIn

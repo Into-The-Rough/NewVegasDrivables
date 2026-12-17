@@ -68,6 +68,19 @@ def fracture_cap(body, wing, sign, properties):
     wing.add_child(cap)
 
 
+def write_dent_profile(root):
+    parts = []
+    for name in PARTS:
+        obj = find(root, 'PlaneMesh_' + name)
+        assert len(obj.data.tangents) == obj.data.num_vertices
+        parts.append((obj.name.decode(), obj.data.num_vertices, obj.data.num_triangles))
+    header = '#pragma once\n\nnamespace BodyDent\n{\n\tinline constexpr Profile kPlaneProfile = '
+    header += '{0x000C1B,"smallplane",{0,0,0},{1,1,1},{{362.67f,15,130},{362.67f,-15,130}},3,7,{'
+    header += ','.join('{"%s",%d,%d}' % part for part in parts) + '}};\n}\n'
+    (ROOT / 'dynamics/GeneratedPlaneDentProfile.h').write_text(header)
+    return parts
+
+
 def prepare(data):
     root = data.roots[0]
     body = find(root, 'Body')
@@ -81,17 +94,10 @@ def prepare(data):
             body.remove_child(obj)
             wing.add_child(obj)
         fracture_cap(body, wing, sign, properties)
-    parts = []
     for name in PARTS:
         obj = find(root, 'PlaneMesh_' + name)
         obj.data.keep_flags |= 0x1F
         obj.data.radius += 24
-        assert len(obj.data.tangents) == obj.data.num_vertices
-        parts.append((obj.name.decode(), obj.data.num_vertices, obj.data.num_triangles))
-    header = '#pragma once\n\nnamespace BodyDent\n{\n\tinline constexpr Profile kPlaneProfile = '
-    header += '{0x000C1B,"smallplane",{0,0,0},{1,1,1},{{362.67f,15,130},{362.67f,-15,130}},3,7,{'
-    header += ','.join('{"%s",%d,%d}' % part for part in parts) + '}};\n}\n'
-    (ROOT / 'dynamics/GeneratedPlaneDentProfile.h').write_text(header)
     original = list(root.collision_object.body.shape.sub_shapes)
     assert len(original) == 7
     stubs, panels = {}, {}
@@ -150,4 +156,4 @@ def prepare(data):
         with (OUT / filename).open('wb') as stream: prop.write(stream)
         props.append({'file': filename, 'marker': target.name.decode(), 'center': CENTRES[i],
                       'bounds': [math.floor(v) for v in points.min(0)] + [math.ceil(v) for v in points.max(0)]})
-    return {'cut_span': CUT, 'deform_parts': parts, 'props': props, 'collision_parts': [9, 8, 8, 7]}
+    return {'cut_span': CUT, 'props': props, 'collision_parts': [9, 8, 8, 7]}

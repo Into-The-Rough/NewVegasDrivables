@@ -15,8 +15,16 @@ trap 'rm -rf "$source_dir"' EXIT
 mkdir -p "$work_dir" "$vanilla_dir" "$mesh_dir" "$dds_dir"
 unzip -oq "$source_zip" -d "$source_dir"
 cart="$source_dir/textures/DryWellsReloaded/vehicles/BrahminCart/V2"
-cp "$cart/Cart02_d.dds" "$dds_dir/motor_chariot_cart_d.dds"
-cp "$cart/Cart02_n.dds" "$dds_dir/motor_chariot_cart_n.dds"
+PYTHONPATH="$project_dir/tools" python3 - "$cart" "$dds_dir" <<'PYTHON'
+import sys
+from pathlib import Path
+from cap_texture_sizes import capped
+
+cart, dds = map(Path, sys.argv[1:])
+for suffix in ("d", "n"):
+    data = (cart / f"Cart02_{suffix}.dds").read_bytes()
+    (dds / f"motor_chariot_cart_{suffix}.dds").write_bytes(capped(data, 1024) or data)
+PYTHON
 cp "$cart/Tires02_d.dds" "$dds_dir/motor_chariot_tyres_d.dds"
 cp "$cart/Tires02_n.dds" "$dds_dir/motor_chariot_tyres_n.dds"
 
@@ -60,6 +68,8 @@ python3 "$project_dir/tools/add_vehicle_headlamp_lenses.py" motor_chariot
 (cd "$project_dir/tools" && python3 build_motor_chariot_hulk.py)
 (cd "$project_dir/tools" && python3 build_dynamic_wrecks.py motor_chariot)
 (cd "$project_dir/tools" && python3 build_fleet_punctures.py motor_chariot)
+PYTHONHASHSEED=0 python3 "$project_dir/tools/build_motor_chariot_instruments.py"
+PYTHONHASHSEED=0 python3 "$project_dir/tools/build_car_crush_assets.py" 'meshes\drivables\motor_chariot\motor_chariot_onebody.nif'
 
 test -s "$mesh_dir/skeleton.nif"
 test -s "$mesh_dir/motor_chariot.nif"

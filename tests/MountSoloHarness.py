@@ -10,6 +10,7 @@ fixture = r'''
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 #include <initializer_list>
 using UInt8=unsigned char;using UInt32=unsigned;
@@ -26,7 +27,9 @@ namespace Drivables::RideContinuation {
 }
 namespace Drivables {
 namespace Hints { inline void Used(const char*) {} }
- struct Config{float mountRunThreshold=140;bool mountTransitions=true;unsigned keyHorn=0,keyForward=1,keyRight=2,keyLeft=3;};
+ struct Config{float mountRunThreshold=140;bool mountTransitions=true;unsigned keyHorn=0,keyForward=1,keyRight=2,keyLeft=3;bool livingMount=true,horseAppearance=true;char mountHornClip[128]="";float mountHornSeconds=0,mountHornStrikeAt=0;bool mountHornStrikeFront=true;char mountHornRunClip[128]="";float mountHornRunSeconds=0,mountHornRunStrikeAt=0;};
+ namespace MountAbility{bool Kick(const Config& c){return c.livingMount&&c.horseAppearance;}bool HornClip(const Config& c){return c.livingMount&&c.mountHornClip[0];}bool HornRunClip(const Config& c){return c.livingMount&&c.mountHornRunClip[0]&&c.mountHornRunSeconds>0;}bool Horn(const Config& c){return Kick(c)||HornClip(c)||HornRunClip(c);}}
+ unsigned playedClip=255;const Config* playedProfile=nullptr;
  bool keys[4]={};bool accept=true,playing=false,release=true,pivot=false;unsigned reset=0,hits=0;bool front=false;
  std::vector<int> calls;
  bool KeyHeld(unsigned key){return keys[key];}
@@ -52,9 +55,21 @@ namespace HorseMount {
  float ActionSweepRate(){return 0;}
  bool PivotActive(){return Drivables::pivot;}
  bool ReleasePivot(){Drivables::calls.push_back(0);bool was=Drivables::pivot;Drivables::pivot=false;return was;}
- bool PlaySoloClip(TESObjectREFR*,unsigned){Drivables::calls.push_back(1);if(!Drivables::accept)return false;Drivables::playing=true;return true;}
- float SoloClipSeconds(unsigned c){return c==kSoloWalkLeft135||c==kSoloWalkRight135?1.066667f:c==kSoloWalkLeft180||c==kSoloWalkRight180?2.133333f:1;}
- float SoloClipSweepDegrees(unsigned c){return c==kSoloWalkLeft135?-135.f:c==kSoloWalkRight135?135.f:c==kSoloWalkLeft180?-180.f:c==kSoloWalkRight180?180.f:0;}
+ bool PlaySoloClip(TESObjectREFR*,unsigned clip,const Drivables::Config* profile){Drivables::calls.push_back(1);Drivables::playedClip=clip;Drivables::playedProfile=profile;if(!Drivables::accept)return false;Drivables::playing=true;return true;}
+ float SoloClipSeconds(unsigned c,const Drivables::Config* profile){
+  if(c==kSoloMountHorn)return profile?profile->mountHornSeconds:0;
+  if(c==kSoloMountHornRun)return profile?profile->mountHornRunSeconds:0;
+  if(c==kSoloTrotLeft135||c==kSoloTrotRight135)return .8f;
+  if(c==kSoloCanterLeft135||c==kSoloCanterRight135)return .666667f;
+  return c==kSoloWalkLeft135||c==kSoloWalkRight135?1.066667f:c==kSoloWalkLeft180||c==kSoloWalkRight180?2.133333f:1;
+ }
+ float SoloClipSweepDegrees(unsigned c){
+  switch(c){
+  case kSoloWalkLeft135:case kSoloTrotLeft135:case kSoloCanterLeft135:return -135;
+  case kSoloWalkRight135:case kSoloTrotRight135:case kSoloCanterRight135:return 135;
+  case kSoloWalkLeft180:return -180;case kSoloWalkRight180:return 180;default:return 0;
+  }
+ }
  const char* SoloClipName(unsigned){return "kick";}
  const char* LastActionName(){return "pair";}
  void HoldSoloClipRate(TESObjectREFR*,unsigned,float){Drivables::calls.push_back(3);}
@@ -69,6 +84,24 @@ int main(){
  MountSolo::Input in{0,255,0,false,false,true,false,false,false,false,false,0};
  MountSolo::State state;
  auto tick=[&](float dt){return MountSolo::Update(state,&horse,&rider,cfg,motion,command,in,dt);};
+ for(unsigned group:{LivingMount::kFastForwardGroup,LivingMount::kDodgeForwardGroup,LivingMount::kJumpLoopForwardGroup}){
+  for(float sign:{-1.f,1.f})for(float angle:{75.f,130.f}){
+   MountSolo::State turn;
+   LivingMount::State body{};body.speed=200;body.running=true;
+   MountSolo::Input view=in;view.viewSteer=true;view.viewYaw=sign*angle*.01745329f;view.locomotionGroup=group;
+   LivingMount::Input reins{};reins.forward=1;reins.cap=320;
+   auto frame=[&](){return MountSolo::Update(turn,&horse,&rider,cfg,body,reins,view,1.f/60);};
+   playing=false;frame();
+   if(group==LivingMount::kJumpLoopForwardGroup||angle==75){assert(turn.livingMountSolo==255);continue;}
+   unsigned clip=group==LivingMount::kDodgeForwardGroup?(sign<0?HorseMount::kSoloCanterLeft135:HorseMount::kSoloCanterRight135)
+      :(sign<0?HorseMount::kSoloTrotLeft135:HorseMount::kSoloTrotRight135);
+   assert(turn.livingMountSolo==clip && frame()*sign>0);
+   GatherMountTurn(reins,turn,92);assert(reins.cap==92);
+   if(sign>0)view.viewSteer=false;else reins.brake=1;
+   assert(frame()==0 && turn.livingMountSolo==255 && turn.livingMountSoloSweepReleased);
+   reins.cap=320;GatherMountTurn(reins,turn,92);assert(reins.cap==320);
+  }
+ }
  command.forward=1;tick(.016f);assert(state.livingMountSolo==HorseMount::kSoloWalkStart);
  for(unsigned frame=0;frame<180;++frame){
   command={};command.brake=1;
@@ -98,6 +131,78 @@ int main(){
  MountSolo::State other;assert(other.livingMountSolo==255&&!other.livingMountKickKeyDown);
  other=state;assert(other.livingMountSoloCooldown==state.livingMountSoloCooldown);
  puts("mount solo: directional selection, native refusal, reset/call order, single strike, cancellation retry and bank defaults PASS");
+ {
+  //a profile horn clip takes the key over the kicks, strikes once at its own time, a call never strikes
+  struct Case{bool horse;float seconds,strikeAt;bool front;};
+  for(Case c:{Case{false,1.667f,.933f,true},Case{false,3.f,0.f,true},Case{false,1.f,.4f,false},Case{true,1.667f,.933f,true}}){
+   Config creature;creature.horseAppearance=c.horse;strcpy(creature.mountHornClip,"Creatures\\DrvBighorner\\idleanims\\mtspecialidle_headbutt.kf");
+   creature.mountHornSeconds=c.seconds;creature.mountHornStrikeAt=c.strikeAt;creature.mountHornStrikeFront=c.front;
+   MountSolo::State solo;MountSolo::Input foot=in;foot.inAir=false;LivingMount::State still{};LivingMount::Input none{};
+   playing=false;accept=true;release=true;for(bool& k:keys)k=false;keys[0]=true;keys[1]=true;
+   unsigned h=hits;calls.clear();
+   MountSolo::Update(solo,&horse,&rider,creature,still,none,foot,.01f);
+   assert(solo.livingMountSolo==HorseMount::kSoloMountHorn&&playedClip==HorseMount::kSoloMountHorn&&playedProfile==&creature);
+   assert(std::fabs(solo.livingMountSoloLength-c.seconds)<1e-6f&&(calls==std::vector<int>{0,1,2,3}));
+   keys[0]=keys[1]=false;
+   float elapsed=0;unsigned struckAt=0;
+   for(unsigned i=1;solo.livingMountSolo!=255&&i<1000;++i){
+    MountSolo::Update(solo,&horse,&rider,creature,still,none,foot,.01f);elapsed+=.01f;
+    if(hits>h&&!struckAt){struckAt=i;assert(front==c.front);}
+    if(c.strikeAt>0&&!struckAt)assert(elapsed<c.strikeAt+.02f);
+   }
+   assert(solo.livingMountSolo==255);
+   assert(hits==h+(c.strikeAt>0?1u:0u));
+   if(c.strikeAt>0)assert(elapsed>=c.strikeAt-.02f);
+  }
+  //a call gives way to the rider moving off, a strike plays through it
+  for(float strikeAt:{0.f,.867f}){
+   Config creature;creature.horseAppearance=false;strcpy(creature.mountHornClip,"Creatures\\DrvBrahmin\\idleanims\\mtspecialidle_lmoo.kf");
+   creature.mountHornSeconds=1.667f;creature.mountHornStrikeAt=strikeAt;
+   MountSolo::State solo;MountSolo::Input foot=in;foot.inAir=false;LivingMount::State still{};LivingMount::Input none{},go{};go.forward=1;
+   playing=false;accept=true;release=true;for(bool& k:keys)k=false;keys[0]=true;
+   MountSolo::Update(solo,&horse,&rider,creature,still,none,foot,.01f);keys[0]=false;
+   assert(solo.livingMountSolo==HorseMount::kSoloMountHorn);
+   MountSolo::Update(solo,&horse,&rider,creature,still,go,foot,.01f);
+   assert((solo.livingMountSolo==255)==(strikeAt<=0));
+   for(unsigned i=0;solo.livingMountSolo!=255&&i<1000;++i)MountSolo::Update(solo,&horse,&rider,creature,still,none,foot,.01f);
+   assert(solo.livingMountSolo==255);playing=false;
+  }
+  //above a walk the key plays the run clip, the reins stay live under it and the blow lands once at its own time
+  {
+   Config creature;creature.horseAppearance=false;strcpy(creature.mountHornClip,"stand.kf");strcpy(creature.mountHornRunClip,"run.kf");
+   creature.mountHornSeconds=1.667f;creature.mountHornStrikeAt=.867f;creature.mountHornRunSeconds=1.2f;creature.mountHornRunStrikeAt=.933f;
+   MountSolo::State solo;MountSolo::Input foot=in;foot.inAir=false;LivingMount::State fast{};fast.speed=450;fast.running=true;LivingMount::Input go{};go.forward=1;go.sprint=true;
+   playing=false;accept=true;release=true;for(bool& k:keys)k=false;keys[0]=true;unsigned h=hits;
+   MountSolo::Update(solo,&horse,&rider,creature,fast,go,foot,.01f);keys[0]=false;
+   assert(solo.livingMountSolo==HorseMount::kSoloMountHornRun&&playedClip==HorseMount::kSoloMountHornRun&&playedProfile==&creature);
+   assert(std::fabs(solo.livingMountSoloLength-1.2f)<1e-6f&&!IsMountStandClip(solo.livingMountSolo)&&IsMountHornClip(solo.livingMountSolo));
+   float elapsed=0,struck=0;
+   for(unsigned i=0;solo.livingMountSolo!=255&&i<1000;++i){
+    MountSolo::Update(solo,&horse,&rider,creature,fast,go,foot,.01f);elapsed+=.01f;
+    if(hits>h&&struck==0){struck=elapsed;assert(front);}
+   }
+   assert(hits==h+1&&std::fabs(struck-.933f)<.03f&&elapsed>=1.18f&&elapsed<1.25f);
+   //a mount with no run clip keeps the key for a walk or a stand
+   Config standing=creature;standing.mountHornRunClip[0]=0;MountSolo::State none;playing=false;keys[0]=true;h=hits;
+   MountSolo::Update(none,&horse,&rider,standing,fast,go,foot,.01f);keys[0]=false;
+   assert(none.livingMountSolo==255&&hits==h);
+   //the same mount at a stand still plays its planted clip
+   LivingMount::State still{};LivingMount::Input idle{};MountSolo::State plant;playing=false;keys[0]=true;
+   MountSolo::Update(plant,&horse,&rider,creature,still,idle,foot,.01f);keys[0]=false;
+   assert(plant.livingMountSolo==HorseMount::kSoloMountHorn&&IsMountStandClip(plant.livingMountSolo));playing=false;
+  }
+  //a mount with neither kicks nor a horn clip ignores the key
+  Config bare;bare.horseAppearance=false;MountSolo::State solo;MountSolo::Input foot=in;foot.inAir=false;LivingMount::State still{};LivingMount::Input none{};
+  playing=false;keys[0]=true;calls.clear();unsigned h=hits;
+  MountSolo::Update(solo,&horse,&rider,bare,still,none,foot,.01f);
+  assert(solo.livingMountSolo==255&&calls.empty()&&hits==h);keys[0]=false;
+  //a horse with no horn clip still picks its directional kick
+  Config plain;MountSolo::State kick;playing=false;keys[0]=true;keys[1]=true;
+  MountSolo::Update(kick,&horse,&rider,plain,still,none,foot,.01f);
+  assert(kick.livingMountSolo==HorseMount::kSoloAttackFrontLegs&&playedProfile==&plain);
+  for(bool& k:keys)k=false;playing=false;
+ }
+ puts("mount solo horn clip: profile clip replaces the kicks, strikes once at fMountHornStrikeAt facing bMountHornStrikeFront, a call clip never strikes, a bare mount ignores the key PASS");
  {
   //a turn clip from a stop sweeps the remaining error over its remaining time, lands
   //on the view and hands the heading back without a carried yaw

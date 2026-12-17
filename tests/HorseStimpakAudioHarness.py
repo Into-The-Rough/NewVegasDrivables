@@ -12,6 +12,7 @@ fixture=r'''
 #include <type_traits>
 using UInt32=unsigned;using SInt32=int;
 #include "drivables/HorseStimpak.h"
+#include "drivables/MountNoun.h"
 #include "audio/ContextActionAudio.h"
 constexpr unsigned kAVCode_PerceptionCondition=0,kAVCode_RightMobilityCondition=5,kAVCode_BrainCondition=6,kAVCode_Health=16,kAVCode_Medicine=37,kFormType_AlchemyItem=40;
 struct TESForm{unsigned refID=3,typeID=40;} medicine;
@@ -45,6 +46,7 @@ template<class R>R ThisCall(unsigned address,Actor* a,unsigned code,float amount
 }
 namespace Drivables{
 void CornerMessage(const char*){Fire(onMessage);}
+const char* MountNounOf(TESObjectREFR*){return "horse";}
 namespace HorseOwnership{const char* DisplayName(Actor*){return "Horse";}}
 namespace Hints{void Used(const char*){}}
 namespace RideContinuation{struct Token{unsigned generation;};Token Capture(Actor*){return {::generation};}bool Current(Token t){return t.generation==generation;}}

@@ -63,14 +63,14 @@ int main()
 	Check(DoorDamage::HitSide(death, 14, 99.9240f, 92) == 0
 		&& DoorDamage::HitSide(death, 14, -99.9241f, 92) == 1,
 		"death car collision-shell shots reach both doors (logged regression)");
-	Check(patrol && patrol->presentMask == DoorDamage::kLeft,
-		"patrol profile has only the surviving driver door");
+	Check(patrol && patrol->presentMask == DoorDamage::kBoth,
+		"patrol profile has both front doors");
 	if (patrol) {
 		Check(DoorDamage::HitSide(patrol, 10, 70, 70) == 0,
 			"patrol driver door admits hits");
-		Check(DoorDamage::HitSide(patrol, 10, -70, 70) == -1
-			&& DoorDamage::HitSide(patrol, 0, 0, 0) == -1,
-			"absent passenger side and zero placeholder cannot take hits");
+		Check(DoorDamage::HitSide(patrol, 10, -70, 70) == 1
+				&& DoorDamage::HitSide(patrol, 0, 0, 0) == -1,
+			"patrol passenger door admits hits, the cabin middle does not");
 	}
 	Check(DoorDamage::HitSide(desoto, -75, 83.1666f, 60) == 2
 		&& DoorDamage::HitSide(desoto, -75, -83.1666f, 60) == 3,

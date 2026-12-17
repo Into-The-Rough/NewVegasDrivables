@@ -16,13 +16,18 @@ fields = {'fTopSpeed': 'topSpeed', 'fMountGallopAnimSpeed': 'mountGallopAnimSpee
           'fMountCanterThreshold': 'mountCanterThreshold', 'fMountGallopThreshold': 'mountGallopThreshold',
           'fJumpVelocity': 'jumpVelocity', 'fMountAccel': 'mountAccel'}
 cases = []
+nouns = []
 for name, profile in profiles.items():
     if profile.get('bLivingMount') != '1':
         continue
-    assert profile.getfloat('fJumpVelocity') == 5.0, name
+    noun = profile.get('sMountNoun', 'horse')
+    nouns.append(noun)
+    expected_jump = {'bighorner': 5.2, 'brahmin': 0.0, 'horse': 5.0}[noun]
+    horse = 'true' if noun == 'horse' else 'false'
+    assert profile.getfloat('fJumpVelocity') == expected_jump, name
     cases.append('{ Drivables::Config c; c.livingMount=1;\n' + '\n'.join(
-        f'c.{field}={profile.getfloat(key)}f;' for key, field in fields.items()) + '\nCheck(c); }')
-assert len(cases) == 15
+        f'c.{field}={profile.getfloat(key)}f;' for key, field in fields.items()) + f'\nCheck(c,{horse}); }}')
+assert sorted(nouns) == ['bighorner', 'brahmin'] + ['horse'] * 15
 fixture = r'''
 #include "drivables/HorseGaitPolicy.h"
 #include "drivables/HorseExperiencePolicy.h"
@@ -33,11 +38,25 @@ fixture = r'''
 using namespace RaceCore;
 struct { bool horseGaitLadder=true; } s_cfgGlobal;
 ADAPTER
-void Check(Drivables::Config c) {
+void Check(Drivables::Config c, bool horse) {
     Car car;
     s_cfgGlobal.horseGaitLadder=true;
     ConfigureMount(car,c);
     float rungs[HorseGaitPolicy::kRungs]; HorseGaitPolicy::Caps(c,rungs);
+    if (!horse) {
+        assert(!HorseGaitPolicy::Enabled(c,true));
+        assert(c.mountGallopAnimSpeed==0 && c.mountCanterAnimSpeed==0);
+        float apex=c.jumpVelocity>0 ? c.jumpVelocity/9.81f : kJumpApexSeconds;
+        for(bool ladder:{false,true}) {
+            s_cfgGlobal.horseGaitLadder=ladder;
+            ConfigureMount(car,c);
+            assert(std::fabs(car.topSpeed*kUnits-c.topSpeed*.7f)<.001f);
+            assert(car.topSpeed*kUnits<c.mountSprintThreshold);
+            assert(std::fabs(car.jumpApexSeconds-apex)<.00001f);
+            assert(car.braking<=c.mountAccel*.85f/kUnits+.0001f);
+        }
+        return;
+    }
     assert(std::fabs(car.topSpeed*kUnits-rungs[3])<.001f);
     assert(std::fabs(car.topSpeed*kUnits-608.64f)<.01f);
     assert(car.topSpeed*kUnits<c.mountSprintThreshold);
@@ -58,7 +77,7 @@ void Check(Drivables::Config c) {
     ConfigureMount(car,c);
     assert(std::fabs(car.topSpeed*kUnits-c.mountGallopAnimSpeed)<.001f);
 }
-int main() { CASES std::puts("horse race pace: 15 profiles, shared gallop cap, skill spread and legacy fallback passed"); }
+int main() { CASES std::puts("horse race pace: 15 horses and two creature profiles, gallop cap, skill spread and legacy fallback passed"); }
 '''.replace('ADAPTER', adapter).replace('CASES', '\n'.join(cases))
 with TemporaryDirectory() as tmp:
     path = Path(tmp)

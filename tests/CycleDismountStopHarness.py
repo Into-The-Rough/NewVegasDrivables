@@ -33,7 +33,7 @@ int main(){
  using namespace CycleAnim;using namespace CyclePolicy;
  TESIdleForm forms[kEntryCount],foreign;
  for(unsigned i=0;i<kEntryCount;++i){s_forms[i]=&forms[i];forms[i].refID=i+1;forms[i].anim.nifPath.m_data=kEntries[i].path;}
- AnimData data;BaseProcess process;process.data=&data;player.baseProcess=&process;
+ AnimData data;BaseProcess process;process.data=&data;player.baseProcess=&process;data.actor=&player;
  AnimIdle idle,queued;BSAnimGroupSequence sequence;data.animSequence[7]=&sequence;idle.agSequence=&sequence;
  auto reset=[&](){
   End(s_player,&player);data.idleAnim=data.queuedIdleAnim=nullptr;data.plays=0;data.nSceneRoot=&data;

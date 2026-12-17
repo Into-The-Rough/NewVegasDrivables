@@ -16,7 +16,7 @@ namespace HorseHoofContact
 	};
 	bool ReadSurface(unsigned slot, Surface& out);
 	void BeginFrame(float dt, bool playing);
-	void Update(unsigned slot, Actor* horse, Actor* rider, bool eligible, float speed = 0, Wetting wetting = {});
+	void Update(unsigned slot, Actor* horse, Actor* rider, bool eligible, float speed = 0, Wetting wetting = {}, bool hardStop = false);
 	void Capture(unsigned slot, TESObjectREFR* horse);
 	void Clear(unsigned slot);
 	void Reset(const char* reason);

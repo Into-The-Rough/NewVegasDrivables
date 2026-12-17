@@ -130,6 +130,14 @@ namespace Drivables
 		return true;
 	}
 
+	static bool ParseEngineInertia(const std::string& token, float& inertia)
+	{
+		float value;
+		if (!ParseConfigFloat(token, value) || (value != 0 && (value < 0.01f || value > 10.0f))) return false;
+		inertia = value;
+		return true;
+	}
+
 	bool ApplyKey(Config& c, const std::string& key, const std::string& val,
 		bool vehicleSection, bool* recognized)
 	{
@@ -176,7 +184,7 @@ namespace Drivables
 				return true;
 			}
 		}
-		if (!vehicleSection && (key == "bWorldPlacements" || key == "bWorldStreetCleaner" || key == "bWorldBucketLoader" || key == "bWorldBicycle" || key == "bWorldMotorbike" || key == "bWorldPlane" || key == "bWorldSkateboardNorth" || key == "bWorldSkateboardEast" || key == "bWorldSkateboardNellis" || key == "bWorldPogo" || key == "bWorldUnicycle" || key == "bWorldOldRustyCar" || key == "bWorldPatrolCar" || key == "bWorldWheelchairClinic" || key == "bWorldWheelchairMcCarran" || key == "bWorldBicycleMcCarran" || key == "bWorldBoat" || key == "bWorldGolfCart" || key == "bWorldPatrolCarHighway" || key == "bWorldVertibird" || key == "bWorldCorvega" || key == "bWorldB29" || key == "bWorldApocalypticBuggy" || key == "bWorldType736" || key == "bWorldHighwayman" || key == "bWorldHopperVault21" || key == "bWorldHopperNovac" || key == "bWorldHoverBike" || key == "bWorldHotrod" || key == "bWorldTruckJunction" || key == "bWorldTruckPowder" || key == "bWorldArmyTrucks" || key == "bWorldFireTrucks" || key == "bWorldDeathCar" || key == "bWorldInterceptor" || key == "bWorldDeSoto" || key == "bWorldPershing" || key == "bWorldAlienCraft" || key == "bWorldCommonwealthTank" || key == "bWorldMarineAPC" || key == "bWorldMotorChariot" || key == "bWorldKhanScramblers" || key == "bWorldFighterJet" || key == "bWorldWoodenCart188" || key == "bWorldWoodenCartGrub" || key == "bWorldTrailerForlornHope" || key == "bWorldTrailerCampGolf" || key == "bWorldHovercraft" || key == "bWorldTandem188")) {
+		if (!vehicleSection && (key == "bWorldPlacements" || key == "bWorldStreetCleaner" || key == "bWorldBucketLoader" || key == "bWorldBicycle" || key == "bWorldMotorbike" || key == "bWorldPlane" || key == "bWorldSkateboardNorth" || key == "bWorldSkateboardEast" || key == "bWorldSkateboardNellis" || key == "bWorldPogo" || key == "bWorldUnicycle" || key == "bWorldOldRustyCar" || key == "bWorldPatrolCar" || key == "bWorldWheelchairClinic" || key == "bWorldWheelchairMcCarran" || key == "bWorldBicycleMcCarran" || key == "bWorldBoat" || key == "bWorldGolfCart" || key == "bWorldPatrolCarHighway" || key == "bWorldVertibird" || key == "bWorldCorvega" || key == "bWorldB29" || key == "bWorldApocalypticBuggy" || key == "bWorldType736" || key == "bWorldHighwayman" || key == "bWorldHopperVault21" || key == "bWorldHopperNovac" || key == "bWorldHoverBike" || key == "bWorldHotrod" || key == "bWorldTruckJunction" || key == "bWorldTruckPowder" || key == "bWorldArmyTrucks" || key == "bWorldFireTrucks" || key == "bWorldDeathCar" || key == "bWorldInterceptor" || key == "bWorldDeSoto" || key == "bWorldPershing" || key == "bWorldAlienCraft" || key == "bWorldCommonwealthTank" || key == "bWorldMarineAPC" || key == "bWorldMotorChariot" || key == "bWorldKhanScramblers" || key == "bWorldFighterJet" || key == "bWorldWoodenCart188" || key == "bWorldWoodenCartGrub" || key == "bWorldTrailerForlornHope" || key == "bWorldTrailerCampGolf" || key == "bWorldHovercraft" || key == "bWorldTandem188" || key == "bWorldFusionFlea" || key == "bWorldMountsOnly")) {
 			UInt32 value;
 			if (!ParseConfigUInt(val, 0, value) || value > 1) return false;
 			if (key == "bWorldPlacements") c.worldPlacements = value != 0;
@@ -227,6 +235,8 @@ namespace Drivables
 			else if (key == "bWorldTrailerCampGolf") c.worldTrailerCampGolf = value != 0;
 			else if (key == "bWorldHovercraft") c.worldHovercraft = value != 0;
 			else if (key == "bWorldTandem188") c.worldTandem188 = value != 0;
+			else if (key == "bWorldFusionFlea") c.worldFusionFlea = value != 0;
+			else if (key == "bWorldMountsOnly") c.worldMountsOnly = value != 0;
 			else c.worldAlienCraft = value != 0;
 			return true;
 		}
@@ -278,6 +288,18 @@ namespace Drivables
 			else c.jerrycanLootChance = value;
 			return true;
 		}
+		if (!vehicleSection && key == "fFuelUse") {
+			float value;
+			if (!ParseConfigFloat(val, value) || value < 0 || value > 200) return false;
+			c.fuelUse = value;
+			return true;
+		}
+		if (!vehicleSection && key == "fJerrycanValue") {
+			float value;
+			if (!ParseConfigFloat(val, value) || value < 0 || value > 1000) return false;
+			c.jerrycanValue = value;
+			return true;
+		}
 		if (!vehicleSection && key == "fHorseAffinityVolume") {
 			float value;
 			if (!ParseConfigFloat(val, value) || value < 0 || value > 1) return false;
@@ -296,6 +318,18 @@ namespace Drivables
 			float value;
 			if (!ParseConfigFloat(val, value) || value < 0 || value > 3600) return false;
 			c.deliveryMarkerSeconds = value;
+			return true;
+		}
+		if (!vehicleSection && key == "fLassoQuestBreakFreeSeconds") {
+			float value;
+			if (!ParseConfigFloat(val, value) || value <= 0 || value > 3600) return false;
+			c.lassoQuestBreakFreeSeconds = value;
+			return true;
+		}
+		if (!vehicleSection && key == "fLassoBreakFreeSeconds") {
+			float value;
+			if (!ParseConfigFloat(val, value) || value < 0 || value > 3600) return false;
+			c.lassoBreakFreeSeconds = value;
 			return true;
 		}
 		if (!vehicleSection && key == "fCrashMarkerRange") {
@@ -397,6 +431,12 @@ namespace Drivables
 			c.padLookRelease = (float)atof(val.c_str());
 			return true;
 		}
+		if (!vehicleSection && key == "bRememberVehiclePOV") {
+			UInt32 value;
+			if (!ParseConfigUInt(val, 0, value) || value > 1) return false;
+			c.rememberVehiclePOV = value;
+			return true;
+		}
 		if (!vehicleSection && key == "bCameraDirector") {
 			c.cameraDirectorEnabled = strtoul(val.c_str(), nullptr, 0);
 			return true;
@@ -422,6 +462,12 @@ namespace Drivables
 			return true;
 		}
 		if (!vehicleSection && key == "bStingers") { c.stingers = strtoul(val.c_str(), nullptr, 0); return true; }
+		if (!vehicleSection && key == "bRidePopups") {
+			UInt32 value;
+			if (!ParseConfigUInt(val, 0, value) || value > 1) return false;
+			c.ridePopups = value;
+			return true;
+		}
 		if (!vehicleSection && key == "bStuntXP") { c.stuntXP = strtoul(val.c_str(), nullptr, 0); return true; }
 		if (!vehicleSection && key == "bDeckTrickBanners") {
 			c.deckTrickBanners = strtoul(val.c_str(), nullptr, 0) != 0;
@@ -505,6 +551,10 @@ namespace Drivables
 		if (key == "sSndBoostLoop") { strncpy_s(c.sndBoostLoop, val.c_str(), _TRUNCATE); return true; }
 		if (key == "sSndBoostSpent") { strncpy_s(c.sndBoostSpent, val.c_str(), _TRUNCATE); return true; }
 		if (key == "sSndBoostReady") { strncpy_s(c.sndBoostReady, val.c_str(), _TRUNCATE); return true; }
+		if (!vehicleSection && key == "bEasyRoads") {
+			c.easyRoads = atoi(val.c_str()) != 0;
+			return true;
+		}
 		if (!vehicleSection && key == "iJumpAssist") { c.jumpAssist = strtoul(val.c_str(), nullptr, 0); return true; }
 		if (key == "iHandlingPreset") { c.handlingPreset = strtoul(val.c_str(), nullptr, 0); return true; }
 		if (key == "fTopSpeed") { c.topSpeed = (float)atof(val.c_str()); return true; }
@@ -536,6 +586,13 @@ namespace Drivables
 		if (key == "fAnimSpeedBase") { c.animSpeedBase = (float)atof(val.c_str()); return true; }
 		if (key == "fWheelSteerScale") { c.wheelSteerScale = (float)atof(val.c_str()); return true; }
 		if (key == "iKeyHandbrake") { c.keyHandbrake = strtoul(val.c_str(), nullptr, 0); return true; }
+		if (!vehicleSection && (key == "iKeyAirLeanForward" || key == "iKeyAirLeanBack")) {
+			UInt32 code;
+			if (!ParseConfigUInt(val, 0, code) || code > 255) return false;
+			if (key == "iKeyAirLeanForward") c.keyAirLeanForward = code;
+			else c.keyAirLeanBack = code;
+			return true;
+		}
 		if (key == "iKeyBoost") {
 			UInt32 value;
 			if (!ParseConfigUInt(val, 0, value) || value > 255) return false;
@@ -780,11 +837,71 @@ namespace Drivables
 			strncpy_s(c.mountVoice, val.c_str(), _TRUNCATE);
 			return true;
 		}
+		if (key == "bMountOwnVoice") {
+			c.mountOwnVoice = atoi(val.c_str()) != 0;
+			return true;
+		}
+		if (key == "sMountNoun") {
+			strncpy_s(c.mountNoun, val.c_str(), _TRUNCATE);
+			return true;
+		}
+		if (key == "sMountHornClip") {
+			strncpy_s(c.mountHornClip, val.c_str(), _TRUNCATE);
+			return true;
+		}
+		if (key == "fMountHornSeconds") {
+			c.mountHornSeconds = (float)atof(val.c_str());
+			return true;
+		}
+		if (key == "fMountHornStrikeAt") {
+			c.mountHornStrikeAt = (float)atof(val.c_str());
+			return true;
+		}
+		if (key == "sMountHornRunClip") {
+			strncpy_s(c.mountHornRunClip, val.c_str(), _TRUNCATE);
+			return true;
+		}
+		if (key == "fMountHornRunSeconds") {
+			c.mountHornRunSeconds = (float)atof(val.c_str());
+			return true;
+		}
+		if (key == "fMountHornRunStrikeAt") {
+			c.mountHornRunStrikeAt = (float)atof(val.c_str());
+			return true;
+		}
+		if (key == "bMountHornStrikeFront") {
+			c.mountHornStrikeFront = atoi(val.c_str()) != 0;
+			return true;
+		}
+		if (key == "sMountHornLabel") {
+			strncpy_s(c.mountHornLabel, val.c_str(), _TRUNCATE);
+			return true;
+		}
 		if (key == "bMountRiderInertia") { c.mountRiderInertia = atoi(val.c_str()) != 0; return true; }
 		if (key == "bMountSlopeAlignment") { c.mountSlopeAlignment = strtoul(val.c_str(), nullptr, 0); return true; }
 		if (key == "sMountNode") { strncpy_s(c.mountNode, val.c_str(), _TRUNCATE); return true; }
 		if (key == "fMountVisualYaw") { c.mountVisualYaw = (float)atof(val.c_str()); return true; }
 		if (key == "fMountRiderYaw") { c.mountRiderYaw = (float)atof(val.c_str()); return true; }
+		if (key == "fMountStandSide") {
+			c.mountStandSide = (float)atof(val.c_str());
+			return true;
+		}
+		if (key == "fMountStandDown") {
+			c.mountStandDown = (float)atof(val.c_str());
+			return true;
+		}
+		if (key == "fMountStowBack") {
+			c.mountStowBack = (float)atof(val.c_str());
+			return true;
+		}
+		if (key == "fMountStowUp") {
+			c.mountStowUp = (float)atof(val.c_str());
+			return true;
+		}
+		if (key == "fMountRamMass") {
+			c.mountRamMass = (float)atof(val.c_str());
+			return true;
+		}
 		if (key == "bMountLowSeat") { c.mountLowSeat = atoi(val.c_str()) != 0; return true; }
 		if (key == "fMountRiderTilt") { c.mountRiderTilt = (float)atof(val.c_str()); return true; }
 		if (key == "fMountAccel") { c.mountAccel = (float)atof(val.c_str()); return true; }
@@ -1020,6 +1137,7 @@ namespace Drivables
 		if (key == "bConservePartialTireLoad") { c.conservePartialTireLoad = strtoul(val.c_str(), nullptr, 0); return true; }
 		if (key == "bPartialSupportRecovery") { c.partialSupportRecovery = strtoul(val.c_str(), nullptr, 0); return true; }
 		if (key == "fEngineTorque") { c.engineTorque = (float)atof(val.c_str()); return true; }
+		if (key == "fEngineInertia") return vehicleSection && ParseEngineInertia(val, c.engineInertia);
 		if (key == "fBrakeTorque") { c.brakeTorque = (float)atof(val.c_str()); return true; }
 		if (key == "fHandbrakeLock") {
 			float value;
@@ -1525,6 +1643,11 @@ namespace Drivables
 			return true;
 		}
 		if (!key.compare(0, 8, "fBalloon")) return BalloonDynamics::ApplyKey(c.balloonParams, key, val);
+		if (key == "bHangGlider") {
+			c.hangGlider = strtoul(val.c_str(), nullptr, 0);
+			return true;
+		}
+		if (!key.compare(0, 7, "fGlider")) return GliderDynamics::ApplyKey(c.gliderParams, key, val);
 		if (key == "fHoverBankScale") { c.hoverBankScale = (float)atof(val.c_str()); return true; }
 		if (key == "fHoverBankCap") { c.hoverBankCap = (float)atof(val.c_str()); return true; }
 		if (key == "fHoverPitchScale") { c.hoverPitchScale = (float)atof(val.c_str()); return true; }
@@ -1758,6 +1881,10 @@ namespace Drivables
 
 	bool ConfigValueValid(const std::string& key, const std::string& value)
 	{
+		if (key == "fEngineInertia") {
+			float inertia;
+			return ParseEngineInertia(value, inertia);
+		}
 		if (key == "bMonsterTruck" || key == "bNativeTyreCollision" || key == "bAllWheelDrive") {
 			UInt32 enabled;
 			return ParseConfigUInt(value, 0, enabled) && enabled <= 1;
@@ -1868,7 +1995,7 @@ namespace Drivables
 			|| key == "sSndCrash" || key == "sSndRollHard" || key == "sSndRollSoft"
 			|| key == "sSndSkidHard" || key == "sSndSkidSoft" || key == "sSndPedal"
 			|| key == "sSndFreewheel" || key == "sSndBrake" || key == "sSndGrind" || key == "sSndGrindLand" || key == "sSndGrindExit" || key == "sSndHoverStrain"
-			|| key == "sMountVoice" || key == "sSndGearTravel" || key == "sSndGearLock" || key == "sSndGunLoop" || key == "sSndGunShot"
+			|| key == "sMountVoice" || key == "sMountNoun" || key == "sMountHornClip" || key == "sMountHornRunClip" || key == "sMountHornLabel" || key == "sSndGearTravel" || key == "sSndGearLock" || key == "sSndGunLoop" || key == "sSndGunShot"
 			|| key == "sSndTractorBeam" || key == "sSndAbduct" || key == "sSndBoostStart" || key == "sSndBoostEnd"
 			|| key == "sSndBoostLoop" || key == "sSndBoostSpent" || key == "sSndBoostReady")
 			return !value.empty();
@@ -1947,6 +2074,7 @@ namespace Drivables
 		active.speedUnits = loaded.speedUnits;
 		active.roadDashboardMode = loaded.roadDashboardMode;
 		active.cameraMotion = loaded.cameraMotion;
+		active.rememberVehiclePOV = loaded.rememberVehiclePOV;
 		active.cameraDirectorEnabled = loaded.cameraDirectorEnabled;
 		active.cameraRoadShakeEnabled = loaded.cameraRoadShakeEnabled;
 		active.cameraImpactEffectsEnabled = loaded.cameraImpactEffectsEnabled;
@@ -1954,6 +2082,7 @@ namespace Drivables
 		active.cameraRollEnabled = loaded.cameraRollEnabled;
 		active.cameraJumpSlowmoEnabled = loaded.cameraJumpSlowmoEnabled;
 		active.stingers = loaded.stingers;
+		active.ridePopups = loaded.ridePopups;
 		active.stuntXP = loaded.stuntXP;
 		active.deckTrickBanners = loaded.deckTrickBanners;
 		active.vehicleDust = loaded.vehicleDust;
@@ -2053,6 +2182,8 @@ namespace Drivables
 					|| config.mountSprintThreshold <= config.mountRunThreshold
 					|| config.mountSprintThreshold >= config.topSpeed))
 				Log("config: [%s] living mount sprint gait is invalid", name);
+			if (config.mountRamMass < 0 || (config.mountRamMass > 0 && config.mountSprintThreshold <= 0))
+				Log("config: [%s] a ramming mount needs a sprint gait", name);
 			if ((config.mountCanterAnimSpeed > 0 || config.mountCanterThreshold > 0)
 				&& (config.mountCanterAnimSpeed <= 0 || config.mountCanterThreshold <= 0
 					|| config.mountCanterThreshold <= config.mountRunThreshold
@@ -2214,6 +2345,8 @@ namespace Drivables
 			Log("config: [%s] a vtol aircraft requires rigid hover flight", name);
 		if (config.balloon > 1 || (config.balloon && (!IsVtolAircraft(config) || !BalloonDynamics::Valid(config.balloonParams))))
 			Log("config: [%s] a balloon needs the vtol class and balloon values inside the authoring range", name);
+		if (config.hangGlider > 1 || (config.hangGlider && (!IsVtolAircraft(config) || !GliderDynamics::Valid(config.gliderParams))))
+			Log("config: [%s] a hang glider needs the vtol class and glider values inside the authoring range", name);
 		if (config.weaponLow && (config.gunInterval < (config.fixedWing ? 0.02f : 0.05f) || config.gunInterval > 5.0f))
 			Log("config: [%s] mounted gun interval is outside the authoring range", name);
 		if (config.tractorBeam && (!config.vtol || config.tractorBeamRadius < 50.0f || config.tractorBeamRadius > 1000.0f
@@ -2251,7 +2384,8 @@ namespace Drivables
 			Log("config: [%s] bTractionControl is ignored on motorcycles, the preset rider assist governs", name);
 		if (config.differentialSteering && (config.bicycle || config.motorcycle))
 			Log("config: [%s] differential steering cannot use a single-track profile", name);
-		if (config.tireLongitudinalStiffness < 1000.0f || config.tireLowSpeedStiffness < 100.0f)
+		if ((config.tireLongitudinalStiffness != 0 && config.tireLongitudinalStiffness < 1000.0f)
+			|| (config.tireLowSpeedStiffness != 0 && config.tireLowSpeedStiffness < 100.0f))
 			Log("config: [%s] tyre longitudinal stiffness values are below the authoring range", name);
 		if (config.differentialRearCasterSpeed < 0 || config.differentialRearCasterSpeed > 10.0f)
 			Log("config: [%s] differential rear caster speed is outside 0..10 m/s", name);

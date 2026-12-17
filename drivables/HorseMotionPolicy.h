@@ -10,8 +10,8 @@ namespace HorseMotionPolicy
 		float right = 0;
 	};
 
-	constexpr float kMaxBendSpeed = 2.0f;
-	constexpr float kBendResponse = 8.0f;
+	constexpr float kMaxBendSpeed = 2.8f;
+	constexpr float kBendResponse = 10.0f;
 
 	inline bool ExtendFade(float clock, float remaining, float& start, float& end)
 	{
@@ -42,7 +42,8 @@ namespace HorseMotionPolicy
 				else if (target > 1) target = 1;
 				float zone = std::isfinite(deadZone) && deadZone > 0 ? std::fmin(deadZone, 0.99f) : 0;
 				float bend = std::fmax(0.0f, (std::fabs(target) - zone) / (1 - zone));
-				target = target < 0 ? -bend * bend : bend * bend;
+				float shaped = std::pow(bend, 1.35f);
+				target = target < 0 ? -shaped : shaped;
 				while (dt > 0) {
 					float step = std::fmin(dt, 1.0f / 120);
 					float error = value - target;

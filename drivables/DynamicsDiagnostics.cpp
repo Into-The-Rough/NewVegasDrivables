@@ -94,7 +94,38 @@ namespace Drivables::DynamicsDiagnostics
 			dynamics.patch[2].supported ? 1 : 0);
 	}
 
-	void Update(DrivingDynamics::State& dynamics, const Frame& frame,
+	static void UpdateLoad(const DrivingDynamics::State& dynamics, const Frame& frame, LoadWindow& load, float dt, float speed)
+	{
+		float sample = dynamics.hiddenSample;
+		if (!load.samples || sample < load.low) load.low = sample;
+		if (!load.samples || sample > load.high) load.high = sample;
+		load.sum += sample;
+		load.squares += sample * sample;
+		load.samples++;
+		if (load.gear && dynamics.gear != load.gear)
+			Log("load: veh %08X %s gear %u>%u at %.2f hidden %.2f held %.2f sample %.2f cruise %.2f pedal %.2f taken %u@%.2f landed %.2f/%u refused %u@%.2f/%.2f",
+				frame.vehicle, frame.driver, load.gear, dynamics.gear, speed,
+				dynamics.hiddenAccel, dynamics.hiddenAccelHeld, sample,
+				dynamics.cruiseLoad, dynamics.pedal, dynamics.takenGear, dynamics.takenSpeed,
+				dynamics.landedSpeed, dynamics.landing ? 1 : 0,
+				dynamics.refusedGear, dynamics.refusedLoad, dynamics.refusedPedal);
+		load.gear = dynamics.gear;
+		load.timer += dt;
+		if (load.timer < 1.0f) return;
+		float mean = load.sum / load.samples;
+		float spread = load.squares / load.samples - mean * mean;
+		//raw is the per-frame havok reading over the last second, hidden and held are what the gearbox judged on
+		Log("load: veh %08X %s hidden %.2f held %.2f raw %.2f sd %.2f min %.2f max %.2f n %u cruise %.2f pedal %.2f taken %u@%.2f landed %.2f/%u refused %u@%.2f/%.2f",
+			frame.vehicle, frame.driver, dynamics.hiddenAccel, dynamics.hiddenAccelHeld, mean,
+			spread > 0 ? sqrtf(spread) : 0, load.low, load.high, load.samples,
+			dynamics.cruiseLoad, dynamics.pedal, dynamics.takenGear, dynamics.takenSpeed,
+			dynamics.landedSpeed, dynamics.landing ? 1 : 0,
+			dynamics.refusedGear, dynamics.refusedLoad, dynamics.refusedPedal);
+		load = LoadWindow();
+		load.gear = dynamics.gear;
+	}
+
+	void Update(DrivingDynamics::State& dynamics, const Frame& frame, LoadWindow& load,
 		float dt, float acceptedLong, float acceptedLat)
 	{
 #if DRIVABLES_BUILD_MODE != 0
@@ -130,6 +161,7 @@ namespace Drivables::DynamicsDiagnostics
 			}
 		}
 
+		UpdateLoad(dynamics, frame, load, dt, acceptedLong);
 		s_dynamicsTelemetry.summaryTimer += dt;
 		if (s_dynamicsTelemetry.summaryTimer >= 1.0f) {
 			s_dynamicsTelemetry.summaryTimer = 0;

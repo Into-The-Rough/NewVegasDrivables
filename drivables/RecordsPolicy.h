@@ -58,12 +58,12 @@ namespace Drivables::RecordsPolicy
 	constexpr uint32_t kGround = Rides({ Ride::Car, Ride::Motorbike, Ride::Bicycle, Ride::Skateboard,
 		Ride::Hopper, Ride::Horse, Ride::Hoverbike, Ride::Boat, Ride::Tank });
 	constexpr uint32_t kMotor = Rides({Ride::Car, Ride::Motorbike, Ride::Bicycle, Ride::Skateboard,
-		Ride::Hopper, Ride::Horse, Ride::Hoverbike, Ride::Boat, Ride::Vertibird, Ride::Plane, Ride::Tank, Ride::Balloon});
+		Ride::Hopper, Ride::Horse, Ride::Hoverbike, Ride::Boat, Ride::Vertibird, Ride::Plane, Ride::Tank, Ride::Balloon, Ride::Glider});
 	constexpr uint32_t kAir = Rides({ Ride::Vertibird, Ride::Plane });
 	//the rides that can press a car flat
 	constexpr uint32_t kCrushers = Rides({ Ride::Car, Ride::Tank });
 	//aircraft and boats read speed in knots on their own instruments
-	constexpr uint32_t kNautical = Rides({Ride::Vertibird, Ride::Plane, Ride::Boat, Ride::Balloon});
+	constexpr uint32_t kNautical = Rides({Ride::Vertibird, Ride::Plane, Ride::Boat, Ride::Balloon, Ride::Glider});
 	inline bool Nautical(Ride ride) { return (kNautical >> (unsigned)ride) & 1u; }
 
 	struct StatDef
@@ -89,8 +89,8 @@ namespace Drivables::RecordsPolicy
 		{"Longest wheelie", Unit::Seconds, Rides({Ride::Motorbike, Ride::Bicycle}), false, false, 0.05f, 1.0f, 0.3f},
 		{"Longest stoppie", Unit::Seconds, Rides({Ride::Motorbike}), false, false, 0.05f, 0.5f, 0.3f},
 		{"Longest manual", Unit::Seconds, Rides({Ride::Skateboard}), false, false, 0.05f, 1.0f, 0.3f},
-		{"Highest altitude", Unit::Height, kAir | Rides({Ride::Balloon}), false, false, 0.05f, 20.0f, 20.0f},
-		{"Fastest dive", Unit::Speed, kAir, false, false, 0.05f, 10.0f, 3.0f},
+		{"Highest altitude", Unit::Height, kAir | Rides({Ride::Balloon, Ride::Glider}), false, false, 0.05f, 20.0f, 20.0f},
+		{"Fastest dive", Unit::Speed, kAir | Rides({Ride::Glider}), false, false, 0.05f, 10.0f, 3.0f},
 		{"Longest engine-off glide", Unit::Seconds, kAir, false, false, 0.05f, 2.0f, 0.5f},
 		{"Lowest pull", Unit::Height, Rides({Ride::Parachute}), true, false, 0.05f, 2.0f, 2.0f},
 		{"Longest gallop", Unit::Seconds, Rides({Ride::Horse}), false, false, 0.05f, 3.0f, 1.0f},
@@ -176,7 +176,7 @@ namespace Drivables::RecordsPolicy
 	inline const char* Label(Stat stat, Ride ride)
 	{
 		if (stat == Stat::JumpHeight && ride == Ride::Hopper) return "Highest bounce";
-		if (stat == Stat::JumpHeight && ride == Ride::Horse) return "Highest horse jump";
+		if (stat == Stat::JumpHeight && ride == Ride::Horse) return "Highest mount jump";
 		if (stat == Stat::Airtime && ride == Ride::Hoverbike) return "Longest hop";
 		if (stat == Stat::RunOver && ride == Ride::Horse) return "Trampled in one ride";
 		return kStats[(unsigned)stat].label;

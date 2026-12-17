@@ -5,6 +5,7 @@
 #include "internal/havok.h"
 #include "RoadObstacles.h"
 #include "RoadSurfaceModel.h"
+#include <chrono>
 #include <cmath>
 #include <windows.h>
 
@@ -94,56 +95,80 @@ namespace Drivables::RoadObstacles {
 		return (std::max)(out.maxX - out.minX, out.maxY - out.minY) <= kLargest;
 	}
 
-	//every road reading within this long of the last grid read shares it
 	constexpr ULONGLONG kShareMs = 250;
+	constexpr unsigned kCellsPerFrame = 3;
+	constexpr auto kReadBudget = std::chrono::microseconds(500);
 	static std::vector<Lanes::Footprint> s_grid;
 	static std::vector<Cell> s_cells;
-	static ULONGLONG s_readAt = 0;
+	static std::vector<UInt32> s_ids;
+	static UInt32 s_world, s_next;
+	static ULONGLONG s_lastRead;
+	static bool s_complete;
 
-	static bool ReadGrid()
+	void Reset()
 	{
 		s_grid.clear();
 		s_cells.clear();
+		s_ids.clear();
+		s_next = 0;
+		s_complete = false;
+	}
+
+	static bool Current(const GridCellArray& grid, UInt32 count, UInt32 world)
+	{
+		if (world != s_world || count != s_ids.size()) return false;
+		for (UInt32 i = 0; i < s_next; ++i) {
+			const auto* cell = grid.gridCells[i];
+			if (s_ids[i] != (cell ? cell->refID : 0)) return false;
+		}
+		return true;
+	}
+
+	bool Advance()
+	{
 		TES* tes = TES::GetSingleton();
 		GridCellArray* grid = tes && !tes->currentInterior ? tes->gridCellArray : nullptr;
-		if (!grid || !grid->gridCells) return false;
+		if (!grid || !grid->gridCells || !grid->gridSize) {
+			Reset();
+			return false;
+		}
+		ULONGLONG now = GetTickCount64();
 		UInt32 count = grid->gridSize * grid->gridSize;
-		for (UInt32 i = 0; i < count; i++) {
-			TESObjectCELL* cell = grid->gridCells[i];
+		UInt32 world = tes->currentWrldspc ? tes->currentWrldspc->refID : 0;
+		if (now - s_lastRead > kShareMs || !Current(*grid, count, world)) {
+			Reset();
+			s_world = world;
+			s_ids.resize(count);
+		}
+		if (s_complete) return true;
+		s_lastRead = now;
+		auto until = std::chrono::steady_clock::now() + kReadBudget;
+		for (unsigned n = 0; n < kCellsPerFrame && s_next < count; ++n) {
+			TESObjectCELL* cell = grid->gridCells[s_next];
+			s_ids[s_next++] = cell ? cell->refID : 0;
 			if (!cell || cell->IsInterior() || !cell->exteriorCoords) continue;
 			s_cells.push_back({cell->exteriorCoords->x, cell->exteriorCoords->y});
-			//fields only under the native lock, no calls back into the world
+			//yield between cells only, never keep a live list iterator or lock across frames
 			cell->RefLockEnter();
 			for (auto it = cell->objectList.Begin(); (bool)it; ++it) {
 				Lanes::Footprint footprint;
 				if (Read(it.Get(), footprint)) s_grid.push_back(footprint);
 			}
 			cell->RefLockLeave();
+			if (std::chrono::steady_clock::now() >= until) break;
 		}
-		return true;
+		s_complete = s_next == count;
+		return s_complete;
 	}
 
 	bool Gather(const Index& index, std::vector<Lanes::Footprint>& out, std::vector<Cell>& cells)
 	{
 		out.clear();
 		cells.clear();
-		if (index.buckets.empty()) return false;
-		ULONGLONG now = GetTickCount64();
-		if (!s_readAt || now - s_readAt > kShareMs) {
-			s_readAt = 0;
-			if (!ReadGrid()) return false;
-			s_readAt = now;
-		}
+		if (!s_complete || index.buckets.empty()) return false;
 		for (const auto& footprint : s_grid)
 			if (index.buckets.count(Key(footprint.x, footprint.y))) out.push_back(footprint);
 		cells = s_cells;
 		return true;
-	}
-
-	void Reset()
-	{
-		s_grid.clear();
-		s_cells.clear();
-		s_readAt = 0;
 	}
 }

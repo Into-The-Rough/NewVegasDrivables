@@ -5,8 +5,10 @@
 #include "audio/LoopApi.h"
 #include "audio/StartupTrace.h"
 #include "drivables/VehicleRefApi.h"
+#include "drivables/HorseVoice.h"
 #include "drivables/Log.h"
 #include <cmath>
+#include <cstring>
 
 namespace Drivables::SoundPlayback
 {
@@ -207,9 +209,17 @@ namespace Drivables::SoundPlayback
 		PlayRandomFromFolderMode(source, folder, vol, at, varyPitch);
 	}
 
+	//a horse recording on a living mount's own bank is what that mount sounds like
+	static const char* MountCue(const Source& source, const char* path, char (&out)[260])
+	{
+		return path && strstr(path, "hap_horse\\") ? HorseVoice::Route(ResolveVehicleRef(source.vehicleID), path, out) : path;
+	}
+
 	void PlayVehicleSound(const Source& source, const char* path, float vol, bool varyPitch)
 	{
-		if (SoundDisabled(path)) return;
+		char routed[260];
+		path = MountCue(source, path, routed);
+		if (!path || SoundDisabled(path)) return;
 		TESObjectREFR* veh = ResolveVehicleRef(source.vehicleID);
 		const NiVector3* at = veh ? &veh->position : nullptr;
 		//a file sound carries no attenuation data (the form callback the audio manager
@@ -237,6 +247,8 @@ namespace Drivables::SoundPlayback
 
 	void PlayAttachedVehicleSound(const Source& source, const char* path, float vol, bool varyPitch)
 	{
+		char routed[260];
+		path = MountCue(source, path, routed);
 		if (!path || SoundDisabled(path)) return;
 		bool listener = source.playerBank && !source.ai && !source.passive;
 		NiNode* follow = nullptr;
@@ -322,12 +334,25 @@ namespace Drivables::SoundPlayback
 		}
 	}
 
-	bool StartCueLoop(SoundHandle& h, const char* file, float db)
+	bool StartCue(SoundHandle& h, const char* file, float db, bool loop)
 	{
 		if (!file || !*file || !BSWin32Audio::Get()) return false;
-		BSAudioManager::Get()->InitSoundPath(h, file, BSGameSound::kFlag_2D | BSGameSound::kFlag_UnkBit8 | BSGameSound::kFlag_Loop);
+		BSAudioManager::Get()->InitSoundPath(h, file, loop ? kSoundFlagsLoop : kSoundFlagsOneShot);
 		if (h.soundKey == 0xFFFFFFFF) return false;
 		((void(__thiscall*)(SoundHandle*, float))kAddr_SoundSetVolume)(&h, DbToLin(db));
+		((bool(__thiscall*)(SoundHandle*, bool))kAddr_SoundPlay)(&h, false);
+		return true;
+	}
+
+	bool StartCueLoop(SoundHandle& h, const char* file, float db) { return StartCue(h, file, db, true); }
+
+	bool StartCueAt(SoundHandle& h, const char* file, float volume, const NiVector3& at)
+	{
+		if (!file || !*file || !BSWin32Audio::Get()) return false;
+		BSAudioManager::Get()->InitSoundPath(h, file, kSoundFlagsOneShot3D);
+		if (h.soundKey == 0xFFFFFFFF) return false;
+		PlaceSound(h, at);
+		((void(__thiscall*)(SoundHandle*, float))kAddr_SoundSetVolume)(&h, volume);
 		((bool(__thiscall*)(SoundHandle*, bool))kAddr_SoundPlay)(&h, false);
 		return true;
 	}

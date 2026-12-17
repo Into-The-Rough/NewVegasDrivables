@@ -23,34 +23,16 @@ namespace CarTransitionProfile
 	};
 
 	constexpr Profile kProfiles[kCount] = {
-		{ 0x00000AF8, "type736", "buggy_736\\", {
-			"SpecialIdle_DrvCar_Car_GetIn_Driver",
-			"SpecialIdle_DrvCar_Car_GetOut_Driver" }, -8.1f, 68.6f, 20.0f, 0 },
-		{ 0x00000B03, "highwayman", "highwayman\\", {
-			"SpecialIdle_DrvCar_Highwayman_GetIn_Driver",
-			"SpecialIdle_DrvCar_Highwayman_GetOut_Driver" }, -8.1f, 68.6f, 20.0f },
-		{ 0x00000ADF, "hotrod", "hotrod\\", {
-			"SpecialIdle_DrvCar_Hotrod_GetIn_Driver",
-			"SpecialIdle_DrvCar_Hotrod_GetOut_Driver" }, -8.1f, 68.6f, 20.0f },
-		{ 0x00000AF3, "old_rusty_car", "old_rusty_car\\", {
-			"SpecialIdle_DrvCar_OldRustyCar_GetIn_Driver",
-			"SpecialIdle_DrvCar_OldRustyCar_GetOut_Driver" }, -8.1f, 68.6f, 20.0f },
-		{ 0x00000B10, "patrol_car", "patrol_car\\", {
-			"SpecialIdle_DrvCar_PatrolCar_GetIn_Driver",
-			"SpecialIdle_DrvCar_PatrolCar_GetOut_Driver" }, -8.1f, 68.6f, 20.0f, Drivables::DoorDamage::kLeft },
-		{ 0x00000B17, "death_car", "death_car\\", {
-			"SpecialIdle_DrvCar_DeathCar_GetIn_Driver",
-			"SpecialIdle_DrvCar_DeathCar_GetOut_Driver" }, -8.1f, 68.6f, 20.0f },
-		{ 0x00000AFB, "corvega", "corvega\\", {
-			"SpecialIdle_DrvCar_Corvega_GetIn_Driver",
-			"SpecialIdle_DrvCar_Corvega_GetOut_Driver" }, -8.1f, 68.6f, 20.0f },
-		{ 0x00000C8A, "interceptor", "interceptor\\", {
-			"SpecialIdle_DrvCar_Interceptor_GetIn_Driver",
-			"SpecialIdle_DrvCar_Interceptor_GetOut_Driver" }, -8.1f, -68.6f, 20.0f,
-			Drivables::DoorDamage::kBoth, Drivables::DoorDamage::kRight },
-		{ 0x00000C8C, "desoto", "desoto\\", {
-			"SpecialIdle_DrvCar_DeSoto_GetIn_Driver",
-			"SpecialIdle_DrvCar_DeSoto_GetOut_Driver" }, -8.1f, 68.6f, 20.0f },
+		{0x00000AF8, "type736", "buggy_736\\", {"SpecialIdle_DrvCar_Car_GetIn_Driver", "SpecialIdle_DrvCar_Car_GetOut_Driver"}, -8.1f, 68.6f, 20.0f, 0},
+		{0x00000B03, "highwayman", "highwayman\\", {"SpecialIdle_DrvCar_Highwayman_GetIn_Driver", "SpecialIdle_DrvCar_Highwayman_GetOut_Driver"}, -8.1f, 68.6f, 20.0f},
+		{0x00000ADF, "hotrod", "hotrod\\", {"SpecialIdle_DrvCar_Hotrod_GetIn_Driver", "SpecialIdle_DrvCar_Hotrod_GetOut_Driver"}, -8.1f, 68.6f, 20.0f},
+		{0x00000AF3, "old_rusty_car", "old_rusty_car\\", {"SpecialIdle_DrvCar_OldRustyCar_GetIn_Driver", "SpecialIdle_DrvCar_OldRustyCar_GetOut_Driver"}, -8.1f, 68.6f, 20.0f},
+		{0x00000B10, "patrol_car", "patrol_car\\", {"SpecialIdle_DrvCar_PatrolCar_GetIn_Driver", "SpecialIdle_DrvCar_PatrolCar_GetOut_Driver"}, -8.1f, 68.6f, 20.0f},
+		{0x00000B17, "death_car", "death_car\\", {"SpecialIdle_DrvCar_DeathCar_GetIn_Driver", "SpecialIdle_DrvCar_DeathCar_GetOut_Driver"}, -8.1f, 68.6f, 20.0f},
+		{0x00000AFB, "corvega", "corvega\\", {"SpecialIdle_DrvCar_Corvega_GetIn_Driver", "SpecialIdle_DrvCar_Corvega_GetOut_Driver"}, -8.1f, 68.6f, 20.0f},
+		{0x00000C8A, "interceptor", "interceptor\\", {"SpecialIdle_DrvCar_Interceptor_GetIn_Driver", "SpecialIdle_DrvCar_Interceptor_GetOut_Driver"}, -8.1f, -68.6f, 20.0f,
+			Drivables::DoorDamage::kBoth, Drivables::DoorDamage::kRight},
+		{0x00000C8C, "desoto", "desoto\\", {"SpecialIdle_DrvCar_DeSoto_GetIn_Driver", "SpecialIdle_DrvCar_DeSoto_GetOut_Driver"}, -8.1f, 68.6f, 20.0f},
 	};
 
 	inline unsigned char Find(unsigned int baseLow)

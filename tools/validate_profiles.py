@@ -74,7 +74,7 @@ DOOR_PROFILES = {
     "Vehicle56": (0x000D16, 0x000D17, 80.0),
     "Vehicle13": (0x000B43, 0x000B44, 45.0),
     "Vehicle57": (0x000B43, 0x000B44, 45.0),
-    "Vehicle14": (0x000B9B, 0, 45.0),
+    "Vehicle14": (0x000B9B, 0x000BAA, 45.0),
     "Vehicle16": (0x000B45, 0x000B46, 45.0),
     "Vehicle43": (0x000C8E, 0x000C8F, 45.0),
     "Vehicle44": (0x000C93, 0x000C94, 45.0),
@@ -196,10 +196,19 @@ LAST_FLEET_FORMS = {
     "Vehicle62": "New Vegas Drivables.esm|000E48",
     "Vehicle63": "New Vegas Drivables.esm|000E4B",
     "Vehicle64": "New Vegas Drivables.esm|000E4C",
+    "Vehicle65": "New Vegas Drivables.esm|000E70",
+}
+#ridden on their own vanilla creature bodies: DrvBighorner and DrvBrahmin
+#saddle bone name to what the saddle tool measured for that body
+CREATURE_FIT = {"Drv" + folder[3:].capitalize() + "Saddle": fit for folder, fit in
+    json.loads((ROOT / "tools/creature_mount_fit.json").read_text(encoding="utf-8")).items()}
+CREATURE_LIVING_MOUNT_FORMS = {
+    "Vehicle66": "New Vegas Drivables.esm|000E84",
+    "Vehicle67": "New Vegas Drivables.esm|000E85",
 }
 FORMS = (FLEET_FORMS | LIVING_MOUNT_FORMS | TOWED_FLEET_FORMS | LATE_FLEET_FORMS | LATE_WILD_LIVING_MOUNT_FORMS
-    | LAST_FLEET_FORMS)
-LIVING_MOUNT_FORMS |= LATE_WILD_LIVING_MOUNT_FORMS
+    | LAST_FLEET_FORMS | CREATURE_LIVING_MOUNT_FORMS)
+LIVING_MOUNT_FORMS |= LATE_WILD_LIVING_MOUNT_FORMS | CREATURE_LIVING_MOUNT_FORMS
 
 LIVING_MOUNT_KEYS = {
     "sForm", "bLivingMount", "bHorseAppearance", "bHorseTacklessDefault",
@@ -278,6 +287,7 @@ AUDIO_CAPABILITIES = {
     "Vehicle62": (0, 1, 1),
     "Vehicle63": (0, 0, 0),
     "Vehicle64": (0, 0, 0),
+    "Vehicle65": (0, 0, 0),
 }
 
 RADIO_CAPABILITIES = {
@@ -328,6 +338,7 @@ RADIO_CAPABILITIES = {
     "Vehicle62": 1,
     "Vehicle63": 0,
     "Vehicle64": 0,
+    "Vehicle65": 0,
 }
 
 NAMED_PROMPTS = {
@@ -378,6 +389,7 @@ NAMED_PROMPTS = {
     "Vehicle62": "Pilot Hovercraft",
     "Vehicle63": "Ride BMX",
     "Vehicle64": "Ride Tandem",
+    "Vehicle65": "Fly Hang Glider",
 }
 
 BOOST_CAPABILITIES = {
@@ -463,6 +475,10 @@ def number(section, key):
     return value
 
 
+FLYWHEEL_ENGINE_TORQUE = {
+    "Vehicle4": 100, "Vehicle33": 130, "Vehicle52": 110, "Vehicle53": 105,
+}
+
 HULL_HEALTH = {
     "Vehicle1": 2000, "Vehicle2": 2000, "Vehicle9": 2400, "Vehicle10": 2400,
     "Vehicle11": 4800, "Vehicle13": 2400, "Vehicle14": 2800, "Vehicle16": 2000,
@@ -471,7 +487,7 @@ HULL_HEALTH = {
     "Vehicle42": 9600, "Vehicle43": 4800, "Vehicle44": 2400, "Vehicle46": 16000,
     "Vehicle47": 2400, "Vehicle50": 6400, "Vehicle51": 4000, "Vehicle54": 350,
     "Vehicle55": 5600, "Vehicle56": 5600, "Vehicle57": 2400, "Vehicle58": 2800,
-    "Vehicle62": 3600,
+    "Vehicle62": 3600, "Vehicle65": 280,
 }
 
 
@@ -529,11 +545,18 @@ def validate_profiles(parser, only=None):
     for key in ("bWorldStreetCleaner", "bWorldBucketLoader"):
         if parser.getint("World", key, fallback=0) != 1:
             fail(f"World:{key} must enable the shipped industrial discoveries")
+    audio_profiles = {
+        "Vehicle10": "corvega_atomic_v8", "Vehicle11": "flatbed_truck", "Vehicle13": "highwayman_standard",
+        "Vehicle41": "commonwealth_hetzer", "Vehicle42": "marine_apc", "Vehicle55": "flatbed_truck",
+        "Vehicle56": "fire_engine", "Vehicle57": "highwayman",
+    }
     forms = set()
     for name, expected_form in FORMS.items():
         if only and name not in only:
             continue
         section = parser[name]
+        if name in audio_profiles and section.get("sAudioProfile") != audio_profiles[name]:
+            fail(f"{name} must use the {audio_profiles[name]} audio profile")
         livery = {"Vehicle47": "000D90", "Vehicle20": "000D91"}.get(name)
         if livery and section.get("sLiveryIDs") != livery:
             fail(f"{name} must register its faction alternate {livery}")
@@ -605,6 +628,87 @@ def validate_profiles(parser, only=None):
                 fail(f"{name} unexpectedly enables the living-mount contract")
             if section.getint("bLivingMount") != 1 or section.getint("bCreatureAnims") != 1:
                 fail(f"{name} must be a native animated living mount")
+            if number(section, "fTopSpeed") <= 0 or number(section, "fReverseMax") < 0:
+                fail(f"{name} speed range is invalid")
+            if number(section, "fAnimSpeedBase") <= 0 or number(section, "fMountAccel") <= 0:
+                fail(f"{name} gait speed or acceleration is invalid")
+            if not number(section, "fAnimSpeedBase") < number(section, "fMountRunAnimSpeed") \
+                    < number(section, "fTopSpeed"):
+                fail(f"{name} walk, run and sprint speeds are not ordered")
+            if number(section, "fMountSprintAnimSpeed") <= 0:
+                fail(f"{name} sprint animation speed is invalid")
+            if section.getint("bBoost") != 1:
+                fail(f"{name} must enable the sprint input")
+            if not 10 <= number(section, "fMountTurnRate") <= 180:
+                fail(f"{name} turn rate is outside 10..180 degrees per second")
+            if section.getint("bMountRiderAnim") != 1:
+                fail(f"{name} must use the rider pack")
+            if any(section.getint(key, fallback=0) for key in
+                   ("bHavokDrive", "bOneBody", "bBicycle", "bMotorcycle", "bRigidDeck")):
+                fail(f"{name} mixes the living mount with vehicle body modes")
+            if section.getint("bFuel", fallback=0):
+                fail(f"{name} must not use the vehicle fuel system")
+            if name in CREATURE_LIVING_MOUNT_FORMS:
+                #a creature body has none of the horse skeleton's clips, tack or gait ladder
+                for key in ("bHorseAppearance", "bHorseTacklessDefault", "bMountLife", "bMountTransitions",
+                            "bMountFallClips", "bMountRearJump", "bMountRiderPhaseCarry"):
+                    if section.getint(key, fallback=-1) != 0:
+                        fail(f"{name} is not a horse body, {key} must be 0")
+                for key in ("fMountCanterThreshold", "fMountGallopThreshold"):
+                    if number(section, key) != 0:
+                        fail(f"{name} has no canter or gallop clips, {key} must be 0")
+                if section["sMountNode"] in ("DrvHorseSaddle", "Saddle") or not section["sMountNode"].startswith("Drv"):
+                    fail(f"{name} must ride on its own saddle bone")
+                #the saddle bone is the rider's seat
+                for key in ("fRiderFwdOffset", "fRiderSideOffset", "fRiderZOffset"):
+                    if number(section, key) != 0:
+                        fail(f"{name} seats the rider on its saddle bone, {key} must be 0")
+                if not number(section, "fMountRunThreshold") < number(section, "fMountSprintThreshold") \
+                        < number(section, "fTopSpeed"):
+                    fail(f"{name} gait thresholds are not ordered")
+                #it speaks with its own creature record's sounds and is named for what it is
+                if section.getint("bMountOwnVoice", fallback=0) != 1 or "sMountVoice" in section:
+                    fail(f"{name} must use its own creature voice, not a horse voice folder")
+                noun = section.get("sMountNoun", "")
+                if not noun or noun == "horse" or noun != noun.lower() or not noun.replace(" ", "").isalpha():
+                    fail(f"{name} needs its own lower-case sMountNoun")
+                jump = number(section, "fJumpVelocity")
+                if jump != 0 and not 2 <= jump <= 8:
+                    fail(f"{name} jump velocity must be 0 or within 2..8 metres per second")
+                #the rider steps down where the saddle tool measured this body's flank and seat height
+                measured = CREATURE_FIT[section["sMountNode"]]
+                stand = measured["stand"]
+                if abs(number(section, "fMountStandSide") - stand["side"]) > 0.05 \
+                        or abs(number(section, "fMountStandDown") - stand["down"]) > 0.05:
+                    fail(f"{name} fMountStandSide/fMountStandDown must match tools/creature_mount_fit.json {stand}")
+                #a stowed captive rides where the saddle tool found this body's rump
+                stow = measured["stow"]
+                if abs(number(section, "fMountStowBack") - stow["back"]) > 0.05 \
+                        or abs(number(section, "fMountStowUp") - stow["up"]) > 0.05:
+                    fail(f"{name} fMountStowBack/fMountStowUp must match tools/creature_mount_fit.json {stow}")
+                #the horn key plays one of its own special idles, the engine runs an idle as the group its clip is named for
+                horn = section.get("sMountHornClip", "")
+                clip = ROOT / "mod/meshes" / horn.replace("\\", "/").lower()
+                if not horn or not clip.is_file():
+                    fail(f"{name} needs an sMountHornClip that ships under mod/meshes")
+                elif b"SpecialIdle" not in clip.read_bytes():
+                    fail(f"{name} horn clip {horn} is not a special idle")
+                seconds = number(section, "fMountHornSeconds")
+                if not 0.5 <= seconds <= 6 or not 0 <= number(section, "fMountHornStrikeAt") < seconds:
+                    fail(f"{name} horn clip timing is out of range")
+                #above a walk the key plays a second special idle over the stride and hands back inside its length
+                run = section.get("sMountHornRunClip", "")
+                if run:
+                    runClip = ROOT / "mod/meshes" / run.replace("\\", "/").lower()
+                    if not runClip.is_file() or b"SpecialIdle" not in runClip.read_bytes():
+                        fail(f"{name} sMountHornRunClip {run} must be a special idle that ships under mod/meshes")
+                    runSeconds = number(section, "fMountHornRunSeconds")
+                    if not 0.5 <= runSeconds <= 6 or not 0 <= number(section, "fMountHornRunStrikeAt") < runSeconds:
+                        fail(f"{name} run horn clip timing is out of range")
+                label = section.get("sMountHornLabel", "")
+                if not label or len(label) > 23:
+                    fail(f"{name} needs an sMountHornLabel of at most 23 characters")
+                continue
             if section.getint("bHorseAppearance") != 1:
                 fail(f"{name} must opt into the HAP horse appearance contract")
             for key in ("bMountBlockedResponse", "bMountSurfaceJumpSounds", "bMountSwimSprint", "bMountMeleeBuffer"):
@@ -624,16 +728,8 @@ def validate_profiles(parser, only=None):
             for key, expected in (("fDynamicsHalfTrack", 40), ("fDynamicsFrontDistance", 107), ("fDynamicsRearDistance", 57)):
                 if key not in section or abs(number(section, key) - expected) > .00001:
                     fail(f"{name} must ride at the horse's own body, {key}={expected}")
-            if section.getint("bMountRiderAnim") != 1 \
-                    or section["sMountNode"] != "DrvHorseSaddle":
+            if section["sMountNode"] != "DrvHorseSaddle":
                 fail(f"{name} must use the HAP rider pack on its unique saddle socket")
-            if number(section, "fTopSpeed") <= 0 or number(section, "fReverseMax") < 0:
-                fail(f"{name} speed range is invalid")
-            if number(section, "fAnimSpeedBase") <= 0 or number(section, "fMountAccel") <= 0:
-                fail(f"{name} gait speed or acceleration is invalid")
-            if not number(section, "fAnimSpeedBase") < number(section, "fMountRunAnimSpeed") \
-                    < number(section, "fTopSpeed"):
-                fail(f"{name} walk, run and sprint speeds are not ordered")
             if not number(section, "fMountRunThreshold") \
                     < number(section, "fMountSprintThreshold") < number(section, "fTopSpeed"):
                 fail(f"{name} gait thresholds are not ordered")
@@ -649,19 +745,8 @@ def validate_profiles(parser, only=None):
             if section.get("fMountPivotRate") is not None \
                     and not 10 <= number(section, "fMountPivotRate") <= 180:
                 fail(f"{name} pivot rate is outside 10..180 degrees per second")
-            if number(section, "fMountSprintAnimSpeed") <= 0:
-                fail(f"{name} sprint animation speed is invalid")
-            if section.getint("bBoost") != 1:
-                fail(f"{name} must enable the sprint input")
             if not 2 <= number(section, "fJumpVelocity") <= 8:
                 fail(f"{name} jump velocity is outside 2..8 metres per second")
-            if not 10 <= number(section, "fMountTurnRate") <= 180:
-                fail(f"{name} turn rate is outside 10..180 degrees per second")
-            if any(section.getint(key, fallback=0) for key in
-                   ("bHavokDrive", "bOneBody", "bBicycle", "bMotorcycle", "bRigidDeck")):
-                fail(f"{name} mixes the living mount with vehicle body modes")
-            if section.getint("bFuel", fallback=0):
-                fail(f"{name} must not use the vehicle fuel system")
             continue
         for key in PROFILE_KEYS - {"sForm", "sPrompt", "sProxyID"}:
             number(section, key)
@@ -856,7 +941,7 @@ def validate_profiles(parser, only=None):
         hover = int(number(section, "bHoverBike")) if "bHoverBike" in section else 0
         if hover not in (0, 1):
             fail(f"{name}:bHoverBike must be 0 or 1")
-        hover_profiles = {"Vehicle19", "Vehicle20", "Vehicle40", "Vehicle54"}
+        hover_profiles = {"Vehicle19", "Vehicle20", "Vehicle40", "Vehicle54", "Vehicle65"}
         if (name in hover_profiles) != bool(hover):
             fail(f"{name} hoverbike capability does not match the approved carrier contract")
         rotorcraft = int(number(section, "bRotorcraftPresentation")) \
@@ -870,7 +955,7 @@ def validate_profiles(parser, only=None):
         vtol = int(number(section, "bVtol")) if "bVtol" in section else 0
         if vtol not in (0, 1):
             fail(f"{name}:bVtol must be 0 or 1")
-        if (name in {"Vehicle40", "Vehicle54"}) != bool(vtol):
+        if (name in {"Vehicle40", "Vehicle54", "Vehicle65"}) != bool(vtol):
             fail(f"{name} vtol class does not match the recon craft contract")
         if vtol and (not hover or section.getint("bHoverRigidFlight", fallback=0) != 1):
             fail(f"{name} a vtol aircraft requires rigid hover flight")
@@ -890,7 +975,7 @@ def validate_profiles(parser, only=None):
                     or section.getint("bMotorcycle", fallback=0) != 1):
                 fail(f"{name} hoverbike carrier contract is invalid")
             #the recon craft's pilot rides hidden inside the pod, the balloon pilot stands on the driver idle
-            body_idle = {"Vehicle19": 0x000C3E, "Vehicle40": 0, "Vehicle54": 0x000C13}.get(name, 0x24BA6C)
+            body_idle = {"Vehicle19": 0x000C3E, "Vehicle40": 0, "Vehicle54": 0x000C13, "Vehicle65": 0x000E76}.get(name, 0x24BA6C)
             if int(section.get("sBodyIdleID", "0"), 16) != body_idle:
                 fail(f"{name} has the wrong hover body idle")
             hover_height_max = 400 if name in ("Vehicle20", "Vehicle40") else 80
@@ -1038,6 +1123,16 @@ def validate_profiles(parser, only=None):
         if final_drive <= 0 or reverse_ratio <= 0:
             fail(f"{name} final drive and reverse ratio must be positive")
         ratios = [number(section, f"fGearRatio{gear}") for gear in range(1, MAX_GEARS + 1)]
+        if name in {"Vehicle39", "Vehicle41", "Vehicle42"}:
+            if not tracked or number(section, "bAllWheelDrive") != 1:
+                fail(f"{name} must drive both ends of the tracks")
+            low_gears = [24.0, 13.0, 7.2] if name == "Vehicle42" else [20.0, 11.0, 6.5]
+            if gears < 3 or direct_drive or ratios[:3] != low_gears:
+                fail(f"{name} must use the calibrated first three gears {low_gears}")
+            if any(ratios[i - 1] >= 1.9 * ratios[i] for i in range(1, gears)):
+                fail(f"{name} gear steps must stay below 1.9")
+        if name == "Vehicle33" and ratios[0] != 7.5:
+            fail("Vehicle33 must use the calibrated 7.50 first gear")
         active_gears = 1 if direct_drive else gears
         for gear, ratio in enumerate(ratios[:active_gears], 1):
             if ratio <= 0:
@@ -1071,6 +1166,11 @@ def validate_profiles(parser, only=None):
             top_ratio = ratios[active_gears - 1] * final_drive
             target_rpm = abs(number(section, "fTopSpeed") / wheel_radius
                              * top_ratio) * 60 / (2 * math.pi)
+            if name == "Vehicle4":
+                if active_gears != 6:
+                    fail("Vehicle4 must retain its six-speed gearbox")
+                if full_rpm >= target_rpm * ratios[4] / ratios[5]:
+                    fail("Vehicle4 must reach the full-load sixth gear shift before its target speed")
             if target_rpm >= redline_rpm * 0.90:
                 fail(f"{name} target-speed RPM {target_rpm:.0f} leaves insufficient redline headroom")
             reverse_rpm = abs(number(section, "fReverseMax") / wheel_radius
@@ -1080,6 +1180,15 @@ def validate_profiles(parser, only=None):
         torque_ceiling = 4000 if int(float(section.get("bTracked", 0))) or int(float(section.get("bMonsterTruck", 0))) else 1000
         if not 1 <= number(section, "fEngineTorque") <= torque_ceiling:
             fail(f"{name} engine torque is outside the runtime authoring range")
+        inertia = number(section, "fEngineInertia") if "fEngineInertia" in section else 0
+        if inertia != 0 and not 0.01 <= inertia <= 10:
+            fail(f"{name} engine inertia must be zero or between 0.01 and 10 kg m^2")
+        if name in FLYWHEEL_ENGINE_TORQUE:
+            if not 0 < inertia < 0.32:
+                fail(f"{name} needs a lighter flywheel than the standard car estimate")
+            torque = FLYWHEEL_ENGINE_TORQUE[name]
+            if number(section, "fEngineTorque") != torque:
+                fail(f"{name} flywheel calibration must retain {torque} Nm of engine torque")
         coast_speed = float(section.get("fCoastBrakeSpeed", 0))
         coast_gain = float(section.get("fCoastBrakeGain", 0))
         if coast_speed < 0 or coast_gain < 0:
@@ -1469,9 +1578,11 @@ def validate_config_keys(parser):
     accepted = set(re.findall(r'key == "([^"]+)"', source))
     #ApplyKey also dispatches through static key to member tables
     accepted.update(re.findall(r'\{\s*"([^"]+)",\s*&Config::\w+', source))
-    #ApplyKey hands fBalloon* to the balloon model's own key table
+    #ApplyKey hands fBalloon* and fGlider* to their own key tables
     balloon = (ROOT / "dynamics/BalloonDynamics.h").read_text(encoding="utf-8")
     accepted.update(re.findall(r'\{\s*"(fBalloon\w+)",\s*&Params::\w+', balloon))
+    glider = (ROOT / "dynamics/GliderDynamics.h").read_text(encoding="utf-8")
+    accepted.update(re.findall(r'\{\s*"(fGlider\w+)",\s*&Params::\w+', glider))
     #ApplyPassengerKey dispatches seat fields by prefix, not by a literal compare
     passenger = re.compile(r'^(?:[sf]Passenger\d?(Creature)?'
         r'(IdleID|Skeleton|FwdOffset|SideOffset|ZOffset|YawOffset|CapsuleSideOffset)'
@@ -1526,7 +1637,7 @@ def validate_native_menu():
         )
     }
     expected_native_paths = {
-        "Handling:iHandlingPreset", "Handling:fLateralGripScale", "Handling:iJumpAssist",
+        "Handling:iHandlingPreset", "Handling:fLateralGripScale", "Handling:iJumpAssist", "Handling:bEasyRoads",
         "Handling:bMountViewSteer", "Handling:bRiderLoad", "Handling:bRiderLimbs", "Handling:bFitShortDriver",
         "Keys:bAutoHeadlights", "Keys:bHornNPCReactions",
         "Keys:iKeyLookBack", "Keys:iKeyHandbrake", "Keys:iKeyHorn",
@@ -1536,6 +1647,7 @@ def validate_native_menu():
         "Keys:iKeyConfigMenu", "Keys:iPadConfigMenu", "Camera:iCameraMotion", "Camera:fSpeedFov",
         "Camera:fCamPullback", "Camera:bCameraDirector",
         "Camera:bCameraRoadShake", "Camera:bCameraImpactEffects",
+        "Camera:bRememberVehiclePOV",
         "Camera:bCameraDynamicFov", "Camera:bCameraRoll",
         "Camera:bCameraJumpSlowmo", "Camera:fMissileCameraChance", "Camera:bCamMountBehind",
         "Camera:bCamExitKeepsLook", "Display:iSpeedUnits",
@@ -1547,6 +1659,8 @@ def validate_native_menu():
         "Horses:bRiderLanterns", "Horses:bHorseLantern", "Horses:bHorseSaddleGuns",
         "Horses:iHorseAffinityFeedback", "Horses:fHorseAffinityVolume", "Horses:bHorseAffinityReducedMotion",
         "Audio:bStingers", "Audio:fStingerVolume", "Camera:bRaceFlyby", "Keys:iKeyBoost",
+        "Keys:iKeyAirLeanForward", "Keys:iKeyAirLeanBack",
+        "Display:bRidePopups",
         "Display:bStuntXP",
         "World:bWorldPlacements", "World:bWorldSites", "World:bWorldBicycle", "World:bWorldMotorbike", "World:bWorldPlane",
         "World:bWorldSkateboardNorth", "World:bWorldSkateboardEast", "World:bWorldSkateboardNellis",
@@ -1560,6 +1674,8 @@ def validate_native_menu():
         'Display:bGlassRain',
         'World:bJerrycanLoot',
         'World:fJerrycanLootChance',
+        'World:fJerrycanValue',
+        'World:fFuelUse',
         'Horses:bHorseFeedDrops',
         'Keys:iKeyWork',
         'Keys:iKeyFlare', 'Keys:iKeyThermal',
@@ -1583,6 +1699,8 @@ def validate_native_menu():
         'World:bWorldTrailerCampGolf',
         'World:bWorldHovercraft',
         'World:bWorldTandem188',
+        'World:bWorldFusionFlea',
+        'World:bWorldMountsOnly',
         'World:bWorldTrailerForlornHope',
         'World:bWorldVehicleSpawning',
         'World:bWorldWoodenCart188',
@@ -1709,11 +1827,48 @@ def validate_value_shapes(parser):
                      "the runtime will discard it")
 
 
+def validate_fusion_flea():
+    folder = ROOT / 'mod/config/NewVegasDrivables/addons/chryslus.flea'
+    pack = configparser.ConfigParser(interpolation=None)
+    pack.read(folder / 'pack.ini')
+    files = pack['Files']
+    vehicle = configparser.ConfigParser(interpolation=None)
+    vehicle.read([folder / files[key] for key in ('sVehicles', 'sAnimations', 'sParts')])
+    car = vehicle['Vehicle restored']
+    owner = pack['Pack']['sID']
+    assert owner == 'chryslus.flea'
+    assert car['sTemplate'] == 'drivables:road-car-v1'
+    assert car['sDriverPack'] == owner + ':driver' and not car.get('sDriverIdleID')
+    assert car['sParts'] == vehicle['Door canopy']['sParts'] == owner + ':body'
+    assert car.getboolean('bAnimatedDoors') and not car.getboolean('bDoorDamage')
+    assert car.getboolean('bOneBody') and car.getboolean('bNodeWheels')
+    assert car.getboolean('bSupportRide') and car.getboolean('bRollingTyreSupport')
+    assert not car.getboolean('bNativeTyreCollision')
+    assert car.getfloat('fHkHeaveGain') == 1 and car.getfloat('fHkRoughness') == 0
+    assert car.getfloat('fSuspensionHalfTrackF') == 51
+    assert 0 < car.getfloat('fSuspensionHalfTrackR') < car.getfloat('wheelHalfWidthUnitR')
+    assert car.getfloat('fProbeFrontPosX') == car.getfloat('fDynamicsFrontDistance') == 66
+    assert -car.getfloat('fProbeRearPosX') == car.getfloat('fDynamicsRearDistance') == 83
+    assert tuple(car.getfloat('fDriverSeat' + axis) for axis in ('Fwd', 'Side', 'Z')) == (0, 0, 40)
+    assert car.getint('iNumCompanions') == 0 and car.getboolean('bReactorCoolant')
+    driver = vehicle['DriverPack driver']
+    clip = ROOT / 'mod/meshes' / driver['sFolder'].replace('\\', '/') / driver['sIdlePath']
+    assert clip.is_file() and driver.getfloat('fIdleSeconds') == 600
+
+
 def main():
     import argparse
     cli = argparse.ArgumentParser()
-    cli.add_argument("--only", nargs="+", choices=list(FORMS))
+    flea = "chryslus.flea:restored"
+    cli.add_argument("--only", nargs="+", choices=[*FORMS, flea])
     args = cli.parse_args()
+    if not args.only or flea in args.only:
+        validate_fusion_flea()
+        if args.only:
+            args.only = [section for section in args.only if section != flea]
+            if not args.only:
+                print(f"profile validation: PASS ({flea})")
+                return
     parser = parse_ini()
     schema = re.search(r"kConfigSchemaVersion = (\d+)", SOURCE.read_text(encoding="utf-8"))
     if not schema:

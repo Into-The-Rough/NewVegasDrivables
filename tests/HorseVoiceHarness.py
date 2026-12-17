@@ -7,6 +7,7 @@ production='\n'.join(l for l in (ROOT/'drivables/HorseVoice.cpp').read_text().sp
 fixture=r'''
 #include <cassert>
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 #include <functional>
 #include <cstdarg>
@@ -31,7 +32,10 @@ int _strnicmp(const char* a,const char* b,size_t n){return strncasecmp(a,b,n);}
 int _stricmp(const char* a,const char* b){return strcasecmp(a,b);}
 template<size_t N> int _snprintf_s(char(&out)[N],size_t,const char* format,...){va_list args;va_start(args,format);int n=vsnprintf(out,N,format,args);va_end(args);return n<(int)N?n:-1;}
 namespace Drivables {
- struct Config{char mountVoice[96]="Data\\Sound\\fx\\drivables\\hap_horse\\";};
+ struct Config{char mountVoice[96]="Data\\Sound\\fx\\drivables\\hap_horse\\";bool livingMount=true,horseAppearance=true,mountOwnVoice=false;};
+ namespace MountAbility{bool HorseBody(const Config& c){return c.livingMount&&c.horseAppearance;}bool OwnVoice(const Config& c){return c.livingMount&&c.mountOwnVoice;}}
+ enum{kCreatureSound_LeftFoot=0,kCreatureSound_Idle=4,kCreatureSound_Aware=5,kCreatureSound_Hit=7};
+ int creatureSlot=-1;bool PlayCreatureSound(TESObjectREFR*,UInt32 slot){creatureSlot=(int)slot;return true;}
  Config* profile=nullptr;
  Config* ProfileForVehicle(TESObjectREFR* ref){return ref?profile:nullptr;}
  TESForm* LookupForm(unsigned id){return id==1?&actor:nullptr;}
@@ -65,7 +69,14 @@ int main(){
  const char* other="Data\\Sound\\fx\\drivables\\skateboard\\grind_loop_rail.wav";assert(Path(&actor,other,out)==other);
  const char* own="Data\\Sound\\fx\\drivables\\hap_horse_ghoul\\idle\\nose.wav";assert(Path(&actor,own,out)==own);
  assert(std::string(Path(&actor,"data\\sound\\FX\\drivables\\hap_horse\\idle\\nose.wav",out))=="Data\\Sound\\fx\\drivables\\hap_horse_ghoul\\idle\\nose.wav");
- Drivables::profile=&living;assert(Path(&actor,nicker,out)==nicker);Drivables::profile=nullptr;Reset();
+ Drivables::profile=&living;assert(Path(&actor,nicker,out)==nicker);
+ Drivables::Config creature,voiced;creature.horseAppearance=voiced.horseAppearance=false;voiced.mountOwnVoice=true;
+ const char* tether="Data\\Sound\\fx\\drivables\\hap_horse\\tether.wav";const char* stroke="Data\\Sound\\fx\\drivables\\hap_horse\\reactions\\stroke.wav";
+ Drivables::profile=&creature;assert(Path(&actor,nicker,out)==nullptr);assert(Route(&actor,tether,out)==tether);assert(CreatureSlot(&actor,nicker)==-1);
+ Drivables::profile=&voiced;lastPath.clear();assert(Play(1,nicker,1,Friendly,3));assert(Drivables::creatureSlot==Drivables::kCreatureSound_Idle&&lastPath.empty());Update(5);
+ assert(Route(&actor,"Data\\Sound\\fx\\drivables\\hap_horse\\pain\\whinny_01.wav",out)==nullptr&&Drivables::creatureSlot==Drivables::kCreatureSound_Hit);
+ assert(Route(&actor,stroke,out)==nullptr&&CreatureSlot(&actor,stroke)==-1);assert(Route(&actor,tether,out)==tether);
+ Drivables::profile=nullptr;Reset();
  puts("PASS: voice priorities, greeting/whistle arbitration, expiry, reservations, attached source loss, callback resets and profile voice roots");
 }
 '''

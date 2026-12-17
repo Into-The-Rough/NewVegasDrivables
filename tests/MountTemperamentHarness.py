@@ -31,6 +31,7 @@ static_assert(sizeof(UInt32)==4);
 #endif
 #include "drivables/Config.h"
 #include "drivables/MountTemperament.h"
+#include "drivables/MountAbility.h"
 #include "drivables/HorseExperiencePolicy.h"
 #include "drivables/LivingMount.h"
 struct NiVector3 {float x=0,y=0,z=0;};
@@ -46,7 +47,7 @@ std::vector<std::string> calls;
 unsigned bits(float v){unsigned out;memcpy(&out,&v,4);return out;}
 std::vector<unsigned> Snapshot(const LivingMount::Input& c){auto& s=bank.mountTemperament;return {bits(s.riderControl),bits(s.seconds),bits(s.away),bits(s.cooldown),unsigned(s.rear),bits(s.healthSeen),bits(c.forward),bits(c.reverse),bits(c.brake),bits(c.steer),unsigned(c.sprint),unsigned(c.coast),bits(c.cap),bits(c.sweepYaw)};}
 void Log(const char* format,...){char text[512];va_list ap;va_start(ap,format);vsnprintf(text,sizeof(text),format,ap);va_end(ap);Event(text);}
-namespace HorseReactions {void Frighten(unsigned,float){}}
+namespace HorseReactions {int side=99; void Frighten(unsigned,float,int dir=0){side=dir;}}
 namespace HorseOwnership {HorseExperiencePolicy::State Experience(UInt32 id){Event("experience");auto value=HorseExperiencePolicy::Generate(id);value.bond=(id%11)*1000;return value;}}
 }
 void Event(const char* text){auto& s=Drivables::bank.mountTemperament;char line[1024];snprintf(line,sizeof(line),"%s|%08x,%08x,%08x,%08x,%u,%08x",text,Drivables::bits(s.riderControl),Drivables::bits(s.seconds),Drivables::bits(s.away),Drivables::bits(s.cooldown),unsigned(s.rear),Drivables::bits(s.healthSeen));Drivables::calls.emplace_back(line);}
@@ -63,6 +64,7 @@ for ns,text in [('Frozen',old),('Bridge',current)]:
    a=src.index('if (s_livingMountPanicCooldown > 0)');b=src.index('s_livingMountHealthSeen = mountHealth;',a)+len('s_livingMountHealthSeen = mountHealth;');poll=src[a:b]
    a=src.index('bool '+rear+' =');b=src.index('s_livingMountPanicRear = false;',a)+len('s_livingMountPanicRear = false;');take=src[a:b]
    bolt=fn(src,'if (s_livingMountPanic > 0').replace('s_cur->livingMountPanicControl','s_cur->mountTemperament.riderControl')
+   if method=='Ai':take+='\naiPanicRear=aiPanicRear&&MountAbility::Rear(s_cfg);'
   else:
    def call(m):
     a=src.index('MountTemperament::'+m+'(');b=src.index(';',a)+1;return src[a:b]
@@ -78,11 +80,21 @@ void Prepare(unsigned i){
  bank={};mount={};enemy={};player={};mount.refID=0x400+i;mount.position={float(int(i%17)-8)*7,float(int(i%13)-6)*5,3};enemy.position={18,60,9};
  mount.avOwner.health=float(i%97);player.foe=i%3==0?&enemy:i%3==1?&mount:nullptr;
  auto& s=bank.mountTemperament;s.riderControl=float(i%11)*.1f;s.seconds=i%4==0?0:float(i%17)*.03f;s.away=float(int(i%63)-31)*.1f;s.cooldown=i%3==0?0:float(i%7)*.01f;s.rear=i%3==0;s.healthSeen=i%5==0?-1:float(i%107);
- bank.driving=i%7!=0;bank.cfg.livingMount=i%11!=0;bank.heading=float(int(i%61)-30)*.1f;bank.speed=float(int(i%7)-3)*.25f;bank.actions.steer=float(int(i%9)-4)*.25f;
+ bank.driving=i%7!=0;bank.cfg.livingMount=i%11!=0;bank.cfg.horseAppearance=i%13!=0;bank.heading=float(int(i%61)-30)*.1f;bank.speed=float(int(i%7)-3)*.25f;bank.actions.steer=float(int(i%9)-4)*.25f;
  if(i%97==0)s.healthSeen=std::numeric_limits<float>::quiet_NaN();if(i%89==0)mount.avOwner.health=std::numeric_limits<float>::quiet_NaN();if(i%83==0)s.seconds=-.01f;
  calls.clear();
 }
 int main(){
+ Prepare(0); bank.cfg.mountGhoul=false; bank.cfg.livingMount=true; bank.driving=true; bank.heading=0; mount.position={};
+ for(NiVector3 p : {NiVector3{-80,0,0},NiVector3{80,0,0},NiVector3{0,80,0}}) {
+  bank.mountTemperament={}; Bridge::FrightenLivingMount(&mount,&p,1,"shot");
+  assert(HorseReactions::side==(p.x<0?-1:p.x>0?1:0));
+ }
+ bank.heading=1.5707963f;NiVector3 right={0,-80,0};
+ bank.mountTemperament={};Bridge::FrightenLivingMount(&mount,&right,1,"shot");assert(HorseReactions::side==1);
+ auto& panic=bank.mountTemperament;float seconds=panic.seconds,control=panic.riderControl,cooldown=panic.cooldown;
+ MountTemperament::Soothe(panic);assert(panic.seconds>0 && panic.seconds<seconds*.5f && panic.riderControl>control && !panic.rear && panic.cooldown==cooldown);
+ panic.seconds=0;control=panic.riderControl;MountTemperament::Soothe(panic);assert(panic.riderControl==control);
  for(unsigned i=0;i<18000;++i){
   unsigned op=i%7;float dt=.01f*float(i%21);if(i%79==0)dt=-.1f;if(i%127==0)dt=std::numeric_limits<float>::quiet_NaN();
   bool locked=i%5==0,coasts=i%3==0,grounded=i%7!=0,jumping=i%4==0,rearReady=i%9==0;unsigned phase=i%7;float steer=float(int(i%11)-5)*.2f;

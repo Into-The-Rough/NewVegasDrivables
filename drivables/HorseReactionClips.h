@@ -86,6 +86,14 @@ namespace Drivables::HorseReactionClips
 			result.directory = "affinity";
 			return result;
 		}
+		constexpr Descriptor Spook(const char* name, Side side)
+		{
+			auto result = Horse(name, HorseReactionAnimation::Head, kHead, 1.f, .12f);
+			result.enterEase = .10f;
+			result.releaseEase = .25f;
+			result.side = side;
+			return result;
+		}
 		constexpr Descriptor Hit(const char* name, float seconds)
 		{
 			auto result = Horse(name, HorseReactionAnimation::Body, kFlinch, seconds, -1);
@@ -139,7 +147,10 @@ namespace Drivables::HorseReactionClips
 			Hit("HitLeft", 2.1666667461395264f),
 			Hit("HitRight", 2.1666667461395264f),
 			Hit("HitBackLeft", 1.4333332777023315f),
-			Hit("HitBackRight", 1.4333332777023315f)};
+			Hit("HitBackRight", 1.4333332777023315f),
+			Spook("SpookFront", Side::Unspecified),
+			Spook("SpookLeft", Side::Left),
+			Spook("SpookRight", Side::Right)};
 		static_assert(sizeof(kClips) / sizeof(*kClips) == HorseReactionAnimation::Count);
 	}
 

@@ -50,7 +50,7 @@ namespace Drivables::MountInput
 		if (!s_active) return;
 		OSInputGlobals* input = OSInputGlobals::GetSingleton();
 		InterfaceManager* ui = InterfaceManager::GetSingleton();
-		if (!input || !ui || ui->currentMode != kGameMode || ConsoleIsOpen() || ConfigMenu::IsOpen()) {
+		if (!input || !ui || ui->currentMode != kGameMode || DialogMenu::Get() || ConsoleIsOpen() || ConfigMenu::IsOpen()) {
 			s_input = {};
 			return;
 		}

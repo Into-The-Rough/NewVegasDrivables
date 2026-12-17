@@ -55,7 +55,13 @@ def check_ranges(values):
     for key, valid in checks:
         if not valid:
             raise ValueError(key + ' violates the runtime audio range')
+    rise, start, end = (values[k] for k in ('fPitchRise', 'fPitchRiseStartRPM', 'fPitchRiseEndRPM'))
+    if not 0 <= rise <= .5 or min(start, end) < 0 or (rise and start >= end):
+        raise ValueError('fPitchRise needs an ordered RPM range and a rise between 0 and 0.5')
     mapping = [values[k] for k in ('fSourceIdleRPM', 'fSourceRedlineRPM', 'fPhysicalIdleRPM', 'fPhysicalRedlineRPM')]
+    lift = values['fMidrangeLift']
+    if not 0 <= lift <= .2 or (lift and not all(v > 0 for v in mapping)):
+        raise ValueError('fMidrangeLift requires an RPM map and a value between 0 and 0.2')
     if any(v > 0 for v in mapping) and not (0 < mapping[0] < mapping[1] and 0 < mapping[2] < mapping[3]):
         raise ValueError('RPM mapping requires complete, ordered source and physical ranges')
 
@@ -141,6 +147,9 @@ def validate_audio(documents, pack_id, qualified, lookup, report):
                     else:
                         raise ValueError('unknown field or extra node ' + key)
                 check_ranges(numbers)
+                fraction = numbers['fNodeSwitchFraction']
+                if fraction and (values.get('sNodeBlend', '').lower() != 'switch' or not .5 < fraction < 1):
+                    raise ValueError('fNodeSwitchFraction requires switch mode and a value above 0.5 and below 1')
             except Incomplete as exc:
                 report.incomplete.append(f'{location}: {exc}')
             except (ValueError, OSError) as exc:

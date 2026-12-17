@@ -52,12 +52,37 @@ namespace Drivables::DrivingCameraClearance
 		return ride ? ride : PlayerSeat::Vehicle();
 	}
 
+	static unsigned s_exitHorse = 0, s_exitFrame = 0;
+	static bool s_exitCut = false;
+
+	void HorseExit(unsigned horseID)
+	{
+		s_exitHorse = horseID;
+		s_exitFrame = DrivablesFrame();
+		s_exitCut = horseID != 0;
+	}
+
+	static unsigned ExitHorse()
+	{
+		if (s_exitHorse && DrivablesFrame() - s_exitFrame > 2) {
+			s_exitHorse = 0;
+			s_exitCut = false;
+		}
+		return s_exitHorse;
+	}
+
+	static unsigned QueryOwner()
+	{
+		unsigned ride = Ridden();
+		return ride ? ride : ExitHorse();
+	}
+
 	struct ActorQuery {
 		unsigned owner = s_actorOwner, frame = s_actorFrame, generation = s_actorGeneration;
 
 		ActorQuery()
 		{
-			s_actorOwner = Ridden();
+			s_actorOwner = QueryOwner();
 			s_actorFrame = DrivablesFrame();
 			s_actorGeneration = s_generation;
 		}
@@ -72,7 +97,7 @@ namespace Drivables::DrivingCameraClearance
 
 	static bool ActorQueryActive()
 	{
-		return GetCurrentThreadId() == s_thread && s_actorOwner && s_actorOwner == Ridden()
+		return GetCurrentThreadId() == s_thread && s_actorOwner && s_actorOwner == QueryOwner()
 			&& s_actorFrame == DrivablesFrame() && s_actorGeneration == s_generation;
 	}
 
@@ -86,9 +111,11 @@ namespace Drivables::DrivingCameraClearance
 		} scope;
 		unsigned generation = s_generation, owner = s_actorOwner;
 		auto* ref = node ? CdeclCall<TESObjectREFR*>(0x56F930, node) : nullptr;
-		bool actor = ref && ref->IsActor();
+		bool onFoot = s_exitHorse && !Ridden();
+		bool actor = ref && (onFoot ? ref->refID == owner : ref->IsActor());
 		bool rejected = s_rejectNodeOriginal(node);
-		if (actor && generation == s_generation && owner == Ridden() && ActorQueryActive()) {
+		if (actor && generation == s_generation && owner == QueryOwner() && ActorQueryActive() && (!onFoot || !Ridden())) {
+			if (onFoot) s_exitFrame = DrivablesFrame();
 			++s_actorSkips;
 			return true;
 		}
@@ -111,6 +138,10 @@ namespace Drivables::DrivingCameraClearance
 	{
 		//a passenger's view passes through the ride that carries it
 		if (body && PlayerSeat::Carries(Reference(body))) return true;
+		if (body && s_exitHorse && !Ridden() && ActorQueryActive() && Reference(body) == s_exitHorse) {
+			s_exitFrame = DrivablesFrame();
+			return true;
+		}
 		if (!body || !s_ignoreCount || s_ignoreOwner != GetPlayerVehicle() || DrivablesFrame() - s_ignoreFrame > 1) return false;
 		unsigned ref = Reference(body);
 		for (unsigned i = 0; i < s_ignoreCount; i++)
@@ -182,10 +213,16 @@ namespace Drivables::DrivingCameraClearance
 		bool valid = capturedPlayerID && anchor && Finite(captured);
 		//called straight from 0x94b7d2: the look-at point is ebp-0x16c, desired is ebp-0x12c, LookAt reads it at 0x94bbbd
 		NiVector3* look = desired && (UInt32)_ReturnAddress() == 0x94B7D7 ? (NiVector3*)((UInt8*)desired - 0x40) : nullptr;
+		if (look && valid && !vehicle && !PlayerSeat::Vehicle() && !ExitHorse())
+			ChaseOrbit::SampleFootAnchor(player, captured);
+		bool restored = look && valid && ChaseOrbit::RestoreResumeAnchor(vehicle, player, captured, *desired, *look);
+		if (restored) instant = 1;
 		NiVector3 centre = captured;
 		bool framed = false;
 		bool reshaped = valid && look && Finite(*desired) && Finite(*look)
 			&& ChaseOrbit::Reshape(*desired, captured, *look, centre, framed);
+		reshaped |= restored;
+		framed |= restored;
 		NiVector3 requested = desired ? *desired : NiVector3(0, 0, 0);
 		NiVector3 mouse = reshaped ? NiVector3(look->x - requested.x, look->y - requested.y, look->z - requested.z) : NiVector3(0, 0, 0);
 		float dx = requested.x - centre.x, dy = requested.y - centre.y, dz = requested.z - centre.z;
@@ -193,6 +230,11 @@ namespace Drivables::DrivingCameraClearance
 		framed = reshaped && framed && Finite(centre) && std::isfinite(length) && length > 1;
 		s_nativeHitRef = 0;
 		s_capture = true;
+		if (s_exitCut && !vehicle && !PlayerSeat::Vehicle() && valid && ExitHorse()
+			&& player == PlayerCharacter::GetSingleton()) {
+			instant = 1;
+			s_exitCut = false;
+		}
 		if (framed) {
 			//0x94a0c0 keeps only the direction from its anchor and clamps the length between these two settings
 			float* maxLength = (float*)(kSetting_ChaseCameraMax + 4);
@@ -204,7 +246,7 @@ namespace Drivables::DrivingCameraClearance
 				if (*maxLength == length) *maxLength = savedMax;
 				if (*minLength == length) *minLength = savedMin;
 			}
-		} else s_original(player, desired, anchor, instant);
+		} else s_original(player, desired, restored ? &captured : anchor, instant);
 		s_capture = false;
 		//only plain values survive a chained hook, which may run arbitrary plugin code
 		if (generation == s_generation && frame == DrivablesFrame()
@@ -319,7 +361,7 @@ namespace Drivables::DrivingCameraClearance
 		if (other && other->GetWorldObj() == collector->self) return;
 		if (other && ActorQueryActive()) {
 			auto* ref = other->GetParentRef();
-			if (ref && ref->IsActor()) {
+			if (ref && (Ridden() ? ref->IsActor() : ref->refID == s_actorOwner || ref->refID == s_anchorPlayer)) {
 				++s_actorSkips;
 				return;
 			}
@@ -372,6 +414,27 @@ namespace Drivables::DrivingCameraClearance
 			Cast(position, position, true);
 		}
 	};
+
+	bool HorseExitPath(PlayerCharacter* player, unsigned horse, const NiVector3& previous, const NiVector3& desired, const NiVector3& native)
+	{
+		if (GetCurrentThreadId() != s_thread || s_busy || !player || player != PlayerCharacter::GetSingleton()
+			|| !horse || Ridden() || ExitHorse() != horse || *(const UInt8*)0x94A34E != 0x74) return false;
+		auto* phantom = player->cameaCollision ? player->cameaCollision->phantom00 : nullptr;
+		auto* object = phantom ? (hkpWorldObject*)phantom->refObject : nullptr;
+		if (!object || !object->pWorld || !object->cdBody.shape || *(UInt32*)object->cdBody.shape != kVtbl_hkpSphereShape) return false;
+		s_exitFrame = DrivablesFrame();
+		unsigned generation = s_generation;
+		Point last = PointOf(previous), end = PointOf(desired), target = PointOf(native);
+		s_busy = true;
+		bool clear;
+		{
+			SpaceQuery space(phantom, object);
+			clear = space.ClearPoint(end) && space.ClearPath(target, end)
+				&& (CameraObstructionPolicy::Length(last - end) < 0.01f || space.ClearPath(last, end));
+		}
+		s_busy = false;
+		return clear && generation == s_generation && s_exitHorse == horse && !Ridden() && player == PlayerCharacter::GetSingleton();
+	}
 
 	bool HandoffPath(PlayerCharacter* player, const NiVector3& from, const NiVector3& to)
 	{

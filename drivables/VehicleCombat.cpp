@@ -1,4 +1,5 @@
 #include "drivables/MountedMelee.h"
+#include "drivables/CowboyLasso.h"
 #include "drivables/HorseFalls.h"
 #include "drivables/HorseGunfire.h"
 #include "drivables/WeaponFire.h"
@@ -81,8 +82,11 @@
 #include "drivables/RideApi.h"
 #include "drivables/OrganicHits.h"
 #include "drivables/RunOverPush.h"
+#include "drivables/MountCharge.h"
+#include "drivables/MountChargePolicy.h"
 #include "drivables/ActorVelocity.h"
 #include "drivables/PlayerSide.h"
+#include "drivables/HungParts.h"
 
 namespace Drivables {
 	struct CombatProxyEntry {
@@ -2447,6 +2451,7 @@ namespace Drivables {
 		}
 		bool toggleKey = s_cfg.driveByWeapons && !s_mountPhase && RideControls::Held(RideControls::Action::WeaponToggle);
 		bool togglePressed = toggleKey && !s_dbPrevToggleKey;
+		if (!s_dbDrawn) togglePressed = HungParts::Toggle(s_vehRefID, togglePressed);
 		if (togglePressed) {
 			ClearMountedReadyItem();
 			ContChangesEntry* equipped = pc->baseProcess->GetWeaponInfo();
@@ -2484,7 +2489,7 @@ namespace Drivables {
 		if (suppressAim) s_dbLookFireBlocked = fire;
 		else if (!fire) s_dbLookFireBlocked = false;
 		//a configured vehicle gun reserves left click even while stowed or tier-locked
-		if (!s_cfg.weaponLow && !suppressAim && !s_mountPhase && !s_dbDrawn
+		if (!s_cfg.weaponLow && !HungParts::Armed(s_vehRefID) && !suppressAim && !s_mountPhase && !s_dbDrawn
 			&& pressed && !togglePressed && !readyItemHandled
 			&& !HorseGunPose::WeaponChangeQueued(process)) {
 			ContChangesEntry* equipped = process->GetWeaponInfo();
@@ -2513,8 +2518,7 @@ namespace Drivables {
 			&& aimWeapon->eWeaponType > TESObjectWEAP::kWeapType_TwoHandMelee;
 		float mountedAimYaw = 0;
 		bool mountedAimInArc = !ranged || MountedAimWithinFireArc(&mountedAimYaw);
-		bool aimHeld = MountInput::ControlState(eCtrlID_AimBlock, kKeyState_Pressed)
-			|| MountInput::ControlState(eCtrlID_AimBlock, kKeyState_Held);
+		bool aimHeld = RideControls::Held(RideControls::Action::Aim);
 		bool engineAiming = UpdateMountedAim(pc,
 			RiderGunMode() != HorseGunPose::kRiderNone && armed && ranged
 				&& !switchPending && !suppressAim && !s_dbReloadWeaponID
@@ -2574,6 +2578,10 @@ namespace Drivables {
 		}
 		if (weap->eWeaponType <= TESObjectWEAP::kWeapType_TwoHandMelee) {
 			ClearDriveByReload();
+			if (CowboyLasso::IsLassoWeapon(weap->refID)) {
+				CowboyLasso::UpdateMounted(pc, aimHeld, fire, suppressAim ? false : pressed, dt, suppressAim);
+				return;
+			}
 			swingFrame.updated = true;
 			UpdateMountedSwing(pc, weap, suppressAim ? false : pressed, dt);
 			return;
@@ -2769,8 +2777,9 @@ namespace Drivables {
 				else i++;
 			}
 		}
+		bool spiked = !ragdollOnly && !mount && HungParts::Spiked(s_vehRefID, s_cur->planarMotion.speed >= 0);
 		bool armed = !ragdollOnly && !mount
-			&& Persist(s_vehRefID, s_cfg).tier >= s_cfg.weaponTier;
+			&& (spiked || Persist(s_vehRefID, s_cfg).tier >= s_cfg.weaponTier);
 		float minSpd = ragdollOnly ? s_cfg.runOverMinSpeed * 0.5f
 								   : (armed ? s_cfg.runOverMinSpeed * 0.5f : s_cfg.runOverMinSpeed);
 		if (fabsf(s_cur->planarMotion.speed) < minSpd) return;
@@ -2793,6 +2802,8 @@ namespace Drivables {
 		//collect first, damage after: PushActorAway/damage may mutate the contact array mid-walk
 		UInt32 victims[8];
 		UInt32 numVictims = 0;
+		UInt32 hulls[MountCharge::kMaxHulls];
+		unsigned numHulls = 0;
 		for (int i = 0; i < numBodies && numVictims < 8; i++) {
 			TESObjectREFR* hit = nullptr;
 			if (cc) {
@@ -2802,7 +2813,14 @@ namespace Drivables {
 				TESForm* form = LookupForm(hullHits[i]);
 				if (form && form->IsActor()) hit = (TESObjectREFR*)form;
 			}
-			if (!hit || hit == veh || !hit->IsActor()) continue;
+			if (!hit || hit == veh) continue;
+			if (mount && OneBody::IsHull(hit->refID)) {
+				bool met = false;
+				for (unsigned h = 0; h < numHulls; h++) met = met || hulls[h] == hit->refID;
+				if (!met && numHulls < MountCharge::kMaxHulls) hulls[numHulls++] = hit->refID;
+				continue;
+			}
+			if (!hit->IsActor()) continue;
 			if (hit == PlayerCharacter::GetSingleton() && s_playerSession.driving) continue;
 			if (IsCombatSurrogate(hit->refID)) continue;
 			Actor* victim = (Actor*)hit;
@@ -2873,7 +2891,11 @@ namespace Drivables {
 			//engine's stop-idle path) and fights the parked hold
 			if (!vehicleVictim) {
 				TESForm* base = victim->baseForm;
-				RunOverPush::Hit(victim, src, launch, forwardX, forwardY, ragdoll, !ragdollOnly && !mount, s_cfg);
+				float throwX = forwardX, throwY = forwardY;
+				if (mount)
+					MountChargePolicy::ThrowDirection(forwardX, forwardY, victim->position.x - src->position.x,
+						victim->position.y - src->position.y, s_cfg.dynamicsHalfTrack, throwX, throwY);
+				RunOverPush::Hit(victim, src, launch, throwX, throwY, ragdoll, !ragdollOnly && !mount, s_cfg);
 				if (s_cur != session || s_vehRefID != vehicleID || SpawnedActorWorld() != world
 					|| ResolveVehicleRef() != src) break;
 				form = LookupForm(victims[v]);
@@ -2892,5 +2914,7 @@ namespace Drivables {
 					ProvokeRider(survivor->refID, kCombatProxy_Ram);
 			}
 		}
+		if (!numHulls || s_cur != session || s_vehRefID != vehicleID || SpawnedActorWorld() != world) return;
+		MountCharge::Strike(ResolveVehicleRef(), hulls, numHulls, hitSpeed, forwardX, forwardY, s_cfg);
 	}
 }

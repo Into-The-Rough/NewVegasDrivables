@@ -133,6 +133,16 @@ int main() {
  b.filterInfo|=0x4000;Check(&a,&b,false);b.filterInfo=originalB;
  nativeResult=1;a.owner=&npc;Check(&a,&b,true);a.owner=&player;nativeResult=0;
  assert(!H::IgnoreMountedPair(&a,&b));
+ H::SetApproachHorse(mount.refID);
+ for(unsigned native : {0u,1u}) {
+  nativeResult=native;
+  Check(&childA,&childB,false);Check(&b,&a,false);
+  assert(H::IgnoreMountedPair(&childB,&childA));
+  TESObjectREFR stranger{mount.refID+1,&horse};
+  b.owner=&stranger;Check(&a,&b,true);assert(!H::IgnoreMountedPair(&a,&b));b.owner=&mount;
+  a.owner=&npc;Check(&a,&b,native!=0);a.owner=&player;
+ }
+ H::SetApproachHorse(0);nativeResult=0;Check(&a,&b,true);
  M::s_pairs.Bind(player.refID,mount.refID);M::s_active.store(true);
  Check(&a,&b,false);assert(H::IgnoreMountedPair(&a,&b)&&H::IgnoreMountedPair(&b,&a));
  M::s_addPoint[0]=reinterpret_cast<M::AddPoint>(Point);M::s_addRootPoint[0]=reinterpret_cast<M::AddRootPoint>(Root);

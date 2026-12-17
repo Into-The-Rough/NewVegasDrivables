@@ -25,7 +25,7 @@ for wiring in ["UInt32SettingsPromptCount(){returnGlobalSelected()?kSettingsProm
                "case4:RequestClose(via);break;",
                "elseif(s_resetPrompt.open)UpdateResetPromptInput(togglePressed);",
                "DrawResetPrompt(draw,canvas,display);DrawClosePrompt(draw,canvas,display);",
-               "focus.closePrompt=s_closePrompt.open||s_resetPrompt.open||s_insanePromptOpen;",
+               "focus.closePrompt=s_closePrompt.open||s_resetPrompt.open||s_insanePromptOpen||GarageManage::IsOpen();",
                "s_closePrompt.Reset();s_resetPrompt.Reset();"]:
     assert wiring in flat, wiring
 assert "GlobalSelected()&&s_keyCaptureSetting<0&&(KeyPressed(kKeyDelete)||PadButtonPressed(kXboxMask_BACK)))OpenResetPrompt();" in flat

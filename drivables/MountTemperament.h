@@ -26,6 +26,7 @@ namespace Drivables::MountTemperament
 	};
 
 	void Reset(State& state);
+	void Soothe(State& state);
 	void Frighten(State& state, Actor* mount, const NiVector3* source,
 		float strength, const char* why, const Ride& ride);
 	void PollHealth(State& state, Actor* mount, PlayerCharacter* rider, const Ride& ride, float dt);

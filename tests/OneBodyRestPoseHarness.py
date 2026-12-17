@@ -17,6 +17,8 @@ while depth:
     depth += (source[end] == '{') - (source[end] == '}')
     end += 1
 reset = source[start:end]
+start = source.index('void RequestParkedDatum(')
+reset += source[start:source.index('void ReleaseParked(', start)]
 
 
 def matrix(node):
@@ -74,6 +76,10 @@ prefix = r'''
 #include <cstddef>
 #define __cdecl
 #define __thiscall
+#include <unordered_map>
+using UInt32 = unsigned;
+struct State { bool datumPending = false; float datumRetryWait = 0; };
+std::unordered_map<unsigned, State> s_hulls;
 using UInt8 = unsigned char;
 struct NiMatrix33 { float m[9]; };
 struct Vector { float x, y, z; };
@@ -100,6 +106,14 @@ void Multiply(const NiMatrix33& m, const float* v, float* out) {
     for (int r=0; r<3; ++r) out[r] = m.m[r*3]*v[0] + m.m[r*3+1]*v[1] + m.m[r*3+2]*v[2];
 }
 int main() {
+    RequestParkedDatum(1);
+    assert(s_hulls.empty());
+    auto& state = s_hulls[1];
+    RequestParkedDatum(1);
+    assert(state.datumPending && state.datumRetryWait == 0);
+    state.datumRetryWait = 8;
+    for (int i=0;i<320;++i) RequestParkedDatum(1);
+    assert(state.datumRetryWait == 8);
     ResetBaseRest(nullptr); assert(!updates && !logs);
     hasRoot=false; ResetBaseRest(&ref); assert(!updates && !logs); hasRoot=true;
     hasBase=false; ResetBaseRest(&ref); assert(!updates && !logs); hasBase=true;

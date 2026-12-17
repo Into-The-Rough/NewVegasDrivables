@@ -74,6 +74,8 @@ namespace Drivables::RideControls {
 
 	uint8_t PadCode(Action) { return kPadNone; }
 
+	uint8_t KitPadCode(Action) { return kPadNone; }
+
 	Binding KeyBinding(Action action) { return DefaultKey(action); }
 
 	uint64_t PresentMask() { return ~0ull; }
@@ -132,6 +134,9 @@ int main(int argc, char** argv)
 		H::RequestVehicleChoice();
 		assert(!H::VehicleChoiceWaiting());
 		assert(H::HorseGuides() == 0);
+		H::CompleteGuide(1);
+		H::CompleteGuide(4);
+		assert(H::ReadGuides() == 5);
 		H::CompleteHorseGuide(1);
 		H::CompleteHorseGuide(1);
 		assert(H::HorseGuides() == 1 && ini["iHorseGuides"] == "1");
@@ -155,16 +160,28 @@ int main(int argc, char** argv)
 		inputs.ride = R::Ride::Car;
 		H::Update(inputs, .1f);
 		assert(H::InspectionGuidePending());
+		input.keyBinds[R::kActivate] = 44;
+		inputs.crusherBed = true;
+		H::Card cards[2];
+		assert(!H::AlertCards(cards, 2));
+		for (int i = 0; i < 6; ++i) H::Update(inputs, .1f);
+		assert(H::AlertCards(cards, 2) == 1 && cards[0].segments[0].key);
+		assert(!strcmp(cards[0].segments[0].text, "KEY"));
+		inputs.crusherBed = false;
+		H::Update(inputs, .1f);
+		assert(!H::AlertCards(cards, 2));
 		H::InspectionGuideShown();
 		assert(!H::InspectionGuidePending() && ini["bInspectionShown"] == "1");
 		H::InspectionGuideShown();
 		assert(ini["bInspectionShown"] == "1");
 	} else if (scenario == "reload_shown") {
 		assert(H::Enabled() && !H::InspectionGuidePending());
+		assert(H::ReadGuides() == 5);
 		assert(H::HorseGuides() == 3);
 		H::Reset();
 		assert(H::Enabled() && H::ChoiceAnswered() && H::InspectionGuidePending());
 		assert(!H::Learned("car.service") && ini["bInspectionShown"] == "0");
+		assert(!H::ReadGuides() && ini["iReadGuides"] == "0");
 		assert(H::HorseGuides() == 0 && ini["iHorseGuides"] == "0" && !H::Learned("horse.viewsteer"));
 		H::SetEnabled(false);
 		assert(!H::InspectionGuidePending());

@@ -19,6 +19,7 @@ namespace Drivables
 	void EnsureActivatePromptFor(TESObjectREFR* ref, const Config& config);
 	void ClearActivatePrompt(TESObjectREFR* ref);
 	void UpdateOneBodyPrompt(TESObjectREFR* ref);
+	void UpdateHitchingPostPrompt(TESObjectREFR* ref, const char* horseName);
 	void UpdateRobProximity(TESObjectREFR* ref);
 	void ResetRobPrompts();
 }

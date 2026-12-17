@@ -103,9 +103,9 @@ def validate_features(documents, pack_id, report, lookup, qualified, form_patter
                     report.error(loc, 'parts records must belong to a group in their own pack')
                 siblings = groups.setdefault((kind, group), [])
                 siblings.append(values)
-                if kind in ('Bonnet', 'Boot') and len(siblings) > 1:
-                    report.error(loc, 'only one ' + kind.lower() + ' per parts set')
-                slot_key = {'Door': 'iSide', 'Bumper': 'iSlot', 'RearLamp': 'iSlot', 'Glass': 'sShape'}.get(kind)
+                if kind in ('Bonnet', 'Boot', 'SteeringWheel') and len(siblings) > 1:
+                    report.error(loc, 'only one ' + {'SteeringWheel': 'steering wheel'}.get(kind, kind.lower()) + ' per parts set')
+                slot_key = {'Door': 'iSide', 'Bumper': 'iSlot', 'RearLamp': 'iSlot', 'Glass': 'sShape', 'Gauge': 'sNode'}.get(kind)
                 if slot_key:
                     slot = kind, group, values.get(slot_key)
                     if slot in consumed_slots:
@@ -123,6 +123,19 @@ def validate_features(documents, pack_id, report, lookup, qualified, form_patter
                     for key in ('sIntactLens', 'sIntactGlow'):
                         if not values.get(key):
                             report.error(loc, key + ' required with bIntactLayers=1')
+                if kind == 'SteeringWheel' and parsed.get('fLockDegrees', 0) > 1080:
+                    report.error(loc, 'fLockDegrees must not exceed 1080')
+                if kind == 'Gauge':
+                    if values.get('sReading') not in ('speed', 'rpm', 'fuel', 'condition', 'throttle'):
+                        report.error(loc, 'gauge reading must be speed, rpm, fuel, condition or throttle')
+                    if 'sUnits' in values and (values['sUnits'] not in ('mph', 'kmh') or values.get('sReading') != 'speed'):
+                        report.error(loc, 'sUnits must be mph or kmh and applies to speed gauges only')
+                    if values.get('sMotion', 'turn') not in ('turn', 'slide'):
+                        report.error(loc, 'gauge motion must be turn or slide')
+                    if values.get('sMotion') == 'slide' and not ('fStart' in values and 'fSweep' in values):
+                        report.error(loc, 'slide gauges require fStart and fSweep')
+                    if len(siblings) > 7:
+                        report.error(loc, 'gauge capacity is 7')
                 if kind == 'Bumper' and parsed.get('fContactInset', 16) < 0:
                     report.error(loc, 'fContactInset must be nonnegative')
                 if 'vMinimum' in parsed and 'vMaximum' in parsed:

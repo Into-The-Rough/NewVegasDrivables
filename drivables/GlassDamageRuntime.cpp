@@ -1,6 +1,8 @@
 #include "nvse/GameAPI.h"
+#include "ScrapyardCrusher.h"
 #include "nvse/GameObjects.h"
 #include "GlassDamageRuntime.h"
+#include "HungParts.h"
 #include "GlassDamageAccess.h"
 #include "VehicleGlass.h"
 #include "VehicleAddonParts.h"
@@ -77,9 +79,11 @@ namespace Drivables
 	static void ApplyGlassPanels(TESObjectREFR* veh, const VehicleGlassPanel* panels,
 		UInt32 count, UInt8 state)
 	{
+		if (ScrapyardCrusher::Pressing(veh)) state = 0xFF;
 		if (!veh || !veh->baseForm) return;
 		const UInt32 id = veh->refID, base = veh->baseForm->refID;
 		const UInt8* originalRoot = GetVehicleNode(veh);
+		if (originalRoot) HungParts::RefreshFilms(veh, state);
 		for (UInt32 i = 0; i < count; i++) {
 			TESForm* form = LookupForm(id);
 			if (form != veh || form->typeID != kFormType_TESObjectREFR) return;

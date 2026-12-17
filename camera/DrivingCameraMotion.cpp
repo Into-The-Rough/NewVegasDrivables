@@ -3,6 +3,10 @@
 #include "nvse/GameOSDepend.h"
 #include "DrivingCameraMotion.h"
 #include "ChaseOrbit.h"
+#include "DrivingCameraHandoffPolicy.h"
+#include "drivables/HorseBoarding.h"
+#include "drivables/RideTransition.h"
+#include "drivables/LivingMount.h"
 #include "RideViews.h"
 #include "DrivingFov.h"
 #include "CameraLookDiagnostics.h"
@@ -19,6 +23,7 @@
 #include "drivables/HorseLook.h"
 #include "drivables/HorseAnimTrace.h"
 #include "drivables/RideControls.h"
+#include "drivables/HungParts.h"
 #include "drivables/RideApi.h"
 #include "drivables/Log.h"
 #include <cmath>
@@ -28,6 +33,8 @@ namespace Drivables::DrivingCameraMotion
 {
 	static State s_state;
 	static bool s_holdLook = false;
+	static float s_exitPhase = 0;
+	static NiVector3 s_exitLanding;
 	constexpr UInt32 kCameraProbeLayer = 37;
 	constexpr UInt32 kCollisionGroupMask = 0xFFFF0000;
 	using DrivingDynamics::Approach;
@@ -375,7 +382,7 @@ namespace Drivables::DrivingCameraMotion
 				: 0;
 			if (!config.hopper) state.hopperRide = HopperRideHeight::State();
 			if (orbitOwner) ChaseOrbit::Arm(config, framed ? frame.vehicleID : 0, framed ? frame.vehicleID : 0,
-				config.fixedWing && Plane::AimHeld(), config.hopper && framed ? -hopperOffset : 0,
+				(config.fixedWing && Plane::AimHeld()) || HungParts::FreeLook(frame.vehicleID), config.hopper && framed ? -hopperOffset : 0,
 				frame.motion.airborne, dt);
 			if (cameraMotionScale <= 0) state.shakeX = state.shakeZ = 0;
 			//lateral lean, shake and vertical lag use camera-space shoulder offsets
@@ -467,6 +474,7 @@ namespace Drivables::DrivingCameraMotion
 			state.smoothYaw = heading;
 			state.previousYaw = heading;
 			state.mountLookHold = 0;
+			state.lookBackBlend = 0;
 			SetAngleZ(pc, pc->rotation.x, 0, heading);
 		}
 		else if (freeLook) {
@@ -474,22 +482,24 @@ namespace Drivables::DrivingCameraMotion
 			HorseLook::state.View(yaw, pitch);
 			state.smoothYaw = state.previousYaw = heading;
 			state.mountLookHold = 0;
+			state.lookBackBlend = 0;
 			SetAngleZ(pc, pitch, 0, yaw);
-		}
-		else if (lookKey) {
+		} else if (lookKey || state.lookBackBlend > 0.001f) {
+			constexpr float kLookBackRate = 6.25f;
+			float step = std::isfinite(dt) && dt > 0 ? kLookBackRate * dt : 1.0f;
+			state.lookBackBlend = lookKey ? std::fmin(1.0f, state.lookBackBlend + step)
+										  : std::fmax(0.0f, state.lookBackBlend - step);
+			float eased = DrivingDynamics::Smooth(state.lookBackBlend);
 			state.smoothYaw = state.previousYaw = heading;
 			state.mountLookHold = 0;
 			SetAngleZ(pc, pc->rotation.x, 0,
-				LivingMount::WrapAngle(heading + 3.14159265f));
-		}
-		else if (state.lookBack) {
-			state.smoothYaw = state.previousYaw = heading;
-			state.mountLookHold = 0;
-			SetAngleZ(pc, pc->rotation.x, 0, heading);
+				LivingMount::WrapAngle(heading + 3.14159265f * eased));
 		} else if (viewSteer && HorseLook::state.returning) {
 			state.smoothYaw = state.previousYaw = heading;
 			state.mountLookHold = 0;
-			SetAngleZ(pc, pc->rotation.x, 0, HorseLook::state.Return(pc->rotation.z, state.lastYaw, dt));
+			float pitch = pc->rotation.x;
+			float yaw = HorseLook::state.Return(pc->rotation.z, state.lastYaw, pitch, state.lastPitch, dt);
+			SetAngleZ(pc, pitch, 0, yaw);
 		} else if (viewSteer) {
 			//the view is the intent, so it only drifts back behind the horse while the
 			//mouse rests. a hard turn leaves it trailing and the horse turns in frame
@@ -531,28 +541,37 @@ namespace Drivables::DrivingCameraMotion
 		state.seatLift = seatLift;
 	}
 
-	void MountBoom(const Config& config, float dt, float seatHeight, bool firstPerson, bool airborne)
+	void MountBoom(const Config& config, float dt, float seatHeight, bool firstPerson, bool airborne, bool steppingOff)
 	{
 		State& state = s_state;
 		float cameraStep = 6.5f * dt;
 		if (cameraStep > 1.0f) cameraStep = 1.0f;
 		//a horse has no hull to frame, its views step its own boom by the shared gaps around mid
 		float viewDelta = RideViews::Cycles(config) ? RideViews::Gap(config) - config.camFrameGap : 0;
-		state.distance += (config.camDistMin + viewDelta + CamTrim::Dist() - state.distance) * cameraStep;
-		*(float*)(kSetting_ChaseCameraMax + 4) = state.distance;
-		*(float*)(kSetting_VanityWheelMin + 4) = state.distance;
-		//the on-foot zoom would aim the boom and steer a drawn weapon's camera, the ride's own length does
-		*(float*)kEngine_ChaseZoom = state.distance;
-		*(float*)(kSetting_OverShoulderPosX + 4) = 0;
+		float rideDist = config.camDistMin + viewDelta + CamTrim::Dist();
 		//the low seat drops the camera anchor with the actor, the shoulder height pays
 		//it back so the framing and every saved trim stay where the high seat had them
 		float seatLift = config.mountLowSeat && !firstPerson ? config.seatZOffset - seatHeight : 0;
-		*(float*)(kSetting_OverShoulderPosZ + 4) = config.camOffsetZ + CamTrim::Height() + seatLift;
-		if (!firstPerson) ChaseOrbit::Arm(config, 0, GetPlayerVehicle(), false, 0, airborne, dt);
+		float rideShoulderZ = config.camOffsetZ + CamTrim::Height() + seatLift;
+		state.distance += (rideDist - state.distance) * cameraStep;
+		unsigned ride = GetPlayerVehicle();
+		float phase = steppingOff && !firstPerson ? RideTransition::HorseExitPhase(ride, s_exitLanding) : 0;
+		s_exitPhase = LivingMount::Approach(s_exitPhase, phase, 1.5f * dt / HorseBoarding::kJogSeconds);
+		float weight = firstPerson ? 0.f : DrivingCameraHandoffPolicy::Ease(s_exitPhase);
+		float distance = state.distance, shoulderX = 0;
+		if (weight > 0) BlendOnFootFraming(weight, distance, shoulderX, rideShoulderZ);
+		*(float*)(kSetting_ChaseCameraMax + 4) = distance;
+		*(float*)(kSetting_VanityWheelMin + 4) = distance;
+		//the on-foot zoom would aim the boom and steer a drawn weapon's camera, the ride's own length does
+		*(float*)kEngine_ChaseZoom = distance;
+		*(float*)(kSetting_OverShoulderPosX + 4) = shoulderX;
+		*(float*)(kSetting_OverShoulderPosZ + 4) = rideShoulderZ;
+		if (!firstPerson) ChaseOrbit::Arm(config, 0, ride, false, 0, airborne, dt, steppingOff, weight, &s_exitLanding);
 	}
 
 	void InitializeMount(PlayerCharacter* pc, const Config& config, float heading)
 	{
+		s_exitPhase = 0;
 		s_state.smoothYaw = s_state.previousYaw = heading;
 		s_state.lastYaw = heading;
 		//a horse steers toward the view, so its view starts on the heading whatever the mount look

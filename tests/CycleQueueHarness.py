@@ -83,6 +83,7 @@ struct Config {
 };
 inline bool UsesTyreContact(const Config& c){return !c.hoverBike;}
 struct {bool horseGaitLadder=false;} s_cfgGlobal;
+namespace EasyBikes {template<class C> unsigned Preset(const C& c) {return c.handlingPreset;}}
 '''+extract(braking,'inline float PlanningBraking(')+r'''
 namespace HorseGaitPolicy {
 '''+gait+r'''
@@ -195,7 +196,7 @@ FrameInput productionInput(VehicleSessionState& bank,const DriveActions& s_actio
 '''+unpack+r'''
  float steerInput=steer;steer=0;
  float s_motorcycleIntent=0,s_motorcycleControl=0,s_fSteerDeg=0,motorcycleRiderCommand=0;
- struct {float footDown;} request{s_aiDriving?0:MotorcycleDabWeight()};
+ struct {float footDown;unsigned handlingPreset;} request{s_aiDriving?0:MotorcycleDabWeight(),s_cfg.handlingPreset};
 '''+extract((root/'drivables/SteeringRuntime.cpp').read_text(),'if (balanceSteering) {').replace('if (balanceSteering)', 'if (true)',1).replace('request.plannedBicycle','s_aiDriving && s_cur->rideNavMode==kNav_Race').replace('motion.headingRate','s_fSpeedAlpha').replace('state.motorcycleIntent','s_motorcycleIntent').replace('state.motorcycleControl','s_motorcycleControl').replace('state.fSteerDeg','s_fSteerDeg')+r'''
  float steering=steer,differentialSteering=0,motorcycleLateralG=steeringEnvelope.lateralG;
  bool boost=false,parkHold=false;float gradeAcceleration=0,normalAcceleration=9.81f,stabilityBrake=0;unsigned stabilityBrakePatch=0;

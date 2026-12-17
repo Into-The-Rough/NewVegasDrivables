@@ -27,8 +27,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ONEBODY = ROOT / "mod/meshes/drivables/motor_chariot/motor_chariot_onebody.nif"
 HULK = ROOT / "mod/meshes/drivables/motor_chariot/motor_chariot_hulk.nif"
 DROPPED_PREFIXES = ("HeadlightCone", "HeadlampDead", "HeadlampGlow", "Headlight",
-	"BrakeLights", "ReverseLights", "TireSmoke", "TireDust", "EngineSmoke",
-	"Chariot", "DrvTyre", "DrvWheelRest")
+	"BrakeLights", "ReverseLights", "RearLamp", "TireSmoke", "TireDust", "EngineSmoke",
+	"Chariot", "MotorChariotInstruments", "DrvTyre", "DrvWheelRest")
 WHEELS = ("WheelFL", "WheelFR", "WheelRL", "WheelRR", "WheelR2L", "WheelR2R")
 HULK_TEXTURES = {
 	"textures\\drivables\\motor_chariot_cart_d.dds": "textures\\drivables\\motor_chariot_cart_hulk_d.dds",

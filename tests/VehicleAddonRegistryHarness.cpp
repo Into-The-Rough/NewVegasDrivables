@@ -116,7 +116,7 @@ namespace CarAnim
 {
 	bool IsBuiltinDriverPack(const char* id) { return !std::strcmp(id, "drivables:hotrod"); }
 	bool IsBuiltinTransitionPack(const char* id) { return !std::strcmp(id, "drivables:hotrod") || !std::strcmp(id, "drivables:type736"); }
-	unsigned BuiltinTransitionDoors(const char* id) { return !std::strcmp(id, "drivables:hotrod") ? 3 : 0; }
+	unsigned BuiltinTransitionClipDoor(const char* id) { return !std::strcmp(id, "drivables:hotrod") ? 1 : 0; }
 }
 
 int main(int argc, char** argv)
@@ -168,36 +168,56 @@ int main(int argc, char** argv)
 		Write(root / "alpha/vehicles.ini", vehicle);
 		const auto& profiles = *Load();
 		Check(doorless ? profiles.size() == 1 : profiles.empty(),
-			doorless ? "builtin doorless clip remains usable without parts" : "builtin transition requires its authored doors exactly as custom transitions");
-	}
-	else if (mode == "conflicts") {
+			doorless ? "builtin doorless clip remains usable without parts" : "builtin transition requires the door its clip opens");
+	} else if (mode == "builtin_one_door") {
+		Pack("alpha", "Alpha.esp", "sTransitionPack=drivables:hotrod\nsParts=alpha:body\n");
+		auto vehicle = Read(root / "alpha/vehicles.ini");
+		Replace(vehicle, "sDriverIdleID=FalloutNV.esm|003BCB", "sDriverPack=drivables:hotrod");
+		Write(root / "alpha/vehicles.ini", vehicle);
+		Feature("alpha", "sParts", "doors.ini", "[Door left]\nsParts=alpha:body\niSide=0\nsNode=DoorL\nsMarker=DoorLDebris\nsProp=Alpha.esp|001235\nvCenterOffset=0,0,0\nvMinimum=-10,-10,0\nvMaximum=10,10,10\n");
+		const auto& profiles = *Load();
+		Check(profiles.size() == 1, "a one-door ride borrows a two-door builtin clip through the door the clip opens");
+	} else if (mode == "instruments") {
+		const std::string parts = "[SteeringWheel wheel]\nsParts=alpha:body\nsNode=Wheel\nfLockDegrees=360\n"
+								  "[Gauge speed]\nsParts=alpha:body\nsNode=NeedleSpeed\nsReading=speed\nfMaximum=160\n"
+								  "[Gauge fuel]\nsParts=alpha:body\nsNode=FuelBar\nsReading=fuel\nfMaximum=1\nsMotion=slide\nfStart=0\nfSweep=2\n";
+		Pack("alpha", "Alpha.esp", "sParts=alpha:body\n");
+		Feature("alpha", "sParts", "parts.ini", parts);
+		Pack("beta", "Beta.esp");
+		Feature("beta", "sParts", "parts.ini", "[SteeringWheel wheel]\nsParts=delta:body\nsNode=Wheel\nfLockDegrees=360\n");
+		Pack("gamma", "Gamma.esp", "sParts=gamma:body\n");
+		std::string many;
+		for (unsigned i = 0; i < 8; ++i)
+			many += "[Gauge g" + std::to_string(i) + "]\nsParts=gamma:body\nsNode=Needle" + std::to_string(i) + "\nsReading=rpm\nfMaximum=6000\n";
+		Feature("gamma", "sParts", "parts.ini", many);
+		const auto& profiles = *Load();
+		Check(profiles.size() == 1 && Find(profiles, "alpha:coupe"), "own steering wheel and gauges publish, foreign or over-capacity sets reject their pack");
+		const auto& features = VehicleAddons::Features();
+		Check(features.steeringWheels.size() == 1 && features.steeringWheels[0].node == "Wheel" && features.steeringWheels[0].lockDegrees == 360, "steering wheel published with owner");
+		Check(features.gauges.size() == 2 && features.gauges[1].slide && features.gauges[1].sweep == 2, "gauges published in declaration order");
+	} else if (mode == "conflicts") {
 		Pack("alpha", "Alpha.esp"); Pack("beta", "Alpha.esp"); Pack("gamma", "Gamma.esp");
 		const auto& profiles = *Load();
 		Check(profiles.size() == 1 && Find(profiles, "gamma:coupe"), "both conflicting owners quarantined; unrelated pack survives");
-	}
-	else if (mode == "dependencies") {
+	} else if (mode == "dependencies") {
 		Pack("alpha", "Alpha.esp", "sDriverPack=alpha:missing\n");
 		Pack("beta", "Beta.esp", {}, "alpha"); Pack("gamma", "Gamma.esp");
 		const auto& profiles = *Load();
 		Check(profiles.size() == 1 && Find(profiles, "gamma:coupe"), "rejected feature owner invalidates dependent pack transitively");
-	}
-	else if (mode == "undeclared") {
+	} else if (mode == "undeclared") {
 		Pack("alpha", "Alpha.esp", "sHulkID=Beta.esp|001234\n"); Pack("beta", "Beta.esp");
 		const auto& profiles = *Load();
 		Check(profiles.size() == 1 && Find(profiles, "beta:coupe"), "loaded but undeclared form plugin rejects only owning pack");
-	}
-	else if (mode == "policy") {
+	} else if (mode == "policy") {
 		Pack("alpha", "Alpha.esp", "bHoodDamage=1\n"); Pack("beta", "Beta.esp");
 		Config global; global.vehicleDeformation = false;
 		const auto& profiles = *Load(global);
 		Check(profiles.size() == 1 && Find(profiles, "beta:coupe"), "disabling damage cannot mask missing requested bonnet definition");
-	}
-	else if (mode == "reserved") {
+	} else if (mode == "reserved") {
 		Pack("alpha", "Alpha.esp"); Pack("beta", "Beta.esp");
 		const auto& profiles = *Load(Config(), {0x01001234});
 		Check(profiles.size() == 1 && Find(profiles, "beta:coupe"), "legacy-owned base form cannot be stolen by an add-on");
-	}
-	else if (mode == "immutable") {
+	} else if (mode == "immutable") {
 		Pack("alpha", "Alpha.esp", "sAudioProfile=alpha:engine\nsImpactProfile=alpha:body\n"); Driver("alpha"); Audio("alpha");
 		const auto& profiles = *Load();
 		Check(profiles.size() == 1 && VehicleAddons::AudioProfiles().size() == 1, "immutable fixture publishes");
@@ -216,8 +236,7 @@ int main(int argc, char** argv)
 			fs::remove_all(root / "alpha");
 			Check(Load()->data() == profile && Load()->size() == 1, "removing pack cannot invalidate live registry storage");
 		}
-	}
-	else return 2;
+	} else return 2;
 	if (failures) for (const auto& message : messages) std::cerr << message << '\n';
 	std::cout << "VehicleAddonRegistry " << mode << ": " << checks - failures << '/' << checks << " checks passed\n";
 	fs::remove_all(root);

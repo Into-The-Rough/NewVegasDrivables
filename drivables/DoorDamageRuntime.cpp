@@ -245,8 +245,50 @@ namespace Drivables
 		return world;
 	}
 
+	static const char* DetachedPane(unsigned profile, unsigned side, UInt8 damage)
+	{
+		if (!damage || side >= DoorDamage::kCount) return nullptr;
+		const char* pane = nullptr;
+		if (side >= 2) {
+			if (profile != VehicleGlass::kDesotoProfile) return nullptr;
+			pane = side == 2 ? "DeSotoGlass_RearLeft_DoorRL" : "DeSotoGlass_RearRight_DoorRR";
+		} else {
+			switch (profile) {
+			case VehicleGlass::kInterceptorProfile:
+				pane = side ? "InterceptorGlassDoorFR" : "InterceptorGlassDoorFL";
+				break;
+			case CorvegaBonnet::kProfileLow:
+				pane = side ? "CorvegaBodyGlass_DoorFR_DoorFR" : "CorvegaBodyGlass_DoorFL_DoorFL";
+				break;
+			case VehicleGlass::kDesotoProfile:
+				pane = side ? "DeSotoGlass_DoorFR_DoorFR" : "DeSotoGlass_DoorFL_DoorFL";
+				break;
+			case HighwaymanBonnet::kProfileLow:
+				pane = side ? "HighwaymanGlassRight_DoorFR" : "HighwaymanGlassLeft_DoorFL";
+				break;
+			case VehicleGlass::kOldRustyProfile:
+			case VehicleGlass::kPatrolProfile:
+			case DeathCarBonnet::kProfileLow:
+			case TruckBonnet::kProfileLow:
+			case TruckArmyBonnet::kProfileLow:
+			case TruckFireBonnet::kProfileLow:
+				pane = side ? "KitGlass_Right_DoorFR" : "KitGlass_Left_DoorFL";
+				break;
+			default:
+				return nullptr;
+			}
+		}
+		//detached shapes use the original pane name with an optional door suffix
+		for (const auto& shape : VehicleGlass::kShapes) {
+			size_t n = std::strlen(shape.name);
+			if (!std::strncmp(pane, shape.name, n) && (!pane[n] || !std::strncmp(pane + n, "_Door", 5)))
+				return damage & shape.bit ? pane : nullptr;
+		}
+		return nullptr;
+	}
+
 	static bool LaunchDoor(TESObjectREFR* veh, NiAVObject* door,
-		const GeneratedDoorProfiles::Region& region, unsigned side, unsigned prop)
+		const GeneratedDoorProfiles::Region& region, unsigned side, unsigned prop, const char* shatteredGlass)
 	{
 		NiTransform pose = door->m_transformWorld;
 		pose.scale = door->m_transformWorld.scale;
@@ -265,7 +307,7 @@ namespace Drivables
 			(&angular.x)[a] += pose.rotate.cr[a][0] * sign * 2.0f;
 		}
 		velocity.z += 180.0f * units;
-		return BonnetDebris::Spawn(veh, prop, pose, velocity, angular);
+		return BonnetDebris::Spawn(veh, prop, pose, velocity, angular, shatteredGlass);
 	}
 
 	static bool SpawnDetachedDoor(TESObjectREFR* veh, const Config& config,
@@ -279,15 +321,10 @@ namespace Drivables
 			Log("door: node missing for %08X side %u", veh->refID, side);
 			return false;
 		}
-		if (config.qualifiedForms || side >= 2)
-			return LaunchDoor(veh, door, profile.side[side], side, VehicleAddonParts::DoorProp(DoorProfileID(veh), side));
 		const UInt32 vehicleID = veh->refID;
-		const char* shatteredGlass = nullptr;
-		if ((DoorProfileID(veh) & 0x00FFFFFF) == VehicleGlass::kInterceptorProfile) {
-			const char* pane = side ? "InterceptorGlassDoorFR" : "InterceptorGlassDoorFL";
-			if (VehicleGlassState(vehicleID) & VehicleGlass::BitForShape(pane))
-				shatteredGlass = pane;
-		}
+		const char* shatteredGlass = config.qualifiedForms ? nullptr : DetachedPane(profile.formLow, side, VehicleGlassState(vehicleID));
+		if (config.qualifiedForms || side >= 2)
+			return LaunchDoor(veh, door, profile.side[side], side, VehicleAddonParts::DoorProp(DoorProfileID(veh), side), shatteredGlass);
 		NiVector3 position = DoorPropWorldPosition(door, profile.side[side], side);
 		NiVector3 angles = SceneWorldAngles(door->m_transformWorld.rotate);
 		const NiMatrix33 m(door->m_transformWorld.rotate);
@@ -314,7 +351,7 @@ namespace Drivables
 		SetAngleZ(ref, angles.x, angles.y, angles.z);
 		if (LookupForm(refID) != ref) return false;
 		VehicleDirt::Inherit(refID, vehicleID);
-		LiveryParts::Apply(ref, veh);
+		if (LookupForm(vehicleID) == veh) LiveryParts::Apply(ref, veh);
 		float sign = (side & 1) ? -1.0f : 1.0f;
 		float inheritedX = 0, inheritedY = 0;
 		DoorLaunchVelocity(vehicleID, inheritedX, inheritedY);
@@ -359,7 +396,8 @@ namespace Drivables
 			s_doorDamageMap[id].damage[side], config->doorHealth, detached ? " detached" : "");
 		NoteSeenVehicle(id);
 		if (!detached) return;
-		bool spawned = LaunchDoor(veh, door, profile->side[side], side, prop);
+		const char* shatteredGlass = config->qualifiedForms ? nullptr : DetachedPane(profile->formLow, side, VehicleGlassState(id));
+		bool spawned = LaunchDoor(veh, door, profile->side[side], side, prop, shatteredGlass);
 		veh = BumperContacts::ResolveCurrent(binding);
 		if (!veh) return;
 		if (!spawned) {

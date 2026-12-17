@@ -20,6 +20,7 @@ access = '\n'.join(line for line in (ROOT/'drivables/HorseAffinityAccess.cpp').r
 production = block(source, 'void UpdateHorseCommands(')+block(source, 'static bool UseHorseFeed(')
 fixture = r'''
 #include "drivables/HorseAffinity.h"
+#include "drivables/MountNoun.h"
 #include <cassert>
 #include "audio/ContextActionAudio.h"
 namespace Drivables::ContextActionAudio {void Play(std::uint32_t,Cue){}}
@@ -49,6 +50,7 @@ struct Actor : TESForm {
  void* GetRefNiNode(){return root;}
  void DamageActorValue(unsigned,float amount,void*) { ++restores;if(restoreWorks)health+=amount;Call(onHealth); }
 } horse;
+using TESObjectREFR = Actor;
 struct PlayerCharacter : Actor { static PlayerCharacter* GetSingleton(); } player;
 PlayerCharacter* PlayerCharacter::GetSingleton(){return &player;}
 struct bhkCharacterController {struct {unsigned hkState=0;} chrContext;} controller;
@@ -70,6 +72,9 @@ struct Session {
 TESForm* LookupForm(unsigned id){return id==1?&horse:id==3?&feed:nullptr;}
 UInt8* GetCharCtrl(Actor*){return reinterpret_cast<UInt8*>(&controller);}
 namespace HorseAppearance {bool IsBase(unsigned id){return id==10;}}
+struct Config {bool livingMount=true;} mountProfile;
+Config* ProfileForVehicle(Actor* ref){return ref&&ref->baseForm->refID==10?&mountProfile:nullptr;}
+namespace MountAbility {bool Bond(const Config& c){return c.livingMount;}}
 namespace HorseOwnership {
  HorseExperiencePolicy::State Experience(unsigned){auto value=HorseExperiencePolicy::Generate(1);value.speed=5;return value;}
  bool IsStabled(unsigned id){return known&&id==1;}
@@ -99,8 +104,11 @@ bool Current(Token t){return t.generation==generation;}
 }
 bool HorseCommandCanUseInventory(Actor*){return canUse;}
 TESForm* HorseFeedForm(){return &feed;}
-int RefItemCount(PlayerCharacter*,TESForm*){return count;}
-void RefRemoveItem(PlayerCharacter*,TESForm*,int){++removals;if(removeWorks)--count;Call(onRemove);}
+bool HorseCareMountedRidden(unsigned id){return id==horse.refID&&HorseMount::active;}
+const char* HorseCareMountedBlockReason(unsigned,bool){return canUse?nullptr:"busy";}
+int bags=0;
+int RefItemCount(TESObjectREFR* source,TESForm*){return source==&horse?bags:count;}
+void RefRemoveItem(TESObjectREFR* source,TESForm*,int){++removals;if(removeWorks)--(source==&horse?bags:count);Call(onRemove);}
 float HorseCareRestingStamina(Actor*){return horse.stamina;}
 bool HorseNeedsFeed(Actor*,float){return need;}
 float VehicleBaseHealth(Actor*){return 100;}
@@ -108,6 +116,7 @@ float VehicleCurrentHealth(Actor*){return horse.health;}
 float HorseCareFeedStamina(Actor*,float amount){if(restoreWorks)horse.stamina+=amount;Call(onStamina);return horse.stamina;}
 bool HorseCareStaminaEnabled(){return true;}
 void CornerMessage(const char*){}
+const char* MountNounOf(const void*){return "horse";}
 void ReleaseHorseWaitForInteraction(unsigned){Call(onWait);}
 struct {unsigned horseRefID=1;} s_horseFollow;
 struct {unsigned horseRefID=1;float remaining=0;} s_horseFeeding;
@@ -128,7 +137,7 @@ tests = r'''
 unsigned checks=0;
 void Check(bool value){++checks;assert(value);}
 void Fresh(){
- generation=removals=restores=awards=idles=cancelled=0;count=5;removeWorks=restoreWorks=canUse=need=known=true;
+ generation=removals=restores=awards=idles=cancelled=0;count=5;bags=0;removeWorks=restoreWorks=canUse=need=known=true;
  onRemove=onHealth=onStamina=onWait=onFollow=onStop=onIdle={};
  horse={};horse.refID=1;player={};player.refID=2;s_playerSession={};controller={};
  HorseMount::jump=HorseMount::dismount=false;HorseMount::active=true;s_horseFollow.horseRefID=s_horseFeeding.horseRefID=1;
@@ -164,6 +173,8 @@ int main(){
   UpdateHorseCommands(.25f,&ui);Check(HorseAffinity::gameplay==(mode==0));
  }
  Fresh();Check(UseHorseFeed(&horse)&&removals==1&&awards==1&&idles==1&&horse.health==90&&horse.stamina==55);
+ Fresh();bags=2;Check(UseHorseFeed(&horse,true)&&bags==1&&count==5&&awards==1);
+ Fresh();canUse=false;Check(!UseHorseFeed(&horse,true)&&!removals);
  Fresh();removeWorks=false;Check(!UseHorseFeed(&horse)&&!awards&&!restores&&!idles&&cancelled==1);
  Fresh();restoreWorks=false;Check(UseHorseFeed(&horse)&&!awards&&count==4);
  Fresh();need=false;Check(!UseHorseFeed(&horse)&&!removals&&!awards);

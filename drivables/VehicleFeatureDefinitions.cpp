@@ -1,8 +1,10 @@
 #include "VehicleFeatureDefinitions.h"
+#include "RoadInstrumentPolicy.h"
 #include <algorithm>
 #include <cerrno>
 #include <cmath>
 #include <cstdlib>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <set>
@@ -15,6 +17,9 @@ namespace Drivables::VehicleFeatures
 		"Brake", "Ignition", "Gear", "Radio", "Horn"
 	};
 	static_assert(sizeof(kGroups) / sizeof(*kGroups) == CarAnimPolicy::kGroupCount);
+	//index order is the RoadInstrumentPolicy reading enum
+	static constexpr const char* kReadings[] = {"speed", "rpm", "fuel", "condition", "throttle"};
+	static_assert(RoadInstrumentPolicy::kThrottle + 1 == sizeof(kReadings) / sizeof(*kReadings));
 	const char* GroupName(unsigned group)
 	{
 		return group < CarAnimPolicy::kGroupCount ? kGroups[group] : nullptr;
@@ -350,8 +355,41 @@ namespace Drivables::VehicleFeatures
 					lampLayers[p.parts] = p.intactLayers;
 					for (const auto& old : candidate.rearLamps) if (old.parts == p.parts && old.slot == p.slot) r.Fail("iSlot", "duplicate lamp slot in parts set");
 					candidate.rearLamps.push_back(std::move(p));
-				}
-				else r.Fail({}, "unsupported feature section");
+				} else if (section.kind == "SteeringWheel") {
+					SteeringWheel p;
+					static_cast<PartIdentity&>(p) = identity;
+					p.node = r.Text("sNode");
+					p.lockDegrees = r.Positive("fLockDegrees");
+					if (p.lockDegrees > 1080) r.Fail("fLockDegrees", "must not exceed 1080 degrees");
+					if (count > 1) r.Fail("sParts", "only one steering wheel is supported per parts set");
+					candidate.steeringWheels.push_back(std::move(p));
+				} else if (section.kind == "Gauge") {
+					Gauge p;
+					static_cast<PartIdentity&>(p) = identity;
+					p.node = r.Text("sNode");
+					const std::string reading = r.Text("sReading");
+					const auto named = std::find(std::begin(kReadings), std::end(kReadings), reading);
+					if (named == std::end(kReadings)) r.Fail("sReading", "expected speed, rpm, fuel, condition or throttle");
+					else p.reading = static_cast<unsigned>(named - std::begin(kReadings));
+					p.maximum = r.Positive("fMaximum");
+					if (r.Has("sUnits")) {
+						const std::string units = r.Text("sUnits", false);
+						if (units == "kmh") p.units = DashboardPolicy::kKmh;
+						else if (units != "mph") r.Fail("sUnits", "expected mph or kmh");
+						if (p.reading != RoadInstrumentPolicy::kSpeed) r.Fail("sUnits", "units apply to speed gauges only");
+					}
+					const std::string motion = r.Has("sMotion") ? r.Text("sMotion", false) : "turn";
+					if (motion != "turn" && motion != "slide") r.Fail("sMotion", "expected turn or slide");
+					p.slide = motion == "slide";
+					p.start = r.Number("fStart", -135, false);
+					p.sweep = r.Number("fSweep", 270, false);
+					for (const char* key : {"fStart", "fSweep"})
+						if (p.slide && !r.Has(key)) r.Fail(key, "slide gauges require fStart and fSweep");
+					if (count > RoadInstrumentPolicy::kMaxDials) r.Fail("sParts", "gauge capacity is 7 per parts set");
+					for (const auto& old : candidate.gauges)
+						if (old.parts == p.parts && old.node == p.node) r.Fail("sNode", "duplicate gauge node in parts set");
+					candidate.gauges.push_back(std::move(p));
+				} else r.Fail({}, "unsupported feature section");
 			}
 			r.Finish();
 		}

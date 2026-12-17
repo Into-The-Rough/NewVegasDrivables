@@ -6,7 +6,7 @@
 
 namespace Drivables::HorseHitLayer {
 	namespace Animation = HorseReactionAnimation;
-	static_assert(Animation::Count - Animation::HitFrontLeft == HorseHitDirection::kDirectionCount,
+	static_assert(Animation::HitBackRight - Animation::HitFrontLeft + 1 == HorseHitDirection::kDirectionCount,
 		"flinch clips differ from the hit directions");
 
 	static Animation::Clip ClipFor(unsigned direction)

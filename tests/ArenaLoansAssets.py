@@ -50,7 +50,7 @@ assert struct.unpack('<I', found[BOARD][b'NAME'])[0] == 0x01000AEF and struct.un
 assert found[BOARD][b'DATA'] == found[BOARD_MARKER][b'DATA']
 x, y, z, *_ = struct.unpack('<6f', found[BOARD][b'DATA'])
 assert 23764 < x < 29266 and 14284 < y < 18718 and -10 < z < 20
-#the bmx stands on the slab a berth beyond the generator's bicycle, no loan and no marker
+#the skatepark bmx stands near the bicycle and has no loan marker
 assert struct.unpack('<I', found[BMX][b'NAME'])[0] == BMX_BASE
 bx, by, bz, *_ = struct.unpack('<6f', found[BMX][b'DATA'])
 assert 23764 < bx < 29266 and 14284 < by < 18718 and bz == z and (bx, by) != (x, y)

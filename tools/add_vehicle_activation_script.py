@@ -14,7 +14,17 @@ ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / 'tools/esp_manifest.json'
 ESM = ROOT / 'dist/New Vegas Drivables.esm'
 COMPILER = Path('/mnt/d/plugins/dialogue-editor')
-PROFILES = [ROOT / 'config/NewVegasDrivables.ini', *sorted((ROOT / 'mod/config/NewVegasDrivables/addons').glob('*/vehicles.ini'))]
+
+
+def pack_vehicles():
+	"""each add-on pack's vehicles file, under the name its pack.ini gives it"""
+	for pack in sorted((ROOT / 'mod/config/NewVegasDrivables/addons').glob('*/pack.ini')):
+		for line in pack.read_text(encoding='utf-8', errors='replace').splitlines():
+			if line.strip().startswith('sVehicles='):
+				yield pack.parent / line.split('=', 1)[1].strip()
+
+
+PROFILES = [ROOT / 'config/NewVegasDrivables.ini', *pack_vehicles()]
 SCRIPT_ID = 0x01000E40
 NAME = 'DrvVehicleActivationScript'
 #the engine runs OnActivate inside the activation and Activate goes on to the container's own activation in the same call

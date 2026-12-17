@@ -27,7 +27,21 @@ struct PlayerCharacter {float killCamTimer=0;static PlayerCharacter* GetSingleto
 enum {kXboxCtrl_LT=16,kXboxCtrl_RT=17,kXboxCtrl_LS_UP=19,
  kXboxCtrl_LS_DOWN=20,kXboxCtrl_LS_LEFT=23,kXboxCtrl_LS_RIGHT=22};
 struct XINPUT_GAMEPAD_EX {unsigned short wButtons=0;unsigned char bLeftTrigger=0,bRightTrigger=0;
- short sThumbLX=0,sThumbLY=0;} pad,lastPad;
+ short sThumbLX=0,sThumbLY=0;unsigned eventCount=0;} pad,lastPad;
+struct DialogMenu {static inline bool active=false;static bool Get(){return active;}};
+struct InterfaceManager {unsigned currentMode=1;static InterfaceManager* GetSingleton(){static InterfaceManager ui;return &ui;}};
+namespace ConfigMenu {bool IsOpen(){return false;}}
+static bool open=true;
+bool ConsoleIsOpen(){return !open;}
+constexpr unsigned kGameMode=1;
+UInt8 padReady=0;
+auto kCurrentPad=reinterpret_cast<std::uintptr_t>(&pad);
+auto kPadReady=reinterpret_cast<std::uintptr_t>(&padReady);
+namespace PadOwnership {
+ XINPUT_GAMEPAD_EX sample;
+ bool fresh=true;
+ bool RawPad(XINPUT_GAMEPAD_EX& out){out=sample;return fresh;}
+}
 auto kHorseCommandGameXInput=reinterpret_cast<std::uintptr_t>(&pad);
 auto kHorsePetPreviousXInput=reinterpret_cast<std::uintptr_t>(&lastPad);
 struct OSInputGlobals {
@@ -37,9 +51,9 @@ struct OSInputGlobals {
 };
 namespace Drivables::BoardShortcut { void Reset(){} }
 namespace Drivables { namespace RideControls {
-static bool open=true;static unsigned clockMs=0, owner=1;
+static unsigned clockMs=0, owner=1;
 
-bool InputOpen(){return open;}
+
 unsigned GetTickCount(){return clockMs;}
 unsigned RideCameraInputOwner(){return owner;}
 static UInt8 vatsWaiting=0;static const std::uintptr_t kVatsWaiting=reinterpret_cast<std::uintptr_t>(&vatsWaiting);
@@ -52,8 +66,8 @@ body = source[start:end]
 pet = (root / 'drivables/HorsePetting.cpp').read_text()
 helper = pet[pet.index('\tvoid SuppressMappedControlDevices('):pet.index('\n\tvoid InjectHorsePettingInput(')]
 helper = helper.replace('((unsigned(__stdcall*)(unsigned))0xA24080)(button)', 'PadMask((UInt8)button)')
-body += '\n' + helper
-for sig in ['\tstatic bool KeyDown(', '\tstatic bool MouseDown(', '\tstatic bool KeySideHeld(', '\tstatic UInt8 KeySideKey(', '\tstatic bool PadSideHeld(', '\tstatic bool ViewControlOwned(', '\tstatic bool WheelOwned(', '\tstatic void Evaluate(bool edges)\n', '\tvoid CancelCameraInput()', '\tint TakeWheelSteps()', '\tint TakeWeaponWheelSteps()', '\tvoid SuppressWheel(', '\tbool TakeCameraTap()', '\tvoid Suppress(', '\tvoid ConsumeMenuInput(']:
+body += '\n' + helper + function('static bool InputOpen(')
+for sig in ['\tstatic bool KeyDown(', '\tstatic bool MouseDown(', '\tstatic bool KeySideHeld(', '\tstatic UInt8 KeySideKey(', '\tstatic bool PadSideHeld(', '\tstatic void CapturePad(', '\tstatic bool ViewControlOwned(', '\tstatic bool WheelOwned(', '\tstatic void Evaluate(bool edges)\n', '\tvoid CancelCameraInput()', '\tint TakeWheelSteps()', '\tint TakeWeaponWheelSteps()', '\tvoid SuppressWheel(', '\tbool TakeCameraTap()', '\tvoid Suppress(', '\tvoid ConsumeMenuInput(']:
     body += '\n' + function(sig)
 tests = r'''
 static void LayoutFor(Ride ride, Mode mode) {
@@ -124,7 +138,45 @@ static void PlaneWeapons(){
  }
  puts("production plane input: mouse/rebound Fire, R arming, X cannon, independent throttle and menu gates PASS");
 }
+static void MountedDialogue(){
+ const auto exit=PadMask(kPadA),boost=PadMask(kPadRB);
+ auto held=[](Action a){return s_held[(unsigned)a];};
+ auto poll=[](unsigned buttons,bool ready,bool fresh=true,bool matches=true){
+  padReady=ready;pad.wButtons=buttons;pad.bRightTrigger=230;pad.sThumbLX=28000;++pad.eventCount;
+  PadOwnership::sample=pad;PadOwnership::fresh=fresh;
+  if(!matches)--PadOwnership::sample.eventCount;
+  pad.wButtons&=~ConsumedButtons(s_ride,s_layout);
+  s_before=s_now;CapturePad();Evaluate(true);
+ };
+ LayoutFor(Ride::Horse,Mode::Riding);
+ poll(boost,true);assert(held(Action::Boost));
+ DialogMenu::active=true;poll(exit,true);
+ assert(!held(Action::Exit)&&!held(Action::Boost));
+ InterfaceManager::GetSingleton()->currentMode=2;poll(exit,true);
+ DialogMenu::active=false;poll(exit,true);
+ InterfaceManager::GetSingleton()->currentMode=1;
+ poll(exit,true);assert(!held(Action::Exit)&&held(Action::MoveForward)&&held(Action::MoveRight));
+ poll(exit,true);assert(!held(Action::Exit));
+ poll(0,true);poll(boost,true);assert(held(Action::Boost));
+ poll(exit,true);assert(held(Action::Exit)&&!held(Action::Boost));
+ for(bool initiallyReady:{false,true})for(bool readyInMenu:{false,true}){
+  LayoutFor(Ride::Horse,Mode::Riding);
+  poll(0,initiallyReady);
+  DialogMenu::active=true;poll(exit,readyInMenu);
+  assert(s_now.padConnected==readyInMenu&&!held(Action::Exit));
+  DialogMenu::active=false;
+  poll(boost,false);assert(!s_now.padConnected&&!held(Action::Boost));
+  poll(exit,false);assert(!held(Action::Exit)&&!s_now.rawPad.wButtons);
+  poll(boost,false,true,false);assert(!held(Action::Boost));
+  poll(boost,false,false);assert(!held(Action::Boost));
+  poll(0,true);poll(boost,true);assert(held(Action::Boost));
+  poll(exit,true,false);assert(held(Action::Exit));
+ }
+ s_ride=Ride::OnFoot;poll(boost,false);assert(!s_now.padConnected);
+ puts("PASS mounted dialogue: held goodbye, movement, disabled pad, stale packets, disconnect and recovery");
+}
 static void Run(){
+ MountedDialogue();
  PlaneWeapons();
  for(unsigned r=1;r<kRideCount;++r)for(unsigned m=0;m<(unsigned)Mode::Count;++m){
   LayoutFor((Ride)r,(Mode)m);

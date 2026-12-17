@@ -3,6 +3,7 @@
 #include "nvse/GameProcess.h"
 #include "nvse/GameTasks.h"
 #include "HorseHoofContact.h"
+#include "UserSettings.h"
 #include "HorseTravel.h"
 #include "HorseCoat.h"
 #include "HorseHoofPolicy.h"
@@ -55,6 +56,7 @@ namespace HorseHoofContact
 		float time[3] = {}, weight[3] = {}, frequency = 0, dt = 0;
 		NiVector3 origin, sole[4];
 		HorseHoofEffort::Output motion;
+		bool hardStop = false;
 	};
 	struct State
 	{
@@ -66,6 +68,8 @@ namespace HorseHoofContact
 		std::uintptr_t motionRoot = 0, motionCell = 0;
 		float density = 0;
 		bool scuffed[4] = {};
+		bool hardStop = false;
+		bool testedPlant[2] = {};
 		float wet[4] = {};
 	};
 	static State s_states[kSlots];
@@ -233,6 +237,7 @@ namespace HorseHoofContact
 			if (!Finite(sample.sole[hoof]) || DistanceSquared(sample.sole[hoof], sample.origin) > 300*300) return;
 		}
 		sample.motion = state.motion;
+		sample.hardStop = state.hardStop;
 		state.pending = sample;
 	}
 
@@ -342,7 +347,7 @@ namespace HorseHoofContact
 		}
 		unsigned result = row.result;
 		row.result = kBudget;
-		if (s_effects >= kEffectBudget || s_tokens < 1) return true;
+		if (Drivables::UserSettings::PotatoMode() || s_effects >= kEffectBudget || s_tokens < 1) return true;
 		++s_effects; s_tokens -= 1;
 		unsigned asset = effect + HorseHoofSurface::kCount * row.variant;
 		row.scale = (.8f + .55f * row.effort + (row.variant == HorseHoofEffort::kScuff ? .2f * row.brake : 0))
@@ -356,7 +361,7 @@ namespace HorseHoofContact
 		return current();
 	}
 
-	void Update(unsigned slot, Actor* horse, Actor* rider, bool eligible, float speed, Wetting wetting)
+	void Update(unsigned slot, Actor* horse, Actor* rider, bool eligible, float speed, Wetting wetting, bool hardStop)
 	{
 		if (s_busy || slot >= kSlots) return;
 		Operation operation;
@@ -386,7 +391,8 @@ namespace HorseHoofContact
 				&& DistanceSquared(horse->position, origin) < 1;
 		};
 		if (!root || !current()) { Clear(slot); return; }
-		for (unsigned effect = 0; effect < kAssets; ++effect) {
+		const unsigned assets = Drivables::UserSettings::PotatoMode() ? 0 : kAssets;
+		for (unsigned effect = 0; effect < assets; ++effect) {
 			if (s_attempted[effect]) continue;
 			s_attempted[effect] = true;
 			auto* loader = ModelLoader::GetSingleton();
@@ -401,6 +407,9 @@ namespace HorseHoofContact
 		}
 		state.motionRoot = root; state.motionCell = cell;
 		state.motion = state.effort.Step(speed, origin.x, origin.y, s_dt);
+		state.hardStop = hardStop;
+		if (hardStop && (state.motion.x != 0 || state.motion.y != 0))
+			state.motion.brake = 1;
 		HorseHoofTraceContact::Begin();
 		Sample sample = state.pending, before = state.previous;
 		state.pending = {};
@@ -425,6 +434,7 @@ namespace HorseHoofContact
 		Foot feet[4]; for (unsigned h = 0; h < 4; ++h) feet[h] = state.feet[h];
 		float density = state.density;
 		bool scuffed[4]; for (unsigned h = 0; h < 4; ++h) scuffed[h] = sample.motion.brake > 0 && state.scuffed[h];
+		bool testedPlant[2] = {sample.hardStop && state.testedPlant[0], sample.hardStop && state.testedPlant[1]};
 		float wet[4];
 		for (unsigned h = 0; h < 4; ++h)
 			wet[h] = std::fmax(0.f, state.wet[h] - (wetting.seconds > 0 ? sample.dt / wetting.seconds : 1));
@@ -436,13 +446,18 @@ namespace HorseHoofContact
 			row.x = sole.x; row.y = sole.y; row.z = sole.z;
 			Windows(sample, hoof, row.lift, row.plant);
 			bool candidate = feet[hoof].Step(row.lift, row.plant, sample.dt, sole.z - sample.origin.z) && continuous;
+			if (continuous && sample.hardStop && sample.motion.brake > 0 && hoof >= 2
+				&& row.plant >= .6f && !scuffed[hoof] && !testedPlant[hoof - 2]) {
+				candidate = true;
+				testedPlant[hoof - 2] = true;
+			}
 			row.result = row.lift >= .6f ? kSwing : kObserving;
 			row.speed = sample.motion.speed; row.effort = sample.motion.effort; row.brake = sample.motion.brake;
 			if (candidate) {
 				density += row.effort;
 				row.variant = density >= 1 ? HorseHoofEffort::kFast : HorseHoofEffort::kRegular;
 				if (density >= 1) density -= 1;
-				if (row.brake > 0 && !scuffed[hoof]) row.variant = HorseHoofEffort::kScuff;
+				if (row.brake > 0 && (!sample.hardStop || hoof >= 2) && !scuffed[hoof]) row.variant = HorseHoofEffort::kScuff;
 				if (!Contact(horse, rider, feet[hoof], row, current, s_surfaces[slot], wet[hoof], wetting, {sample.motion.x, sample.motion.y, 0})) return;
 				if (row.variant == HorseHoofEffort::kScuff && (row.result == kDust || row.result == kSnow || row.result == kSplash || row.result == kWet)) scuffed[hoof] = true;
 			}
@@ -451,6 +466,8 @@ namespace HorseHoofContact
 		if (current()) {
 			HorseHoofAudio::Publish(slot, horse->refID, HorseTravel::CurrentGeneration(), cell, origin, s_surfaces[slot]);
 			state.density = density;
+			state.testedPlant[0] = testedPlant[0];
+			state.testedPlant[1] = testedPlant[1];
 			for (unsigned h = 0; h < 4; ++h) {
 				state.feet[h] = feet[h];
 				state.scuffed[h] = scuffed[h];

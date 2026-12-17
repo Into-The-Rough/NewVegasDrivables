@@ -13,5 +13,6 @@ python3 "$project_dir/tools/make_desoto_textures.py"
 python3 "$project_dir/tools/build_desoto_runtime_assets.py"
 python3 "$project_dir/tools/build_desoto_features.py"
 python3 "$project_dir/tools/build_desoto_shared_engine.py"
+PYTHONHASHSEED=0 python3 "$project_dir/tools/build_car_crush_assets.py" 'meshes\drivables\desoto\desoto_onebody.nif'
 python3 "$project_dir/tools/validate_desoto.py"
 python3 "$project_dir/tools/validate_desoto_features.py"

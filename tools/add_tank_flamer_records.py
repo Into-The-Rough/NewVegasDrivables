@@ -58,7 +58,7 @@ def make_records():
                 struct.pack_into('<f', payload, 12, RANGE)
                 struct.pack_into('<I', payload, 64, WEAPON)
                 payload = bytes(payload)
-            if signature == 'WEAP' and kind == 'DATA':
+            if signature == 'WEAP' and kind == 'INAM':
                 values.append({'type': 'NNAM', 'text': MUZZLE + '\0'})
             values.append({'type': kind, 'text': payload.decode()} if kind in ('EDID', 'FULL')
                           else {'type': kind, 'hex': payload.hex()})

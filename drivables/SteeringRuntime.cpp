@@ -62,7 +62,7 @@ namespace Drivables::SteeringRuntime
 			state.stability = DrivingDynamics::StabilityState();
 		else
 			DrivingDynamics::UpdateStabilityController(state.stability,
-				DrivingDynamics::ResolveStabilityPreset(c.handlingPreset), stabilityInput);
+				DrivingDynamics::ResolveStabilityPreset(request.handlingPreset), stabilityInput);
 		float solverSteerInput = DrivingDynamics::Clamp(-steerInput
 			+ (balanceSteering ? 0 : state.stability.steeringAssist), -1.0f, 1.0f);
 		steerInput = -solverSteerInput;
@@ -77,7 +77,7 @@ namespace Drivables::SteeringRuntime
 			state.fSteerDeg = steer * 57.2957795f;
 		} else if (balanceSteering) {
 			DrivingDynamics::MotorcycleControlPreset riderPreset =
-				DrivingDynamics::ResolveMotorcycleControlPreset(c.handlingPreset, c.motorcycle != 0);
+				DrivingDynamics::ResolveMotorcycleControlPreset(request.handlingPreset, c.motorcycle != 0);
 			if (request.plannedBicycle && c.bicycle && !c.motorcycle) {
 				DrivingDynamics::State raceMotion;
 				raceMotion.forward=velX; raceMotion.left=velY; raceMotion.yawRate=-motion.headingRate;

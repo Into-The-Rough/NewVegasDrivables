@@ -49,14 +49,14 @@ int main()
 			for (unsigned frame = 0; frame < fps * 3; ++frame) {
 				float previous = curve.value;
 				Check(curve.Step(target, 1, .3f, dt));
-				assert(std::fabs(curve.value - previous) <= 2 * dt + .000001f);
-				assert(std::fabs(curve.velocity) <= 2);
-				if (target == 1 && frame < fps / 4) assert(curve.value < .76f);
+				assert(std::fabs(curve.value - previous) <= HorseMotionPolicy::kMaxBendSpeed * dt + .000001f);
+				assert(std::fabs(curve.velocity) <= HorseMotionPolicy::kMaxBendSpeed);
+				if (target == 1 && frame < fps / 4) assert(curve.value < .90f);
 				if (target == -1 && previous >= 0 && curve.value <= 0) crossed = true;
 				if (target == 1 && frame == fps / 2 - 1) endpoints[index] = curve.value;
 			}
-			float expected = target == .65f ? .25f : std::fabs(target) <= .3f ? 0
-																			  : target;
+			float expected = target == .65f ? std::pow(.5f, 1.35f) : std::fabs(target) <= .3f ? 0
+																							  : target;
 			assert(std::fabs(curve.value - expected) < .00001f);
 			if (target == -1) assert(crossed);
 		}
@@ -74,11 +74,11 @@ int main()
 	for (unsigned i = 0; i < 10000; ++i) {
 		float previous = curve.value;
 		Check(curve.Step(std::sin(i * .037f) * 2, .25f + std::fabs(std::sin(i * .011f)), .3f, 1.f / 60));
-		assert(std::fabs(curve.value - previous) <= 2.f / 60 + .000001f);
+		assert(std::fabs(curve.value - previous) <= HorseMotionPolicy::kMaxBendSpeed / 60 + .000001f);
 	}
 	float previous = curve.value;
 	Check(curve.Step(-1, 1, 0, 10));
-	assert(std::fabs(curve.value - previous) <= .200001f);
+	assert(std::fabs(curve.value - previous) <= HorseMotionPolicy::kMaxBendSpeed * 0.1f + .000001f);
 	for (unsigned group = 0; group < 256; ++group) {
 		unsigned gait = HorseMotion::GaitForGroup(group);
 		unsigned straight = HorseMotion::StraightGroup(group);

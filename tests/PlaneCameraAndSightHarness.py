@@ -20,10 +20,13 @@ def function(source, marker):
 
 
 motion = (ROOT / 'camera/DrivingCameraMotion.cpp').read_text()
-camera = function((ROOT / 'drivables/DriveCamera.cpp').read_text(),
-                  '\tdouble __fastcall CameraRiderPrepareHook(')
+drive = (ROOT / 'drivables/DriveCamera.cpp').read_text()
+framing = drive[drive.index("static float s_savedChaseZoom ="):drive.index("void BeginRideCamera(")]
+camera = function(drive, '\tdouble __fastcall CameraRiderPrepareHook(')
 trace = function(camera, '\t\tif (pc && s_cameraTraceRemaining')
 camera = camera.replace(trace, '')
+camera = camera.replace('*(float*)kEngineCameraPitchOffset', 'nativePitchOffset')
+camera = camera.replace('*(float*)kEngineCameraYawOffset', 'nativeYawOffset')
 camera = camera.replace('*(float*)kEngineCameraYaw', 'nativeYaw')
 camera = camera.replace('*(UInt8*)kEngineCameraCut', 'cameraCut')
 camera_prefix = r'''
@@ -34,10 +37,12 @@ camera_prefix = r'''
 #include <limits>
 #define __fastcall
 using UInt8=uint8_t;
-struct Config { bool fixedWing=true,bicycle=false,riderViewModel=false; };
+struct Config { bool fixedWing=true,bicycle=false,riderViewModel=false,livingMount=false; };
+struct DialogMenu {static inline bool open=false; static bool Get(){return open;}};
+namespace ChaseOrbit {unsigned disarmed=0;void Disarm(){++disarmed;}}
 struct Vec { float x=0,y=0,z=0; };
 struct PlayerCharacter {
- Vec rotation; bool byte64C=true;
+ Vec rotation; bool byte64C=true; float worldFOV=90,overShoulderFOV=55;
  static PlayerCharacter* GetSingleton();
 };
 PlayerCharacter player;
@@ -47,7 +52,7 @@ Config s_cfg;
 bool s_aiDriving=false,s_driving=true,s_requestedThirdPerson=true;
 bool mouseAim=false,mappedAim=false,lookHold=false;
 unsigned s_bicycleCameraPrepareCount=0,generation=1;
-float nativeYaw=0; UInt8 cameraCut=0;
+float nativeYaw=0,nativePitchOffset=0,nativeYawOffset=0; UInt8 cameraCut=0;
 struct { bool active=false; } s_cameraTransition;
 struct VATSCameraData { unsigned mode=0; static VATSCameraData* Get(){static VATSCameraData data;return &data;} };
 namespace MountInput { bool MouseHeld(unsigned){return mouseAim;} }
@@ -66,11 +71,19 @@ double Original(PlayerCharacter* pc) {
  return pc->rotation.x+.025;
 }
 double (*s_originalCameraRiderPrepare)(PlayerCharacter*)=Original;
+bool s_dialogueCamera=false,s_camPinned=false;
+float s_savedChaseMax,s_savedVanityMin,s_savedShoulderX,s_savedShoulderZ;
+float zoom=0,maxDist[2],minDist[2],sx[2],sz[2];
+auto kEngine_ChaseZoom=(uintptr_t)&zoom,kSetting_ChaseCameraMax=(uintptr_t)maxDist,
+ kSetting_VanityWheelMin=(uintptr_t)minDist,kSetting_OverShoulderPosX=(uintptr_t)sx,
+ kSetting_OverShoulderPosZ=(uintptr_t)sz;
+void Log(const char*,...){}
 namespace DrivingCameraMotion {
+ void ResetClipLift(){}
  struct { bool initialized=true,lookBack=false; float lastYaw=1,lastPitch=-.3f,lookApplied=.02f; } s_state;
  bool LookHeld(const Config&){return lookHold;}
 '''
-camera_source = camera_prefix + function(motion, '\tbool PilotView(') + '\n}\n' + camera
+camera_source = camera_prefix + function(motion, '\tbool PilotView(') + '\n}\n' + framing + camera
 camera_source += r'''
 bool near(double a,double b){return std::fabs(a-b)<.000002;}
 void exercise(float baseYaw,float basePitch,float lookApplied,float yaw,float pitch) {
@@ -105,6 +118,26 @@ int main(){
  DrivingCameraMotion::s_state.initialized=false;unchanged();DrivingCameraMotion::s_state.initialized=true;
  s_playerSession.transition.phase=1;unchanged();s_playerSession.transition.phase=0;
  VATSCameraData::Get()->mode=4;unchanged();VATSCameraData::Get()->mode=0;
+ s_playerSession.cfg.livingMount=true;DialogMenu::open=true;
+ player.byte64C=false;s_requestedThirdPerson=true;cameraCut=0;
+ nativePitchOffset=.4f;nativeYawOffset=.6f;player.overShoulderFOV=55;
+ unchanged();assert(ChaseOrbit::disarmed==1&&s_requestedThirdPerson&&!cameraCut);
+ assert(nativePitchOffset==.4f&&nativeYawOffset==.6f&&player.overShoulderFOV==55);
+ assert(zoom==0&&!s_camPinned);
+ s_playerSession.cfg.livingMount=false;
+ for(bool mount:{false,true}){
+  s_playerSession.cfg.livingMount=mount;
+  zoom=120;maxDist[1]=120;minDist[1]=119;sx[1]=24;sz[1]=6;
+  PinRideCamera();
+  zoom=maxDist[1]=minDist[1]=340;sx[1]=0;sz[1]=79;
+  reenter=true;unchanged();
+  assert(s_camPinned&&zoom==120&&maxDist[1]==120&&minDist[1]==119&&sx[1]==24&&sz[1]==6);
+  zoom=64;sx[1]=-18;unchanged();assert(zoom==64&&sx[1]==-18);
+  DialogMenu::open=false;player.byte64C=true;mappedAim=true;unchanged();mappedAim=false;
+  zoom=340;DialogMenu::open=true;unchanged();assert(zoom==120);
+  zoom=340;RestoreCameraPin();assert(!s_camPinned&&zoom==120);
+ }
+ DialogMenu::open=false;s_playerSession.cfg.livingMount=false;player.byte64C=true;
  invalidate=true;unchanged();invalidate=false;
  DrivingCameraMotion::s_state.lastPitch=std::numeric_limits<float>::quiet_NaN();unchanged();
 '''

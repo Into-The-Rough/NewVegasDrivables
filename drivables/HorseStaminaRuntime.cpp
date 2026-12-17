@@ -3,6 +3,7 @@
 #include "nvse/GameUI.h"
 #include "HorseStaminaRuntime.h"
 #include "HorseVoice.h"
+#include "MountNoun.h"
 #include "Config.h"
 #include "LivingMount.h"
 #include "HorseGaitPolicy.h"
@@ -383,13 +384,17 @@ namespace Drivables::HorseStaminaRuntime
 			input.swimSprint = config.mountSwimSprint && frame.playerRide;
 			input.swimDrain = HorseStamina::SafeRate(config.mountSwimStaminaDrain, 0.03f)
 				* HorseExperiencePolicy::Drain(HorseOwnership::Experience(frame.refID));
-			if (std::isfinite(frame.drainScale) && frame.drainScale > 1) input.swimDrain *= frame.drainScale;
+			if (std::isfinite(frame.drainScale) && frame.drainScale > 0 && frame.drainScale != 1.0f) {
+				float scale = HorseStamina::Clamp(frame.drainScale, 0.5f, 4.0f);
+				input.swimDrain *= scale;
+			}
 		}
 		if (!frame.playerRide && frame.race)
 			staminaParams = HorseStamina::RaceParams(staminaParams);
-		if (std::isfinite(frame.drainScale) && frame.drainScale > 1) {
-			staminaParams.drainLow *= frame.drainScale;
-			staminaParams.drainHigh *= frame.drainScale;
+		if (std::isfinite(frame.drainScale) && frame.drainScale > 0 && frame.drainScale != 1.0f) {
+			float scale = HorseStamina::Clamp(frame.drainScale, 0.5f, 4.0f);
+			staminaParams.drainLow *= scale;
+			staminaParams.drainHigh *= scale;
 		}
 		out = HorseStamina::Step(state, staminaParams, input);
 		HorseStamina::CueOutput cues = HorseStamina::StepCues(
@@ -404,7 +409,10 @@ namespace Drivables::HorseStaminaRuntime
 		if (out.becameExhausted) {
 			if (frame.playerRide && !frame.swimming && gait > HorseGaitPolicy::kDefaultRung) gait = HorseGaitPolicy::kDefaultRung;
 			Log("mount: stamina exhausted at %.0f u/s", std::fabs(frame.speed));
-			if (frame.playerRide) CornerMessage("Horse is exhausted.");
+			if (frame.playerRide) {
+				char message[64];
+				CornerMessage(MountNoun::Expand("{Mount} is exhausted.", config.mountNoun, message));
+			}
 		}
 		else if (out.recovered)
 			Log("mount: stamina sprint rearmed at %.0f%%", out.fraction * 100.0f);

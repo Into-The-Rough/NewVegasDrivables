@@ -10,7 +10,9 @@ source=(ROOT/'drivables/DoorDamageRuntime.cpp').read_text()
 def function(name):
     f=next(f for f in inventory(source)['functions'] if f['short']==name)
     return '\n'.join(source.splitlines()[f['start']-1:f['end']])+'\n'
-selection=source[source.index('\t\tconst char* shatteredGlass = nullptr;',source.index('static bool SpawnDetachedDoor')):source.index('\t\tNiVector3 position = DoorPropWorldPosition',source.index('static bool SpawnDetachedDoor'))]
+assert 'DetachedPane(profile.formLow, side, VehicleGlassState(vehicleID))' in source
+assert 'DetachedPane(profile->formLow, side, VehicleGlassState(id))' in source
+assert 'BonnetDebris::Spawn(veh, prop, pose, velocity, angular, shatteredGlass)' in source
 fixture=r'''
 #include <cassert>
 #include <cstdint>
@@ -20,6 +22,7 @@ fixture=r'''
 #include <cstdio>
 #include "drivables/DoorDamage.h"
 #include "drivables/VehicleGlass.h"
+#include "drivables/BonnetProfiles.h"
 #define __declspec(x) alignas(16)
 using UInt32=unsigned;using UInt8=unsigned char;using namespace Drivables;
 struct NiVector3 {float x=0,y=0,z=0;};
@@ -56,7 +59,8 @@ UInt8 VehicleGlassState(unsigned){return damage;}
 '''
 start=source.index('\tstruct DetachedDoorProp');end=source.index('\n\tUInt32 DoorProfileID',start)
 code=fixture+source[start:end]+function('InitializeDetachedDoorProp')+function('TrackDetachedDoorProp')
-code+='const char* Select(TESObjectREFR* veh,unsigned side){unsigned vehicleID=veh->refID;\n'+selection+'return shatteredGlass;}\n'
+code+=function('DetachedPane')
+code+='const char* Select(TESObjectREFR* veh,unsigned side){return DetachedPane(DoorProfileID(veh),side,VehicleGlassState(veh->refID));}\n'
 code+=r'''
 int main(){
  TESObjectREFR car;car.refID=1;
@@ -66,7 +70,28 @@ int main(){
   assert(bool(selected)==bool(mask&VehicleGlass::BitForShape(expected)));
   if(selected)assert(!strcmp(selected,expected));
  }
- profile=0xAF3;damage=255;assert(!Select(&car,0));profile=VehicleGlass::kInterceptorProfile;
+ auto check=[](unsigned low,unsigned side,const char* source,const char* target){
+  auto bit=VehicleGlass::BitForShape(source);
+  assert(bit);
+  for(unsigned mask=0;mask<64;++mask){
+   auto selected=DetachedPane(low,side,mask);
+   assert(bool(selected)==bool(mask&bit));
+   if(selected)assert(!strcmp(selected,target));
+  }
+ };
+ for(unsigned low:{0xAF3u,0xB10u,0xB17u,0xAFEu,0xCF7u,0xCFCu}){
+  check(low,0,"KitGlass_Left","KitGlass_Left_DoorFL");
+  check(low,1,"KitGlass_Right","KitGlass_Right_DoorFR");
+ }
+ check(0xB03,0,"HighwaymanGlassLeft","HighwaymanGlassLeft_DoorFL");
+ check(0xB03,1,"HighwaymanGlassRight","HighwaymanGlassRight_DoorFR");
+ check(0xAFB,0,"CorvegaBodyGlass_DoorFL","CorvegaBodyGlass_DoorFL_DoorFL");
+ check(0xAFB,1,"CorvegaBodyGlass_DoorFR","CorvegaBodyGlass_DoorFR_DoorFR");
+ check(0xC8C,0,"DeSotoGlass_DoorFL","DeSotoGlass_DoorFL_DoorFL");
+ check(0xC8C,1,"DeSotoGlass_DoorFR","DeSotoGlass_DoorFR_DoorFR");
+ check(0xC8C,2,"DeSotoGlass_RearLeft","DeSotoGlass_RearLeft_DoorRL");
+ check(0xC8C,3,"DeSotoGlass_RearRight","DeSotoGlass_RearRight_DoorRR");
+ assert(!DetachedPane(0xADF,0,255)&&!DetachedPane(0xAF3,2,255)&&!DetachedPane(0xC8C,4,255));
  root.children={{"InterceptorGlassDoorFL",&left},{"InterceptorGlassDoorFR",&right}};
  TESObjectREFR debris;debris.refID=2;refs[2]=&debris;
  damage=VehicleGlass::kSecondary;

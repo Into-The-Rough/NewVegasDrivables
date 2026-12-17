@@ -10,6 +10,8 @@ CLIPS = (
 	f"{ANIMS}/SpecialIdle_DrvHoverBikeRider",
 	f"{ANIMS}/SpecialIdle_DrvVertibirdPilot",
 	f"{ANIMS}/SpecialIdle_DrvSmallPlanePilot",
+	f"{ANIMS}/SpecialIdle_DrvB29Pilot",
+	f"{ANIMS}/SpecialIdle_DrvStuntBiplanePilot",
 	f"{ANIMS}/SpecialIdle_DrvChariotRider",
 	f"{ANIMS}/SpecialIdle_DrvChariotRiderLeft",
 	f"{ANIMS}/SpecialIdle_DrvChariotRiderRight",

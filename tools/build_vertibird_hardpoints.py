@@ -79,7 +79,8 @@ def build(manifest, vanilla):
         struct.pack_into('<h', data, 12, damage)
         set_field(weapon, 'DATA', data)
         weapon['subrecords'] = [s for s in weapon['subrecords'] if s['type'] not in ('NNAM', 'SCRI')]
-        weapon['subrecords'].append({'type': 'NNAM', 'text': 'ProjectileNode\0'})
+        inam = next(i for i, s in enumerate(weapon['subrecords']) if s['type'] == 'INAM')
+        weapon['subrecords'].insert(inam, {'type': 'NNAM', 'text': 'ProjectileNode\0'})
         for rec in [weapon, projectile]:
             changed[rec['form_id']] = rec
             group = next((g for g in output['groups'] if g['signature'] == rec['signature']), None)

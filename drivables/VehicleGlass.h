@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BonnetProfiles.h"
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -31,6 +32,9 @@ namespace Drivables::VehicleGlass
 		{"HighwaymanGlassFront", kPrimary},
 		{"HighwaymanGlassLeft", kSecondary},
 		{"HighwaymanGlassRight", kBody},
+		{"HighwaymanGlassRear", kRear},
+		{"HighwaymanGlassRearLeft", kRearLeft},
+		{"HighwaymanGlassRearRight", kRearRight},
 		{"HotrodGlass", kPrimary},
 		{"CorvegaBodyGlass_DoorFL", kPrimary},
 		{"CorvegaBodyGlass_DoorFR", kSecondary},
@@ -56,9 +60,18 @@ namespace Drivables::VehicleGlass
 		{"HummerGlassRearLeft", kRearLeft},
 		{"HummerGlassRearRight", kRearRight},
 		{"JeepArmyGlass_Front", kPrimary},
+		{"KitGlass_Front", kPrimary},
+		{"KitGlass_Left", kSecondary},
+		{"KitGlass_Right", kBody},
+		{"KitGlass_Rear", kRear},
+		{"KitGlass_RearLeft", kRearLeft},
+		{"KitGlass_RearRight", kRearRight},
 	};
 	constexpr std::size_t kShapeCount = sizeof(kShapes) / sizeof(kShapes[0]);
 	constexpr std::size_t kPanelCapacity = 16;
+	//panes a fitted glass part hangs in a car's empty windows
+	constexpr char kFilmPrefix[] = "KitTint_";
+	constexpr char kFittedPrefix[] = "KitGlass_";
 	constexpr unsigned kOldRustyProfile = 0x000AF3;
 	constexpr unsigned kPatrolProfile = 0x000B10;
 	constexpr unsigned kDesotoProfile = 0x000C8C;
@@ -71,7 +84,10 @@ namespace Drivables::VehicleGlass
 		unsigned profileLow = profileID & 0x00FFFFFF;
 		return profileLow == kOldRustyProfile || profileLow == kPatrolProfile || profileLow == kDesotoProfile
 			|| profileLow == kInterceptorProfile || profileLow == kHummerProfile || profileLow == kBucketLoaderProfile
-			|| profileLow == kJeepArmyProfile;
+			|| profileLow == kJeepArmyProfile || profileLow == HighwaymanBonnet::kProfileLow
+			|| profileLow == DeathCarBonnet::kProfileLow || profileLow == CorvegaBonnet::kProfileLow
+			|| profileLow == TruckBonnet::kProfileLow || profileLow == TruckArmyBonnet::kProfileLow
+			|| profileLow == TruckFireBonnet::kProfileLow;
 	}
 
 	inline std::uint8_t BitForShape(const char* name)

@@ -44,14 +44,16 @@ namespace Drivables::AiRideEnd
 
 	float StandHeight(Actor* rider, TESObjectREFR* vehicle, float x, float y, float z)
 	{
+		TESObjectCELL* cell = vehicle && vehicle->parentCell ? vehicle->parentCell
+			: rider                                          ? rider->parentCell
+															 : nullptr;
+		if (!cell || !cell->IsAttached()) return z;
 		NiVector3 at = { x, y, z };
 		GroundProbePolicy policy;
 		policy.ignoreWater = true;
 		float ground = 0, water = 0;
 		bool hit = SceneQueries::ProbeGroundSelected(RideNavigationAccess::GroundContext(),
 			{ at, VehicleFilterInfo(rider, LAYER_CAMERAPICK), vehicle, rider, &policy }, { &ground });
-		TESObjectCELL* cell = vehicle && vehicle->parentCell ? vehicle->parentCell
-			: rider ? rider->parentCell : nullptr;
 		bool wet = SceneQueries::ProbeWaterHeight(at, cell, water);
 		return Settle(z, hit, ground, wet, water);
 	}

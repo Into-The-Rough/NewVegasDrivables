@@ -2,11 +2,14 @@
 #include "nvse/GameObjects.h"
 #include "nvse/GameSound.h"
 #include "audio/SoundPlayback.h"
+#include "audio/CreatureSounds.h"
 #include "HorseVoice.h"
+#include "MountAbility.h"
 #include "SceneApi.h"
 #include "VehicleProfiles.h"
 #include "Log.h"
 #include <cmath>
+#include <cstring>
 
 namespace Drivables::HorseVoice
 {
@@ -56,14 +59,71 @@ namespace Drivables::HorseVoice
 		if (s_epoch != epoch) { SoundPlayback::StopLoopHandle(false, sound); return false; }
 		return true;
 	}
-	//cue paths name the living voice folder, a profile's sMountVoice stands in for it
-	const char* Path(TESObjectREFR* horse, const char* path, char (&out)[260])
+	static constexpr char kLiving[] = "Data\\Sound\\fx\\drivables\\hap_horse\\";
+	constexpr int kNeutral = -1, kHorseOnly = -2;
+	struct CueSlot {
+		const char* prefix;
+		int slot;
+	};
+	//a horse recording by its place under the living folder: the creature sound an own-voice mount plays instead,
+	//kNeutral for sounds that are not the animal. an unlisted one only a horse body makes
+	static constexpr CueSlot kCueSlots[] = {
+		{"tether.wav", kNeutral},
+		{"untether.wav", kNeutral},
+		{"whistle\\", kNeutral},
+		{"whistle_rider\\", kNeutral},
+		{"water\\", kNeutral},
+		{"idle\\", kCreatureSound_Idle},
+		{"reactions\\nicker", kCreatureSound_Idle},
+		{"reactions\\alarm_snort", kCreatureSound_Aware},
+		{"rear\\", kCreatureSound_Aware},
+		{"pain\\", kCreatureSound_Hit},
+		{"jump\\", kCreatureSound_LeftFoot},
+		{"material\\", kCreatureSound_LeftFoot},
+		{"footstep\\", kCreatureSound_LeftFoot},
+	};
+
+	static int Classify(const char* path)
 	{
-		static constexpr char kLiving[] = "Data\\Sound\\fx\\drivables\\hap_horse\\";
-		const Config* profile = ProfileForVehicle(horse);
-		if (!profile || !path || _strnicmp(path, kLiving, sizeof(kLiving) - 1) || !_stricmp(profile->mountVoice, kLiving)) return path;
-		return _snprintf_s(out, _TRUNCATE, "%s%s", profile->mountVoice, path + sizeof(kLiving) - 1) >= 0 ? out : path;
+		const char* rest = path + sizeof(kLiving) - 1;
+		for (const CueSlot& cue : kCueSlots)
+			if (!_strnicmp(rest, cue.prefix, strlen(cue.prefix))) return cue.slot;
+		return kHorseOnly;
 	}
+
+	static const Config* LivingProfile(TESObjectREFR* horse, const char* path)
+	{
+		if (!horse || !path || _strnicmp(path, kLiving, sizeof(kLiving) - 1)) return nullptr;
+		const Config* profile = ProfileForVehicle(horse);
+		return profile && profile->livingMount ? profile : nullptr;
+	}
+
+	//a voice cue names the living folder, a profile's sMountVoice stands in for it
+	const char* Path(TESObjectREFR* horse, const char* path, char (&out)[260], bool voice)
+	{
+		const Config* profile = LivingProfile(horse, path);
+		if (!profile || Classify(path) == kNeutral) return path;
+		if (MountAbility::OwnVoice(*profile)) return nullptr;
+		if (voice && _stricmp(profile->mountVoice, kLiving))
+			return _snprintf_s(out, _TRUNCATE, "%s%s", profile->mountVoice, path + sizeof(kLiving) - 1) >= 0 ? out : nullptr;
+		return MountAbility::HorseBody(*profile) ? path : nullptr;
+	}
+
+	int CreatureSlot(TESObjectREFR* horse, const char* path)
+	{
+		const Config* profile = LivingProfile(horse, path);
+		int slot = profile && MountAbility::OwnVoice(*profile) ? Classify(path) : kNeutral;
+		return slot >= 0 ? slot : -1;
+	}
+
+	const char* Route(TESObjectREFR* horse, const char* path, char (&out)[260], bool voice)
+	{
+		int slot = CreatureSlot(horse, path);
+		if (slot < 0) return Path(horse, path, out, voice);
+		PlayCreatureSound(horse, (UInt32)slot);
+		return nullptr;
+	}
+
 	bool Play(unsigned id, const char* path, float gain, Priority priority, float seconds)
 	{
 		if (s_busy || !id || !path || !*path || !std::isfinite(seconds) || seconds <= 0) return false;
@@ -78,11 +138,15 @@ namespace Drivables::HorseVoice
 		Clear(*selected);
 		if (epoch != s_epoch) return false;
 		char voiced[260];
-		path = Path(Resolve(id), path, voiced);
+		Actor* actor = Resolve(id);
+		int creature = CreatureSlot(actor, path);
+		path = Path(actor, path, voiced);
 		Sound sound;
-		if (!Start(id, path, gain, sound) || epoch != s_epoch) return false;
+		if (creature >= 0) {
+			if (!PlayCreatureSound(actor, (UInt32)creature) || epoch != s_epoch) return false;
+		} else if (!path || !Start(id, path, gain, sound) || epoch != s_epoch) return false;
 		*selected = { id, sound, priority, seconds };
-		Log("horse voice: %08X priority %u %s", id, priority, path);
+		Log("horse voice: %08X priority %u %s slot %d", id, priority, path ? path : "creature", creature);
 		return true;
 	}
 	void Reserve(unsigned id, Priority priority, float seconds)
@@ -103,8 +167,10 @@ namespace Drivables::HorseVoice
 	{
 		if (s_busy || !id || !path) return;
 		Operation operation;
+		char routed[260];
+		path = Route(Resolve(id), path, routed);
 		Sound sound;
-		Start(id, path, gain, sound);
+		if (path) Start(id, path, gain, sound);
 	}
 	void Update(float dt)
 	{

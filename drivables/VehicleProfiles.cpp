@@ -7,6 +7,7 @@
 #include "VehicleProfilesAccess.h"
 #include "VehicleAddonRegistry.h"
 #include "VehicleAddonPolicy.h"
+#include "VehicleAddonDefaults.h"
 #include "VehicleAddonParts.h"
 #include "CarAnimAddonAssets.h"
 #include "ConfigDocument.h"
@@ -17,13 +18,16 @@
 #include "SessionLimits.h"
 #include "OneBody.h"
 #include "Racing.h"
+#include "ArenaVehicleAccess.h"
 #include "HorseAppearance.h"
+#include "MountAbility.h"
 #include "BodyDeformation.h"
 #include "camera/CameraLookDiagnostics.h"
 #include "PlaneDamage.h"
 #include "WorldDistribution.h"
 #include "IndustrialDiscovery.h"
 #include "WildHorses.h"
+#include "CowboyLasso.h"
 #include "VehicleAwards.h"
 #include "RoadsideSigns.h"
 #include "RoadsideMailbox.h"
@@ -103,12 +107,42 @@ namespace Drivables
 		return entry ? &entry->cfg : nullptr;
 	}
 
+	//main thread, zero ends the walk. copy the id before returning to the console
+	extern "C" UInt32 __cdecl NVD_NextVehicleEditorID(UInt32 cursor, UInt32 race, char* out, UInt32 capacity)
+	{
+		if (!out || !capacity) return 0;
+		while (cursor < s_profileIndex.size()) {
+			UInt32 id = s_profileIndex[cursor++].first;
+			if (race ? Racing::VehicleForBase(id) == Racing::InvalidVehicle : ArenaVehicleAccess::Refusal(id) != nullptr) continue;
+			TESForm* base = LookupForm(id);
+			if (!base || !base->IsBoundObject()) continue;
+			const char* name = base->GetEditorID();
+			if (!name || !*name) continue;
+			size_t len = strlen(name);
+			if (len >= capacity) continue;
+			memcpy(out, name, len + 1);
+			return cursor;
+		}
+		return 0;
+	}
+
 	Config* ProfileForVehicle(TESObjectREFR* veh)
 	{
 		if (!veh) return nullptr;
 		UInt32 profileID = OneBody::ProfileFormForRef(veh);
 		if (!profileID && veh->baseForm) profileID = veh->baseForm->refID;
 		return ProfileForForm(profileID);
+	}
+
+	const char* MountNounOf(TESObjectREFR* mount)
+	{
+		return MountAbility::Noun(ProfileForVehicle(mount));
+	}
+
+	const char* MountNounOf(UInt32 refID)
+	{
+		TESForm* form = refID ? LookupForm(refID) : nullptr;
+		return MountNounOf(form && form->GetIsReference() ? (TESObjectREFR*)form : nullptr);
 	}
 
 	const char* PromptForSection(const char* section)
@@ -205,6 +239,7 @@ namespace Drivables
 		WorldDistribution::Bind(builtin);
 		IndustrialDiscovery::Bind(builtin, resolveMod("Long15Reloaded.esm"), resolveMod("New Vegas Drivables - Long15.esp"));
 		WildHorses::Bind(builtin);
+		CowboyLasso::Bind(builtin);
 		VehicleAwards::Bind(builtin);
 		bindHoofSound(builtin);
 		RoadsideSigns::Bind(builtin);
@@ -281,6 +316,7 @@ namespace Drivables
 			Entry entry;
 			entry.formID = addon.formID; entry.authored = addon.authored;
 			VehicleAddons::Policy::Apply(entry.authored, global);
+			VehicleAddons::Defaults::Apply(entry.authored, global, addon.ownDefaults);
 			entry.shipped = entry.authored;
 			strcpy_s(entry.section, addon.id.c_str());
 			ConfigMenu::ApplyOverride(entry.section, entry.authored);

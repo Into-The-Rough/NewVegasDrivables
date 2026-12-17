@@ -30,7 +30,7 @@ fixture = fixture.replace('*normal={-std::sin(grade)*std::sin(horse.rotation.z),
   float gy=std::tan(grade)*std::cos(horse.rotation.z)-sideGrade*std::sin(horse.rotation.z);
   float length=std::sqrt(gx*gx+gy*gy+1);*normal={-gx/length,-gy/length,1/length};''')
 production = '\n'.join(block(name) for name in ('static NiAVObject* SlopeNode(',
-    'static void ForgetHorseSlope(', 'static void ResetHorseSlope(',
+    'static void ForgetHorseSlope(', 'static void ResetHorseSlope(', 'static void BindHorseSlope(',
     'static HorseSlope::Reason SlopeContextReason(', 'static HorseSlope::Solution SampleHorseGround(',
     'static void TraceSlope(', 'static void UpdateSlope('))
 tests = r'''
@@ -46,7 +46,16 @@ int main(){
   assert(std::fabs(r.slopeRoll-HorseSlope::SideRoll(side,forward))<.00001f);
   Drivables::bank.planarMotion.speed=120;
   for(unsigned i=0;i<unsigned(fps*3);++i)UpdateSlope(r,signals,1/fps);
-  assert(r.slopeRoll==0&&std::fabs(r.slope.pitch-forward)<.00001f);
+  assert(std::fabs(r.slopeRoll-HorseSlope::SideRoll(side,forward))<.00001f);
+  assert(std::fabs(r.slope.pitch-forward)<.00001f);
+  if(side==0 && forward==0){
+   for(float sign:{-1.f,1.f}){
+    signals.yawRate=sign*45;Drivables::bank.planarMotion.speed=400;
+    for(unsigned i=0;i<unsigned(fps*3);++i)UpdateSlope(r,signals,1/fps);
+    assert(-sign*r.slopeRoll>.19f && std::fabs(r.slopeRoll)<=HorseSlope::kTurnBankLimit+.00001f);
+   }
+   signals.yawRate=0;
+  }
   Drivables::bank.planarMotion.speed=0;Drivables::s_mountPhase=true;
   for(unsigned i=0;i<unsigned(fps*3);++i)UpdateSlope(r,signals,1/fps);
   assert(std::fabs(r.slopeRoll)<=HorseSlope::kMaxRoll+.000001f);

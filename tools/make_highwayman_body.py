@@ -9,12 +9,18 @@ projected onto the car and tinted to its colours. The source bullet holes are
 redrawn crisp where the source paints them. The chrome cells are atlas 0's,
 scaled into the squares the bake packed for them, and the clean rust patch keeps
 the source paint with no weathering. Normal, gloss and environment mask follow
-make_highwayman_textures.py, so the body sheet drops into the atlas 0 slots."""
+make_highwayman_textures.py, so the body sheet drops into the atlas 0 slots.
+
+The shipped diffuse is the hand repaint in assets/source/highwayman-body-repaint,
+with the fuel cap and the engine bay's patch cell of the composed sheet put back
+and a mip chain added. The composed diffuse still makes the hulk."""
 
 import argparse
 import json
 import math
+import re
 import subprocess
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -33,6 +39,11 @@ ATLAS = ROOT / "assets/work/highwayman/textures_png"
 SOURCE = ROOT / "assets/source/fallout-2-highwayman/original/textures"
 DDS = ROOT / "mod/textures/drivables"
 TEXCONV = Path("/mnt/d/plugins/concrete-barriers-fnv/tools/vendor/texconv.exe")
+REPAINT = ROOT / "assets/source/highwayman-body-repaint/highwayman_body_d.dds"
+FUEL_CAP = ROOT / "drivables/HighwaymanFuelCap.h"
+#the cap is kept whole to this share of its radius and faded out by the second
+CAP_KEEP, CAP_FADE = 0.9, 1.05
+DDS_HEADER = 128
 SIZE = 4096
 #body texels kept from the bake, inside its 8 px margin, the rest is filled from them
 COVER_MARGIN = 3
@@ -285,6 +296,41 @@ def compose(layers=None, redraw_holes=True):
 	return diffuse, normal, mask, holes, report
 
 
+def fuel_cap():
+	number = r"([\d.]+)f?\s*/\s*(\d+)"
+	match = re.search(r"\{kShape,\s*" + r",\s*".join([number] * 3) + r"\s*\}", FUEL_CAP.read_text())
+	return [float(match[i]) / float(match[i + 1]) for i in (1, 3, 5)]
+
+
+def repaint(composed):
+	source = REPAINT.read_bytes()
+	paint = np.asarray(Image.open(REPAINT).convert("RGB"), dtype=np.float32) / 255
+	size = paint.shape[0]
+	u, v, radius = fuel_cap()
+	yy, xx = np.mgrid[0:size, 0:size]
+	distance = np.hypot(xx + 0.5 - u * size, yy + 0.5 - v * size) / (radius * size)
+	keep = np.clip((CAP_FADE - distance) / (CAP_FADE - CAP_KEEP), 0, 1)
+	#the engine bay is tinted from the patch cell, so it stays the bare material
+	patch = quad(json.loads((WORK / "layout.json").read_text(encoding="utf-8"))["cells"]["patch"])
+	patch = ndimage.binary_dilation(patch, iterations=ATLAS_PADDING).astype(np.uint8) * 255
+	keep = np.maximum(keep, np.asarray(Image.fromarray(patch).resize((size, size), Image.Resampling.BOX), dtype=np.float32) / 255)
+	original = np.asarray(to_image(composed, "RGB").resize((size, size), Image.Resampling.BOX), dtype=np.float32) / 255
+	paint = paint * (1 - keep[..., None]) + original * keep[..., None]
+	with tempfile.TemporaryDirectory() as folder:
+		png = Path(folder) / REPAINT.with_suffix(".png").name
+		to_image(paint, "RGB").save(png)
+		texconv(png, "BC1_UNORM", True)
+	target = DDS / REPAINT.name
+	built = target.read_bytes()
+	#blocks nothing was put back into keep the repaint's own bytes, only the mips are new
+	shape = (size // 4, size // 4, 8)
+	count = shape[0] * shape[1] * 8
+	blocks = np.frombuffer(built, np.uint8, count, DDS_HEADER).reshape(shape).copy()
+	kept = keep.reshape(size // 4, 4, size // 4, 4).max((1, 3)) == 0
+	blocks[kept] = np.frombuffer(source, np.uint8, count, DDS_HEADER).reshape(shape)[kept]
+	target.write_bytes(built[:DDS_HEADER] + blocks.tobytes() + built[DDS_HEADER + count:])
+
+
 def texconv(png, format, alpha):
 	command = [str(TEXCONV), "-nologo", "-y", "-dx9", "-m", "0", "-f", format]
 	if alpha:
@@ -311,9 +357,10 @@ def main():
 	print(f"body sheet: {report['texels_per_unit']:.2f} texels per unit, {holes} holes redrawn")
 	if args.no_dds:
 		return
-	for name, (format, alpha) in {"highwayman_body_d": ("BC1_UNORM", True), "highwayman_body_hulk_d": ("BC1_UNORM", True),
+	for name, (format, alpha) in {"highwayman_body_hulk_d": ("BC1_UNORM", True),
 			"highwayman_body_n": ("BC3_UNORM", True), "highwayman_body_m": ("BC1_UNORM", False)}.items():
 		texconv(ATLAS / f"{name}.png", format, alpha)
+	repaint(diffuse)
 	reduce_masks(DDS, DDS, ('highwayman_body_m.dds',))
 	reduce_normals(DDS, DDS, ('highwayman_body_n.dds',))
 

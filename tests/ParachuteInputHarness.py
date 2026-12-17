@@ -26,6 +26,7 @@ production = "\n".join(extract(signature) for signature in (
     "static ChuteControls ReadChuteControls(",
     "namespace ChuteInput\n",
     "static ChuteControls SampleChuteControls(",
+    "static float ChuteHeightAboveGround(",
     "static float ChuteFlareDemand(",
 ))
 production = production.replace("}\nstatic ChuteControls Read", "};\nstatic ChuteControls Read")
@@ -39,14 +40,31 @@ flight = source[start:source.index("\n\t\t\tfloat sh =", start)]
 production += "\nstatic void StepFlight(ChuteControls controls, float dt) {\n" \
     "float previousFlare=s_chuteFlare; auto pc=&player; auto vel=velocity;\n" + flight + "\n}\n"
 
+start = source.index("bool settled = bcc->surfaceInfo.supportedState")
+settle = source[start:source.index("if (s_chuteSettleFrames >= 2)", start)]
+production += """
+static bool Settled(unsigned state, Velocity vel) {
+    struct { struct { unsigned supportedState; } surfaceInfo; } controller{{state}};
+    auto* bcc = &controller;
+    auto* pc = &player;
+""" + settle + """
+    return s_chuteSettleFrames >= 2;
+}
+"""
+
 fixture = r'''
 #include <cassert>
+#include <initializer_list>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <limits>
 #include "drivables/ParachutePolicy.h"
+#include "drivables/ExitClearancePolicy.h"
+using Drivables::ExitClearancePolicy::kCapsuleRadius;
+namespace ExitClearancePolicy = Drivables::ExitClearancePolicy;
+using UInt32 = uint32_t;
 using UInt16 = uint16_t;
 enum ControlCode { eCtrlID_Forward, eCtrlID_Backward, eCtrlID_Left, eCtrlID_Right,
     eCtrlID_Attack, eCtrlID_Activate, eCtrlID_AimBlock, eCtrlID_ReadyItem,
@@ -76,7 +94,7 @@ struct PlayerCharacter {
 } player;
 PlayerCharacter* PlayerCharacter::GetSingleton() { return havePlayer ? &player : nullptr; }
 using NiVector3 = PlayerCharacter::NiVector3;
-struct GroundProbePolicy { float above=120, below=350; };
+struct GroundProbePolicy { float above=120, below=350; bool ignoreWater=false; };
 constexpr unsigned LAYER_CAMERAPICK=37;
 constexpr float kChuteOpenClipSeconds=1.63f;
 float s_chuteOpenTime=2, s_chuteFlare=0;
@@ -86,22 +104,32 @@ void SetWalkerVelocity(PlayerCharacter* pc,float x,float y,float z) {
 }
 unsigned probes=0;
 float groundHeight=0, groundNormal=1;
-bool groundHit=true;
+bool groundHit=true, water=false;
+float contactX=0, contactY=0;
 unsigned VehicleFilterInfo(PlayerCharacter* pc,unsigned layer) {
     assert(pc==&player && layer==LAYER_CAMERAPICK);return 37;
 }
 bool ProbeGroundSelected(float x,float y,float z,unsigned filter,float* ground,
     void*,void*,PlayerCharacter* ignore,void*,void*,void*,NiVector3* normal,void*,const GroundProbePolicy* policy) {
-    assert(x==player.position.x && y==player.position.y && z==player.position.z);
-    assert(filter==37 && ignore==&player && policy->above==0 && policy->below==350);
-    ++probes;*ground=groundHeight;*normal={0,0,groundNormal};return groundHit;
+    assert(z==player.position.z && filter==37 && ignore==&player && policy->above==0);
+    ++probes;
+    if (policy->below==8) {
+        assert(policy->ignoreWater);
+        if (water || x!=player.position.x+contactX || y!=player.position.y+contactY) return false;
+    } else {
+        assert(x==player.position.x && y==player.position.y && !policy->ignoreWater);
+        assert(policy->below==350 || policy->below==200000);
+    }
+    *ground=groundHeight;if(normal) *normal={0,0,groundNormal};return groundHit;
 }
 struct { bool driving=false; } s_playerSession;
 unsigned s_mountPhase=0;
 bool ChutePlayerDriving(){return s_playerSession.driving;}
 bool ChutePlayerMounting(){return s_mountPhase!=0;}
 enum { kChuteNone, kChuteStocked, kChuteOpen };
-unsigned s_chuteState=kChuteOpen;
+unsigned s_chuteState=kChuteOpen, s_chuteSettleFrames=0;
+bool s_chuteKeyLatch=false;
+void DeployParachute(PlayerCharacter*) { s_chuteState=kChuteOpen; }
 struct { bool armed=false; } s_chuteFall;
 struct OSInputGlobals {
     unsigned char keyBinds[28], mouseBinds[28], controllerBinds[28];
@@ -162,6 +190,73 @@ ChuteControls poll(bool held) {
     return SampleChuteControls(&input,0);
 }
 int main() {
+    player.position.z=200;
+    for (float vz : {5.0f, 0.0f, -0.9f, -2.0f})
+        for (unsigned i=0; i<120; ++i) assert(!Settled(0, {0, 0, vz}));
+    assert(!Settled(2, {}));
+    assert(!Settled(0, {}));
+    assert(!Settled(2, {}));
+    assert(Settled(2, {}));
+    player.position.z=4;
+    groundHit=false;
+    assert(!Settled(0, {}));
+    groundHit=true;
+    assert(!Settled(0, {0, 0, -5}));
+    assert(!Settled(0, {}));
+    assert(Settled(0, {}));
+    s_chuteSettleFrames=0;
+    player.position={31,-57,4};
+    for (float offset : {kCapsuleRadius,-kCapsuleRadius}) {
+        for (bool side : {true,false}) {
+            contactX=side?offset:0;
+            contactY=side?0:offset;
+            assert(!Settled(0, {}));
+            assert(Settled(0, {}));
+            s_chuteSettleFrames=0;
+        }
+    }
+    contactX=contactY=0;
+    water=true;
+    unsigned beforeWater=probes;
+    assert(!Settled(0, {}) && !Settled(0, {}));
+    assert(probes==beforeWater+10);
+    assert(ChuteHeightAboveGround(&player)==4.0f/70.0f && probes==beforeWater+11);
+    water=false;
+    assert(!Settled(0, {0,0,-2}) && probes==beforeWater+11);
+    assert(!Settled(0, {}) && probes==beforeWater+12);
+    s_chuteSettleFrames=0;
+    player.position={0,0,4};
+    for (bool padMode : {false, true}) {
+        reset();
+        controller=padMode;
+        input.keyBinds[eCtrlID_Activate]=18;
+        input.controllerBinds[eCtrlID_Activate]=10;
+        auto activate=[&](bool held) {
+            input.currKeyStates[18]=held ? 128 : 0;
+            pad.wButtons=held ? NativeButtonMask(10) : 0;
+            return ChuteInput::ActivatePressed(poll(false).activate);
+        };
+        s_chuteState=kChuteStocked;
+        s_chuteFall.armed=true;
+        assert(!activate(false));
+        assert(activate(true));
+        DeployParachute(&player);
+        assert(!ChuteInput::ActivatePressed(SampleChuteControls(&input,0).activate));
+        for(int i=0;i<90;++i) assert(!activate(true));
+        console=true;
+        assert(!activate(false));
+        console=false;
+        assert(!activate(true));
+        assert(!activate(false));
+        assert(activate(true));
+        assert(!activate(true));
+        s_chuteState=kChuteStocked;
+        s_chuteFall.armed=false;
+        assert(!activate(false));
+        assert(activate(true));
+        assert(!activate(true));
+        s_chuteKeyLatch=false;
+    }
     reset();
     for (int cycle=0; cycle<20; ++cycle) {
         for (int tick=0; tick<60; ++tick) {
@@ -291,7 +386,6 @@ int main() {
     puts("PASS production parachute input: held/release cycles, native masking, remaps, steering, touchdown drain, menus, death, riding, reset");
 }
 '''
-fixture = fixture.replace("#include <cassert>", "#include <cassert>\n#include <initializer_list>")
 cam = (root / "drivables/CamTrim.cpp").read_text()
 hook = cam[cam.index("static void __fastcall PollDevicesHook"):cam.index("void InstallHook()")]
 assert hook.index("s_pollDetour.GetOverwrittenAddr()") < hook.index("InjectMountApproachInput(base)")

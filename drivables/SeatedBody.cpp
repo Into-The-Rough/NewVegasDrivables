@@ -165,7 +165,11 @@ namespace Drivables::SeatedBody {
 		BaseProcess* process = actor->baseProcess;
 		if (!process || !pose.idleFormID) return;
 		bool wanted = pose.player ? process->GetWantsWeaponOut() : pose.armsManaged && pose.armsWanted;
-		if (process->GetWantsWeaponOut() != wanted) actor->SetWantsWeaponOut(wanted);
+		if (process->GetWantsWeaponOut() != wanted) {
+			auto before = RideContinuation::Capture(actor);
+			actor->SetWantsWeaponOut(wanted);
+			if (!RideContinuation::Current(before)) return;
+		}
 		AnimData* animData = process->GetAnimData();
 		if (!animData) return;
 		auto continuation = RideContinuation::Capture(actor, animData);
@@ -174,15 +178,23 @@ namespace Drivables::SeatedBody {
 		//the seat clip holds the root until the seat part takes the body, then it waits out the gun under it, the
 		//player's seat parts hold it alone so no playing idle stands between it and its gun
 		if (!exposedRider && (pose.seatPart.laid ? gun || pose.player : changing)) {
-			IdleCleanup::StopOwned(animData, pose.idleFormID);
+			pose.idle.Stop(animData);
 			if (!RideContinuation::Current(continuation)) return;
 			pose.idleActive = false;
 			pose.idleRetry = 0;
 			pose.playing = 0;
 			return;
 		}
+		if (!IdleQueue::Live(animData, actor)) return;
 		AnimIdle* idle = animData->idleAnim;
-		if (idle && idle->idleForm && idle->idleForm->refID == pose.idleFormID) {
+		if (pose.idle.Bind(animData)) {
+			pose.startTime = 0;
+			pose.idleActive = pose.idleEverActive = pose.idleOwned = false;
+			pose.idleRequests = 0;
+			pose.idleRetry = 0;
+		}
+		if (IdleQueue::Playing(animData, pose.idleFormID)) {
+			pose.startTime = 0;
 			pose.idleRetry = 0;
 			pose.idleActive = pose.idleEverActive = true;
 			BSAnimGroupSequence* sequence = idle->agSequence;
@@ -192,24 +204,22 @@ namespace Drivables::SeatedBody {
 		if (pose.idleActive) pose.idleRetry = 0.75f;
 		pose.idleActive = false;
 		pose.playing = 0;
-		if (!pose.idleEverActive && pose.idleRequests >= kIdleRequestBudget) {
-			if (pose.idleRetry <= 0 && !pose.refused) {
+		pose.idleRetry -= dt;
+		if (!pose.idleEverActive) pose.startTime += dt;
+		bool exhausted = !pose.idleEverActive && pose.idleRequests >= kIdleRequestBudget;
+		if (!pose.idleEverActive && (pose.startTime >= IdleQueue::kPatience || (exhausted && pose.idleRetry <= 0 && !animData->queuedIdleAnim))) {
+			if (!pose.refused) {
 				pose.refused = true;
 				Log("npc passenger: %08X seat idle %08X never played after %u requests", actor->refID,
 					pose.idleFormID, pose.idleRequests);
+				pose.idle.Withdraw(animData);
 			}
 			return;
 		}
-		pose.idleRetry -= dt;
-		if (pose.idleRetry > 0) return;
-		//PlayIdle on a rootless actor crashes, a spawned passenger waits for its skeleton
-		if (!animData->nSceneRoot) {
-			pose.idleRetry = 0.5f;
-			return;
-		}
+		if (!pose.idle.Observe(animData, dt) || exhausted || pose.idleRetry > 0 || !pose.idle.Ready(animData, actor)) return;
 		TESForm* form = LookupForm(pose.idleFormID);
 		if (!form || form->typeID != kFormType_TESIdleForm) return;
-		animData->PlayIdle((TESIdleForm*)form);
+		if (!pose.idle.Submit(animData, (TESIdleForm*)form)) return;
 		if (!RideContinuation::Current(continuation)) return;
 		pose.idleOwned = true;
 		++pose.idleRequests;
@@ -517,7 +527,7 @@ namespace Drivables::SeatedBody {
 		bool current = true;
 		if (animData && pose.idleOwned) {
 			auto continuation = RideContinuation::Capture(actor, animData);
-			IdleCleanup::StopOwned(animData, pose.idleFormID);
+			pose.idle.Stop(animData);
 			current = RideContinuation::Current(continuation);
 		}
 		if (current && living && actor && actor->baseProcess && pose.weaponSaved

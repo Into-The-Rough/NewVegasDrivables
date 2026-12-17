@@ -25,6 +25,8 @@ fixture = r'''
 #include "drivables/LivingMount.h"
 #include "drivables/HorseSweatEffort.h"
 #include "drivables/MountSwimPolicy.h"
+#include "drivables/MountNoun.h"
+namespace MountNoun=Drivables::MountNoun;
 #include <cstdint>
 #include <map>
 #include <string>
@@ -34,6 +36,7 @@ fixture = r'''
 #include <limits>
 using UInt32=uint32_t;using UInt8=uint8_t;
 namespace Drivables{struct Config{
+ char mountNoun[24]="horse";
  bool mountStamina=true,horseGaitLadder=true,horseRecoverySounds=true;
  bool mountSwimSprint=false;
  float mountSwimSpeed=120,mountSwimSprintMult=1.5f,mountSwimStaminaDrain=.03f;

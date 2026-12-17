@@ -96,7 +96,20 @@ void ResetLogs(){s_glassDbg=0;}
 }
 '''
 owner=(ROOT/'drivables/GlassDamageRuntime.cpp').read_text()
-new=fixture+'\n'.join(line for line in owner.splitlines() if not line.startswith('#include'))
+kits=(ROOT/'drivables/HungParts.cpp').read_text()
+preview=function(kits,'Preview')
+assert preview.index('Follow(s_preview, body)') < preview.index('Ride(s_preview, body, true)') < preview.index('UpdateSceneObject')
+films=r'''
+namespace Drivables::VehicleAddonParts {
+ UInt8 GlassBitForShape(unsigned, const char* name){return VehicleGlass::BitForShape(name);}
+}
+namespace Drivables::ScrapyardCrusher { bool active=false; bool Pressing(TESObjectREFR*) { return active; } }
+namespace Drivables::HungParts {
+ using VehicleGlass::kFilmPrefix;
+ struct Kit {UInt32 base,filmCount;NiAVObject* films[3];} kit{};
+ Kit* Find(UInt32 id){return id==100 ? &kit : nullptr;}
+'''+function(kits,'RefreshFilms')+'}\n'
+new=fixture+films+'\n'.join(line for line in owner.splitlines() if not line.startswith('#include'))
 scenarios=r'''
 using namespace Drivables;
 void Dump(){Log("logs %u",s_glassDbg);for(auto& e:s_glassStateMap)Log("mask %u %u",e.first,e.second);}
@@ -179,6 +192,27 @@ void ReplaceChild(){
 int main(){
  NiAVObject root,first;first.name="Type73606Glass";root.children[first.name]=&first;
  TESForm base{77};TESObjectREFR vehicle{100,&base,&root};active=&vehicle;references[100]=&vehicle;
+ NiAVObject tint,side,untinted;
+ tint.name="KitTint_Type73606Glass";side.name="KitTint_HighwaymanGlassLeft";untinted.name="Other";
+ HungParts::kit={77,3,{&tint,&side,&untinted}};
+ assert(ShatterGlassPanel(&vehicle, VehicleGlass::kPrimary,"film"));
+ assert((tint.m_flags&1)&&!side.m_flags&&!untinted.m_flags);
+ GlassDamage::Forget(100);
+ ApplyGlassState(&vehicle,0);
+ assert(!tint.m_flags&&!side.m_flags);
+ ScrapyardCrusher::active=true;
+ ApplyGlassState(&vehicle,VehicleGlassState(100));
+ assert((first.m_flags&1)&&(tint.m_flags&1)&&(side.m_flags&1)&&!VehicleGlassState(100));
+ HungParts::RefreshFilms(&vehicle,0);
+ assert((tint.m_flags&1)&&(side.m_flags&1));
+ ScrapyardCrusher::active=false;
+ ApplyGlassState(&vehicle,VehicleGlassState(100));
+ assert(!first.m_flags&&!tint.m_flags&&!side.m_flags);
+ HungParts::kit.base=99;
+ ApplyGlassState(&vehicle,VehicleGlass::kPrimary);
+ assert(!tint.m_flags);
+ ApplyGlassState(&vehicle,0);
+ HungParts::kit.base=77;
  discarded=new NiAVObject();discarded->name="HighwaymanGlassLeft";root.children[discarded->name]=discarded;
  onUpdate=RemoveVehicle;ApplyGlassState(&vehicle,7);assert(!discarded&&(first.m_flags&1));
  root.children.erase("HighwaymanGlassLeft");first.m_flags=0;references[100]=&vehicle;

@@ -200,12 +200,18 @@ def placement():
 
 def wiring():
 	mount = squash((ROOT / 'drivables/HorseMount.cpp').read_text(encoding='utf-8'))
-	assert ('if(r.reinsInHand&&!r.suspended)HorseReinHold::Apply(horse,rider);HorseSaddleGun::Apply(r.slot,r.saddle,rider,riderRoot,'
-		'r.active&&!r.suspended&&!r.deathActive&&!r.weaponTransition&&r.mountHold<=0&&r.dismountHold<=0&&r.swingHold<=0);') in mount, \
-		'the gun is placed once the rider is, and only for a rider sat still in the saddle'
-	assert mount.count('HorseReins::Clear(r.slot);HorseSaddleGun::Clear(r.slot);') == 2, 'a ride that ends or is suspended gives the gun back'
-	assert 'HorseSaddleGun::Tick(s_player.slot,dt);UpdateRider(s_player,pc,horse,signals,dt);' in mount
-	assert 'HorseSaddleGun::Tick(r->slot,dt);UpdateRider(*r,rider,horse,signals,dt);' in mount
+	apply = mount.index('HorseReinHold::Apply(horse,rider')
+	seat = mount.index('HorseSaddleGun::Apply(r.slot,Drivables::MountAbility::SaddleGun(Drivables::s_cur->cfg)?r.saddle:nullptr,rider,riderRoot,', apply)
+	assert mount.index('returnr.poseEverActive;', apply) > seat
+	assert 'r.active&&!r.suspended&&!r.deathActive&&!r.weaponTransition&&r.mountHold<=0&&r.dismountHold<=0&&r.swingHold<=0);' in mount[seat:seat+300]
+	for cleanup in mount.split('HorseReins::Clear(r.slot);')[1:]:
+		assert cleanup.index('HorseSaddleGun::Clear(r.slot);') < cleanup.index('r.reinsInHand=false;')
+	assert mount.count('HorseReins::Clear(r.slot);') == 2
+	for slot, pair in [('s_player.slot', 's_player,pc'), ('r->slot', '*r,rider')]:
+		start = mount.index(f'HorseSaddleGun::Tick({slot},dt);')
+		stop = mount.index('UpdateRider(', start)
+		assert 'Signalseffective=signals;' in mount[start:stop]
+		assert mount.startswith(f'UpdateRider({pair},horse,effective,dt);', stop)
 	runtime = squash((ROOT / 'drivables/HorseSaddleGun.cpp').read_text(encoding='utf-8'))
 	assert 'if(saddle&&Drivables::s_cfgGlobal.horseSaddleGuns&&Slung(rider,riderRoot,bone)){' in runtime
 	assert 'if(Step(state.carry,now,placed?&seat:nullptr,stowed,dt,out))Write(bone,out);' in runtime

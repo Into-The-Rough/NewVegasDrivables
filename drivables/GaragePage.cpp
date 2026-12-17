@@ -32,7 +32,7 @@ namespace Drivables::GaragePage
 	static bool StableNote(ImDrawList* draw, const Canvas& canvas)
 	{
 		constexpr float kSize = 24;
-		const char* lead = "YOUR HORSES ARE IN THE ";
+		const char* lead = "YOUR MOUNTS ARE IN THE ";
 		const char* link = "STABLE";
 		float a = TextWidth(GameFonts::kLarge, kSize, lead), b = TextWidth(GameFonts::kLarge, kSize, link);
 		float x = kHeroX + (kHeroW - a - b) * 0.5f, y = kHeroY + kHeroH * 0.5f - 12;
@@ -200,6 +200,14 @@ namespace Drivables::GaragePage
 			actions[count++] = Action::Tuning;
 			prompts[count] = { "y", "V", "SHOWROOM", live };
 			actions[count++] = Action::Showroom;
+			if (model.canKit) {
+				prompts[count] = {"ls", "C", "CUSTOMISE"};
+				actions[count++] = Action::Kit;
+			}
+			if (model.canManage) {
+				prompts[count] = {"rs", "G", "MANAGE"};
+				actions[count++] = Action::Manage;
+			}
 			prompts[count] = { "b", "ESC", "CLOSE" };
 			actions[count++] = Action::Close;
 			int clicked = Prompts(draw, canvas, 1496, 796, prompts, count);

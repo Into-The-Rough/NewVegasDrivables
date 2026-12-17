@@ -69,7 +69,8 @@ Bank bank,otherBank,s_playerSession;Bank* s_cur=&bank;unsigned s_cycleAPGenerati
 #define s_aiDriving (s_cur->aiDriving)
 #define s_vehRefID (s_cur->vehRefID)
 TESObjectREFR* ResolveVehicleRef(UInt32 id=s_vehRefID){return LookupForm(id);}
-float s_fCollTimer=0,s_fCollVel=20,s_fCollEnergyKJ=0;bool s_fCollTumble=false;struct{bool glassShatter=true;}s_cfgGlobal;
+float s_fCollTimer=0,s_fCollVel=20,s_fCollEnergyKJ=0;bool s_fCollTumble=false;
+Config s_cfgGlobal;
 struct{float spent=0;}s_tumbleDamage;constexpr float kTumbleDamageBudgetFraction=.5f;float s_fvWX=0,s_fvWY=0;
 namespace OneBody{bool IsHull(UInt32){return true;}void Damage(UInt32,float,bool){Note(2);}float Health(UInt32){return 100;}}
 float VehicleBaseHealth(TESObjectREFR*){return 100;}float VehicleHealthPct(TESObjectREFR*){Note(37);return 100;}
@@ -137,7 +138,8 @@ namespace HornReactions{void OnHorn(TESObjectREFR*,PlayerCharacter*,const Config
 namespace RideMischief{void OnHornBlast(const NiVector3&,void*,float){}}
 namespace Repulsor{bool Fire(TESObjectREFR*,PlayerCharacter*,const Config&){return false;}}
 void PlayAttachedVehicleSound(const char*,float=1){}void TriggerCameraShake(float,float,float,float){}
-namespace VehicleHorn{bool Press(UInt32,const char*,float=0){return false;}bool Looping(){return false;}void Release(){}}
+namespace VehicleHorn{bool Press(UInt32,const char*,const char*,float=0){return false;}bool Looping(){return false;}void Release(){}}
+namespace KitHorn{const char* Blast(UInt32,const char* own){return own;}const char* Loop(UInt32,const char* own){return own;}}
 bool s_prevSirenKey=false,s_prevRepulsorKey=false;
 PHYSICS
 bool PrepareDrivingFrame(DrivingFrame&f){f.player=&player;f.vehicle=resolved;return true;}bool AdvanceDrivingTransitions(DrivingFrame&){return true;}bool ProduceDrivingControls(DrivingFrame&,VehicleStepControls&c){c={};return true;}

@@ -31,6 +31,7 @@ namespace CarRaceNavigation
 		unsigned id=0;
 		PathStop stop=PathStop::Unknown;
 		bool complete=false;
+		float worldRoom = -1;
 	};
 	struct Obstacle {
 		unsigned id=0;
@@ -375,7 +376,11 @@ namespace CarRaceNavigation
 		Hit world=access.query ? access.query(access.context,prefix,ignore) : Hit{};
 		if (!std::isfinite(world.room) || world.room<0 || world.room>prefix.length+1) return {};
 		//keep the envelope on a tie or the limiting blocker's identity is lost
-		if (trafficHit.room<=world.room) return trafficHit;
+		if (trafficHit.room <= world.room) {
+			if (trafficHit.stop == PathStop::Vehicle && world.complete && world.stop == PathStop::World && world.id)
+				trafficHit.worldRoom = world.room;
+			return trafficHit;
+		}
 		return world;
 	}
 	inline bool Failed(const State& state, const Obstacle& obstacle)
@@ -496,6 +501,7 @@ namespace CarRaceNavigation
 			//the edges so an exhausted budget costs the least useful candidates
 			//the last is the present line out to the road edge, so a car beside the rail can hold it
 			float edge = (std::max)(limit, track.halfWidth - car.halfWidth);
+			constexpr unsigned leftEdge = 3, rightEdge = 4;
 			float lanes[7] = {preferred, -limit * .5f, limit * .5f, -limit, limit, 0, Clamp(car.lateral, -edge, edge)};
 			for (unsigned n=0;n<(reverseOnly?0u:7u);++n) {
 				float lane=lanes[n];
@@ -504,6 +510,8 @@ namespace CarRaceNavigation
 				if (duplicate) continue;
 				Path path=Build(track,car,lane,state.requested,false,0,&access,ride);
 				Hit hit=Check(track,path,traffic,count,access,state.pushID,press); ++state.choices;
+				if ((n == leftEdge || n == rightEdge) && std::fabs(lane) > limit
+					&& (!hit.complete || hit.stop != PathStop::Clear || hit.room < path.length)) continue;
 				//a sweep that ran out of budget is not evidence of room, discount what it claimed
 				float score=hit.room-std::fabs(lane-preferred)*.25f-(hit.complete?0:path.length);
 				if (state.passID && lane*state.passSide>0) score+=state.requested*.25f;
@@ -511,6 +519,12 @@ namespace CarRaceNavigation
 				if (tap && houndedNear && std::fabs(lane-houndedLateral)<80) score+=state.requested*.25f;
 				if (score>bestScore) { best=path; bestHit=hit; bestScore=score; }
 				if (n==0 && hit.complete && hit.room>=path.length-1) break;
+				//on narrow roads the swept path can prove room that the full diagonal rules out
+				if (!n && limit < car.halfWidth && hit.complete && hit.id && hit.stop == PathStop::World) {
+					float reach = (std::max)(limit, edge - kRailTrackingMargin);
+					lanes[leftEdge] = -reach;
+					lanes[rightEdge] = reach;
+				}
 			}
 			//evaluate displacement and the target's exit before permitting physical contact.
 			if (!reverseOnly && !state.pushID && bestHit.id && bestHit.room<400
@@ -643,6 +657,12 @@ namespace CarRaceNavigation
 		//car back toward the road, it must never park one that has run wide of it
 		bool parkable=obstacle && limiter.complete && limiter.stop!=PathStop::Road;
 		if (!parkable || state.room>car.halfLength) target=(std::max)(target,kCreep);
+		if (following) {
+			//a moving lead car cannot give us stopping room through scenery
+			float worldRoom = state.hit.stop == PathStop::World && state.hit.complete && state.hit.id
+				? state.hit.room : state.hit.worldRoom;
+			if (worldRoom >= 0) target = (std::min)(target, StopSpeed(worldRoom - gone, car.braking, std::fabs(car.speed)));
+		}
 		if (state.path.reverse) target=(std::min)(target,1.5f);
 		if (state.pushID) target=(std::min)(target,state.pushSpeed);
 		float look=Clamp(std::fabs(car.speed)*kUnits*.55f,300,1300);

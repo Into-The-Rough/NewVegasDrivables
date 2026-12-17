@@ -24,7 +24,8 @@ shared = (root / "camera/RiderFirstPerson.cpp").read_text()
 eye = "namespace Drivables::RiderFirstPerson {\n" + block(shared, "bool EyePosition(") + "}\n"
 head = block(horse, "bool FirstPersonCameraPosition(")
 start = camera.index("\t\tPlayerCharacter* horsePC = s_driving")
-prepare = camera[start:camera.index("\t\tApplyCameraTransition", start)]
+gate = camera[camera.index("bool mountedDialogue ="):camera.index("bool shotAllowed =")]
+prepare = camera[start:camera.index("\t\tif (!mountedDialogue) ApplyCameraTransition", start)]
 align = block(camera, "if (horseHeadCamera) {")
 finish = block(camera, "if (horsePC && !horseVisualPrepared) {")
 
@@ -34,6 +35,7 @@ fixture = r'''
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <initializer_list>
 #include <xmmintrin.h>
 using UInt8=unsigned char;
 struct NiVector3 {
@@ -80,8 +82,8 @@ struct PlayerCharacter {
  NiNode* GetRefNiNode(){return &body;}
 } player;
 PlayerCharacter* PlayerCharacter::GetSingleton(){return &player;}
-struct TESObjectREFR {NiVector3 rotation;bool IsActor(){return true;}} mount;
-using Actor=TESObjectREFR;
+struct TESObjectREFR {NiVector3 rotation;bool IsActor(){return true;}};
+struct Actor:TESObjectREFR {} mount;
 struct AnimData {NiNode* nHead=&headNode;} anim;
 struct Rider {bool active=true,visualActive=true;int lastPOV=2;NiNode* riderSceneRoot=&body;} s_player;
 enum {kMountedBodyView=2,kMountedWeaponView=3,kMountingView=4};
@@ -104,7 +106,10 @@ void UpdateSceneObject(UInt8* node){
 }
 struct {bool livingMount=true,riderViewModel=true;float mountVisualYaw=0,seat1stCameraZOffset=-180;} s_cfg;
 bool s_driving=true,s_aiDriving=false;
-struct {struct {NiVector3 cameraOffset;bool bodySeat=false;} riderSeat;} bank;
+struct {bool& driving;decltype(s_cfg)& cfg;} s_playerSession{s_driving,s_cfg};
+struct DialogMenu {static inline bool open=false; static bool Get(){return open;}};
+#include "drivables/MountSeat.h"
+struct {struct {NiVector3 cameraOffset;bool bodySeat=false;} riderSeat;Drivables::MountSeat::State mountSeat;} bank;
 auto s_cur=&bank;
 bool HasExposedRider(decltype(s_cfg) const& cfg){return cfg.livingMount;}
 bool SeatsOpenCabDriver(decltype(s_cfg) const&){return false;}
@@ -130,7 +135,7 @@ bool Close(NiVector3 a,NiVector3 b){return std::fabs(a.x-b.x)<.002f&&std::fabs(a
 NiVector3 ExpectedEye(){return {nextHead.x,nextHead.y+14,nextHead.z+6};}
 void Reset(){
  body={};headNode={};fp={};marker={};renderCamera={};camParent={};fpParent={};
- player={};anim={};s_player={};s_cfg={};
+ player={};anim={};s_player={};s_cfg={};bank={};
  s_driving=true;s_aiDriving=false;poseReady=animAvailable=true;foreignWrite=mounting=false;
  VATSCameraData::Get()->mode=0;bodyUpdates=armUpdates=gunUpdates=0;
  nextHead={12,24,145};headNode.m_transformWorld.translate=nextHead;
@@ -159,12 +164,31 @@ int main(){
  assert(Close(fp.m_transformLocal.translate,{5,10,260}));
  Reset();Step(.5f);assert(Close(marker.m_transformWorld.translate,renderCamera.m_transformWorld.translate));
  assert(!Close(renderCamera.m_transformWorld.translate,ExpectedEye()));
+ for(bool third:{false,true})for(bool viewModel:{false,true}){
+  Reset();player.third=third;s_cfg.riderViewModel=viewModel;DialogMenu::open=true;
+  for(int i=0;i<30;i++){
+   nextHead.z+=4;Step();assert(Close(renderCamera.m_transformWorld.translate,{5,14,370}));
+   assert(!armUpdates&&bodyUpdates==unsigned(i+1));
+  }
+  DialogMenu::open=false;Step();
+  if(!third&&viewModel)assert(armUpdates==1&&Close(renderCamera.m_transformWorld.translate,ExpectedEye()));
+ }
+ for(bool bodySeat:{false,true}){
+  Reset();s_cfg.livingMount=false;bank.riderSeat.bodySeat=bodySeat;bank.riderSeat.cameraOffset={40,20,90};
+  DialogMenu::open=true;Step();assert(Close(renderCamera.m_transformWorld.translate,{5,14,370}));
+  DialogMenu::open=false;Step();assert(Close(renderCamera.m_transformWorld.translate,bodySeat?NiVector3{45,34,460}:NiVector3{5,14,190}));
+ }
  Reset();player.third=true;Step();assert(Close(renderCamera.m_transformWorld.translate,{5,14,370}));
  assert(!armUpdates&&bodyUpdates==1);
  Reset();s_cfg.riderViewModel=false;Step();assert(Close(renderCamera.m_transformWorld.translate,{5,14,190}));
  assert(!armUpdates);
  Reset();poseReady=false;Step();assert(!armUpdates&&bodyUpdates==1);
  assert(Close(renderCamera.m_transformWorld.translate,{5,14,190}));
+ Reset();bank.mountSeat.firstPersonLift=182.5f;renderCamera.m_transformLocal.translate.z=187.5f;
+ poseReady=false;Step();assert(Close(renderCamera.m_transformWorld.translate,{5,14,190}));
+ poseReady=true;Step();assert(Close(renderCamera.m_transformWorld.translate,ExpectedEye()));
+ DialogMenu::open=true;renderCamera.m_transformLocal.translate={1,2,120};Step();
+ assert(Close(renderCamera.m_transformWorld.translate,{1,2,120}));DialogMenu::open=false;
  Reset();animAvailable=false;Step();assert(!armUpdates);
  Reset();VATSCameraData::Get()->mode=1;Step();assert(!armUpdates);
  Reset();player.node1stPerson=nullptr;Step();assert(!armUpdates&&Close(renderCamera.m_transformWorld.translate,ExpectedEye()));
@@ -191,12 +215,12 @@ int main(){
 }
 '''
 
-step = "void Step(float weight=1){\nvoid* cameraNode=&renderCamera;\nPlayerCharacter* bicyclePC=nullptr;bool bicycleThirdPerson=false;bool riderHeadCamera=false;\n"
-step += prepare
+step = "void Step(float weight=1){\nvoid* cameraNode=&renderCamera;\nPlayerCharacter* bicyclePC=s_cfg.livingMount||bank.riderSeat.bodySeat?nullptr:&player;bool bicycleThirdPerson=player.third;bool riderHeadCamera=false;\n"
+step += gate + prepare
 step += "renderCamera.m_transformLocal.translate.z=370+(renderCamera.m_transformLocal.translate.z-370)*weight;\nPublish(&renderCamera);\n"
 step += align + "\n" + finish + "\n}\n"
 with TemporaryDirectory(prefix="horse-head-camera-") as tmp:
     cpp, exe = Path(tmp) / "camera.cpp", Path(tmp) / "camera"
     cpp.write_text(fixture + eye + "namespace HorseMount {\n" + head + horse_support + "}\n" + helpers + step + tests)
-    subprocess.run(["g++", "-std=c++17", "-O1", "-fsanitize=undefined", str(cpp), "-o", str(exe)], check=True)
+    subprocess.run(["g++", "-std=c++17", "-O1", "-fsanitize=undefined", "-I", str(root), str(cpp), "-o", str(exe)], check=True)
     subprocess.run([str(exe)], check=True)

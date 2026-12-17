@@ -5,6 +5,10 @@
 #include "nvse/GameUI.h"
 #include "internal/netimmerse.h"
 #include "RideTransitionInternal.h"
+#include "HorseBoarding.h"
+#include "HorseExitLeanTrace.h"
+#include "RideControls.h"
+#include "camera/FovProbe.h"
 #include "RideTransitionAccess.h"
 #include "CameraTransitionApi.h"
 #include "DriverTransitionApi.h"
@@ -50,8 +54,9 @@ namespace Drivables::RideTransition
 		UInt8 authored = 0;
 		if (CarAnim::GetTransitionProfile(profileID, *config, transition)) authored = transition.authoredDoors;
 		else if (!config->qualifiedForms && BuiltinVehicleLow(profileID)) authored = DoorDamage::kBoth;
+		//an addon's doors are its own parts, its transition says which front ones the clip was made with
 		if (auto doors = VehicleAddonParts::FindDoorProfile(profileID))
-			authored |= doors->presentMask & DoorAnimation::kBothRear;
+			authored = (authored & doors->presentMask) | (doors->presentMask & DoorAnimation::kBothRear);
 		return requestedMask & DoorDamage::PresentMask(authored, MissingDoorMask(veh->refID));
 	}
 
@@ -143,8 +148,19 @@ namespace Drivables::RideTransition
 			Log("sim: exit door cue queued");
 		}
 		if (Access::CurrentConfig().livingMount && !Access::ReadRide().ai) {
-			float seconds = HorseMount::BeginDismountClip();
-			if (seconds > 0) {
+#if DRIVABLES_BUILD_MODE == 0
+			HorseExitLeanTrace::Begin(vehicle ? vehicle->refID : 0, RideControls::Held(RideControls::Action::Boost));
+#endif
+			FovProbe::Arm("horse step-down");
+			ArmCameraTrace(kCameraTraceDismount);
+			auto token = RideContinuation::CapturePlayer(vehicle);
+			ChooseHorseExitSide(vehicle, Access::CurrentConfig());
+			if (!RideContinuation::CurrentPlayer(token)) return;
+			bool checking = HorseBoarding::CheckDismount(vehicle, FromRight(), true, 0);
+			if (!RideContinuation::CurrentPlayer(token)) return;
+			float seconds = checking ? -1.f : BeginHorseExitClip();
+			if (!RideContinuation::CurrentPlayer(token)) return;
+			if (checking || seconds > 0) {
 				state.phase = 6;
 				state.timer = seconds;
 			}
@@ -271,7 +287,7 @@ namespace Drivables::RideTransition
 	{
 		if (!state.phase) return;
 		if (state.phase == 5) { UpdateApproach(state, dt); return; }
-		if (state.phase == 6) { UpdateHorseExit(state, dt); return; }
+		if (state.phase == 6 && !UpdateHorseExit(state, dt)) return;
 		if (state.phase == 7) {
 			state.timer += dt;
 			CompleteCarExit(state);
@@ -346,10 +362,11 @@ namespace Drivables::RideTransition
 						s_cameraTransition.targetFrames = 0;
 						s_cameraTransition.time = 0;
 						Log("car transition mount camera released into get-in");
+					} else if (!(transitionConfig.livingMount && sourceFirstPerson)) {
+						BeginCameraTransition(1, veh, transitionConfig, sourceFirstPerson);
+						if (transitionConfig.livingMount && s_cameraTransition.active)
+							s_cameraTransition.duration = HorseMount::MountClipSeconds(veh->refID);
 					}
-					else BeginCameraTransition(1, veh, transitionConfig, sourceFirstPerson);
-					if (transitionConfig.livingMount && s_cameraTransition.active)
-						s_cameraTransition.duration = HorseMount::MountClipSeconds();
 					if (IsCar(veh))
 						ArmCameraTrace(kCameraTraceMount, true);
 					else if (transitionConfig.livingMount)
@@ -375,13 +392,8 @@ namespace Drivables::RideTransition
 					if (pc) Access::HoldControls(pc);
 					Log("camera transition player held hidden for dismount");
 				}
-				//off a horse the view glides from the ride camera to the on-foot camera
-				//with the player in plain sight, he has already climbed down
-				else if (Access::CurrentConfig().livingMount && !Access::ReadRide().ai) {
+				else if (Access::CurrentConfig().livingMount && !Access::ReadRide().ai)
 					ArmCameraTrace(kCameraTraceHorse, true);
-					if (BeginCameraTransition(2, veh, Access::CurrentConfig(), sourceFirstPerson))
-						Log("camera transition glides off the horse");
-				}
 				Access::CommitExit(pc, cinematic, ConsumeStandingExit(), dt);
 				return;
 			}

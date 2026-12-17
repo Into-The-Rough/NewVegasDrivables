@@ -2,6 +2,7 @@
 #include "nvse/GameForms.h"
 #include "nvse/GameObjects.h"
 #include "nvse/GameProcess.h"
+#include "drivables/IdleQueue.h"
 #include "nvse/GameUI.h"
 #include "internal/havok.h"
 #include "drivables/RideMischief.h"
@@ -196,7 +197,7 @@ namespace Drivables::RideMischief {
 		if (!pc || !pc->baseProcess) return;
 		bool thirdPerson = pc->IsThirdPerson();
 		AnimData* anim = HorseMount::WhistleAnimData(pc, thirdPerson);
-		if (!anim || !anim->nSceneRoot) return;
+		if (!IdleQueue::Available(anim, pc)) return;
 		TESForm* idle = LookupForm(thirdPerson ? kPushIdle3rd : kPushIdle1st);
 		if (!idle || idle->typeID != kFormType_TESIdleForm)
 			idle = LookupForm(kPushIdle3rd);

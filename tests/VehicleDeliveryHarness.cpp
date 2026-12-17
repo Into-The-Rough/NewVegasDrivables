@@ -14,6 +14,9 @@ static constexpr UInt32 baseID = 0x01000ADB, vehicleID = 0xFF000123;
 static TESBoundObject base;
 static TESObjectREFR vehicle;
 static PlayerCharacter player;
+static TESObjectCELL cell, otherCell;
+static NiVector3 createdAt;
+static float avoidDistance, shift;
 static Drivables::Config profile, global;
 static unsigned world, places, moves, angles, relocates;
 static UInt32 diagnosticBase;
@@ -58,7 +61,9 @@ static void Reset()
 	vehicle.baseForm = &base;
 	player = {};
 	player.refID = 0x14;
-	player.parentCell = &player;
+	player.parentCell = &cell;
+	createdAt = {};
+	avoidDistance = shift = 0;
 	player.position = {10, 20, 30};
 	profile = global = {};
 	pcPresent = basePresent = profilePresent = cellPresent = floorValid = clearValid = hull = configPresent = true;
@@ -85,6 +90,11 @@ namespace Drivables {
 	bool IsRegisteredVehicleBase(TESForm* base) { return base && ProfileForForm(base->refID); }
 
 	UInt32 SpawnedActorWorld() { return world; }
+
+	bool HorseWhistleSameSpace(TESObjectREFR* pc, TESObjectREFR* at)
+	{
+		return pc && at && pc->parentCell && pc->parentCell == at->parentCell;
+	}
 
 	UInt32 GetPlayerVehicle() { return mounted ? vehicleID : 0; }
 
@@ -121,13 +131,16 @@ namespace Drivables {
 	}
 
 	bool FindClearGround(TESObjectREFR*, const Config& p, UInt32, const NiVector3& at, float, float, float radius,
-		const NiVector3&, float, NiVector3* out, float* floor, float* pitch, float* roll, float* plane, float, UInt32 traceBase, float searched)
+		const NiVector3& avoid, float distance, NiVector3* out, float* floor, float* pitch, float* roll, float* plane, float, UInt32 traceBase, float searched)
 	{
+		assert(avoid.x == player.position.x && avoid.y == player.position.y);
+		avoidDistance = distance;
 		diagnosticBase = traceBase;
 		searches.push_back({radius, searched, at});
 		assert(p.marker == 42);
 		if (!clearValid && !(wideClearValid && searched > 0)) return false;
 		*out = at;
+		out->x += shift;
 		if (searched > 0) out->x += 3000;
 		*floor = *plane = floorHeight;
 		*pitch = .1f;
@@ -234,11 +247,109 @@ namespace Drivables {
 		void Place(unsigned, int) { Touch("marker"); }
 	}
 
+	constexpr unsigned LAYER_CAMERAPICK = 1;
+	unsigned VehicleFilterInfo(TESObjectREFR*, unsigned layer) { return layer; }
+	bool ProbeGround(float, float, float, unsigned, float* z, int*, TESForm**, TESObjectREFR*)
+	{
+		*z = floorHeight;
+		return floorValid;
+	}
+	void CornerMessage(const char*) { Touch("refused"); }
+
+	template<class T>
+	T ThisCall(UInt32 address, DataHandler* data, TESForm* form, NiVector3* position, NiVector3* rotation,
+		TESObjectCELL* target, void* space, TESObjectREFR* existing, int primitive, ExtraDataList* extra)
+	{
+		assert(address == 0x4698A0 && data == DataHandler::GetSingleton() && form == &base);
+		assert(target == player.parentCell && space == target->worldSpace && !existing && !primitive && !extra);
+		createdAt = vehicle.position = *position;
+		vehicle.rotation = *rotation;
+		++places;
+		live = !spawnFails;
+		Touch("create");
+		return live ? &vehicle : nullptr;
+	}
+
+	struct Args {
+		bool ExtractArgsEx(TESForm* at, float ahead, float right, TESForm** b, TESForm** a, float* x, float* y)
+		{
+			*b = &base;
+			*a = at;
+			*x = ahead;
+			*y = right;
+			return true;
+		}
+	} args;
+	auto* s_script = &args;
+#define COMMAND_ARGS TESObjectREFR *thisObj, TESForm *anchor, float forward, float side, UInt32 *result
+#define EXTRACT_ARGS_EX anchor, forward, side
 #include "Factory.h"
+#undef EXTRACT_ARGS_EX
+#undef COMMAND_ARGS
+}
+
+static UInt32 Command(TESForm* at = nullptr, float ahead = 0, float right = 0, TESObjectREFR* caller = nullptr)
+{
+	UInt32 id = ~0u;
+	assert(Drivables::Cmd_DrvSpawnVehicle_Execute(caller, at, ahead, right, &id));
+	return id;
+}
+
+static void TestCommand()
+{
+	using Drivables::apcBounds;
+	for (float heading : {0.f, 1.57079633f, -1.57079633f, 3.14159265f}) {
+		Reset();
+		std::copy_n(apcBounds, 6, base.bounds);
+		player.rotation.z = heading;
+		assert(Command() == vehicleID && Has("create") && !Has("place") && !moves && places == 1);
+		float x = createdAt.x - player.position.x, y = createdAt.y - player.position.y;
+		assert(std::fabs(x * std::sin(heading) + y * std::cos(heading) - 399.122f) < .01f);
+		assert(std::fabs(x * std::cos(heading) - y * std::sin(heading)) < .01f);
+		assert(avoidDistance > 398 && createdAt.z == floorHeight + 5);
+		assert(vehicle.position.x == createdAt.x && vehicle.position.y == createdAt.y);
+		assert(!Has("fuel") && !Has("cue") && !Has("marker"));
+	}
+	Reset();
+	player.reference = true;
+	shift = 350;
+	assert(Command(&player) == vehicleID && createdAt.x == player.position.x + shift);
+	Reset();
+	clearValid = false;
+	assert(!Command(nullptr, 0, 0, &player) && !places && Has("refused"));
+	Reset();
+	TESObjectREFR marker;
+	marker.reference = true;
+	marker.parentCell = &cell;
+	marker.position = {500, 700, 90};
+	assert(Command(&marker) == vehicleID && createdAt.x == 500 && createdAt.y == 700 && createdAt.z == 94);
+	Reset();
+	marker.rotation.z = 1.57079633f;
+	assert(Command(&marker, 200, 50) == vehicleID && !moves && searches.empty());
+	assert(std::fabs(createdAt.x - 700) < .01f && std::fabs(createdAt.y - 650) < .01f && createdAt.z == floorHeight + 4);
+	Reset();
+	assert(!Command(&base) && !Command(nullptr, 4097) && !Command(nullptr, NAN) && !places);
+	arenaRefusal = "THUNDERDOME ONLY";
+	assert(!Command() && !places);
+	Reset();
+	profile.boat = 1;
+	wet = true;
+	assert(Command() == vehicleID && createdAt.z == waterHeight + 4 && createdAt.y > player.position.y);
+	Reset();
+	callback = [](const char* event) {
+		if (!std::strcmp(event, "create")) ++world;
+	};
+	assert(!Command() && !Has("ensure") && !moves);
+	puts("PASS DrvSpawnVehicle: Marine APC clearance, alternate ground, refusal, marker, offsets, water and world change");
 }
 
 int main()
 {
+	TestCommand();
+	Reset();
+	TESObjectREFR remote;
+	remote.parentCell = &otherCell;
+	assert(!Drivables::SpawnVehicle(baseID, &remote) && !places);
 	const char* failure = nullptr;
 	Reset();
 	assert(!D::Deliver(baseID, &failure) && failure && !places);

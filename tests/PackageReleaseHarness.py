@@ -25,6 +25,7 @@ for target in staged:
     name = target.lower()
     assert not name.endswith(package.DEVELOPER_SUFFIXES + (".md", ".zip")), target
     assert not name.startswith("nvse/"), "the plugin comes from the production build, not the tree"
+    assert not name.startswith(("textures/effects/", "textures/dlcanch/", "textures/gore/")), target
     assert name.rsplit("/", 1)[-1] not in package.DEVELOPER_NAMES, target
     assert not any(mark in name for mark in package.INTERNAL_NOTES), target
 

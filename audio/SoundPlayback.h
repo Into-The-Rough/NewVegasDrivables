@@ -35,5 +35,8 @@ namespace Drivables::SoundPlayback
 	void SetLoopVolDb(const Source& source, Sound& handle, float db);
 	//a 2d loop the player hears at a set level, outside every vehicle bank: horn, siren, missile warning
 	bool StartCueLoop(Sound& handle, const char* file, float db);
+	bool StartCue(Sound& handle, const char* file, float db, bool loop);
+	//a one-shot heard from a point in the world, kept in a handle so it can be cut short
+	bool StartCueAt(Sound& handle, const char* file, float volume, const NiVector3& at);
 	void SetLoopPitchPct(Sound& handle, float percent);
 }

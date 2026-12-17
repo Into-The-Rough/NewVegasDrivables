@@ -17,6 +17,7 @@ GLASS_SHAPES = {
 	"HighwaymanGlassFront",
 	"HighwaymanGlassLeft",
 	"HighwaymanGlassRight",
+	"HighwaymanGlassRear", "HighwaymanGlassRearLeft", "HighwaymanGlassRearRight",
 	"HotrodGlass",
 	"CorvegaBodyGlass_DoorFL",
 	"CorvegaBodyGlass_DoorFR",
@@ -28,7 +29,11 @@ GLASS_SHAPES = {
 	"DeSotoGlass_Front", "DeSotoGlass_Rear", "DeSotoGlass_DoorFL",
 	"DeSotoGlass_DoorFR", "DeSotoGlass_RearLeft", "DeSotoGlass_RearRight",
 	"JeepArmyGlass_Front",
+	"KitGlass_Left", "KitGlass_Right", "KitGlass_Rear", "KitGlass_RearLeft", "KitGlass_RearRight",
 }
+#the side and rear panes fit_stock_glass.py puts in a car's body
+DOOR_PANES = {"KitGlass_Left", "KitGlass_Right"}
+ALL_PANES = DOOR_PANES | {"KitGlass_Rear", "KitGlass_RearLeft", "KitGlass_RearRight"}
 EXPECTED = {
 	"hummer": {"HummerGlassFront", "HummerGlassLeft", "HummerGlassRight", "HummerGlassRearLeft", "HummerGlassRearRight"},
 	"interceptor": {"InterceptorGlassFront", "InterceptorGlassDoorFL", "InterceptorGlassDoorFR", "InterceptorGlassQuarterL", "InterceptorGlassQuarterR"},
@@ -42,12 +47,15 @@ EXPECTED = {
 		"HighwaymanGlassFront",
 		"HighwaymanGlassLeft",
 		"HighwaymanGlassRight",
+		"HighwaymanGlassRear", "HighwaymanGlassRearLeft", "HighwaymanGlassRearRight",
 	},
 	"hotrod": {"HotrodGlass"},
-	"old_rusty_car": {"OldRustyGlass"},
-	"death_car": {"DeathCarGlass"},
-	"patrol_car": {"PatrolCarGlass"},
-	"truck_flatbed": {"FlatbedGlass"},
+	"old_rusty_car": {"OldRustyGlass"} | ALL_PANES,
+	"death_car": {"DeathCarGlass"} | ALL_PANES,
+	"patrol_car": {"PatrolCarGlass"} | ALL_PANES,
+	"truck_flatbed": {"FlatbedGlass", "KitGlass_Rear"} | DOOR_PANES,
+	"truck_army": {"FlatbedGlass", "KitGlass_Rear"} | DOOR_PANES,
+	"truck_fire": {"FlatbedGlass"} | DOOR_PANES,
 	"desoto": {"DeSotoGlass_Front", "DeSotoGlass_Rear", "DeSotoGlass_DoorFL",
 		"DeSotoGlass_DoorFR", "DeSotoGlass_RearLeft", "DeSotoGlass_RearRight"},
 	"jeep_army": {"JeepArmyGlass_Front"},
@@ -98,12 +106,12 @@ def main():
 		if vehicle == "patrol_car" and "PatrolCarBadge" not in shapes:
 			failures.append("patrol_car is missing PatrolCarBadge")
 		if vehicle in ("old_rusty_car", "death_car", "patrol_car", "truck_flatbed"):
-			pane = next(iter(expected))
-			shape = shapes.get(pane)
-			if shape is None or not any(
-					isinstance(prop, NifFormat.NiAlphaProperty)
-					for prop in shape.get_properties()):
-				failures.append(f"{vehicle} {pane} is missing or has no alpha property")
+			for pane in sorted(expected):
+				shape = shapes.get(pane)
+				if shape is None or not any(
+						isinstance(prop, NifFormat.NiAlphaProperty)
+						for prop in shape.get_properties()):
+					failures.append(f"{vehicle} {pane} is missing or has no alpha property")
 		if vehicle == "hotrod" and "HotrodGlass" in shapes:
 			glass = shapes["HotrodGlass"]
 			if glass.data.num_vertices != 29 or glass.data.num_triangles != 26:
@@ -119,9 +127,12 @@ def main():
 				if isinstance(parent, NifFormat.NiNode)
 				for child in parent.children if child}
 			expected_layout = {
-				"HighwaymanGlassFront": ("Body", 1058),
-				"HighwaymanGlassLeft": ("DoorFL", 489),
-				"HighwaymanGlassRight": ("DoorFR", 469),
+				"HighwaymanGlassFront": ("Body", 2016),
+				"HighwaymanGlassLeft": ("DoorFL", 408),
+				"HighwaymanGlassRight": ("DoorFR", 408),
+				"HighwaymanGlassRear": ("Body", 440),
+				"HighwaymanGlassRearLeft": ("Body", 168),
+				"HighwaymanGlassRearRight": ("Body", 168),
 			}
 			for shape_name, (parent_name, triangles) in expected_layout.items():
 				shape = shapes.get(shape_name)

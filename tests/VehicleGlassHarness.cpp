@@ -26,6 +26,10 @@ int main()
 		"highwayman left window uses the secondary bit");
 	Check(BitForShape("HighwaymanGlassRight") == kBody,
 		"highwayman right window uses the body bit");
+	Check(BitForShape("HighwaymanGlassRear") == kRear
+			&& BitForShape("HighwaymanGlassRearLeft") == kRearLeft
+			&& BitForShape("HighwaymanGlassRearRight") == kRearRight,
+		"highwayman rear and fixed side glass use the rear bits");
 	Check(BitForShape("HotrodGlass") == kPrimary,
 		"hotrod windshield uses the primary bit");
 	Check(BitForShape("CorvegaBodyGlass_DoorFL") == kPrimary,

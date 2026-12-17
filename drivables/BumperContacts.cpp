@@ -252,6 +252,7 @@ namespace Drivables::BumperContacts
 			float up[3] = {rotation.cr[2][0], rotation.cr[2][1], rotation.cr[2][2]};
 			if (!HullStrike::Upright(up)) continue;
 			for (unsigned i = 0; i < 3; ++i) strike.angular[i] = c.angular[side][i];
+			strike.rise = c.linear[side][2];
 			s_strikes.Push(strike);
 		}
 		//gentle plant hits have their own bounded queue; do not crowd out fleet damage

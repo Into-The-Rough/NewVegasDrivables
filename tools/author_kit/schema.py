@@ -66,11 +66,11 @@ def extract_features(source):
         block = text[start:end].replace('std::numeric_limits<unsigned>::max()', '4294967295').replace('(std::numeric_limits<unsigned>::max)()', '4294967295')
         kind = match[1]
         fields = {}
-        for call in re.finditer(r'r\.(Text|Resource|Ref|Number|Positive|Integer|Boolean|Values<(\d+)>)\("([^"]+)"([^)]*)\)', block):
+        for call in re.finditer(r'r\.(Text|Resource|ClipPath|Ref|Number|Positive|Integer|Boolean|Values<(\d+)>)\("([^"]+)"([^)]*)\)', block):
             method, count, key, rest = call.groups()
             args = [v.strip() for v in rest.lstrip(',').split(',') if v.strip()]
             required = not (method == 'Boolean' or (args and args[-1] == 'false'))
-            field = {'method': method, 'required': required}
+            field = {'method': 'Resource' if method == 'ClipPath' else method, 'required': required}
             if count:
                 field['count'] = int(count)
             if method == 'Integer':

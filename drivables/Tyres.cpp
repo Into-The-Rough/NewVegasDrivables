@@ -1,5 +1,6 @@
 #include "nvse/GameAPI.h"
 #include "VehicleProfiles.h"
+#include "UserSettings.h"
 #include "nvse/GameForms.h"
 #include "nvse/GameObjects.h"
 #include "nvse/GameData.h"
@@ -327,7 +328,7 @@ namespace Drivables
 		UInt8* const* groundBody, UInt8* const* tandemBody,
 		const int* tandemMaterial)
 	{
-		if (!UsesTyreSurfaceFx(c) || !veh || !veh->parentCell || !s_skidTextureSet) {
+		if (UserSettings::PotatoMode() || !UsesTyreSurfaceFx(c) || !veh || !veh->parentCell || !s_skidTextureSet) {
 			ResetSkidMarks();
 			return;
 		}

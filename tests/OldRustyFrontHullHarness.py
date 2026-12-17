@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from build_vehicle_onebody import load
 from fit_old_rusty_lower_hull import DIRECTORY, MODEL, EXTERIOR, front_profile, fit_front
+from fit_sedan_clearance import fit as fit_clearance
 from validate_pedestrian_bonnet_collision import occupied
 
 
@@ -63,7 +64,7 @@ for suffix, count in (("onebody", 5), ("physproxy", 4)):
 	for triangle in triangles:
 		for original in old_planes:
 			for side in (-1, 1):
-				fragment = polygon_clip(triangle, np.vstack((original, [-1, 0, 0, boundary], [0, side, 0, 0])))
+				fragment = polygon_clip(triangle, np.vstack((original, [-1, 0, 0, boundary], [0, side, 0, 0], [0, 0, -1, 26.4])))
 				if len(fragment) < 3:
 					continue
 				assert any(np.max(fragment @ p[:, :3].T + p[:, 3]) <= .002 for p in new_planes), "collidable bodywork removed"
@@ -74,12 +75,19 @@ for suffix, count in (("onebody", 5), ("physproxy", 4)):
 		assert any(np.max(points @ p[:, :3].T + p[:, 3]) <= .002 for p in old_planes), "hull expanded"
 	grid = np.array(np.meshgrid(np.linspace(-221, boundary - .01, 61),
 		np.linspace(-81, 81, 29), np.linspace(0, 134, 31), indexing="ij")).reshape(3, -1).T
-	assert np.array_equal(occupied(a.sub_shapes, grid), occupied(b.sub_shapes, grid)), "rear collision changed"
+	expected = occupied(a.sub_shapes, grid) & (grid[:, 2] >= 26.4)
+	assert np.array_equal(expected, occupied(b.sub_shapes, grid)), "rear fit changed beyond clearance"
 	probe = np.array([[174.111, 46.207, 21.5], [174.111, -46.207, 21.5]])
 	assert occupied(a.sub_shapes, probe).all() and not occupied(b.sub_shapes, probe).any()
 	assert not fit_front(new, boundary, planes), "repeat fit changed serialized collision"
 	assert fit_front(old, boundary, planes), "fresh baseline did not change"
-	stream = io.BytesIO()
-	old.write(stream)
-	assert hashlib.sha256(stream.getvalue()).digest() == hashlib.sha256(path.read_bytes()).digest(), "build not reproducible"
-	print(f"PASS {suffix}: {fragments} exterior fragments retained, rear unchanged, front void removed, repeatable fit")
+	stream, current = io.BytesIO(), path.read_bytes()
+	#replay the original fit on the glazed car
+	glazed = N.Data()
+	glazed.read(io.BytesIO(subprocess.check_output([
+		"git", "show", "373fcc55c:" + path.relative_to(ROOT).as_posix()], cwd=ROOT)))
+	glazed.roots[0].collision_object.body.shape = old.roots[0].collision_object.body.shape
+	assert fit_clearance(glazed, "old_rusty_car")
+	glazed.write(stream)
+	assert hashlib.sha256(stream.getvalue()).digest() == hashlib.sha256(current).digest(), "build not reproducible"
+	print(f"PASS {suffix}: {fragments} exterior fragments retained above floor, rear clipped to 26.4, front void removed, repeatable fit")

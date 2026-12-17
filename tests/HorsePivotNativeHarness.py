@@ -21,8 +21,8 @@ fixture = fixture.replace('struct ControlledBlock {unsigned char priority=90;};'
 fixture = fixture.replace('void* idTags=blocks;', 'struct IDTag {NiFixedString m_kAVObjectName;}; IDTag tags[2];IDTag* idTags=tags;')
 fixture = fixture.replace('bool cloned=false;', 'bool cloned=false;const char* sequenceName=nullptr;float startTime=0,endTime=0;')
 fixture = fixture.replace('state=ease>0?kState_EaseOut:kState_Inactive;', 'state=ease>0?kState_EaseOut:kState_Inactive;startTime=-FLT_MAX;endTime=ease;')
-fixture = fixture.replace('struct IdleAnim {BSAnimGroupSequence* agSequence=nullptr;};', 'struct TESIdleForm {};\nstruct IdleAnim {BSAnimGroupSequence* agSequence=nullptr;TESIdleForm* idleForm=nullptr;};')
-fixture = fixture.replace('IdleAnim* idleAnim=nullptr;', 'IdleAnim* idleAnim=nullptr;IdleAnim* queuedIdleAnim=nullptr;IdleAnim requested;unsigned plays=0;void StopIdle();void PlayIdle(TESIdleForm*);')
+fixture = fixture.replace('struct IdleAnim {BSAnimGroupSequence* agSequence=nullptr;};', 'struct TESIdleForm {};\nstruct IdleAnim {BSAnimGroupSequence* agSequence=nullptr;TESIdleForm* idleForm=nullptr;unsigned unk08=0,unk10=0;};')
+fixture = fixture.replace('IdleAnim* idleAnim=nullptr;', 'unsigned byte0CD=0;IdleAnim* idleAnim=nullptr;IdleAnim* queuedIdleAnim=nullptr;IdleAnim requested;unsigned plays=0;void StopIdle();void PlayIdle(TESIdleForm*);')
 fixture=fixture.replace('BSAnimGroupSequence* animSequence[1]={};', 'BSAnimGroupSequence* animSequence[1]={}; BSAnimGroupSequence* animSeq100=nullptr;')
 fixture += r'''
 void AnimData::PlayIdle(TESIdleForm* form){assert(!idleAnim&&!queuedIdleAnim);requested={nullptr,form};queuedIdleAnim=&requested;++plays;Dispatch(Event::Play);}
@@ -33,7 +33,7 @@ void AnimData::StopIdle(){
  }
  idleAnim=nullptr;queuedIdleAnim=nullptr;Dispatch(Event::Stop);
 }
-template<class T> T ThisCall(unsigned address,AnimData* data,IdleAnim** slot){assert(address==0x498670&&slot==&data->queuedIdleAnim);*slot=nullptr;Dispatch(Event::FreeQueued);return 0;}
+template<class T> T ThisCall(unsigned address,AnimData* data,IdleAnim** slot){assert(address==0x498670&&(slot==&data->queuedIdleAnim||(slot==&data->idleAnim&&!(*slot)->agSequence&&!(*slot)->unk08&&!(*slot)->unk10)));*slot=nullptr;Dispatch(Event::FreeQueued);return 0;}
 template<class T> T ThisCall(unsigned address,AnimData* data,bool queue,bool force){assert(address==0x498910&&!queue&&!force);auto* saved=data->queuedIdleAnim;data->StopIdle();data->idleAnim=saved;}
 '''
 production = '\n'.join(line for line in (ROOT/'drivables/HorsePivotNative.cpp').read_text().splitlines() if not line.startswith('#include'))
@@ -81,6 +81,11 @@ int main(){
  {
   Pair pair;pair.queued={nullptr,&pair.foreign};pair.data.queuedIdleAnim=&pair.queued;
   assert(HorsePivotNative::Stop(&pair.data,&pair.form));assert(pair.data.idleAnim==&pair.queued&&!pair.data.queuedIdleAnim);
+ }
+ {
+  Pair pair;pair.idle.agSequence=nullptr;pair.queued={nullptr,&pair.foreign};pair.data.queuedIdleAnim=&pair.queued;
+  assert(HorsePivotNative::Stop(&pair.data,&pair.form,&pair.form));
+  assert(!pair.data.idleAnim&&pair.data.queuedIdleAnim==&pair.queued&&!pair.data.plays);
  }
  for(Event event:{Event::Deactivate,Event::Stop,Event::FreeQueued})for(unsigned mutation=0;mutation<4;++mutation){
   Pair pair;pair.queued={nullptr,&pair.form};pair.data.queuedIdleAnim=&pair.queued;

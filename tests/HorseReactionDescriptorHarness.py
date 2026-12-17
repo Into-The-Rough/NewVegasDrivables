@@ -7,6 +7,8 @@ import argparse
 import difflib
 import hashlib
 import io
+import math
+import wave
 import json
 from pathlib import Path
 import subprocess
@@ -29,6 +31,34 @@ NAMES = ("CareStill", "CareRide", "Greeting", "AlarmStill", "AlarmRide",
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def spook_assets():
+    base = ROOT / 'mod/meshes/drivables/hap_horse/reactions'
+    rotations = {}
+    for name in ('SpookFront', 'SpookLeft', 'SpookRight'):
+        nif = N.Data()
+        nif.read(io.BytesIO((base / (name + '.kf')).read_bytes()))
+        seq = nif.roots[0]
+        assert seq.name.decode() == 'DrvHorseReaction_' + name and seq.target_name == b'Bip01'
+        assert seq.start_time == 0 and seq.stop_time == 1 and seq.frequency == 1
+        assert seq.cycle_type == N.CycleType.CYCLECLAMP and not seq.text_keys.num_text_keys
+        assert {b.node_name for b in seq.controlled_blocks} == {b'Bip01 Neck2', b'Bip01 Head', b'Bip01 Ear L', b'Bip01 Ear R'}
+        for b in seq.controlled_blocks:
+            assert b.priority == 98 and b.controller_type == b'NiTransformController'
+            keys = b.interpolator.data.quaternion_keys
+            assert len(keys) == 31 and keys[0].time == 0 and keys[-1].time == 1
+            q = [tuple(getattr(keys[i].value, v) for v in 'xyzw') for i in (0, 6, -1)]
+            assert abs(sum(x*y for x,y in zip(q[0], q[2]))) > .99999
+            distance = 2 * math.acos(min(1,abs(sum(x*y for x,y in zip(q[0], q[1])))))
+            assert distance > math.radians(6)
+            rotations[name, b.node_name] = q[1]
+    neck = b'Bip01 Neck2'
+    separation = abs(sum(x*y for x,y in zip(rotations['SpookLeft', neck], rotations['SpookRight', neck])))
+    assert separation < math.cos(math.radians(20)/2)
+    with wave.open(str(ROOT / 'mod/sound/fx/drivables/rider/soothe.wav')) as audio:
+        assert audio.getnchannels() == 1 and audio.getframerate() == 44100 and audio.getsampwidth() == 2
+        assert audio.getnframes() == 44100 and any(audio.readframes(44100))
 
 
 def assets():
@@ -338,7 +368,7 @@ DESCRIPTOR_CHECKS = r'''
 void CheckDescriptors(){
  namespace D=Drivables::HorseReactionClips;
  using namespace Drivables::HorseReactionAnimation;
- assert(AttendLeft==25&&WhistleEars==29&&CareAcceptLeft==30&&HitFrontLeft==36&&Count==42&&!D::Get(Count)&&!D::Get(static_cast<Clip>(999)));
+ assert(AttendLeft==25&&WhistleEars==29&&CareAcceptLeft==30&&HitFrontLeft==36&&SpookFront==42&&Count==45&&!D::Get(Count)&&!D::Get(static_cast<Clip>(999)));
  for(unsigned i=0;i<25;++i){const auto* d=D::Get(static_cast<Clip>(i));const auto& a=assets[i];bool rider=i>=8;
   assert(d&&std::strcmp(d->name,a.name)==0&&d->count==a.count&&d->nominalDuration==a.duration);
   assert(d->target==(rider?D::Target::Rider:D::Target::Horse));
@@ -365,6 +395,7 @@ void CheckDescriptors(){
 
 
 def main():
+    spook_assets()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=ROOT / "drivables/HorseReactionAnimation.cpp")
     parser.add_argument("--report", type=Path)

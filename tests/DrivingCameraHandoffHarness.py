@@ -35,6 +35,7 @@ rotation = '\n'.join(function(n) for n in ('CameraQuaternionFromMatrix', 'Camera
 source = re.sub(r'^#include "[^"\n]+"\n', '', (ROOT / 'camera/DrivingCameraHandoff.cpp').read_text(), flags=re.M)
 before = r'''
 #include "camera/DrivingCameraHandoff.h"
+#include "camera/CameraTransitionMotion.h"
 namespace Drivables {
 struct CameraQuaternion {float w=1,x=0,y=0,z=0;};
 unsigned begins=0,completions=0,blockedLogs=0;
@@ -55,6 +56,11 @@ bool HandoffPath(PlayerCharacter* p,const NiVector3& from,const NiVector3& to){
  if(resetQuery)DrivingCameraHandoff::Reset();
  if(changeRide)++ride;
  return !blocked&&!(refuseFrom&&frameNumber>=refuseFrom);
+}
+bool HorseExitPath(PlayerCharacter* p,unsigned horse,const NiVector3&,const NiVector3&,const NiVector3&){
+ assert(p==&player&&horse==7);++queries;
+ if(resetQuery)DrivingCameraHandoff::Reset();
+ return !blocked;
 }
 }
 '''
@@ -127,6 +133,44 @@ int main(){
   printf("recorded refusal at %.0f Hz: worst step %.1f, bound %.1f\n",hz,worst,bound);
   refuseFrom=0;
  }
+ //saddle and first on-foot samples straddle the visible cut
+ for(float hz:{30.f,60.f,75.f,144.f}){
+  begin();camera.m_transformWorld.translate={-66678.9f,705.8f,8610.6f};
+  camera.m_transformWorld.rotate.FromEulerPRY(_mm_set_ps(0,.15f,0,.65f));
+  Capture(&camera,&player,7,frameNumber,true);
+  FinishRide(7,frameNumber);assert(HorseExitActive());
+  ride=0;player.position.z-=75;target.translate={-66630.8f,553.4f,8467.4f};target.rotate={};
+  NiTransform previous;Copy(previous,camera.m_transformWorld);
+  for(int i=0;i<int(hz*.6f);++i){
+   ++frameNumber;Copy(camera.m_transformLocal,target);camera.m_transformLocal.translate.x+=i;
+   bool applied=ApplyHorseExit(&camera,&player,frameNumber,1/hz);
+   if(!i)assert(applied&&Distance(camera.m_transformLocal.translate,previous.translate)<.01f&&Angle(camera.m_transformLocal.rotate,previous.rotate)<.001f);
+   assert(Distance(previous.translate,camera.m_transformLocal.translate)<29.f && Angle(previous.rotate,camera.m_transformLocal.rotate)<.1f);
+   Copy(previous,camera.m_transformLocal);
+  }
+  assert(!HorseExitActive()&&Angle(previous.rotate,target.rotate)<.001f);
+ }
+ native.translate={-66678.9f,705.8f,8610.6f};
+ auto exitHorse=[&](){
+  begin();player.position={-66630,399,8369};Capture(&camera,&player,7,frameNumber,true);FinishRide(7,frameNumber);ride=0;++frameNumber;
+ };
+ exitHorse();assert(ApplyHorseExit(&camera,&player,frameNumber,.016f));
+ auto first=camera.m_transformLocal.translate; ++frameNumber;
+ Copy(camera.m_transformLocal,target);camera.m_transformLocal.translate.z+=11.2f;
+ player.position.x+=4.f;
+ assert(ApplyHorseExit(&camera,&player,frameNumber,.013f));
+ assert(std::fabs(camera.m_transformLocal.translate.x-first.x-4)<1.f && std::fabs(camera.m_transformLocal.translate.z-first.z)<1.f);
+ exitHorse();assert(ApplyHorseExit(&camera,&player,frameNumber,.016f));
+ auto steps=queries;Copy(camera.m_transformLocal,target);assert(ApplyHorseExit(&camera,&player,frameNumber,.016f)&&queries==steps);
+ ++frameNumber;target.rotate.FromEulerPRY(_mm_set_ps(0,.3f,0,0));Copy(camera.m_transformLocal,target);
+ NiMatrix33 expected(target.rotate);expected.MultiplyMatrices(native.rotate);
+ assert(ApplyHorseExit(&camera,&player,frameNumber,.016f)&&Angle(camera.m_transformLocal.rotate,expected)<.02f);
+ exitHorse();camera.m_transformLocal.translate.x+=2000;assert(!ApplyHorseExit(&camera,&player,frameNumber,.016f)&&!HorseExitActive());
+ exitHorse();blocked=true;assert(!ApplyHorseExit(&camera,&player,frameNumber,.016f)&&!HorseExitActive());blocked=false;
+ exitHorse();resetQuery=true;assert(!ApplyHorseExit(&camera,&player,frameNumber,.016f)&&!HorseExitActive());resetQuery=false;
+ begin();Capture(&camera,&player,7,frameNumber,true);FinishRide(8,frameNumber);assert(!HorseExitActive());
+ begin();Capture(&camera,&player,7,frameNumber,true);FinishRide(7,frameNumber+3);assert(!HorseExitActive());
+ puts("PASS horse dismount: rendered position and pitch on first foot frame, live look and movement, exact native endpoint, collision, stale owner and reset");
  MOUNT_POSES
  for(float hz:{30.f,60.f,75.f,144.f}){
   begin();NiTransform previous;Copy(previous,native);
@@ -163,7 +207,7 @@ for name, row in zip(('native', 'target'), mount):
 checks = checks.replace('MOUNT_POSES', '\n'.join(mount_code))
 assert camera.index('DrivingCameraHandoff::Apply') > camera.index('DrivingCameraClearance::Apply')
 assert camera.index('DrivingCameraHandoff::Capture') > camera.index('RideContinuation::Current(continuation)')
-assert re.search(r'if\s*\(nativeCamera\s*\|\|\s*bicycleHandoff\)\s*DrivingCameraHandoff::Capture', camera)
+assert re.search(r'if\s*\(nativeCamera\s*\|\|\s*bicycleHandoff\s*\|\|\s*\(ordinaryCamera && horseStepDown\)\)\s*DrivingCameraHandoff::Capture', camera)
 with tempfile.TemporaryDirectory(prefix='camera-handoff-') as directory:
     cpp = Path(directory) / 'handoff.cpp'
     cpp.write_text('#include <initializer_list>\n#include "camera/DrivingCameraHandoffPolicy.h"\n' + stubs + before + rotation + after + source + checks)

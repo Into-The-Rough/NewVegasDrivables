@@ -40,6 +40,8 @@ void Callback(unsigned);
 namespace HorseMount {AnimData data;AnimData* WhistleAnimData(PlayerCharacter*,bool){return &data;}}
 bool ActorInWater(Actor*){return water;}
 void CornerMessage(const char*){}
+const char* MountNounOf(Actor*){return "horse";}
+namespace MountNoun {template<size_t N> const char* Expand(const char* text,const char*,char (&)[N]){return text;}}
 void SuspendHorseFollowForWhistle(unsigned id){assert(id==42);Callback(1);}
 void ReleaseHorseWaitForInteraction(unsigned id){assert(id==42);Callback(2);}
 void PlayHorseWhistleSound(){++sounds;Callback(3);}

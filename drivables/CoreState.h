@@ -43,6 +43,7 @@
 #include "MountTemperament.h"
 #include "EngineDemand.h"
 #include "SpringHealthDiagnostics.h"
+#include "DynamicsDiagnostics.h"
 #include "ActorAnimationApi.h"
 #include "CameraSettings.h"
 #include "HeadlightRuntime.h"
@@ -52,6 +53,7 @@
 #include "RoadsideDestruction.h"
 #include "HorseCareAccess.h"
 #pragma once
+#include "IdleQueue.h"
 #include "ParkedDiscovery.h"
 #include "VehicleRootPose.h"
 #include "RideTransition.h"
@@ -73,6 +75,7 @@
 #include "../dynamics/HopperDynamics.h"
 #include "MotorcycleDramaFx.h"
 #include "../dynamics/MotorcyclePitch.h"
+#include "../dynamics/MotorcycleRiderRelease.h"
 #include "../dynamics/LandingDamage.h"
 #include "../dynamics/HoverDynamics.h"
 #include "../dynamics/HoverBikeHop.h"
@@ -118,11 +121,6 @@ namespace Drivables {
 	struct RecentHit {
 		UInt32 refID;
 		float cooldown;
-	};
-	enum CreatureSoundSlot : UInt32 {
-		kCreatureSound_LeftFoot = 0,
-		kCreatureSound_Hit = 7,
-		kCreatureSound_Auxiliary1 = 12
 	};
 
 	struct BailoutSnapshot {
@@ -419,11 +417,14 @@ namespace Drivables {
 		float moveWX = 0;
 		float moveWY = 0;
 		DriveActions actions;
+		bool motorcycleAirBoostReleased = false;
 		float motorcycleAirPitchInput = 0;
 		float motorcycleAirPitchDelta = 0;
 		float motorcycleSideFallTime = 0;
+		MotorcycleRiderRelease::Landing motorcycleLanding;
 		DrivingDynamics::State dynamics;
 		SpringHealthDiagnostics::State springHealth;
+		DynamicsDiagnostics::LoadWindow loadWindow;
 		HeadlightState headlights;
 		UInt8 rearLampState = 0;
 		ExhaustFx::State exhaust;
@@ -565,6 +566,7 @@ namespace Drivables {
 		CarAnim::Rider carAnim;
 		CycleAnim::Rider cycleAnim;
 		DeckAnim::Rider deckAnim;
+		IdleQueue::Request driverIdle;
 		UInt32 seatedRiderIdleRequests = 0;
 		float seatedRiderIdleRetry = 0;
 		bool seatedRiderIdleActive = false;

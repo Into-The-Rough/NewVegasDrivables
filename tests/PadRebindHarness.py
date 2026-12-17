@@ -7,6 +7,7 @@ root = Path(__file__).resolve().parents[1]
 controls = (root / "drivables/RideControls.cpp").read_text()
 menu = (root / "drivables/ConfigMenu.cpp").read_text()
 ui = (root / "drivables/NativeUI.cpp").read_text()
+keys_page = (root / "drivables/ControlsKeysPage.h").read_text()
 combat = (root / "drivables/VehicleCombat.cpp").read_text()
 policy_test = (root / "tests/RideControlsPolicyHarness.cpp").read_text()
 
@@ -26,6 +27,7 @@ program = r'''
 #include "tests/msvc_compat.h"
 #include "drivables/RideControls.h"
 #include "drivables/BoardShortcut.h"
+#include "drivables/MenuNavPolicy.h"
 #include <cassert>
 #include <cstdio>
 #include <string>
@@ -52,7 +54,9 @@ DWORD GetPrivateProfileSectionA(const char*,char* out,unsigned capacity,const ch
 }
 namespace Drivables::RideControls {
 struct {bool live=true;UInt8 padBinds[28];} s_now;
-Ride s_ride=Ride::Car; Mode s_mode=Mode::Riding; Layout s_layout{};
+Ride s_ride=Ride::Car; Mode s_mode=Mode::Riding; Layout s_layout{}, s_kitLayout{};
+uint64_t s_absent=0;
+namespace MountAbility{bool Kick(const Config&){return true;}bool Horn(const Config&){return true;}bool Jump(const Config&){return true;}bool Footwork(const Config&){return true;}}
 std::vector<PadOverride> s_userOverrides,s_baseOverrides;
 void Log(const char*,...){}
 unsigned MenuChord(){return 0;}
@@ -80,22 +84,25 @@ bool ControlState(unsigned id,unsigned state){
 }
 }
 ''' + function(combat, 'static bool ReadyItemInput(') + r'''
-struct XINPUT_GAMEPAD_EX {UInt16 wButtons=0;UInt8 bLeftTrigger=0,bRightTrigger=0;};
+struct XINPUT_GAMEPAD_EX {UInt16 wButtons=0;UInt8 bLeftTrigger=0,bRightTrigger=0;int16_t sThumbLX=0,sThumbLY=0;};
 XINPUT_GAMEPAD_EX s_pad,s_prevPad;
 constexpr unsigned kPadRowCapacity=kActionCount,kKeyEscape=1,kKeyBackspace=14;
 constexpr DWORD kPadCaptureTimeoutMs=8000;
-bool s_blockEscapeRelease=false,s_blockPadRelease=false;
+bool s_blockEscapeRelease=false,s_blockPadRelease=false,s_padCaptureRelease=false;
 UInt32 s_padRide=(unsigned)Ride::Car,s_padRow=0;
 SInt32 s_padCapture=-1;
 DWORD s_padCaptureStart=0;
 BoardShortcut::Capture s_boardCapture;
 UInt8 s_keys[256]{}, s_prevKeys[256]{};
 UInt32 s_toggleKey=0x44;
+float s_stickDeadzone=MenuNav::kDefaultStickDeadzone;
+MenuNav::Frame s_nav{};
+MenuNav::Repeat s_navRepeat{};
 char s_status[96]={};
 DWORD GetTickCount(){return 100;}
 bool KeyPressed(unsigned){return false;}
 unsigned CurrentPadRows(PadRow* rows){return PadRows((Ride)s_padRide,rows,kPadRowCapacity);}
-''' + menu[menu.index('void BeginPadCapture('):menu.index('GlobalSettingDef RaceSetting(')] + r'''
+''' + function(menu, 'bool PadCaptureHeld(') + '\n' + menu[menu.index('void BeginPadCapture('):menu.index('GlobalSettingDef RaceSetting(')] + '\n' + function(menu, 'MenuNav::Pad NavPad(') + '\n' + function(menu, 'void ReadNav(') + '\n' + function(keys_page, 'inline const char* MovePadLabel(') + r'''
 int main(){
     DefaultPadBinds(s_now.padBinds);
     DefaultPadBinds(game.controllerBinds);
@@ -297,6 +304,47 @@ int main(){
     assert(BoardShortcut::SetKey(0,s_toggleKey,s_status,sizeof(s_status)));
     assert(BoardShortcut::SetChord(0,0,0,s_status,sizeof(s_status)));LoadPadOverrides();
     assert(!BoardShortcut::Get().key && !BoardShortcut::Get().first);
+    //gradual LT/RT trigger pull during pad capture must not bleed into MenuNav PrevPage/NextPage when climbing past 128
+    for(bool right:{false,true}){
+        s_padRide=(unsigned)Ride::Vertibird;
+        disk.clear();LoadPadOverrides();
+        PadRow rows[kPadRowCapacity];unsigned count=CurrentPadRows(rows),horn=0;
+        while(horn<count&&rows[horn].action!=Action::Horn) ++horn;
+        assert(horn<count);
+        s_pad={};s_prevPad={};s_padCaptureRelease=false;s_navRepeat={};
+        BeginPadCapture(horn);
+        auto step=[&](UInt8 trig){
+            s_prevPad=s_pad;s_pad={};
+            if(right) s_pad.bRightTrigger=trig; else s_pad.bLeftTrigger=trig;
+            ReadNav();
+            if(s_padCapture>=0) UpdatePadCapture();
+        };
+        step(80);
+        assert(s_padCapture==-1 && s_padCaptureRelease && s_nav.Page()==0);
+        assert(ResolvePad(BuildLayout(Ride::Vertibird,Mode::Riding).pad[(unsigned)Action::Horn],s_now.padBinds)==(right?kPadRT:kPadLT));
+        assert(PadCaptureHeld(s_pad));
+        step(160); assert(s_padCaptureRelease && s_nav.Page()==0);
+        step(255); assert(s_padCaptureRelease && s_nav.Page()==0);
+        step(0);   assert(!s_padCaptureRelease && s_nav.Page()==0);
+        step(180); assert(s_nav.Page()==(right?1:-1));
+        step(0);
+    }
+    //Start cancels pad capture and waits for release before menu nav resumes
+    s_padRide=(unsigned)Ride::Car;s_pad={};s_prevPad={};s_padCaptureRelease=false;s_blockPadRelease=false;
+    BeginPadCapture(0);
+    s_prevPad=s_pad;s_pad.wButtons=PadMask(kPadStart);
+    ReadNav();UpdatePadCapture();
+    assert(s_padCapture==-1 && s_padCaptureRelease && s_blockPadRelease && strstr(s_status,"CANCELLED"));
+    s_prevPad=s_pad;s_pad={};ReadNav();assert(!s_padCaptureRelease);
+    //movement rows show the ride's actual drive axes instead of a generic label
+    assert(!strcmp(MovePadLabel(Ride::Horse,Action::MoveForward),"RT / DRIVE"));
+    assert(!strcmp(MovePadLabel(Ride::Horse,Action::MoveBack),"LT / DRIVE"));
+    assert(!strcmp(MovePadLabel(Ride::Horse,Action::MoveLeft),"LEFT STICK LEFT / DRIVE"));
+    assert(!strcmp(MovePadLabel(Ride::Horse,Action::MoveRight),"LEFT STICK RIGHT / DRIVE"));
+    assert(!strcmp(MovePadLabel(Ride::Tank,Action::MoveForward),"LEFT STICK UP / DRIVE"));
+    assert(!strcmp(MovePadLabel(Ride::Tank,Action::MoveBack),"LEFT STICK DOWN / DRIVE"));
+    assert(!strcmp(MovePadLabel(Ride::Vertibird,Action::MoveForward),"LEFT STICK UP / DRIVE"));
+    assert(!strcmp(MovePadLabel(Ride::Vertibird,Action::MoveBack),"LEFT STICK DOWN / DRIVE"));
     return failures?1:0;
 }
 '''
@@ -341,4 +389,8 @@ with tempfile.TemporaryDirectory() as directory:
         exe = cpp.with_suffix("")
         subprocess.run(["g++", "-std=c++17", "-I", str(root), str(cpp), *([str(root/"drivables/BoardShortcut.cpp")] if name == "pad" else []), "-o", str(exe)], check=True)
         subprocess.run([str(exe)], check=True)
-print("PASS F10 Horn capture, exchanges across weapon modes, save/reload, write failure and pad cursor gating")
+# mounted ADS in VehicleCombat must follow RideControls::Action::Aim, not raw eCtrlID_AimBlock
+aim_start = combat.index("bool aimHeld =")
+aim_site = combat[aim_start:combat.index("bool engineAiming =", aim_start)]
+assert "RideControls::Held(RideControls::Action::Aim)" in aim_site and "eCtrlID_AimBlock" not in aim_site
+print("PASS F10 Horn capture, exchanges across weapon modes, save/reload, write failure, trigger bleed and mounted aim routing")

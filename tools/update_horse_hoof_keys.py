@@ -7,7 +7,7 @@ from build_hap_horse_creature_test import ANIMATION_TEXT_KEYS, FAST_HOOF_FRAMES,
 from validate_rider_weapon_tracks import exact
 
 ROOT = Path(__file__).resolve().parents[1]
-CREATURE = ROOT / "mod/meshes/drivables/HAP_Horse"
+CREATURE = ROOT / "mod/meshes/drivables/hap_horse"
 
 
 def is_hoof(value):

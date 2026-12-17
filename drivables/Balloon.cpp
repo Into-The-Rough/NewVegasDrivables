@@ -420,7 +420,7 @@ namespace Drivables::Balloon {
 	static float BurnFuel(UInt32 hull, const Config& config, float burner, float dt)
 	{
 		VehPersist& tank = Persist(hull, config);
-		tank.fuel -= burner * config.balloonParams.fuelPerSecond * dt;
+		tank.fuel -= burner * config.balloonParams.fuelPerSecond * s_cfgGlobal.fuelUse * 0.01f * dt;
 		if (!(tank.fuel > 0)) tank.fuel = 0;
 		return tank.fuel;
 	}

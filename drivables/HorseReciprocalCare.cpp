@@ -83,7 +83,7 @@ namespace Drivables::HorseReciprocalCare
 		if (alive && (actor->IsDeleted() || actor->GetDisabled() || actor->GetDead())) return {};
 		auto* process = actor->baseProcess;
 		auto* data = process ? process->GetAnimData() : nullptr;
-		if (!data || data->actor != actor || !data->nSceneRoot || !data->controllerMngr) return {};
+		if (!data || data->byte0CD || data->actor != actor || !data->nSceneRoot || !data->controllerMngr) return {};
 		return { id, actor, process, data, data->nSceneRoot, data->controllerMngr };
 	}
 	static bool Current(const Context& context, bool alive = false)
@@ -125,11 +125,12 @@ namespace Drivables::HorseReciprocalCare
 		if (Owns(context.data->idleAnim)) {
 			auto* seq = context.data->idleAnim->agSequence;
 			if (seq && (seq->state == NiControllerSequence::kState_EaseIn || seq->state == NiControllerSequence::kState_TransDest)) return false;
-			if (context.data->queuedIdleAnim) {
+			if (!seq && !context.data->idleAnim->unk08 && !context.data->idleAnim->unk10) {
+				ThisCall<void>(0x498670, context.data, &context.data->idleAnim);
+			} else if (context.data->queuedIdleAnim) {
 				//false preserves and promotes a foreign queue; the sdk's no-arg helper clears it
 				ThisCall<void>(0x498910, context.data, false, false);
-			}
-			else context.data->StopIdle();
+			} else context.data->StopIdle();
 			if (!Current(context)) return true;
 		}
 		return !Owns(context.data->idleAnim) && !Owns(context.data->queuedIdleAnim);

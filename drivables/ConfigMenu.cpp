@@ -1,4 +1,5 @@
 #include "VehicleProfiles.h"
+#include "MountNoun.h"
 #include "VehicleSettingsIdentity.h"
 #include "UserConfigFile.h"
 #include "ConfigMenu.h"
@@ -35,6 +36,8 @@
 #include "Thunderdome.h"
 #include "EngineUI.h"
 #include "HorseOwnership.h"
+#include "HangGlider.h"
+#include "KitPage.h"
 #include "VehicleDelivery.h"
 #include "VehicleRecovery.h"
 #include "Log.h"
@@ -42,6 +45,7 @@
 #include "PadOwnership.h"
 #include "Hints.h"
 #include "../src/HorseIntroduction.h"
+#include "../src/FeatureGuides.h"
 #include "Showtime.h"
 #include "Records.h"
 #include "Showroom.h"
@@ -50,10 +54,15 @@
 #include "Overlays.h"
 #include "Balloon.h"
 #include "SeatGauge.h"
+#if DRIVABLES_RAIL
+#include "TrainHud.h"
+#include "TrainPage.h"
+#endif
 #include "TrafficDraw.h"
 #include "RecordsView.h"
 #include "ShowroomPage.h"
 #include "GaragePage.h"
+#include "GarageManage.h"
 #include "MenuCapture.h"
 #include "NativeUI.h"
 #include "HudApi.h"
@@ -102,7 +111,7 @@ namespace Drivables::ConfigMenu
 		constexpr UInt32 kGlobalCategoryCount = 12;
 		//the SETTINGS tab lists the first of these, the WORLD tab draws the rest
 		constexpr UInt32 kGlobalMenuCategories = 7;
-		constexpr UInt32 kGlobalRows = 46;
+		constexpr UInt32 kGlobalRows = 47;
 		constexpr UInt32 kKeysCategory = 6;
 		enum WorldCategory : UInt32 {
 			kWorldSwitches = kGlobalMenuCategories,
@@ -259,7 +268,7 @@ namespace Drivables::ConfigMenu
 				{"Speed pullback", "PULLBACK", "X", "Additional chase distance introduced as speed rises. Applies immediately to the current ride.", 0, 1, 2},
 				{"Yaw follow", "YAW FOLLOW", "HZ", "How quickly the chase camera follows changes in vehicle heading. Applies immediately to the current ride.", 1, 20, 1},
 				{"Speed FOV", "FOV RANGE", "DEG", "Maximum field-of-view increase from sustained speed. Applies immediately to the current ride.", 0, 25, 1},
-				{"Unarmed aim height", "AIM HEIGHT", "%", "Sets where the chase camera looks with your weapon holstered. 0% is the horse's feet and 100% is the rider's eyes. Applies immediately to the current ride.", 0, 1, 0}}};
+				{"Unarmed aim height", "AIM HEIGHT", "%", "Sets where the chase camera looks with your weapon holstered. 0% is the mount's feet and 100% is the rider's eyes. Applies immediately to the current ride.", 0, 1, 0}}};
 
 		const char* kCategories[kVehicleCategoryCount] = {
 			"POWERTRAIN", "CHASSIS", "HANDLING", "SUSPENSION", "DAMAGE", "AUDIO", "CAMERA", "WEAPONS"
@@ -334,12 +343,12 @@ namespace Drivables::ConfigMenu
 		const char* const kAffinityChoices[] = { "OFF", "MILESTONES", "FULL" };
 
 		const char* kGlobalCategories[kGlobalCategoryCount] = {
-			"AUDIO", "CAMERA", "DAMAGE", "DISPLAY", "DRIVING", "HORSES", "KEYS", "WORLD", "VEHICLES TO FIND", "HORSE CARTS", "HOSTILE ENCOUNTERS", "SUPPLIES"};
+			"AUDIO", "CAMERA", "DAMAGE", "DISPLAY", "DRIVING", "MOUNTS", "KEYS", "WORLD", "VEHICLES TO FIND", "HORSE CARTS", "HOSTILE ENCOUNTERS", "SUPPLIES"};
 
 		// clang-format off
 		const GlobalSettingDef kGlobalSettings[kGlobalCategoryCount][kGlobalRows] = {
 			{
-				FloatSetting({ "Affinity sound volume", "SOUND VOLUME", "%", "Volume of the horse affinity reward cue. Zero keeps the visual notification and mutes its sound.", 0, 1, 0 },
+				FloatSetting({ "Affinity sound volume", "SOUND VOLUME", "%", "Volume of the mount bond reward cue. Zero keeps the visual notification and mutes its sound.", 0, 1, 0 },
 					&Config::horseAffinityVolume, "Horses", "fHorseAffinityVolume"),
 				UIntSetting({ "Engine pitch", "ENGINE PITCH", "", "User-wide pitch gate for vehicles with responsive engine audio.", 0, 1, 0 }, kGlobalToggle, &Config::sndPitch, "Audio", "bSndPitch"),
 				UIntSetting({ "Idle loop", "IDLE AUDIO", "", "User-wide idle-loop gate for vehicles that provide an idle layer.", 0, 1, 0 }, kGlobalToggle, &Config::sndIdle, "Audio", "bSndIdle"),
@@ -360,8 +369,9 @@ namespace Drivables::ConfigMenu
 				UIntSetting({ "Jump slow motion", "JUMP SLOWMO", "", "Allows cinematic jump slow motion in Full mode.", 0, 1, 0 }, kGlobalToggle, &Config::cameraJumpSlowmoEnabled, "Camera", "bCameraJumpSlowmo"),
 				FloatSetting({ "Missile camera chance", "MISSILE CAMERA", "%", "Chance to follow a Vertibird missile automatically when it fires. 0% disables it. 100% follows every eligible launch. Salvo rockets leave an active follow uninterrupted.", 0, 1, 0 },
 					&Config::missileCameraChance, "Camera", "fMissileCameraChance"),
-				UIntSetting({ "Mount camera behind", "MOUNT BEHIND", "", "On: getting on a ride starts the camera behind it at rest, not where you were looking. A horse always starts facing its heading, this only resets how far the view looks down. A ride's own setting wins, the skateboard keeps it on.", 0, 1, 0 }, kGlobalToggle, &Config::camMountBehind, "Camera", "bCamMountBehind"),
+				UIntSetting({ "Mount camera behind", "MOUNT BEHIND", "", "On: getting on a ride starts the camera behind it at rest, not where you were looking. A mount always starts facing its heading, this only resets how far the view looks down. A ride's own setting wins, the skateboard keeps it on.", 0, 1, 0 }, kGlobalToggle, &Config::camMountBehind, "Camera", "bCamMountBehind"),
 				UIntSetting({ "Race fly-by", "RACE FLY-BY", "", "A camera pass down the grid before the countdown. Jump or Activate skips it.", 0, 1, 0 }, kGlobalToggle, &Config::raceFlyby, "Camera", "bRaceFlyby"),
+				UIntSetting({ "Remember vehicle POV", "REMEMBER POV", "", "Carry your last first- or third-person riding view into the next vehicle or mount you use.", 0, 1, 0 }, kGlobalToggle, &Config::rememberVehiclePOV, "Camera", "bRememberVehiclePOV"),
 				UIntSetting({ "Road and speed shake", "ROAD SHAKE", "", "Allows restrained terrain and high-speed camera vibration.", 0, 1, 0 }, kGlobalToggle, &Config::cameraRoadShakeEnabled, "Camera", "bCameraRoadShake"),
 				FloatSetting({ "Speed FOV", "SPEED FOV", "DEG", "Maximum field-of-view increase at speed.", 0, 30, 0 },
 					&Config::speedFov, "Camera", "fSpeedFov")
@@ -375,7 +385,7 @@ namespace Drivables::ConfigMenu
 					&Config::crashMinSpeed, "Damage", "fCrashMinSpeed"),
 				BoolSetting({ "Deformation and destruction", "DEFORMATION", "", "Allows visible vehicle damage: body dents, bumpers, bonnets, boots and doors tearing off, broken lamps, shattered glass and burst tyres. Off keeps crash and combat hull damage. Damage already on a vehicle stays until it is repaired.", 0, 1, 0 },
 					&Config::vehicleDeformation, "Damage", "bVehicleDeformation"),
-				BoolSetting({ "Rider injuries", "RIDER INJURIES", "", "Crippled legs weaken pedalling and pushing, crippled arms slow steering and make bikes wobble, and a horse's crippled legs slow it. You are only turned away when a ride cannot move at all.", 0, 1, 0 },
+				BoolSetting({ "Rider injuries", "RIDER INJURIES", "", "Crippled legs weaken pedalling and pushing, crippled arms slow steering and make bikes wobble, and a mount's crippled legs slow it. You are only turned away when a ride cannot move at all.", 0, 1, 0 },
 					&Config::riderLimbs, "Handling", "bRiderLimbs"),
 				FloatSetting({ "Run-over damage", "RUN-OVER DAMAGE", "X", "Actor damage per unit of accepted impact speed.", 0, 1, 2 },
 					&Config::runOverDamageMult, "Damage", "fRunOverDamageMult"),
@@ -387,6 +397,7 @@ namespace Drivables::ConfigMenu
 				UIntSetting({ "Heading strip", "HEADING", "", "A compass strip in the bottom-left corner on motorised rides that hide the game's compass. Boats and aircraft keep the game's compass.", 0, 1, 0 }, kGlobalToggle, &Config::drivingHeadingStrip, "Display", "bDrivingHeadingStrip"),
 				UIntSetting({ "Native compass", "COMPASS", "", "Keeps the game's bottom-left compass and quest markers on motorised land rides instead of the heading strip. Boats and aircraft always keep the game's compass.", 0, 1, 0 }, kGlobalToggle, &Config::drivingNativeCompass, "Display", "bDrivingNativeCompass"),
 				UIntSetting({ "Rain on the windscreen", "GLASS RAIN", "", "Rain drops on the glass in first person, in any ride that closes you in. Turn it off if another mod already draws drops on the screen.", 0, 1, 0 }, kGlobalToggle, &Config::glassRain, "Display", "bGlassRain"),
+				UIntSetting({ "Ride popups", "RIDE POPUPS", "", "Show stunt and record cards, vehicle awards, first-ride messages and mount bond notices. You still earn rewards with popups off.", 0, 1, 0 }, kGlobalToggle, &Config::ridePopups, "Display", "bRidePopups"),
 				UIntSetting({ "Road dashboard", "DASHBOARD", "", "Full keeps all road instruments, Compact reduces them and Off hides them. Non-car UI is unchanged.", 0, 2, 0 }, kGlobalChoice, &Config::roadDashboardMode, "Display", "iRoadDashboardMode", kDashboardChoices, 3),
 				UIntSetting({ "Speed units", "UNITS", "", "Changes road speedometer faces and exact speed readouts. Vehicle physics is unchanged.", 0, 1, 0 }, kGlobalChoice, &Config::speedUnits, "Display", "iSpeedUnits", kUnitChoices, 2),
 				UIntSetting({ "Stunt XP", "STUNT XP", "", "Stunts, records, course finishes and race podiums give a little experience, at most 50 at once. The same stunt pays less each time, down to a tenth.", 0, 1, 0 }, kGlobalToggle, &Config::stuntXP, "Display", "bStuntXP")
@@ -394,6 +405,8 @@ namespace Drivables::ConfigMenu
 			{
 				BoolSetting({ "Automatic headlights", "AUTO LIGHTS", "", "Turns car headlights on in interiors and between local sunset and sunrise. Manual use overrides it until dismount.", 0, 1, 0 },
 					&Config::autoHeadlights, "Keys", "bAutoHeadlights"),
+				BoolSetting({ "Easy roads", "EASY ROADS", "", "On level ground a rock or bump can lift a car only a little and cannot tip it over. A hard hit costs speed. Bikes stay upright over bumps and level out in the air, and hitting something costs speed and damages the bike without throwing the rider. On a motorcycle, leaning forward or back pauses air levelling. Slopes and ramps are left to physics.", 0, 1, 0 },
+					&Config::easyRoads, "Handling", "bEasyRoads"),
 				BoolSetting({ "Fit short driver to seat", "DRIVER SIZE", "", "Brings a shorter player or companion up to normal size while riding in a vehicle. Getting out restores their usual height.", 0, 1, 0 },
 					&Config::fitShortDriver, "Handling", "bFitShortDriver"),
 				UIntSetting({ "Handling preset", "HANDLING", "", "Sets assistance across the fleet. Planes: Arcade launches early over rough ground, Balanced softens bumps and helps when you pull up, Sim uses the original takeoff physics.", 0, 2, 0 }, kGlobalChoice, &Config::handlingPreset, "Handling", "iHandlingPreset", kHandlingChoices, 3),
@@ -402,16 +415,16 @@ namespace Drivables::ConfigMenu
 				UIntSetting({ "Jump assist", "JUMP ASSIST", "", "Cars level out in the air and a wheels-down landing hurts less. Fun levels them firmly and shrugs off big drops, Balanced lets the nose drop a little, Realistic leaves it to physics. A real flip or roll still goes over.", 0, 2, 0 }, kGlobalChoice, &Config::jumpAssist, "Handling", "iJumpAssist", kJumpAssistChoices, 3),
 				FloatSetting({ "Lateral grip", "LATERAL GRIP", "X", "Scales sideways steering and tyre capacity together across the fleet without changing braking or acceleration.", 0.70f, 1.40f, 2 },
 					&Config::lateralGripScale, "Handling", "fLateralGripScale"),
-				BoolSetting({ "Rider load", "RIDER LOAD", "", "What you carry slows bikes, boards, the wheelchair and horses and makes them harder to steer, and tires horses faster. Small-engine cars lose a little top speed. Only a massive load, 1000 pounds by default, stops you getting on.", 0, 1, 0 },
+				BoolSetting({ "Rider load", "RIDER LOAD", "", "What you carry slows bikes, boards, the wheelchair and mounts and makes them harder to steer, and tires mounts faster. Small-engine cars lose a little top speed. Only a massive load, 1000 pounds by default, stops you getting on.", 0, 1, 0 },
 					&Config::riderLoad, "Handling", "bRiderLoad")
 			},
 			{
-				BoolSetting({ "Active horse map marker", "HORSE MARKER", "", "Shows your active stable horse on the world and local maps. Changing your active horse moves the marker. This does not create a fast-travel destination.", 0, 1, 0 },
+				BoolSetting({ "Active mount map marker", "MOUNT MARKER", "", "Shows your active stable mount on the world and local maps. Changing your active mount moves the marker. This does not create a fast-travel destination.", 0, 1, 0 },
 					&Config::horseMapMarker, "Horses", "bHorseMapMarker"),
-				BoolSetting({ "Affectionate greetings", "GREETINGS", "", "Your owned active horse gives a quiet greeting when you return after time apart, once your bond reaches 25 percent. Greetings stay silent during combat and riding.", 0, 1, 0 },
+				BoolSetting({ "Affectionate greetings", "GREETINGS", "", "Your owned active mount gives a quiet greeting when you return after time apart, once your bond reaches 25 percent. Greetings stay silent during combat and riding.", 0, 1, 0 },
 					&Config::horseGreetings, "Horses", "bHorseGreetings"),
 				UIntSetting({ "Affinity notifications", "NOTIFICATIONS", "", "Show bond gains and new relationship stages, milestones only, or neither. This does not change affinity progression.", 0, 2, 0 }, kGlobalChoice, &Config::horseAffinityFeedback, "Horses", "iHorseAffinityFeedback", kAffinityChoices, 3),
-				BoolSetting({ "Horse view steering", "VIEW STEERING", "", "On by default: the horse turns toward mouse or right-stick view while your weapon is holstered. Off uses keys or the left stick independently of the view. A drawn weapon always uses keys or the left stick.", 0, 1, 0 },
+				BoolSetting({ "Mount view steering", "VIEW STEERING", "", "On by default: your mount turns toward mouse or right-stick view while your weapon is holstered. Off uses keys or the left stick independently of the view. A drawn weapon always uses keys or the left stick.", 0, 1, 0 },
 					&Config::mountViewSteer, "Handling", "bMountViewSteer"),
 				BoolSetting({ "Lantern at night", "LANTERN", "", "Your own saddled horses carry a lit lantern at the saddle after dark and indoors. It lights the ground around you while you ride.", 0, 1, 0 },
 					&Config::horseLantern, "Horses", "bHorseLantern"),
@@ -432,12 +445,14 @@ namespace Drivables::ConfigMenu
 				UIntSetting({ "Horn", "HORN", "", "Horn control for vehicles with an authored horn sound. On the patrol car it switches the siren and roof beacons on and off. On the hover bike it fires the repulsor pulse. On the alien recon craft, hold it for the tractor beam.", 0, 255, 0 }, kGlobalKey, &Config::keyHorn, "Keys", "iKeyHorn"),
 				UIntSetting({ "Ignition", "IGNITION", "", "Starts or stops the engine while mounted.", 0, 255, 0 }, kGlobalKey, &Config::keyIgnition, "Keys", "iKeyIgnition"),
 				UIntSetting({ "Landing gear", "LANDING GEAR", "", "Raises and lowers plane gear. On the Vertibird it cycles automatic, hold down and up.", 0, 255, 0 }, kGlobalKey, &Config::keyLandingGear, "Keys", "iKeyLandingGear"),
+				UIntSetting({ "Lean back in air", "LEAN BACK", "", "Raise the nose of a motorcycle in midair.", 0, 255, 0 }, kGlobalKey, &Config::keyAirLeanBack, "Keys", "iKeyAirLeanBack"),
+				UIntSetting({ "Lean forward in air", "LEAN FORWARD", "", "Lower the nose of a motorcycle in midair. If you boosted off the ramp with this key, release it and press again.", 0, 255, 0 }, kGlobalKey, &Config::keyAirLeanForward, "Keys", "iKeyAirLeanForward"),
 				UIntSetting({ "Look back", "LOOK BACK", "", "Hold to look behind the vehicle. Getting off follows Activate in the game's controls.", 0, 255, 0 }, kGlobalKey, &Config::keyLookBack, "Keys", "iKeyLookBack"),
 				UIntSetting({ "Machine work mode", "WORK MODE", "", "Toggle the street cleaner brush or bucket loader operating mode. In loader work mode use steering to swing, forward/back to lift/lower, jump/crouch to tip/curl. Press again to drive with the bucket held in place.", 0, 255, 0 }, kGlobalKey, &Config::keyWork, "Keys", "iKeyWork"),
 				UIntSetting({ "Native settings menu", "NATIVE MENU", "", "Opens this settings and vehicle-workshop interface. This binding cannot be left unbound.", 1, 255, 0 }, kGlobalKey, &Config::keyConfigMenu, "Keys", "iKeyConfigMenu"),
 				UIntSetting({ "Native settings menu, controller", "PAD MENU", "", "The two controller buttons that open this interface when pressed together. On foot each button still does its own game action as it goes down. Off leaves the keyboard key only.", 0, 5, 0 }, kGlobalChoice, &Config::padConfigMenu, "Keys", "iPadConfigMenu", kMenuChordChoices, 6),
 				UIntSetting({ "Next radio station", "NEXT STATION", "", "Tunes the next station in range.", 0, 255, 0 }, kGlobalKey, &Config::keyRadioNext, "Keys", "iKeyRadioNext"),
-				UIntSetting({ "Pat, pet and whistle", "HORSE CARE", "", "Pats the horse you ride, pets your horse nearby and whistles for it from farther away.", 0, 255, 0 }, kGlobalKey, &Config::keyHorseWhistle, "Keys", "iKeyHorseWhistle"),
+				UIntSetting({ "Pat, pet and whistle", "MOUNT CARE", "", "Pat a horse while riding or pet it nearby. Whistle for your active mount from farther away.", 0, 255, 0 }, kGlobalKey, &Config::keyHorseWhistle, "Keys", "iKeyHorseWhistle"),
 				UIntSetting({ "Payload", "PAYLOAD", "", "Fires missiles and rockets or drops aircraft mini-nukes. On the Fighter Jet, press while parked to reload its 12-round rack from carried mini-nukes.", 0, 255, 0 }, kGlobalKey, &Config::keyPayload, "Keys", "iKeyPayload"),
 				UIntSetting({ "Radio power", "RADIO POWER", "", "Turns an available vehicle radio on or off.", 0, 255, 0 }, kGlobalKey, &Config::keyRadioToggle, "Keys", "iKeyRadioToggle"),
 				UIntSetting({ "Recover vehicle", "RECOVER", "", "Recover a stuck or overturned vehicle when safe. Pad: hold Back for 0.7 seconds. Tap Back changes camera. Also in F10 Garage.", 0, 255, 0 }, kGlobalKey, &Config::keyReset, "Keys", "iKeyFlip"),
@@ -456,6 +471,8 @@ namespace Drivables::ConfigMenu
 					&Config::worldSites, "World", "bWorldSites"),
 				BoolSetting({ "World placements", "PLACEMENTS", "", "Places abandoned vehicles around the world. Vehicles you ride, repair, refuel or use for storage remain when disabled.", 0, 1, 0 },
 					&Config::worldPlacements, "World", "bWorldPlacements"),
+				BoolSetting({ "Keep placed mounts", "PLACED MOUNTS", "", "Keep saddled Brahmin and Bighorners when vehicle finds are off.", 0, 1, 0 },
+					&Config::worldMountsOnly, "World", "bWorldMountsOnly"),
 				BoolSetting({ "Debug spawning in the world", "DEBUG SPAWNING", "", "Debug only. With bSpawnDebug on, lets the garage's SPAWN action work outside the Thunderdome. Does nothing without it: owned vehicles, prizes and world discoveries are unaffected.", 0, 1, 0 },
 					&Config::worldVehicleSpawning, "World", "bWorldVehicleSpawning"),
 				BoolSetting({ "Wild horses", "WILD HORSES", "", "Five wild herds to find and tame. A horse you have tamed stays yours when this is off.", 0, 1, 0 },
@@ -464,6 +481,8 @@ namespace Drivables::ConfigMenu
 			{
 				BoolSetting({ "188 tandem bicycle", "TANDEM 188", "", "A working tandem bicycle lying on its side under the 188 Trading Post overpass. A companion can pedal on the back. Requires World placements. A claimed tandem remains when disabled.", 0, 1, 0 },
 					&Config::worldTandem188, "World", "bWorldTandem188"),
+				BoolSetting({ "Fusion Flea at REPCONN", "FUSION FLEA", "", "A damaged Fusion Flea in the REPCONN headquarters car park. A claimed car stays yours.", 0, 1, 0 },
+					&Config::worldFusionFlea, "World", "bWorldFusionFlea"),
 				BoolSetting({ "Alien Recon Craft recovery", "ALIEN CRAFT", "", "Recover the Wild Wasteland UFO at its camp north of Horowitz farmstead after defeating all three aliens. Use the Alien Recon Craft garage entry: Repair 100 and two carried Car Repair Tools. No fuel required. Recovered craft remain when disabled.", 0, 1, 0 },
 					&Config::worldAlienCraft, "World", "bWorldAlienCraft"),
 				BoolSetting({ "Bonnie Springs buggy", "APOCALYPTIC BUGGY", "", "A working buggy beside Bonnie Springs' ruined buildings. Starts empty. Bring Jerry Cans. Requires World placements. Claimed buggies remain when disabled.", 0, 1, 0 },
@@ -588,12 +607,16 @@ namespace Drivables::ConfigMenu
 					&Config::coolantLoot, "World", "bCoolantLoot"),
 				FloatSetting({ "Coolant loot chance", "COOLANT CHANCE", "%", "Share of clutter draws that land on coolant and actually hold a can. Toolboxes draw it about one time in twelve.", 0.0f, 100.0f, 0 },
 					&Config::coolantLootChance, "World", "fCoolantLootChance"),
-				BoolSetting({ "Horse feed at hitching posts", "HORSE FEED", "", "One to three bags of Horse Feed lie beside each hitching post and return after the cell respawns.", 0, 1, 0 },
+				FloatSetting({ "Fuel use", "FUEL USE", "%", "Share of each vehicle's normal fuel and charge burn. 100 is the full rate. Damage leaks and Reactor Coolant are not affected.", 0.0f, 200.0f, 0 },
+					&Config::fuelUse, "World", "fFuelUse"),
+				BoolSetting({ "Livestock feed at hitching posts", "LIVESTOCK FEED", "", "One to three bags of Livestock Feed lie beside each hitching post and return after the cell respawns.", 0, 1, 0 },
 					&Config::horseFeedDrops, "Horses", "bHorseFeedDrops"),
 				BoolSetting({ "Jerry cans in clutter", "FUEL LOOT", "", "Jerry cans can turn up in toolboxes and in factory, military and fire house clutter.", 0, 1, 0 },
 					&Config::jerrycanLoot, "World", "bJerrycanLoot"),
 				FloatSetting({ "Jerry can loot chance", "FUEL CHANCE", "%", "Share of clutter draws that land on a jerry can and actually hold one. Toolboxes draw it about one time in twelve.", 0.0f, 100.0f, 0 },
 					&Config::jerrycanLootChance, "World", "fJerrycanLootChance"),
+				FloatSetting({ "Jerry can value", "CAN VALUE", "CAPS", "A jerry can's base value. Vendors charge more and pay less, depending on Barter.", 0.0f, 1000.0f, 0 },
+					&Config::jerrycanValue, "World", "fJerrycanValue"),
 				BoolSetting({ "Vendor coolant", "COOLANT VENDORS", "", "Tech and military vendors across the Mojave stock Reactor Coolant on their normal restock cycle.", 0, 1, 0 },
 					&Config::vendorCoolant, "World", "bVendorCoolant"),
 				BoolSetting({ "Vendor jerry cans", "FUEL VENDORS", "", "General stores, caravan hubs and faction quartermasters across the Mojave stock jerry cans on their normal restock cycle.", 0, 1, 0 },
@@ -671,6 +694,7 @@ namespace Drivables::ConfigMenu
 			const char* body = nullptr;
 			char footer[160] = {};
 			float height = 440;
+			bool returnToKit = false;
 			void (*ended)(NoticeEnd) = nullptr;
 			bool (*active)() = nullptr;
 			explicit operator bool() const { return body != nullptr; }
@@ -730,6 +754,12 @@ namespace Drivables::ConfigMenu
 		bool s_horseNameOpen = false;
 		bool s_horseNamePending = false;
 		bool s_horseHadCustomName = false;
+		bool s_horseRenameStandalone = false;
+		UInt32 s_horseRenameRequested = 0;
+		//the name box is lettering a car's number plate
+		bool s_plateEdit = false;
+		bool s_platePending = false;
+		constexpr size_t kPlateLength = 12;
 		enum Section : UInt32 {
 			kSectionGarage,
 			kSectionWorld,
@@ -775,6 +805,7 @@ namespace Drivables::ConfigMenu
 		UInt32 s_padRow = 0;
 		UInt32 s_padScroll = 0;
 		SInt32 s_padCapture = -1;
+		bool s_padCaptureRelease = false;
 		BoardShortcut::Capture s_boardCapture;
 		DWORD s_padCaptureStart = 0;
 		constexpr UInt32 kPadRowCapacity = RideControls::kActionCount;
@@ -797,7 +828,7 @@ namespace Drivables::ConfigMenu
 		bool s_raceReady = false, s_raceApplyPending = false;
 		bool s_spawnPending = false;
 		UInt32 s_recoverPending = 0;
-		UInt32 s_pendingSpawnFormID = 0, s_pendingSpawnRefID = 0;
+		UInt32 s_pendingSpawnFormID = 0, s_pendingSpawnRefID = 0, s_pendingDeliveryFee = 0;
 		char s_pendingSpawnName[64] = {};
 		unsigned s_racePage = 0;
 		bool s_raceSetupRequested=false, s_raceSetupOpen=false, s_raceStartPending=false, s_raceKindPending=false;
@@ -1066,7 +1097,14 @@ namespace Drivables::ConfigMenu
 
 		bool PadButtonPressed(WORD mask)
 		{
-			return (s_pad.wButtons & mask) && !(s_prevPad.wButtons & mask);
+			return !s_padCaptureRelease && (s_pad.wButtons & mask) && !(s_prevPad.wButtons & mask);
+		}
+
+		bool PadCaptureHeld(const XINPUT_GAMEPAD_EX& pad)
+		{
+			return pad.wButtons != 0
+				|| pad.bLeftTrigger > RideControls::kTriggerIntent
+				|| pad.bRightTrigger > RideControls::kTriggerIntent;
 		}
 
 		bool Nav(MenuNav::Action action) { return s_nav.Fired(action); }
@@ -1392,6 +1430,21 @@ namespace Drivables::ConfigMenu
 			strncpy_s(s_horseBaseName, info.baseName, _TRUNCATE);
 			strncpy_s(s_horseNameInput, info.customName, _TRUNCATE);
 			s_horseHadCustomName = info.customName[0] != 0;
+			s_plateEdit = false;
+			s_horseNameOpen = true;
+			s_searchFocused = false;
+			s_keyCaptureSetting = -1;
+			s_dragSetting = -1;
+			s_status[0] = 0;
+		}
+
+		void BeginPlate(UInt32 vehicle, const char* text)
+		{
+			s_horseNameRefID = vehicle;
+			s_horseBaseName[0] = 0;
+			strncpy_s(s_horseNameInput, text, _TRUNCATE);
+			s_horseHadCustomName = false;
+			s_plateEdit = true;
 			s_horseNameOpen = true;
 			s_searchFocused = false;
 			s_keyCaptureSetting = -1;
@@ -1406,7 +1459,14 @@ namespace Drivables::ConfigMenu
 			s_horseNameInput[0] = 0;
 			s_horseBaseName[0] = 0;
 			s_horseHadCustomName = false;
-			strncpy_s(s_status, "HORSE NAME UNCHANGED", _TRUNCATE);
+			strncpy_s(s_status, s_plateEdit ? "PLATE UNCHANGED" : "MOUNT NAME UNCHANGED", _TRUNCATE);
+			s_plateEdit = false;
+			if (s_horseRenameStandalone) {
+				s_horseRenameStandalone = false;
+				s_blockMouseRelease = s_blockEscapeRelease = s_blockPadRelease = true;
+				s_quietClose = true;
+				Close();
+			}
 		}
 
 		void QueueHorseName(const char* name)
@@ -1415,18 +1475,24 @@ namespace Drivables::ConfigMenu
 			s_pendingHorseNameRefID = s_horseNameRefID;
 			strncpy_s(s_pendingHorseName, name ? name : "", _TRUNCATE);
 			s_horseNamePending = true;
+			s_platePending = s_plateEdit;
+			s_plateEdit = false;
 			s_horseNameOpen = false;
 			s_horseNameRefID = 0;
 			s_horseNameInput[0] = 0;
 			s_horseBaseName[0] = 0;
 			s_horseHadCustomName = false;
-			strncpy_s(s_status, "SAVING HORSE NAME...", _TRUNCATE);
+			strncpy_s(s_status, s_platePending ? "LETTERING THE PLATE..." : "SAVING MOUNT NAME...", _TRUNCATE);
 		}
 
 		void AppendHorseName(char character)
 		{
 			size_t length = strlen(s_horseNameInput);
 			if (!character || length + 1 >= sizeof(s_horseNameInput)) return;
+			if (s_plateEdit) {
+				if (length >= kPlateLength) return;
+				character = (char)toupper((unsigned char)character);
+			}
 			if (character == ' ' && (!length || s_horseNameInput[length - 1] == ' ')) return;
 			s_horseNameInput[length] = character;
 			s_horseNameInput[length + 1] = 0;
@@ -1439,13 +1505,14 @@ namespace Drivables::ConfigMenu
 				return;
 			}
 			if (KeyPressed(kKeyEnter) || PadButtonPressed(kXboxMask_BUTTON_A)) {
-				if (s_horseNameInput[0]) QueueHorseName(s_horseNameInput);
+				if (s_horseNameInput[0] || s_plateEdit) QueueHorseName(s_horseNameInput);
 				return;
 			}
 			if (KeyPressed(kKeyBackspace)) {
 				size_t length = strlen(s_horseNameInput);
 				if (length) s_horseNameInput[length - 1] = 0;
 			}
+			if (KeyPressed(0xD3)) s_horseNameInput[0] = 0; //delete
 			bool upper = s_keys[0x2A] || s_keys[0x36];
 			static const struct { UInt8 scan; char lower; } letters[] = {
 				{ 0x10, 'q' }, { 0x11, 'w' }, { 0x12, 'e' }, { 0x13, 'r' },
@@ -1528,6 +1595,7 @@ namespace Drivables::ConfigMenu
 			if (c.tracked) return "TRACKED VEHICLE";
 			if (c.boat) return "POWER BOAT";
 			if (IsBalloon(c)) return "BALLOON";
+			if (IsHangGlider(c)) return "HANG GLIDER";
 			if (UsesRotorcraftPresentation(c)) return "ROTORCRAFT";
 			if (IsVtolAircraft(c)) return "VTOL CRAFT";
 			if (c.hoverBike) return "HOVER VEHICLE";
@@ -1595,7 +1663,7 @@ namespace Drivables::ConfigMenu
 				|| s_pendingStableAction != kHorseStableNone) return;
 			s_pendingStableAction = action;
 			s_pendingStableRefID = refID;
-			strncpy_s(s_status, "UPDATING HORSE STABLE...", _TRUNCATE);
+			strncpy_s(s_status, "UPDATING STABLE...", _TRUNCATE);
 		}
 
 		void SelectRiddenVehicle()
@@ -1922,7 +1990,8 @@ namespace Drivables::ConfigMenu
 
 		constexpr float kPanelX = 70, kPanelY = 56, kPanelW = 1460, kPanelH = 790;
 		constexpr float kLeft = 100, kRight = 1500, kSubTabY = 148, kRuleY = 198, kPromptY = 796;
-		constexpr UInt32 kKeyR = 0x13, kKeyT = 0x14, kKeyD = 0x20, kKeyS = 0x1F, kKeyH = 0x23;
+		constexpr UInt32 kKeyR = 0x13, kKeyT = 0x14, kKeyD = 0x20, kKeyS = 0x1F, kKeyH = 0x23, kKeyC = 0x2E;
+		constexpr UInt32 kKeyG = 0x22;
 		constexpr UInt32 kKeyV = 0x2F, kKeyN = 0x31, kKeySpace = 0x39, kKeyDelete = 0xD3, kKeySlash = 0x35;
 		constexpr UInt32 kSettingsListThreshold = 8;
 		constexpr float kSettingRowStep = 100;
@@ -1933,9 +2002,12 @@ namespace Drivables::ConfigMenu
 		constexpr float kRideListTop = 216, kRideStep = 40;
 		constexpr UInt32 kVisibleRides = 13;
 
-		const char* const kSectionLabels[kSectionCount] = {"GARAGE", "WORLD", "SETTINGS", "CONTROLS", "HORSES", "RACING"};
-		const char* const kFamilyLabels[kFamilyCount] = { "CARS", "BIKES", "AIR", "WATER", "ODDBALLS", "HORSES" };
-		const char* const kPadViews[] = { "KEYS", "TIPS", "RECORDS" };
+		const char* const kSectionLabels[kSectionCount] = {"GARAGE", "WORLD", "SETTINGS", "CONTROLS", "MOUNTS", "RACING"};
+		const char* const kFamilyLabels[kFamilyCount] = {"CARS", "BIKES", "AIR", "WATER", "ODDBALLS", "MOUNTS"};
+		const char* const kPadViews[] = {"KEYS", "TIPS", "RECORDS", "GUIDES"};
+		constexpr UInt32 kGuideView = 3;
+		static_assert((unsigned)FeatureGuides::Count <= RideControls::kRideCount);
+		UInt32 s_guideIndex = 0;
 
 		void FormatSetting(char* output, size_t outputSize, float value,
 			const SettingDef& setting, const Config& config)
@@ -2068,8 +2140,11 @@ namespace Drivables::ConfigMenu
 
 		void UpdatePadCapture()
 		{
-			if (KeyPressed(kKeyEscape) || GetTickCount() - s_padCaptureStart > kPadCaptureTimeoutMs) {
+			const UInt16 startMask = RideControls::PadMask(RideControls::kPadStart);
+			bool startCancel = (s_pad.wButtons & startMask) && !(s_prevPad.wButtons & startMask);
+			if (KeyPressed(kKeyEscape) || startCancel || GetTickCount() - s_padCaptureStart > kPadCaptureTimeoutMs) {
 				s_blockEscapeRelease = KeyPressed(kKeyEscape);
+				if (startCancel) s_blockPadRelease = s_padCaptureRelease = true;
 				s_padCapture = -1;
 				strncpy_s(s_status, "BINDING CHANGE CANCELLED", _TRUNCATE);
 				return;
@@ -2080,7 +2155,7 @@ namespace Drivables::ConfigMenu
 					else BoardShortcut::SetChord(0, 0, RideControls::MenuChord(), s_status, sizeof(s_status));
 				} else if (!s_boardCapture.Update(s_keys, s_prevKeys, MenuPadState(s_pad), s_toggleKey,
 							   RideControls::MenuChord(), s_status, sizeof(s_status))) return;
-				if (!s_boardCapture.keyboard) s_blockPadRelease = true;
+				if (!s_boardCapture.keyboard) s_blockPadRelease = s_padCaptureRelease = true;
 				s_padCapture = -1;
 				return;
 			}
@@ -2088,7 +2163,7 @@ namespace Drivables::ConfigMenu
 			RideControls::PadState now = MenuPadState(s_pad), before = MenuPadState(s_prevPad);
 			for (UInt8 code : kCapturablePad) {
 				if (RideControls::PadHeld(now, code) && !RideControls::PadHeld(before, code)) {
-					s_blockPadRelease = true;
+					s_blockPadRelease = s_padCaptureRelease = true;
 					BindPadRow(code);
 					return;
 				}
@@ -2246,6 +2321,7 @@ namespace Drivables::ConfigMenu
 			case RideControls::Ride::Motorbike:
 			case RideControls::Ride::Bicycle: return 1;
 			case RideControls::Ride::Vertibird:
+			case RideControls::Ride::Glider:
 			case RideControls::Ride::Balloon:
 			case RideControls::Ride::Plane: return 2;
 			case RideControls::Ride::Boat: return 3;
@@ -2345,6 +2421,56 @@ namespace Drivables::ConfigMenu
 			GarageFamily((int)family - (int)s_family);
 		}
 
+		void FeatureNotice(bool garage)
+		{
+			auto* card = FeatureGuides::Open(s_usingPad, garage);
+			if (!card) return;
+			char menu[48];
+			Hints::MenuLabel(menu, s_usingPad);
+			s_notice = {};
+			s_notice.title = card->title;
+			s_notice.body = card->text;
+			s_notice.height = 540;
+			s_notice.returnToKit = garage;
+			snprintf(s_notice.footer, sizeof(s_notice.footer), "Review any card in %s under Controls, Guides. Esc postpones this card.", menu);
+			s_notice.active = FeatureGuides::Active;
+			s_notice.ended = [](NoticeEnd end) {
+				FeatureGuides::Dismiss(end == NoticeEnd::Acknowledged, end == NoticeEnd::Postponed);
+			};
+		}
+
+		UInt32 SelectedKitVehicle()
+		{
+			if (s_selectedVehicle >= s_vehicleRows.size()) return 0;
+			const VehicleRow& row = s_vehicleRows[s_selectedVehicle];
+			if (row.refID) return row.refID;
+			return row.formID && row.formID == GetRiddenProfile() ? GetPlayerVehicle() : 0;
+		}
+
+		void OpenKit()
+		{
+			if (Busy()) return;
+			KitPage::Open(SelectedKitVehicle());
+			if (!KitPage::IsOpen()) {
+				strcpy_s(s_status, "Select a ride you are driving or an owned car parked beside you.");
+				return;
+			}
+			FeatureNotice(true);
+			if (s_notice) {
+				s_choiceOpen = true;
+				s_choiceArmed = false;
+				s_choiceSelected = 0;
+			}
+		}
+
+		void OpenPlate()
+		{
+			if (Busy()) return;
+			char text[kPlateLength + 1];
+			KitPage::PlateText(text, sizeof(text));
+			BeginPlate(KitPage::Vehicle(), text);
+		}
+
 		void QueueRecovery()
 		{
 			if (!Busy()) s_recoverPending = PlayerRecoveryVehicle();
@@ -2358,13 +2484,14 @@ namespace Drivables::ConfigMenu
 			return row.access.allowed ? nullptr : row.access.status;
 		}
 
-		void QueueSpawn(UInt32 vehicle)
+		void QueueSpawn(UInt32 vehicle, UInt32 fee = 0)
 		{
 			if (vehicle >= s_vehicleRows.size() || s_vehicleRows[vehicle].global || Busy()) return;
 			UInt32 base = s_vehicleRows[vehicle].formID;
 			if (const char* refusal = SpawnRefusal(base)) {
 				strncpy_s(s_status, refusal, _TRUNCATE); return;
 			}
+			s_pendingDeliveryFee = fee;
 			s_spawnPending = true;
 			s_pendingSpawnFormID = s_vehicleRows[vehicle].formID;
 			s_pendingSpawnRefID = s_vehicleRows[vehicle].refID;
@@ -2395,6 +2522,7 @@ namespace Drivables::ConfigMenu
 
 		void ShowSection(UInt32 section)
 		{
+			if (KitPage::IsOpen()) KitPage::Close();
 			ResetWindows();
 			s_section = section;
 			s_tuningOpen = false;
@@ -2432,6 +2560,13 @@ namespace Drivables::ConfigMenu
 				s_selectedStableRefID = ridden;
 				section = kSectionHorses;
 			}
+			if (ridden && section == kSectionGarage && !s_tuningOpen) {
+				for (UInt32 i = 0; i < s_vehicleRows.size(); ++i)
+					if (s_vehicleRows[i].refID == ridden) {
+						s_selectedVehicle = i;
+						break;
+					}
+			}
 			bool tuning = s_tuningOpen && section == kSectionGarage;
 			ShowSection(section);
 			if (section == kSectionRacing && (HordeChallenge::Active() || HordeChallenge::InArena())) RacePage(kHordePage);
@@ -2451,11 +2586,15 @@ namespace Drivables::ConfigMenu
 
 		void ReadNav()
 		{
+			//a trigger captured at half-pull climbs past MenuNav::kTriggerPress on the next frame unless pad nav waits for release
+			if (s_padCaptureRelease && !PadCaptureHeld(s_pad)) s_padCaptureRelease = false;
 			MenuNav::Devices devices;
 			devices.keys = s_keys;
 			devices.prevKeys = s_prevKeys;
-			devices.pad = NavPad(s_pad);
-			devices.prevPad = NavPad(s_prevPad);
+			if (s_padCapture < 0 && !s_padCaptureRelease) {
+				devices.pad = NavPad(s_pad);
+				devices.prevPad = NavPad(s_prevPad);
+			}
 			s_nav = MenuNav::Read(devices, s_stickDeadzone, GetTickCount(), s_navRepeat);
 		}
 
@@ -3006,9 +3145,7 @@ namespace Drivables::ConfigMenu
 				Image(draw, canvas.Box(x - glyph - 6, 78, 44, 44), "interface\\shared\\button\\glow_general_button_lt.dds", Hud(0.8f));
 				Image(draw, canvas.Box(right - glyph + 6, 78, 44, 44), "interface\\shared\\button\\glow_general_button_rt.dds", Hud(0.8f));
 			}
-			SetLive(!Busy() && !s_horseNameOpen);
 			int clicked = Tabs(draw, canvas, kLarge, x, 88, kSize, x + total, kSectionLabels, kSectionCount, s_section);
-			SetLive(!s_horseNameOpen);
 			if (clicked >= 0) EnterSection((UInt32)clicked);
 		}
 
@@ -3299,6 +3436,42 @@ namespace Drivables::ConfigMenu
 			if (clicked >= 0) SettingsPrompt((UInt32)clicked, Via::Mouse);
 		}
 
+		void OpenGarageManage()
+		{
+			if (Busy() || s_selectedVehicle >= s_vehicleRows.size()) return;
+			const VehicleRow& row = s_vehicleRows[s_selectedVehicle];
+			if (row.refID) GarageManage::Open(row.refID, row.name);
+		}
+
+		void ApplyGarageManage(const GarageManage::Outcome& outcome)
+		{
+			if (outcome.delivery) {
+				if (s_selectedVehicle < s_vehicleRows.size() && s_vehicleRows[s_selectedVehicle].refID == outcome.delivery
+					&& s_vehicleRows[s_selectedVehicle].formID == outcome.base) QueueSpawn(s_selectedVehicle, outcome.fee);
+				return;
+			}
+			if (outcome.changed) BuildVehicleRows();
+			strncpy_s(s_status, outcome.status, _TRUNCATE);
+		}
+
+		void UpdateGarageManageInput(bool togglePressed)
+		{
+			bool back = Nav(MenuNav::Action::Back);
+			if (back) ConsumeBack();
+			if (togglePressed) {
+				GarageManage::Close();
+				return;
+			}
+			GarageManage::Outcome outcome;
+			if (GarageManage::Input(s_nav.Horizontal(), Nav(MenuNav::Action::Accept), back, outcome)) ApplyGarageManage(outcome);
+		}
+
+		void DrawGarageManage(ImDrawList* draw, const Canvas& canvas, const ImVec2& display)
+		{
+			GarageManage::Outcome outcome;
+			if (GarageManage::Draw(draw, canvas, display, outcome)) ApplyGarageManage(outcome);
+		}
+
 		void DrawGarage(ImDrawList* draw, const Canvas& canvas)
 		{
 			static std::vector<GaragePage::Ride> rides;
@@ -3328,6 +3501,8 @@ namespace Drivables::ConfigMenu
 				? s_vehicleRows[s_selectedVehicle].access.action
 				: "RETRIEVE";
 			model.canRecover = !Busy() && PlayerRecoveryVehicle() != 0;
+			model.canKit = !Busy() && KitPage::Available(SelectedKitVehicle());
+			model.canManage = !Busy() && s_selectedVehicle < s_vehicleRows.size() && s_vehicleRows[s_selectedVehicle].refID;
 			model.status = s_status[0] ? s_status : s_selectedVehicle < s_vehicleRows.size() ? s_vehicleRows[s_selectedVehicle].access.status
 																							 : "";
 			model.search = s_search;
@@ -3353,6 +3528,8 @@ namespace Drivables::ConfigMenu
 			case GaragePage::Action::FocusSearch: s_searchFocused = true; break;
 			case GaragePage::Action::ClearSearch: ClearGarageSearch(); break;
 			case GaragePage::Action::Stable: EnterSection(kSectionHorses); break;
+			case GaragePage::Action::Kit: OpenKit(); break;
+			case GaragePage::Action::Manage: OpenGarageManage(); break;
 			default: break;
 			}
 		}
@@ -3410,7 +3587,8 @@ namespace Drivables::ConfigMenu
 			else BeginKeyCapture(s_activeSetting);
 		}
 
-		UInt32 ControlsPromptCount() { return s_padView == 2 ? 1 : s_padView == 1 ? 3 : 4; }
+		UInt32 ControlsPromptCount() { return s_padView >= 2 ? 1 : s_padView == 1 ? 3
+																				  : 4; }
 
 		void ControlsPrompt(UInt32 index, Via via)
 		{
@@ -3440,44 +3618,58 @@ namespace Drivables::ConfigMenu
 
 		void DrawControls(ImDrawList* draw, const Canvas& canvas)
 		{
-			int view = Tabs(draw, canvas, kLarge, kLeft + 16, kSubTabY, 23, 700, kPadViews, 3, s_padView, s_zone == MenuNav::Zone::Tabs);
+			int view = Tabs(draw, canvas, kLarge, kLeft + 16, kSubTabY, 23, 700, kPadViews, _countof(kPadViews), s_padView, s_zone == MenuNav::Zone::Tabs);
 			if (view >= 0 && s_padCapture < 0) { s_padView = (UInt32)view; s_padRow = s_padScroll = 0; s_status[0] = 0; s_zone = MenuNav::Zone::Tabs; }
-			const char* note = s_padView == 2 ? "YOUR BEST FOR EACH RIDE, SAVED WITH THIS CHARACTER"
-				: s_padView == 1              ? "A TICK MEANS YOU'VE DONE IT, THAT TIP WON'T SHOW AGAIN"
-											  : "KEYBOARD BINDS ACROSS RIDES. PAD BUTTONS APPLY TO THIS RIDE.";
+			bool guides = s_padView == kGuideView;
+			UInt32 countLeft = guides ? (UInt32)FeatureGuides::Count : RideControls::kRideCount;
+			UInt32& selection = guides ? s_guideIndex : s_padRide;
+			const char* note = guides ? "SELECT A GUIDE TO READ IT AGAIN"
+				: s_padView == 2      ? "YOUR BEST FOR EACH RIDE, SAVED WITH THIS CHARACTER"
+				: s_padView == 1      ? "A TICK MEANS YOU'VE DONE IT, THAT TIP WON'T SHOW AGAIN"
+									  : "KEYBOARD BINDS ACROSS RIDES. PAD BUTTONS APPLY TO THIS RIDE.";
 			TextFit(draw, canvas, kLarge, kRight - 10, kSubTabY + 2, 20, 700, Hud(0.5f), note, Align::Right);
 			Rule(draw, canvas, kLeft, kRuleY, kRight - kLeft);
 			Rect rideArea = canvas.Box(kLeft, kRideListTop - 6, 260, kRideStep * kVisibleRides);
-			UInt32 firstRide = Follow(s_rideWindow, s_padRide, kVisibleRides, RideControls::kRideCount, rideArea);
-			for (UInt32 slot = 0; slot < kVisibleRides && firstRide + slot < RideControls::kRideCount; slot++) {
+			UInt32 firstRide = Follow(s_rideWindow, selection, kVisibleRides, countLeft, rideArea);
+			for (UInt32 slot = 0; slot < kVisibleRides && firstRide + slot < countLeft; slot++) {
 				UInt32 ride = firstRide + slot;
 				float y = kRideListTop + slot * kRideStep;
 				Rect row = canvas.Box(kLeft, y - 6, 260, kRideStep - 4);
-				bool chosen = ride == s_padRide;
+				bool chosen = ride == selection;
 				if (chosen) Highlight(draw, canvas, kLeft, y - 6, 260, kRideStep - 4, s_zone == MenuNav::Zone::List);
 				else if (Hovered(row)) MenuDraw::Filled(draw, row, Hud(0.05f));
-				TextFit(draw, canvas, kLarge, kLeft + 12, y, 23, 236, Hud(chosen ? 1.0f : 0.55f), RideControls::kRideLabels[ride]);
+				TextFit(draw, canvas, kLarge, kLeft + 12, y, 23, 236, Hud(chosen ? 1.0f : 0.55f), guides ? FeatureGuides::Title(ride) : RideControls::kRideLabels[ride]);
 				if (s_padCapture < 0 && Clicked(row)) {
 					s_zone = MenuNav::Zone::List;
-					if (!chosen) { s_padRide = ride; s_padRow = s_padScroll = 0; }
+					if (!chosen) {
+						selection = ride;
+						s_padRow = s_padScroll = 0;
+					}
 				}
 			}
 			Scrollbar(draw, canvas, kLeft + 272, kRideListTop - 6, kRideStep * kVisibleRides, firstRide, kVisibleRides,
-				RideControls::kRideCount);
+				countLeft);
 			RuleVertical(draw, canvas, kLeft + 280, 208, 560);
 			float x = kLeft + 300, right = kRight - 20;
 			RideControls::Ride ride = (RideControls::Ride)s_padRide;
 			Rect list = canvas.Box(x, 210, right - x, 560);
-			if (s_padView == 2) {
-				UInt32 lineCount = RecordsView::LineCount(ride);
-				UInt32 maximum = lineCount > kVisiblePadRows ? lineCount - kVisiblePadRows : 0;
-				if (Hovered(list) && s_mouseWheel != 0) {
-					SInt32 next = (SInt32)s_padScroll + (s_mouseWheel < 0 ? 1 : -1);
-					s_padScroll = (UInt32)(next < 0 ? 0 : next > (SInt32)maximum ? (SInt32)maximum : next);
+			if (guides || s_padView == 2) {
+				if (guides) {
+					FeatureGuides::Card card;
+					FeatureGuides::Describe(selection, s_usingPad, card);
+					TextFit(draw, canvas, kGlowFutura, x + 20, 222, 40, right - x - 40, Hud(1), card.title);
+					TextWrapped(draw, canvas, kLarge, x + 20, 298, 26, 36, right - x - 60, Hud(0.85f), card.text);
+				} else {
+					UInt32 lineCount = RecordsView::LineCount(ride);
+					UInt32 maximum = lineCount > kVisiblePadRows ? lineCount - kVisiblePadRows : 0;
+					if (Hovered(list) && s_mouseWheel != 0) {
+						SInt32 next = (SInt32)s_padScroll + (s_mouseWheel < 0 ? 1 : -1);
+						s_padScroll = (UInt32)(next<0 ? 0 : next>(SInt32) maximum ? (SInt32)maximum : next);
+					}
+					if (s_padScroll > maximum) s_padScroll = maximum;
+					RecordsView::Draw(draw, canvas, x + 12, 212, right, 38, kVisiblePadRows, ride, 255, nullptr, s_padScroll);
+					Scrollbar(draw, canvas, right + 8, 210, 37.0f * kVisiblePadRows, s_padScroll, kVisiblePadRows, lineCount);
 				}
-				if (s_padScroll > maximum) s_padScroll = maximum;
-				RecordsView::Draw(draw, canvas, x + 12, 212, right, 38, kVisiblePadRows, ride, 255, nullptr, s_padScroll);
-				Scrollbar(draw, canvas, right + 8, 210, 37.0f * kVisiblePadRows, s_padScroll, kVisiblePadRows, lineCount);
 				Prompt prompts[1] = { NavPrompt(MenuNav::Action::Back, "CLOSE") };
 				int clicked = Prompts(draw, canvas, 1496, kPromptY, prompts, 1, s_zone == MenuNav::Zone::Prompts ? (int)s_promptFocus : -1);
 				if (clicked >= 0) ControlsPrompt((UInt32)clicked, Via::Mouse);
@@ -3599,8 +3791,7 @@ namespace Drivables::ConfigMenu
 				float w = TextFit(draw, canvas, kGlowLarge, kLeft + 16, kSubTabY - 4, 27, 700, Hud(1), line);
 				TextFit(draw, canvas, kLarge, kLeft + 16 + w + 24, kSubTabY + 1, 21, 1300 - w - 40,
 					Hud(s_targetHorseInfo.requiresTheft ? 1.0f : 0.55f), state);
-			}
-			else Text(draw, canvas, kLarge, kLeft + 16, kSubTabY, 22, Hud(0.5f), "MOUNT A HORSE BEFORE OPENING THIS TO ADD IT");
+			} else Text(draw, canvas, kLarge, kLeft + 16, kSubTabY, 22, Hud(0.5f), "RIDE A MOUNT BEFORE OPENING THIS TO ADD IT");
 			sprintf_s(line, "%u IN YOUR STABLE", (UInt32)s_stableRows.size());
 			Text(draw, canvas, kLarge, kRight - 10, kSubTabY + 2, 20, Hud(0.5f), line, Align::Right);
 			Rule(draw, canvas, kLeft, kRuleY, kRight - kLeft);
@@ -3627,7 +3818,7 @@ namespace Drivables::ConfigMenu
 				(void)w;
 			}
 			if (s_stableRows.empty()) {
-				Text(draw, canvas, kLarge, kLeft + 16, 216, 23, Hud(0.55f), "NO HORSES IN YOUR STABLE");
+				Text(draw, canvas, kLarge, kLeft + 16, 216, 23, Hud(0.55f), "NO MOUNTS IN YOUR STABLE");
 				Text(draw, canvas, kLarge, kLeft + 16, 250, 20, Hud(0.4f), "RIDE ONE, OPEN THIS AND ADD IT");
 			}
 			Scrollbar(draw, canvas, kLeft + kListW + 16, 212, kStep * kVisibleStableRows - 4, s_stableScroll,
@@ -3657,19 +3848,17 @@ namespace Drivables::ConfigMenu
 					TextFit(draw, canvas, kLarge, cx + 10, 378, 19, cell - 20, Hud(0.6f), labels[i]);
 					Text(draw, canvas, kGlowLarge, cx + 10, 402, 27, Hud(1), values[i]);
 				}
-			}
-			else Text(draw, canvas, kLarge, x, 216, 23, Hud(0.5f), "PICK A HORSE");
+			} else Text(draw, canvas, kLarge, x, 216, 23, Hud(0.5f), "PICK A MOUNT");
 			DrawStatus(draw, canvas, "", s_pendingStableAction != kHorseStableNone);
 			bool ready = s_pendingStableAction == kHorseStableNone && !s_horseNamePending;
 			bool canAdd = s_targetHorseValid && !s_targetHorseInfo.stabled && !s_targetHorseInfo.dead
 				&& s_targetHorseInfo.riddenByPlayer && !s_targetHorseInfo.hostile;
 			Prompt prompts[5] = {
-				{ "a", "ENTER", "MAKE ACTIVE", ready && selected && selected->available && !selected->active && !selected->dead
-					&& (!selected->ridden || selected->riddenByPlayer) && !selected->hostile },
-				{ "x", "N", "RENAME", ready && selected && selected->available && !selected->dead && !selected->stolen },
-				{ "back", "DEL", "REMOVE", ready && selected && !selected->ridden },
-				{ "y", "SPACE", "ADD RIDDEN HORSE", ready && canAdd },
-				{ "b", "ESC", "CLOSE" },
+				{"a", "ENTER", "MAKE ACTIVE", ready && selected && selected->available && !selected->active && !selected->dead && (!selected->ridden || selected->riddenByPlayer) && !selected->hostile},
+				{"x", "N", "RENAME", ready && selected && selected->available && !selected->dead && !selected->stolen},
+				{"back", "DEL", "REMOVE", ready && selected && !selected->ridden},
+				{"y", "SPACE", "ADD RIDDEN MOUNT", ready && canAdd},
+				{"b", "ESC", "CLOSE"},
 			};
 			int clicked = Prompts(draw, canvas, 1496, kPromptY, prompts, 5);
 			if (clicked == 4) RequestClose(Via::Mouse);
@@ -3682,25 +3871,30 @@ namespace Drivables::ConfigMenu
 			SetLive(true);
 			Backdrop(draw, display, 0.6f);
 			Panel(draw, canvas, 455, 250, 690, 400);
-			Text(draw, canvas, kGlowFutura, 490, 268, 44, Hud(1), "NAME YOUR HORSE");
-			Text(draw, canvas, kLarge, 492, 330, 21, Hud(0.6f), s_horseBaseName[0] ? s_horseBaseName : "Horse");
+			Text(draw, canvas, kGlowFutura, 490, 268, 44, Hud(1), s_plateEdit ? "NUMBER PLATE" : "NAME YOUR MOUNT");
+			Text(draw, canvas, kLarge, 492, 330, 21, Hud(0.6f), s_plateEdit ? "This car's plate" : s_horseBaseName[0] ? s_horseBaseName
+																													  : "Mount");
 			Rect input = canvas.Box(490, 380, 620, 64);
 			MenuDraw::Filled(draw, input, Hud(0.08f));
 			MenuDraw::Outline(draw, input, Hud(0.9f), 0, 2 * canvas.scale);
 			float w = Text(draw, canvas, kGlowLarge, 510, 396, 30, Hud(s_horseNameInput[0] ? 1.0f : 0.4f),
-				s_horseNameInput[0] ? s_horseNameInput : "TYPE A NAME");
+				s_horseNameInput[0] ? s_horseNameInput : s_plateEdit ? "TYPE A PLATE"
+																	 : "TYPE A NAME");
 			if (!s_horseNameInput[0]) w = 0;
 			if ((GetTickCount() / 500) % 2) MenuDraw::Filled(draw, canvas.Box(512 + w, 398, 3, 30), Hud(1));
-			Text(draw, canvas, kLarge, 492, 456, 18, Hud(0.45f), "LETTERS, NUMBERS, SPACES, APOSTROPHES, HYPHENS, FULL STOPS");
+			Text(draw, canvas, kLarge, 492, 456, 18, Hud(0.45f), s_plateEdit ? "UP TO 12 CHARACTERS. DELETE CLEARS IT. SAVE IT EMPTY FOR NO PLATE." : "LETTERS, NUMBERS, SPACES, APOSTROPHES, HYPHENS, FULL STOPS");
+			//a plate needs no reset button, an empty one is the car with no plate
 			Prompt prompts[3] = {
-				{ nullptr, nullptr, "USE BASE NAME", s_horseHadCustomName || s_horseNameInput[0] },
-				{ "b", "ESC", "CANCEL" },
-				{ "a", "ENTER", "SAVE", s_horseNameInput[0] != 0 },
+				{nullptr, nullptr, "USE BASE NAME", s_horseHadCustomName || s_horseNameInput[0]},
+				{"b", "ESC", "CANCEL"},
+				{"a", "ENTER", "SAVE", s_plateEdit || s_horseNameInput[0] != 0},
 			};
-			switch (Prompts(draw, canvas, 1110, 590, prompts, 3)) {
-			case 0: QueueHorseName(""); break;
-			case 1: CancelHorseName(); break;
-			case 2: QueueHorseName(s_horseNameInput); break;
+			UInt32 first = s_plateEdit ? 1 : 0;
+			int clicked = Prompts(draw, canvas, 1110, 590, prompts + first, 3 - first);
+			switch (clicked < 0 ? clicked : clicked + (int)first) {
+				case 0: QueueHorseName(""); break;
+				case 1: CancelHorseName(); break;
+				case 2: QueueHorseName(s_horseNameInput); break;
 			}
 		}
 
@@ -3934,6 +4128,29 @@ namespace Drivables::ConfigMenu
 			Cursor(draw, s_mouseX, s_mouseY, c.scale);
 		}
 
+		const char* KitName()
+		{
+			for (const VehicleRow& row : s_vehicleRows)
+				if (!row.global && row.formID == KitPage::Base()) return row.name;
+			return nullptr;
+		}
+
+		void DrawKitPage(ImDrawList* draw, const Canvas& canvas)
+		{
+			KitPage::View view;
+			view.mouseX = s_mouseX;
+			view.mouseY = s_mouseY;
+			view.mouseDown = s_mouseDown[0];
+			view.mousePressed = s_mousePressed[0];
+			view.wheel = s_mouseWheel;
+			view.stickX = s_pad.sThumbRX / 32767.0f;
+			view.stickY = s_pad.sThumbRY / 32767.0f;
+			view.dt = ImGui::GetIO().DeltaTime;
+			KitPage::Action action = KitPage::Draw(draw, canvas, view, s_status);
+			if (action == KitPage::Action::Close) KitPage::Close();
+			else if (action == KitPage::Action::Plate) OpenPlate();
+		}
+
 		void DrawShowroomPage(ImDrawList* draw, const Canvas& canvas, const ImVec2& display, float fade)
 		{
 			if (!ShowroomPage::IsOpen()) return;
@@ -3987,11 +4204,12 @@ namespace Drivables::ConfigMenu
 			focus.choice = s_closePrompt.open ? 3 + (UInt32)s_closePrompt.focus
 				: s_resetPrompt.open          ? 6 + (UInt32)s_resetPrompt.focus
 				: s_insanePromptOpen          ? 9 + s_insanePromptFocus
+				: GarageManage::IsOpen()      ? 11 + GarageManage::Focus()
 											  : s_choiceSelected;
 			focus.tuning = s_tuningOpen;
 			focus.showroom = ShowroomPage::IsOpen();
 			focus.nameModal = s_horseNameOpen;
-			focus.closePrompt = s_closePrompt.open || s_resetPrompt.open || s_insanePromptOpen;
+			focus.closePrompt = s_closePrompt.open || s_resetPrompt.open || s_insanePromptOpen || GarageManage::IsOpen();
 			focus.capture = s_keyCaptureSetting >= 0 || s_padCapture >= 0;
 			focus.pending = s_applyPending || s_spawnPending || s_raceApplyPending || s_horseNamePending
 				|| s_pendingStableAction != kHorseStableNone || s_raceSetupRequested || s_raceStartPending;
@@ -4043,7 +4261,8 @@ namespace Drivables::ConfigMenu
 			float reveal = Clamp((s_openClock - kLineSeconds) / kRevealSeconds, 0, 1);
 			float fade = Clamp(s_openAmount, 0, 1);
 			if (reveal < 1 && fade > 0.35f + 0.65f * reveal) fade = 0.35f + 0.65f * reveal;
-			bool modal = s_horseNameOpen || ShowroomPage::IsOpen() || s_closePrompt.open || s_resetPrompt.open || s_insanePromptOpen;
+			bool modal = s_horseNameOpen || ShowroomPage::IsOpen() || s_closePrompt.open || s_resetPrompt.open || s_insanePromptOpen
+				|| GarageManage::IsOpen();
 			NativeUI::BeginFrame(fade, { s_mouseX, s_mouseY, s_mouseDown[0], s_mousePressed[0] }, s_usingPad);
 			Canvas canvas;
 			canvas.scale = scale;
@@ -4070,34 +4289,39 @@ namespace Drivables::ConfigMenu
 				Cursor(draw, s_mouseX, s_mouseY, scale);
 				return;
 			}
+			if (s_horseRenameStandalone) {
+				if (s_horseNameOpen) DrawHorseNameModal(draw, canvas, display);
+				if (revealing) draw->PopClipRect();
+				Cursor(draw, s_mouseX, s_mouseY, scale);
+				return;
+			}
 			Panel(draw, canvas, kPanelX, kPanelY, kPanelW, kPanelH);
-			SetLive(!modal);
+			SetLive(!modal && !Busy());
 			if (s_vehicleRows.empty()) {
 				DrawHeader(draw, canvas, "GARAGE", nullptr);
 				Text(draw, canvas, kLarge, kLeft + 16, 222, 24, Hud(0.6f), "THE RIDE LIST ISN'T AVAILABLE YET");
-			}
-			else if (s_section == kSectionGarage && s_tuningOpen) {
+			} else if (s_section == kSectionGarage && KitPage::IsOpen()) {
+				DrawHeader(draw, canvas, "CUSTOMISE", KitName());
+				SetLive(!modal);
+				DrawKitPage(draw, canvas);
+			} else if (s_section == kSectionGarage && s_tuningOpen) {
 				DrawHeader(draw, canvas, "TUNING", s_vehicleRows[s_selectedVehicle].name);
 				SetLive(!modal);
 				DrawSettingsPage(draw, canvas);
-			}
-			else if (s_section == kSectionGarage) {
+			} else if (s_section == kSectionGarage) {
 				DrawHeader(draw, canvas, "GARAGE", nullptr);
 				SetLive(!modal);
 				DrawGarage(draw, canvas);
-			}
-			else if (s_section == kSectionSettings) {
+			} else if (s_section == kSectionSettings) {
 				DrawHeader(draw, canvas, "SETTINGS", GlobalSelected() && s_selectedCategory < kGlobalCategoryCount ? kGlobalCategories[s_selectedCategory] : nullptr);
 				SetLive(!modal);
 				DrawSettingsPage(draw, canvas);
-			}
-			else if (s_section == kSectionControls) {
+			} else if (s_section == kSectionControls) {
 				DrawHeader(draw, canvas, "CONTROLS", nullptr);
 				SetLive(!modal);
 				DrawControls(draw, canvas);
-			}
-			else if (s_section == kSectionHorses) {
-				DrawHeader(draw, canvas, "HORSES", nullptr);
+			} else if (s_section == kSectionHorses) {
+				DrawHeader(draw, canvas, "MOUNTS", nullptr);
 				SetLive(!modal);
 				DrawHorses(draw, canvas);
 			} else if (s_section == kSectionWorld) {
@@ -4112,6 +4336,7 @@ namespace Drivables::ConfigMenu
 			DrawHorseNameModal(draw, canvas, display);
 			DrawShowroomPage(draw, canvas, display, fade);
 			DrawInsanePrompt(draw, canvas, display);
+			DrawGarageManage(draw, canvas, display);
 			DrawResetPrompt(draw, canvas, display);
 			DrawClosePrompt(draw, canvas, display);
 			if (revealing) {
@@ -4141,7 +4366,20 @@ namespace Drivables::ConfigMenu
 			else if ((KeyPressed(kKeyV) || PadButtonPressed(kXboxMask_BUTTON_Y)) && !Busy()
 				&& s_selectedVehicle < s_vehicleRows.size() && !s_vehicleRows[s_selectedVehicle].authored.livingMount)
 				ShowroomPage::Open();
+			else if (KeyPressed(kKeyC) || PadButtonPressed(kXboxMask_LS_BUTTON)) OpenKit();
+			else if (KeyPressed(kKeyG) || PadButtonPressed(kXboxMask_RS_BUTTON)) OpenGarageManage();
 			else if (KeyPressed(kKeySlash)) s_searchFocused = true;
+		}
+
+		void UpdateKitInput(int vertical)
+		{
+			KitPage::Keys keys;
+			keys.vertical = vertical;
+			keys.accept = KeyPressed(kKeyEnter) || PadButtonPressed(kXboxMask_BUTTON_A);
+			keys.alter = KeyPressed(kKeyT) || PadButtonPressed(kXboxMask_BUTTON_X);
+			keys.standard = KeyPressed(kKeyR) || PadButtonPressed(kXboxMask_BUTTON_Y);
+			keys.review = KeyPressed(kKeySpace) || PadButtonPressed(kXboxMask_LS_BUTTON);
+			if (KitPage::Step(keys) == KitPage::Action::Plate) OpenPlate();
 		}
 
 		constexpr MenuNav::Action kFocusActions[] = {
@@ -4206,17 +4444,18 @@ namespace Drivables::ConfigMenu
 			for (MenuNav::Action action : kFocusActions) {
 				if (!Nav(action)) continue;
 				uint32_t rows[RideControls::kRideCount] = {};
-				for (UInt32 ride = 0; ride < RideControls::kRideCount; ride++) rows[ride] = ControlsRowsIn(ride);
+				bool guides = s_padView == kGuideView;
 				MenuNav::Shape shape;
-				shape.tabs = 3;
+				shape.tabs = _countof(kPadViews);
 				shape.list = true;
-				shape.categories = RideControls::kRideCount;
+				shape.categories = guides ? (UInt32)FeatureGuides::Count : RideControls::kRideCount;
+				for (UInt32 i = 0; i < shape.categories; ++i) rows[i] = guides ? 1 : ControlsRowsIn(i);
 				shape.rows = rows;
 				shape.prompts = ControlsPromptCount();
 				MenuNav::Focus focus;
 				focus.zone = s_zone;
 				focus.tab = s_padView;
-				focus.category = s_padRide;
+				focus.category = guides ? s_guideIndex : s_padRide;
 				focus.row = s_padView == 0 ? s_padRow : s_padScroll;
 				focus.prompt = s_promptFocus;
 				MenuNav::Result result = MenuNav::Navigate(focus, shape, action);
@@ -4228,7 +4467,8 @@ namespace Drivables::ConfigMenu
 					s_status[0] = 0;
 					continue;
 				}
-				s_padRide = focus.category;
+				if (guides) s_guideIndex = focus.category;
+				else s_padRide = focus.category;
 				if (s_padView == 0) {
 					s_padRow = focus.row;
 					s_padScroll = MenuNav::KeepVisible(s_padScroll, s_padRow, kVisiblePadRows, rows[s_padRide]);
@@ -4347,11 +4587,12 @@ namespace Drivables::ConfigMenu
 				RequestClose(Via::Shortcut);
 				return;
 			}
-			bool garageSearch = s_section == kSectionGarage && !s_tuningOpen;
+			bool garageSearch = s_section == kSectionGarage && !s_tuningOpen && !KitPage::IsOpen();
 			if (back) {
 				ConsumeBack();
 				if (garageSearch && (s_searchFocused || s_search[0])) ClearGarageSearch();
 				else if (s_section == kSectionWorld && WorldPage::Back()) return;
+				else if (s_section == kSectionGarage && KitPage::IsOpen()) KitPage::Back();
 				else if (s_section == kSectionGarage && s_tuningOpen) {
 					StoreCurrentDraft();
 					s_tuningOpen = false;
@@ -4375,7 +4616,8 @@ namespace Drivables::ConfigMenu
 			int horizontal = s_nav.Horizontal();
 			switch (s_section) {
 			case kSectionGarage:
-				if (s_tuningOpen) UpdateSettingsInput();
+				if (KitPage::IsOpen()) UpdateKitInput(vertical);
+				else if (s_tuningOpen) UpdateSettingsInput();
 				else UpdateGarageInput(sub ? sub : horizontal, vertical);
 				break;
 			case kSectionSettings: UpdateSettingsInput(); break;
@@ -4442,7 +4684,8 @@ namespace Drivables::ConfigMenu
 			char menu[48];
 			Hints::MenuLabel(menu, s_usingPad);
 			if (const char* guide = HorseIntroduction::Open()) {
-				s_notice.title = "HORSE STEERING";
+				static char steering[48];
+				s_notice.title = MountNoun::Expand("{MOUNT} STEERING", MountNounOf(GetPlayerVehicle()), steering);
 				s_notice.body = guide;
 				s_notice.height = 440;
 				snprintf(s_notice.footer, sizeof(s_notice.footer), "Click, A, Enter or Activate to continue. Review controls and tips in %s. Esc shows this again next ride.", menu);
@@ -4461,15 +4704,17 @@ namespace Drivables::ConfigMenu
 				s_notice.ended = [](NoticeEnd end) {
 					Thunderdome::WelcomeEnded(end == NoticeEnd::Acknowledged, end == NoticeEnd::Postponed);
 				};
-			}
+			} else FeatureNotice(false);
 		}
 
 		void CloseChoice()
 		{
+			bool returnToKit = s_notice.returnToKit;
 			if (s_notice) s_notice.ended(NoticeEnd::Interrupted);
 			s_notice = {};
 			s_choiceOpen = false;
 			s_choiceArmed = false;
+			if (returnToKit) return;
 			s_open = false;
 			PadOwnership::SetClaimed(s_blockPadRelease);
 			s_renderQueued = false;
@@ -4538,7 +4783,7 @@ namespace Drivables::ConfigMenu
 			}
 			if (s_blockPadRelease) {
 				XINPUT_GAMEPAD_EX* gamePad = (XINPUT_GAMEPAD_EX*)kGameXInputState;
-				bool held = RideControls::MenuPad()->wButtons != 0;
+				bool held = PadCaptureHeld(*RideControls::MenuPad());
 				ClearPadControls(gamePad);
 				ClearPadControls((XINPUT_GAMEPAD_EX*)kGameXInputPreviousState);
 				if (!held) {
@@ -4688,18 +4933,34 @@ namespace Drivables::ConfigMenu
 		//mid-race the menu is the race card alone, with the world held still behind it
 		bool racing = Racing::Active() || HordeChallenge::Active() || HordeChallenge::Results();
 		RacePause::Update(s_open && racing);
-		if (s_open && racing && (s_section != kSectionRacing || s_choiceOpen || s_raceSetupOpen)) { s_quietClose = true; Close(); }
+		if (s_open && racing && (s_section != kSectionRacing || s_choiceOpen || s_raceSetupOpen || s_horseRenameStandalone)) {
+			s_quietClose = true;
+			Close();
+		}
 
 		if (!s_open) {
 			GuardCloseRelease(input);
-			bool choice = !racing && !togglePressed && !openRequested && (Hints::ChoicePending() || HorseIntroduction::Pending() || Thunderdome::WelcomePending());
+			bool choice = !racing && !togglePressed && !openRequested && (Hints::ChoicePending() || HorseIntroduction::Pending() || Thunderdome::WelcomePending() || FeatureGuides::Pending());
 			if (!togglePressed && !openRequested && !choice) return false;
-			if (!s_frameHookReady) return false;
+			if (!s_frameHookReady) {
+				if (s_horseRenameStandalone) {
+					s_horseNameOpen = false;
+					s_horseRenameStandalone = false;
+				}
+				return false;
+			}
 			InterfaceManager* manager = InterfaceManager::GetSingleton();
 			if (!manager || manager->currentMode != 1
-				|| ConsoleIsOpen()) return false;
+				|| ConsoleIsOpen()) {
+				if (s_horseRenameStandalone) {
+					s_horseNameOpen = false;
+					s_horseRenameStandalone = false;
+				}
+				return false;
+			}
 			s_horseTargetRefID = HorseOwnership::CurrentRiddenHorseRefID();
 			s_open = true;
+			s_padCaptureRelease = false;
 			s_retryDevice = nullptr;
 			s_openAmount = 0;
 			s_openClock = 0;
@@ -4715,7 +4976,7 @@ namespace Drivables::ConfigMenu
 			s_prevPad = *RideControls::MenuPad();
 			PadOwnership::SetClaimed(true);
 			if (choice) {
-				bool tips = Hints::ChoicePending();
+				bool tips = Hints::ChoicePending() || FeatureGuides::AskFirst();
 				s_notice = {};
 				if (!tips) OpenNotice();
 				if (!tips && !s_notice) {
@@ -4727,8 +4988,7 @@ namespace Drivables::ConfigMenu
 				s_choiceArmed = false;
 				s_choiceSelected = 0;
 				Log("hints: %s shown", s_notice ? s_notice.title : "first ride choice");
-			}
-			else {
+			} else if (!s_horseRenameStandalone) {
 				BuildVehicleRows();
 				SelectRiddenVehicle();
 				OpenInContext();
@@ -4770,6 +5030,7 @@ namespace Drivables::ConfigMenu
 			else if (s_resetPrompt.open) UpdateResetPromptInput(togglePressed);
 			else if (s_choiceOpen) UpdateChoiceInput(input, togglePressed);
 			else if (s_insanePromptOpen) UpdateInsanePromptInput(togglePressed);
+			else if (GarageManage::IsOpen()) UpdateGarageManageInput(togglePressed);
 			else if (s_raceSetupOpen) {
 				if (togglePressed || Nav(MenuNav::Action::Back)) {
 					ConsumeBack();
@@ -4804,9 +5065,19 @@ namespace Drivables::ConfigMenu
 		if (!Racing::Active() && !HordeChallenge::Active()) s_raceSetupRequested=true;
 	}
 
+	void RequestHorseRename(UInt32 refID)
+	{
+		if (!refID || Racing::Active() || HordeChallenge::Active()) return;
+		s_horseRenameRequested = refID;
+	}
+
 	void ProcessPending()
 	{
 		Showroom::Update();
+		KitPage::Apply();
+#if DRIVABLES_RAIL
+		TrainPage::ApplyPending();
+#endif
 		MountedTravellers::ProcessSettings();
 		if (s_insanePending) {
 			bool enable = s_insanePending == 1;
@@ -4818,7 +5089,11 @@ namespace Drivables::ConfigMenu
 			s_quietClose = true; Close(); return;
 		}
 		if (Racing::Active() || HordeChallenge::Active()) { s_applyPending=false; s_raceApplyPending=false; s_openRequested=false;
-			s_raceSetupRequested=s_raceStartPending=s_raceKindPending=s_spawnPending=false; s_recoverPending=0; return; }
+			s_raceSetupRequested = s_raceStartPending = s_raceKindPending = s_spawnPending = false;
+			s_recoverPending = 0;
+			s_horseRenameRequested = 0;
+			return;
+		}
 		if (s_recoverPending) {
 			UInt32 vehicle = s_recoverPending;
 			s_recoverPending = 0;
@@ -4837,12 +5112,17 @@ namespace Drivables::ConfigMenu
 				AlienRecovery::Request();
 				return;
 			}
+			if (s_pendingSpawnRefID && !VehicleGarage::Parked(s_pendingSpawnRefID)
+				&& GarageManage::OfferDelivery(s_pendingSpawnRefID, s_pendingSpawnFormID, s_pendingSpawnName, s_pendingDeliveryFee)) {
+				s_status[0] = 0;
+				return;
+			}
 			char message[96];
 			if (GarageAccess::Locate(s_pendingSpawnRefID)) sprintf_s(message, "%s marked on screen.", s_pendingSpawnName);
 			else {
 				const char* failure = nullptr;
 				bool prize = !s_pendingSpawnRefID && !GarageAccess::Debug() && RaceRewards::IsFormula(s_pendingSpawnFormID);
-				UInt32 delivered = GarageAccess::Deliver(s_pendingSpawnFormID, s_pendingSpawnRefID, &failure);
+				UInt32 delivered = GarageManage::Deliver(s_pendingSpawnFormID, s_pendingSpawnRefID, s_pendingDeliveryFee, &failure);
 				if (!delivered) {
 					sprintf_s(s_status, "SPAWN REFUSED - %s", failure ? failure : "UNKNOWN");
 					return;
@@ -4866,6 +5146,21 @@ namespace Drivables::ConfigMenu
 					for (auto& base:s_raceRoster) base=s_raceSetup.playerBase;
 				}
 			}
+		}
+		if (s_horseRenameRequested) {
+			UInt32 refID = s_horseRenameRequested;
+			s_horseRenameRequested = 0;
+			HorseOwnership::StableHorseInfo info;
+			if (!HorseOwnership::GetHorseInfo(refID, info) || !info.stabled
+				|| !info.available || info.dead || info.stolen) {
+				CornerMessage("That mount cannot be renamed right now.");
+				return;
+			}
+			BeginHorseName(info.name);
+			s_horseRenameStandalone = !s_open;
+			s_section = kSectionHorses;
+			if (!s_open) s_openRequested = true;
+			return;
 		}
 		if (s_raceSetupRequested) {
 			s_raceSetupRequested=false;
@@ -4938,34 +5233,34 @@ namespace Drivables::ConfigMenu
 				if (result == HorseOwnership::kStableAdded) {
 					s_selectedStableRefID = refID;
 					sprintf_s(s_status, "%s ADDED TO YOUR STABLE",
-						haveBefore ? before.name.displayName : "HORSE");
+						haveBefore ? before.name.displayName : "MOUNT");
 				}
 				else if (result == HorseOwnership::kStableAlreadyRegistered) {
 					s_selectedStableRefID = refID;
-					strncpy_s(s_status, "HORSE IS ALREADY IN YOUR STABLE", _TRUNCATE);
+					strncpy_s(s_status, "MOUNT IS ALREADY IN YOUR STABLE", _TRUNCATE);
 				}
 				else if (result == HorseOwnership::kStableTheftPrompt)
 					s_status[0] = 0;
 				else if (result == HorseOwnership::kStableDead)
-					strncpy_s(s_status, "DEAD HORSES CANNOT BE REGISTERED", _TRUNCATE);
+					strncpy_s(s_status, "DEAD MOUNTS CANNOT BE REGISTERED", _TRUNCATE);
 				else if (result == HorseOwnership::kStableNotRiding)
-					strncpy_s(s_status, "YOU MUST BE RIDING THAT HORSE TO REGISTER IT", _TRUNCATE);
+					strncpy_s(s_status, "YOU MUST BE RIDING THAT MOUNT TO REGISTER IT", _TRUNCATE);
 				else if (result == HorseOwnership::kStableHostile)
-					strncpy_s(s_status, "A FRIGHTENED HORSE CANNOT BE REGISTERED", _TRUNCATE);
+					strncpy_s(s_status, "A FRIGHTENED MOUNT CANNOT BE REGISTERED", _TRUNCATE);
 				else if (result == HorseOwnership::kStableFull)
 					strncpy_s(s_status, "THE STABLE REGISTRY IS FULL", _TRUNCATE);
-				else strncpy_s(s_status, "HORSE REGISTRATION FAILED", _TRUNCATE);
+				else strncpy_s(s_status, "MOUNT REGISTRATION FAILED", _TRUNCATE);
 			}
 			else if (action == kHorseStableActivate) {
 				if (HorseOwnership::SetActiveHorse(refID))
-					sprintf_s(s_status, "%s IS NOW YOUR ACTIVE HORSE",
-						haveBefore ? before.name.displayName : "HORSE");
-				else strncpy_s(s_status, "ACTIVE HORSE CHANGE FAILED", _TRUNCATE);
+					sprintf_s(s_status, "%s IS NOW YOUR ACTIVE MOUNT",
+						haveBefore ? before.name.displayName : "MOUNT");
+				else strncpy_s(s_status, "ACTIVE MOUNT CHANGE FAILED", _TRUNCATE);
 			}
 			else if (action == kHorseStableRemove) {
 				if (HorseOwnership::RemoveHorseFromStable(refID)) {
 					sprintf_s(s_status, "%s REMOVED FROM YOUR STABLE",
-						haveBefore ? before.name.displayName : "HORSE");
+						haveBefore ? before.name.displayName : "MOUNT");
 					s_selectedStableRefID = 0;
 				}
 				else strncpy_s(s_status, "STABLE REMOVAL FAILED", _TRUNCATE);
@@ -4979,15 +5274,32 @@ namespace Drivables::ConfigMenu
 			s_horseNamePending = false;
 			s_pendingHorseNameRefID = 0;
 			s_pendingHorseName[0] = 0;
-			if (!HorseOwnership::SetCustomName(refID, name))
-				strncpy_s(s_status, "HORSE NAME FAILED - SELECT AN OWNED STABLED HORSE", _TRUNCATE);
+			if (s_platePending) {
+				s_platePending = false;
+				if (KitPage::IsOpen() && refID == KitPage::Vehicle()) KitPage::Letter(name);
+				s_status[0] = 0;
+			} else if (!HorseOwnership::SetCustomName(refID, name))
+				strncpy_s(s_status, "NAME FAILED - SELECT AN OWNED STABLED MOUNT", _TRUNCATE);
 			else if (name[0]) {
-				sprintf_s(s_status, "HORSE NAMED %s", name);
+				sprintf_s(s_status, "MOUNT NAMED %s", name);
 				Hints::Used("horse.name");
+				if (s_horseRenameStandalone) {
+					char msg[96];
+					snprintf(msg, sizeof(msg), "Mount named %s.", name);
+					CornerMessage(msg);
+				}
+			} else {
+				strncpy_s(s_status, "BASE NAME RESTORED", _TRUNCATE);
+				if (s_horseRenameStandalone) CornerMessage("Mount name cleared.");
 			}
-			else
-				strncpy_s(s_status, "BASE HORSE NAME RESTORED", _TRUNCATE);
 			RefreshHorseStableInfo();
+			if (s_horseRenameStandalone) {
+				s_horseRenameStandalone = false;
+				s_blockMouseRelease = s_blockEscapeRelease = s_blockPadRelease = true;
+				s_quietClose = true;
+				Close();
+				return;
+			}
 		}
 		StepCloseApply();
 		if (!s_applyPending) return;
@@ -5043,7 +5355,11 @@ namespace Drivables::ConfigMenu
 		InterfaceManager* ui=InterfaceManager::GetSingleton();
 		bool gameplay=ui && ui->currentMode==1 && !ConsoleIsOpen();
 		bool results=s_raceResultsVisible && gameplay;
-		bool hint = gameplay && (Hints::HasCard() || Showtime::HasCard() || HorseAffinityFeedback::HasCard() || AwardNotification::HasCard() || SightView::Current() != SightView::Mode::None || Racing::Active() || HordeChallenge::Active() || SeatGauge::Visible() || Balloon::GaugeVisible() || TrafficDraw::Enabled());
+#if DRIVABLES_RAIL
+		bool hint = gameplay && (Hints::HasCard() || Showtime::HasCard() || HorseAffinityFeedback::HasCard() || AwardNotification::HasCard() || SightView::Current() != SightView::Mode::None || Racing::Active() || HordeChallenge::Active() || SeatGauge::Visible() || Balloon::GaugeVisible() || HangGlider::GaugeVisible() || TrafficDraw::Enabled() || TrainHud::Visible());
+#else
+		bool hint = gameplay && (Hints::HasCard() || Showtime::HasCard() || HorseAffinityFeedback::HasCard() || AwardNotification::HasCard() || SightView::Current() != SightView::Mode::None || Racing::Active() || HordeChallenge::Active() || SeatGauge::Visible() || Balloon::GaugeVisible() || HangGlider::GaugeVisible() || TrafficDraw::Enabled());
+#endif
 		//F10 draws after the game's own UI, so it steps aside while the console is up rather than cover it
 		bool menu = s_open && !ConsoleVisible();
 		s_renderQueued = s_frameHookReady && (menu || results || hint) && !loadingScreen;
@@ -5127,6 +5443,7 @@ namespace Drivables::ConfigMenu
 		s_insanePromptOpen = false;
 		s_insanePromptFocus = 0;
 		s_insanePending = 0;
+		GarageManage::Close();
 		if (s_notice) s_notice.ended(NoticeEnd::Interrupted);
 		s_notice = {};
 		s_recoverPending = 0;
@@ -5135,6 +5452,7 @@ namespace Drivables::ConfigMenu
 		s_openRequested = false;
 		s_raceSetupOpen=s_raceSetupRequested=s_raceStartPending=s_spawnPending=false;
 		s_raceAfterChoice = s_hordeAfterChoice = false;
+		KitPage::Close();
 		//the load, new game and main menu paths close with the menu already shut and drop the models too
 		if (s_open) Showroom::Hide();
 		else Showroom::Release();
@@ -5157,8 +5475,12 @@ namespace Drivables::ConfigMenu
 		s_keyCaptureSetting = -1;
 		s_searchFocused = false;
 		s_padCapture = -1;
+		s_padCaptureRelease = false;
 		s_horseTargetRefID = 0;
 		s_horseNameOpen = false;
+		s_horseRenameStandalone = false;
+		s_horseRenameRequested = 0;
+		s_plateEdit = false;
 		s_horseNameRefID = 0;
 		s_horseNameInput[0] = 0;
 		s_horseBaseName[0] = 0;

@@ -39,6 +39,12 @@ PIECES = {
 	"stunt_start_line": {"kind": "start", "width": 1200.0, "square": 60.0, "rows": 2},
 	#the board at the arrival that says what lies which way
 	"stunt_board": {"kind": "board", "width": 760.0, "tall": 380.0, "foot": 190.0, "post": 16.0},
+	#the rumble lane, driven along y: bars lying across it one every pitch, each a smooth rise and fall a wheel rides
+	#over and too low for a bumper probe to read. staggered bars lie on the left half and the right in turn
+	"stunt_rumble_ripples": {"kind": "rumble", "width": 800.0, "bar": 120.0, "pitch": 120.0, "height": 4.0, "count": 12},
+	"stunt_rumble_humps": {"kind": "rumble", "width": 800.0, "bar": 180.0, "pitch": 360.0, "height": 8.0, "count": 5},
+	"stunt_rumble_stagger": {"kind": "rumble", "width": 800.0, "bar": 180.0, "pitch": 180.0, "height": 8.0, "count": 10, "stagger": True},
+	"stunt_rumble_rollers": {"kind": "rumble", "width": 800.0, "bar": 1400.0, "pitch": 1400.0, "height": 20.0, "count": 3},
 }
 #one name board for each piece of the arena, each a cell of the sign sheet: two columns of eight, the last cell blank
 SIGNS = ("TABLETOP", "GAP JUMP", "RING OF FIRE", "TWIST", "BARREL ROLL", "BIG LOOP", "LOOP", "QUARTER PIPES", "TRUCK JUMP",
@@ -60,6 +66,9 @@ TEXTURES = {
 }
 #where the stripe texture is all one colour across its width, a share of it: the red band and the cream
 RED_BAND, CREAM_BAND = (0.08, 0.40), (0.60, 0.92)
+#a rumble bar starts this far under the floor, slopes down to it over this much at the lane's edge and this much at the
+#lane's middle, and is this many rows long
+RUMBLE_SINK, RUMBLE_EDGE, RUMBLE_SPLIT, RUMBLE_ROWS = 1.0, 80.0, 30.0, 24
 
 
 def parse_args():
@@ -194,6 +203,33 @@ def painted(lo, hi, band):
 	x0, x1 = lo[0], hi[0]
 	uvs = [(u0 + (u1 - u0) * (x - x0) / (x1 - x0), y / 256.0) for x, y, _ in vertices]
 	return vertices, faces, uvs
+
+
+def rumble_bar(y0, length, height, x0, x1, edge0, edge1, band):
+	"""one bar across the lane from x0 to x1, starting at y0: its top rises and falls once along y as a raised cosine and
+	slopes down over edge0 and edge1 at its two sides. returns the drawn top, wound to face up, and a closed solid under it"""
+	columns = (x0, x0 + edge0, x1 - edge1, x1)
+	u = (band[0] + band[1]) * 0.5
+	vertices, uvs, top = [], [], []
+	for i in range(RUMBLE_ROWS + 1):
+		y = y0 + length * i / RUMBLE_ROWS
+		rise = (height + RUMBLE_SINK) * (1 - math.cos(2 * math.pi * i / RUMBLE_ROWS)) * 0.5
+		for j, x in enumerate(columns):
+			vertices.append((x, y, (rise if j in (1, 2) else 0.0) - RUMBLE_SINK))
+			uvs.append((u, y / 256.0))
+	at = lambda i, j: i * 4 + j
+	for i in range(RUMBLE_ROWS):
+		for j in range(3):
+			top.append((at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)))
+	#the underside shares the top's rim and hangs below it inside
+	solid, under = list(vertices), {}
+	for i in range(1, RUMBLE_ROWS):
+		for j in (1, 2):
+			under[i, j] = len(solid)
+			solid.append((columns[j], y0 + length * i / RUMBLE_ROWS, -RUMBLE_SINK - 8.0))
+	below = lambda i, j: under.get((i, j), at(i, j))
+	bottom = [(below(i, j), below(i + 1, j), below(i + 1, j + 1), below(i, j + 1)) for i in range(RUMBLE_ROWS) for j in range(3)]
+	return (vertices, top, uvs), (solid, top + bottom, [(0.0, 0.0)] * len(solid))
 
 
 def panel(lo, hi, front, blank):
@@ -405,6 +441,19 @@ def build(name, spec, materials, root):
 			*[box((s * reach - post, 4.0 - post, 0.0), (s * reach + post, 4.0 + post * 2, post)) for s in (-1, 1)])
 		visual = [mesh(f"{name}Face", face, sheet, root, smooth=False, wound=True), mesh(f"{name}Posts", posts, wood, root, smooth=False, wound=True)]
 		solid = collision(name, join(box((-half, -4.0, foot), (half, 4.0, foot + tall)), posts), root)
+	elif spec["kind"] == "rumble":
+		half = spec["width"] * 0.5
+		tops, solids = [], []
+		for k in range(spec["count"]):
+			if spec.get("stagger"):
+				side = (-half, 0.0, RUMBLE_EDGE, RUMBLE_SPLIT) if k % 2 else (0.0, half, RUMBLE_SPLIT, RUMBLE_EDGE)
+			else:
+				side = (-half, half, RUMBLE_EDGE, RUMBLE_EDGE)
+			top, solid = rumble_bar(k * spec["pitch"], spec["bar"], spec["height"], *side, CREAM_BAND if k % 2 else RED_BAND)
+			tops.append(top)
+			solids.append(solid)
+		visual = [mesh(f"{name}Bars", join(*tops), stripes, root, wound=True)]
+		solid = collision(name, join(*solids), root)
 	elif spec["kind"] == "target":
 		arm, width, centre = spec["arm"], spec["width"], spec["centre"]
 		cloth = join(box((-arm, -width, 0.0), (arm, width, 2.0), 160.0), box((-width, -arm, 0.0), (width, arm, 2.0), 160.0))

@@ -138,14 +138,14 @@ assert 'SeatOccupancy::Seat(admitted.vehicleID, admitted.slot, actorID, kind, ba
 #the pairing carries several riders and two riders of one vehicle pass through each other
 pairing = flat('drivables/MountProxyPair.cpp')
 assert 's_vehicles.BindRider(id, vehicle->refID)' in pairing and 's_hulls.BindRider(id, hull)' in pairing
-assert 's_vehicles.HorseForRider(secondID) == vehicle' in pairing and '!horsePair && !vehiclePair && !crewPair' in pairing
+assert 'crewHost && VehicleForRider(secondID) == crewHost' in pairing and 'VehicleForRider(firstID) : 0' in pairing and '!horsePair && !vehiclePair && !crewPair' in pairing
 
 #the view: the body pinned and the eye taken before the engine's camera update, the arms aligned after it
 camera = flat('drivables/DriveCamera.cpp')
 hook = body(camera, 'int __fastcall CameraUpdateHook(void* cameraNode, void*, void* updateData)')
 eye = hook.index('PlayerSeat::Eye(riderPC, eye)')
 original = hook.rindex('int result = s_originalCameraUpdate(cameraNode, updateData);')
-assert eye < original < hook.index('if (seatEyeCamera) AlignHorseFirstPersonArms(renderedPlayer, (NiAVObject*)cameraNode);')
+assert eye < original < hook.index('if (seatEyeCamera || trainCabEyeCamera) AlignHorseFirstPersonArms(renderedPlayer, (NiAVObject*)cameraNode);')
 assert '!s_playerSession.driving && PlayerSeat::Vehicle()' in hook
 clearance = flat('camera/DrivingCameraClearance.cpp')
 assert 'if (body && PlayerSeat::Carries(Reference(body))) return true;' in body(clearance, 'static bool Ignored(const hkCdBody* body)')

@@ -18,6 +18,7 @@ def function(name, path='drivables/DoorDamageRuntime.cpp'):
 
 fixture=r'''
 #include <cassert>
+#include "drivables/IdleQueue.h"
 #include <cmath>
 #include <cstring>
 #include <cstdio>

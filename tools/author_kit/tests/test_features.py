@@ -19,6 +19,9 @@ class FeatureTests(unittest.TestCase):
         self.assertTrue(rules['Door']['sProp']['required'])
         self.assertEqual(rules['Bumper']['mLooseRotation']['count'], 9)
         self.assertFalse(rules['Bonnet']['iLatchGraceMs']['required'])
+        self.assertTrue(rules['SteeringWheel']['fLockDegrees']['required'])
+        self.assertFalse(rules['Gauge']['fStart']['required'])
+        self.assertTrue(rules['Gauge']['sReading']['required'])
 
     def parse(self, content):
         with tempfile.TemporaryDirectory() as directory:
@@ -36,6 +39,28 @@ class FeatureTests(unittest.TestCase):
         report, _ = self.parse(text + text.replace('Glass left', 'Glass right').replace('bMeshPicking=1', 'bMeshPicking=0'))
         self.assertTrue(any('duplicate slot/shape' in e for e in report.errors))
         self.assertTrue(any('must match' in e for e in report.errors))
+
+    def test_steering_wheel_and_gauge_rules(self):
+        wheel = '[SteeringWheel wheel]\nsParts=example.cars:body\nsNode=Wheel\nfLockDegrees=450\n'
+        speed = '[Gauge speed]\nsParts=example.cars:body\nsNode=NeedleSpeed\nsReading=speed\nfMaximum=160\nsUnits=kmh\n'
+        fuel = '[Gauge fuel]\nsParts=example.cars:body\nsNode=FuelBar\nsReading=fuel\nfMaximum=1\nsMotion=slide\nfStart=0\nfSweep=2\n'
+        report, (registry, groups) = self.parse(wheel + speed + fuel)
+        self.assertTrue(report.ok, report.errors)
+        self.assertIn(('Gauge', 'example.cars:fuel'), registry)
+        cases = [
+            (wheel.replace('sNode=Wheel\n', ''), 'missing required field sNode'),
+            (wheel.replace('450', '1081'), 'must not exceed 1080'),
+            (wheel + wheel.replace('wheel]', 'spare]'), 'only one steering wheel'),
+            (speed.replace('sReading=speed', 'sReading=oil'), 'gauge reading'),
+            (fuel.replace('fSweep=2\n', ''), 'require fStart and fSweep'),
+            (fuel + 'sUnits=mph\n', 'speed gauges only'),
+            (speed.replace('sUnits=kmh', 'sMotion=spin'), 'turn or slide'),
+            (speed + speed.replace('speed]', 'again]'), 'duplicate slot/shape'),
+            (''.join(speed.replace('speed]', f'g{i}]').replace('NeedleSpeed', f'N{i}') for i in range(8)), 'gauge capacity is 7'),
+        ]
+        for text, message in cases:
+            report, _ = self.parse(text)
+            self.assertTrue(any(message in e for e in report.errors), (message, report.errors))
 
     def test_part_rejects_malformed_rotations_and_unknown_keys(self):
         text = '''[Bumper front]

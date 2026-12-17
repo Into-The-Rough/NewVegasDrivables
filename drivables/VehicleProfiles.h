@@ -14,6 +14,9 @@ namespace Drivables
 	bool IsLivingMountActor(TESObjectREFR* ref);
 	Config* ProfileForForm(UInt32 formID);
 	Config* ProfileForVehicle(TESObjectREFR* vehicle);
+	//the word the player sees for this living mount, horse when it has no profile
+	const char* MountNounOf(TESObjectREFR* mount);
+	const char* MountNounOf(UInt32 refID);
 	const char* PromptForSection(const char* section);
 	const char* SectionForVehicle(TESObjectREFR* vehicle);
 	UInt32 BuiltinVehicleLow(UInt32 formID);

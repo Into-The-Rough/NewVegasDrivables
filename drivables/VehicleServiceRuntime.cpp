@@ -1,6 +1,8 @@
 #include "audio/ContextActionAudio.h"
 #include "nvse/GameAPI.h"
 #include "Hints.h"
+#include "KitPage.h"
+#include "RideControls.h"
 #include "nvse/GameObjects.h"
 #include "nvse/GameUI.h"
 #include "VehicleServiceRuntime.h"
@@ -504,9 +506,15 @@ namespace Drivables
 		VehicleServicePolicy::BuildActionVerb(view.driveLabel,
 			sizeof(view.driveLabel), config.promptText);
 		view.canDrive = !s_vehicleService.snapshot.fault[0];
-		strcpy_s(view.driveContext, view.canDrive
-			? "Take the driver's seat."
-			: "Install the required component before driving.");
+		if (!view.canDrive) strcpy_s(view.driveContext, "Install the required component before driving.");
+		else if (KitPage::Available(view.refID) || (VehicleAccess::StolenFrom(view.refID) && KitPage::Offered(view.refID))) {
+			char menu[48];
+			Hints::MenuLabel(menu, RideControls::PadUsedLast());
+			if (!VehicleAccess::StolenFrom(view.refID))
+				sprintf_s(view.driveContext, "Customise in or beside your parked car. Open %s and select Garage.", menu);
+			else
+				sprintf_s(view.driveContext, "Take the driver's seat to customise this car. Open %s and select Garage.", menu);
+		} else strcpy_s(view.driveContext, "Take the driver's seat.");
 		if (s_vehicleService.snapshot.conditionPercent >= 0) {
 			view.health = (float)s_vehicleService.snapshot.conditionPercent;
 			view.maximumHealth = 100.0f;
@@ -677,6 +685,23 @@ namespace Drivables
 		return false;
 	}
 
+	bool OpenVehicleStorage(TESObjectREFR* vehicle, const Config& config)
+	{
+		if (!vehicle) return false;
+		if (config.cargoLimit > 0 && !VehicleCargo::Ready()) {
+			CornerMessage("Vehicle storage is unavailable.");
+			return false;
+		}
+		UInt32 refID = vehicle->refID;
+		WorldDistribution::Claim(refID);
+		auto query = VehicleServiceQuery::Capture(vehicle);
+		((void(__cdecl*)(UInt32, TESObjectREFR*, UInt32, UInt32, UInt32))0x709470)(1, vehicle, 0, 0, 1);
+		auto* menu = ContainerMenu::Get();
+		if (VehicleServiceQuery::Current(query) && menu && menu->containerRef == vehicle)
+			ContextActionAudio::Play(refID, ContextActionAudio::Cue::Storage);
+		return true;
+	}
+
 	static void HandleVehicleServiceAction(
 		VehicleServicePolicy::ServiceMenuAction action)
 	{
@@ -757,17 +782,7 @@ namespace Drivables
 				return;
 			}
 			ClearVehicleServiceSession("storage");
-			if (config->cargoLimit > 0 && !VehicleCargo::Ready()) {
-				CornerMessage("Vehicle storage is unavailable.");
-				return;
-			}
-			WorldDistribution::Claim(refID);
-			auto query = VehicleServiceQuery::Capture(vehicle);
-			((void(__cdecl*)(UInt32, TESObjectREFR*, UInt32, UInt32, UInt32))
-				0x709470)(1, vehicle, 0, 0, 1);
-			auto* menu = ContainerMenu::Get();
-			if (VehicleServiceQuery::Current(query) && menu && menu->containerRef == vehicle)
-				ContextActionAudio::Play(refID, ContextActionAudio::Cue::Storage);
+			OpenVehicleStorage(vehicle, *config);
 			return;
 		}
 		if (action == VehicleServicePolicy::kServiceRefuel) {

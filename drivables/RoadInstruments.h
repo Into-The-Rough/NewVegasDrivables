@@ -5,6 +5,8 @@
 #include "Config.h"
 #include "SceneApi.h"
 #include "VehicleRefApi.h"
+#include "VehicleAddonParts.h"
+#include "OneBody.h"
 #include "Log.h"
 
 namespace Drivables::RoadInstruments
@@ -15,6 +17,8 @@ namespace Drivables::RoadInstruments
 		unsigned mask = 0;
 		bool sampled = false;
 		const RoadInstrumentPolicy::Rig* rig = nullptr;
+		RoadInstrumentPolicy::Rig declared{};
+		unsigned generation = 0;
 	};
 	inline State state;
 
@@ -32,6 +36,15 @@ namespace Drivables::RoadInstruments
 			const bool showing = (node->m_flags & NiAVObject::kNiFlag_Hidden) && needles.visible[i];
 			node->SetHidden(!needles.visible[i]);
 			if (!needles.visible[i]) continue;
+			if (rig.dials[i].slide) {
+				float& x = node->m_transformLocal.translate.x;
+				if (showing || x != needles.angle[i]) {
+					x = needles.angle[i];
+					NiUpdateData update;
+					node->UpdateDownwardPass(update, 0);
+				}
+				continue;
+			}
 			NiMatrix33 rotation;
 			//0xa59540 writes rows, negative x turns clockwise across the face
 			ThisCall(kAddr_MatrixFromEuler, &rotation, -needles.angle[i], 0.0f, 0.0f);
@@ -44,9 +57,12 @@ namespace Drivables::RoadInstruments
 		return mask;
 	}
 
+	//a reload frees the node names a declared rig points into
+	inline bool Stale() { return state.rig == &state.declared && state.generation != VehicleAddonParts::Generation(); }
+
 	inline void Reset()
 	{
-		if (state.mask) {
+		if (state.mask && !Stale()) {
 			TESObjectREFR* vehicle = ResolveVehicleRef(state.vehicleID);
 			if (vehicle && state.rig) Apply(vehicle->GetRefNiNode(), *state.rig, {});
 		}
@@ -55,6 +71,7 @@ namespace Drivables::RoadInstruments
 
 	inline void Update(TESObjectREFR* vehicle, float dt, const DashboardRuntime::Frame& frame)
 	{
+		if (Stale()) state = {};
 		if (!vehicle) { Reset(); return; }
 		if (state.vehicleID != vehicle->refID) { Reset(); state.vehicleID = vehicle->refID; }
 		NiAVObject* root = vehicle->GetRefNiNode();
@@ -63,10 +80,24 @@ namespace Drivables::RoadInstruments
 		}
 		if (!root) return;
 		if (!state.sampled) {
-			for (const auto& rig : RoadInstrumentPolicy::kRigs) {
-				NiFixedString name = NiFixedString::Intern(rig.dials[0].node);
-				if (root->GetObjectByName(&name)) { state.rig = &rig; break; }
-			}
+			const UInt32 profile = OneBody::ProfileFormForRef(vehicle);
+			unsigned count = 0;
+			const auto* gauges = vehicle->baseForm
+				? VehicleAddonParts::Gauges(profile ? profile : vehicle->baseForm->refID, count)
+				: nullptr;
+			if (gauges) {
+				state.declared = {"addon", {}};
+				for (unsigned i = 0; i < count && i < RoadInstrumentPolicy::kMaxDials; ++i) state.declared.dials[i] = gauges[i];
+				state.rig = &state.declared;
+				state.generation = VehicleAddonParts::Generation();
+			} else
+				for (const auto& rig : RoadInstrumentPolicy::kRigs) {
+					NiFixedString name = NiFixedString::Intern(rig.dials[0].node);
+					if (root->GetObjectByName(&name)) {
+						state.rig = &rig;
+						break;
+					}
+				}
 			state.sampled = true;
 		}
 		if (!state.rig) return;

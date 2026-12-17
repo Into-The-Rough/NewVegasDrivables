@@ -4,6 +4,7 @@
 #include "../dynamics/FlatTyre.h"
 #include "../dynamics/HoverBikeDodge.h"
 #include "../dynamics/BalloonDynamics.h"
+#include "../dynamics/GliderDynamics.h"
 #include "MenuNavPolicy.h"
 #include "PopulationRules.h"
 
@@ -58,6 +59,7 @@ namespace Drivables
 		unsigned impactProfileIndex = 0xFFFFFFFF;
 		UInt32 handlingPreset = DrivingDynamics::kHandlingBalanced;
 		UInt32 jumpAssist = 2;
+		bool easyRoads = false;
 		UInt32 speedUnits = 0;
 		UInt32 roadDashboardMode = 0;
 		UInt32 keyConfigMenu = 0x44;
@@ -120,6 +122,8 @@ namespace Drivables
 		bool worldTrailerCampGolf = true;
 		bool worldHovercraft = true;
 		bool worldTandem188 = true;
+		bool worldFusionFlea = true;
+		bool worldMountsOnly = false;
 		bool worldSites = true; //vehicles created at another master's worldspace sites, NewVegasDrivables.ini [WorldSites]
 		bool horseFeedDrops = true;			//1 to 3 bags beside each hitching post, back after the cell respawn
 		bool wildHorses = true; //the wild herds, a tamed horse stays its owner's when they are off
@@ -129,6 +133,8 @@ namespace Drivables
 		float coolantLootChance = 40.0f;	//percent of drawn coolant slots that hold a can, drives the DrvCoolantLootChance global
 		bool jerrycanLoot = true; //jerry can entry in the vanilla toolbox, factory, military and fire house clutter lists
 		float jerrycanLootChance = 60.0f; //percent of drawn jerry can slots that hold a can, drives the DrvJerrycanLootChance global
+		float jerrycanValue = 100.0f; //caps, written over DrvJerrycan's value form
+		float fuelUse = 50.0f; //percent of each profile's authored burn, damage leaks and coolant excluded
 		bool horseMapMarker = true;
 		bool crashMarker = true;	//locate marker on the ride a thrown player left, requires jip ln
 		float deliveryMarkerSeconds = 120.0f; //the same marker over a delivered vehicle until it is mounted, 0 for none
@@ -157,6 +163,8 @@ namespace Drivables
 		float horseSwimLoopGain = 1.0f; //swim churn loop volume, 0 silent
 		float horseWetHoofSeconds = 10.0f; //seconds a hoof drips after leaving the water
 		bool horseCoats = true;
+		float lassoQuestBreakFreeSeconds = 75.0f;
+		float lassoBreakFreeSeconds = 75.0f; //seconds before a ground hogtied captive works loose, 0 for permanent
 		bool riderLoad = true;	//carried weight slows the rides that struggle with it
 		bool riderLimbs = true;	//crippled rider and horse legs and arms slow the ride
 		float loadReference = 1000.0f;	//pounds where a ride with no lockout reaches its full loss
@@ -174,6 +182,7 @@ namespace Drivables
 		UInt32 vertibirdGun = 0;
 		UInt32 vertibirdPayload = 0;
 		UInt32 cameraMotion = 1;
+		UInt32 rememberVehiclePOV = 0;
 		UInt32 cameraDirectorEnabled = 1;
 		UInt32 cameraRoadShakeEnabled = 0;
 		UInt32 cameraImpactEffectsEnabled = 1;
@@ -181,6 +190,7 @@ namespace Drivables
 		UInt32 cameraRollEnabled = 1;
 		UInt32 cameraJumpSlowmoEnabled = 1;
 		UInt32 stingers = 1;
+		UInt32 ridePopups = 1;
 		UInt32 stuntXP = 1;
 		bool deckTrickBanners = false; //a banner for every skateboard trick, landing and lost combo
 		UInt32 vehicleDust = 1;
@@ -231,6 +241,8 @@ namespace Drivables
 		float walkerPushStopMass = 400.0f; //hulls from this up take none
 		bool damageFx = true;
 		UInt32 keyHandbrake = 56;	//lalt
+		UInt32 keyAirLeanForward = 42;
+		UInt32 keyAirLeanBack = 29;
 		UInt32 keyBoost = 42;	//lshift
 		float gripSoft = 0.90f;
 		float gripHard = 1.00f;
@@ -575,10 +587,33 @@ namespace Drivables
 		//a ghoul mount takes no fright
 		bool mountGhoul = false;
 		char mountVoice[96] = "Data\\Sound\\fx\\drivables\\hap_horse\\";
+		//voice cues play the creature's own sound slots, no horse recording
+		bool mountOwnVoice = false;
+		char mountNoun[24] = "horse";
+		//the horn key plays this clip from the meshes root in place of the horse's kicks, a blow lands at fMountHornStrikeAt unless it is 0
+		char mountHornClip[128] = "";
+		float mountHornSeconds = 0;
+		float mountHornStrikeAt = 0;
+		bool mountHornStrikeFront = true;
+		//the horn key plays this clip above a walk and the mount keeps its stride, the gait takes the body back after fMountHornRunSeconds
+		char mountHornRunClip[128] = "";
+		float mountHornRunSeconds = 0;
+		float mountHornRunStrikeAt = 0;
+		char mountHornLabel[24] = "";
 		UInt32 mountSlopeAlignment = 0;
 		char mountNode[32] = "Saddle";
 		float mountVisualYaw = 0;
 		float mountRiderYaw = 0;
+		//where the rider's feet stand beside and below the saddle bone
+		float mountStandSide = 37.0f;
+		float mountStandDown = 106.0f;
+		//where a bound body rides behind the saddle: back and up from the pelvis bone along the hindquarters' own axes
+		static constexpr float kMountStowBack = 6.0f;
+		static constexpr float kMountStowUp = 9.5f;
+		float mountStowBack = kMountStowBack;
+		float mountStowUp = kMountStowUp;
+		//kg of itself a mount throws into a hull it sprints at, a mount without it pulls up
+		float mountRamMass = 0;
 		bool mountLowSeat = false;
 		float mountRiderTilt = 1.0f;
 		float mountAccel = 220.0f;
@@ -696,6 +731,8 @@ namespace Drivables
 		UInt32 vtol = 0;	//aircraft class without rotors: altitude flight, aircraft hud, ai, weapons, gear
 		UInt32 balloon = 0; //a vtol lifted by envelope heat: the balloon model owns the shell velocity
 		BalloonDynamics::Params balloonParams;
+		UInt32 hangGlider = 0; //a weight-shift vtol soaring on airspeed and desert thermals
+		GliderDynamics::Params gliderParams;
 		UInt32 thermalSight = 0;	//a tap of the ready control toggles the thermal view
 		UInt32 tractorBeam = 0;	//the horn control holds a lifting beam under the hull
 		float tractorBeamRadius = 260.0f;
@@ -762,6 +799,7 @@ namespace Drivables
 		UInt32 conservePartialTireLoad = 0;
 		UInt32 partialSupportRecovery = 0;
 		float engineTorque = 0;
+		float engineInertia = 0; //kg m^2, zero uses the engine estimate
 		float brakeTorque = 0;
 		float handbrakeLock = 0;			//handbrake as a share of the torque that locks the rear axle at rest, 0 keeps the default
 		float coastBrakeSpeed = 0;
@@ -944,9 +982,9 @@ namespace Drivables
 		float padLookDeadzone = 0.15f;		//right stick share that counts as look input
 		float padLookRelease = 0.10f;		//and the share it must fall below to stop counting
 		float differentialRearCasterSpeed = 0;	//m/s, below it the rear contacts caster too and the hull pivots about its centre
-		float tireLongitudinalStiffness = 55000.0f;	//N per unit slip ratio at the reference load
-		float wheelInertia = 0;						//kg m2 per contact patch of spinning running gear, 0 keeps the fleet wheel
-		float tireLowSpeedStiffness = 5000.0f;		//N per m/s of slip at crawl, before the ratio law blends in
+		float tireLongitudinalStiffness = 0; //N per unit slip ratio at the reference load, 0 sizes the tyre for the vehicle's weight
+		float wheelInertia = 0; //kg m2 per contact patch of spinning running gear, 0 sizes the wheel for the vehicle's weight
+		float tireLowSpeedStiffness = 0; //N per m/s of slip at crawl, before the ratio law blends in, 0 sizes it for the weight
 		UInt32 requireKey = 0;
 		UInt32 keyLow = 0x000AE1;
 		UInt32 keyIgnition = 47;			//v
@@ -968,7 +1006,7 @@ namespace Drivables
 	};
 
 	inline bool IsPedalBike(const Config& c) { return c.humanPowered || (c.bicycle && !c.motorcycle); }
-	inline bool IsMotorized(const Config& c) { return !c.livingMount && !IsPedalBike(c); }
+	inline bool IsMotorized(const Config& c) { return !c.livingMount && !IsPedalBike(c) && !c.hangGlider; }
 	inline bool UsesHullWaterDamage(const Config& c)
 	{
 		return !c.livingMount;
@@ -1127,6 +1165,7 @@ namespace Drivables
 		return c.hoverBike && c.motorcycle && !c.rotorcraftPresentation && !c.vtol && !c.fixedWing;
 	}
 	inline bool IsBalloon(const Config& c) { return c.balloon == 1 && IsVtolAircraft(c); }
+	inline bool IsHangGlider(const Config& c) { return c.hangGlider == 1 && IsVtolAircraft(c); }
 	inline bool BoostsInFlight(const Config& c) { return UsesHoverBikeThrusters(c) || IsVtolAircraft(c); }
 	inline bool UsesTankTurret(const Config& c) { return c.turret != 0 && c.weaponLow != 0; }
 	inline bool HasVehicleStorage(const Config& c)

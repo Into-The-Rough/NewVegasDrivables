@@ -4,6 +4,7 @@
 #include "UserSettingsDocument.h"
 #include "Log.h"
 
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -21,7 +22,9 @@ namespace Drivables::UserSettings {
 		};
 
 		constexpr const char* kHeader = ";written by New Vegas Drivables settings, safe to delete";
-		constexpr const char* kOwned[] = {"MountedTravellers", "Traffic", "Journeys", UserSettingsDocument::kMigrationSection};
+		constexpr Key kPotatoMode = {"Performance", "bPotatoMode", nullptr, "0"};
+		std::atomic<bool> s_potatoMode{false};
+		constexpr const char* kOwned[] = {kPotatoMode.section, "MountedTravellers", "Traffic", "Journeys", UserSettingsDocument::kMigrationSection};
 
 		Document s_document;
 		std::vector<Change> s_pending;
@@ -82,6 +85,8 @@ namespace Drivables::UserSettings {
 			}
 			s_document = Load(path);
 			Migrate(path);
+			const std::string* mode = s_document.Find(kPotatoMode.section, kPotatoMode.key);
+			s_potatoMode.store(mode && *mode == "1", std::memory_order_relaxed);
 		}
 
 		void Mark(const char* section, const char* key, const char* value, bool erase)
@@ -157,6 +162,17 @@ namespace Drivables::UserSettings {
 		for (const char* owned : kOwned)
 			if (section && !_stricmp(section, owned)) return true;
 		return false;
+	}
+
+	bool PotatoMode() { return s_potatoMode.load(std::memory_order_relaxed); }
+
+	bool SetPotatoMode(bool enabled)
+	{
+		Set(kPotatoMode, enabled ? "1" : "0");
+		s_potatoMode.store(enabled, std::memory_order_relaxed);
+		bool saved = Flush();
+		Log("potato mode: %s (%s)", enabled ? "on" : "off", saved ? "saved" : "session only");
+		return saved;
 	}
 
 	bool Dirty() { return !s_pending.empty(); }

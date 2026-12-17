@@ -14,6 +14,10 @@
 #include "OwbHoverBike.h"
 #include "CrashSite.h"
 #include "HorseOwnershipPolicy.h"
+#include "HorseOwnership.h"
+#include "HorseLead.h"
+#include "HorseTethers.h"
+#include "CowboyLasso.h"
 #include "VehicleAccess.h"
 #include "VehicleGarage.h"
 #include "CarriedBoard.h"
@@ -41,6 +45,7 @@ namespace Drivables::WorldDistribution
 	static bool s_hoverRetry;
 	static float s_hoverWait;
 	static UInt32 s_generation;
+	static UInt32 s_switches, s_beforeSwitches;
 	static bool s_bound, s_loading, s_updating;
 	static UInt8 s_state[kCount], s_before[kCount];
 	static std::uint64_t s_applied;
@@ -49,6 +54,7 @@ namespace Drivables::WorldDistribution
 	static bool s_wreckHidden;
 	static float s_recoveryWait;
 	static HorseOwnershipPolicy::LoadState s_load;
+	static const char kFleaFault[] = "Engine damaged. Repair 40 required.";
 	static const char kPatrolFault[] = "Ignition damaged. Repair 75 required.";
 	static const struct Restoration {
 		unsigned placement, repair;
@@ -64,6 +70,7 @@ namespace Drivables::WorldDistribution
 		{kAlien, 100, "Flight controls damaged. Repair 100 and two Car Repair Tools required.",
 			VehicleServicePolicy::kCarRepairToolsLocal, true, 2},
 		{kMotorbike, 100, "Engine seized. Repair 100 required."},
+		{kFusionFlea, 40, kFleaFault},
 		{kOldRustyCar, 75, "Engine seized. Repair 75 required."},
 		{kPatrolCar, 75, kPatrolFault},
 		{kHighwayPatrolCar, 75, kPatrolFault},
@@ -134,6 +141,7 @@ namespace Drivables::WorldDistribution
 	{
 		if (!s_prefix || !baseFormID) return 0;
 		for (unsigned i = 0; i < kCount; i++) {
+			if (s_state[i] & kScrapped) continue;
 			TESObjectREFR* ref = Resolve(s_prefix | kVehicleIDs[i]);
 			if (ref && ref->baseForm && ref->baseForm->refID == baseFormID) return ref->refID;
 		}
@@ -143,12 +151,31 @@ namespace Drivables::WorldDistribution
 	void Claim(UInt32 refID)
 	{
 		if (!s_bound || s_loading || s_updating) return;
+		for (unsigned i = 0; i < kMountCount; ++i) {
+			if (refID != (s_prefix | kMounts[i].ref)) continue;
+			UInt32 bit = 1u << (kMountStart + i);
+			s_switches = (s_switches & ~bit) | (bit << kClaimShift);
+			return;
+		}
 		for (unsigned i = 0; i < kCount; ++i) {
 			if (refID != (s_prefix | kVehicleIDs[i]) || !(s_state[i] & kInitialized)
 				|| (s_state[i] & kClaimed)) continue;
 			s_state[i] |= kClaimed;
 			s_appliedValid = false;
 			Log("distribution: claimed %08X", refID);
+		}
+	}
+
+	void Scrap(UInt32 refID)
+	{
+		if (!s_bound || s_loading) return;
+		for (unsigned i = 0; i < kCount; ++i) {
+			if (refID != (s_prefix | kVehicleIDs[i])) continue;
+			s_state[i] |= kInitialized | kClaimed | kScrapped;
+			if (i == kFusionFlea) s_switches &= ~(1u << kFleaBit);
+			s_appliedValid = false;
+			Log("distribution: scrapped %08X", refID);
+			return;
 		}
 	}
 
@@ -177,7 +204,7 @@ namespace Drivables::WorldDistribution
 	{
 		return s_bound && !s_loading && s_highwaymanEnabled
 			&& refID == (s_prefix | kVehicleIDs[kHighwayman])
-			&& (s_state[kHighwayman] & kInitialized) && !(s_state[kHighwayman] & kRecovered)
+			&& (s_state[kHighwayman] & kInitialized) && !(s_state[kHighwayman] & (kRecovered | kScrapped))
 			&& VehicleAccess::Fault(refID);
 	}
 
@@ -192,14 +219,51 @@ namespace Drivables::WorldDistribution
 		return true;
 	}
 
-	static void SetParent(TESObjectREFR* parent, bool enabled)
+	static void SetParent(TESObjectREFR* parent, bool enabled, bool force = false)
 	{
 		//native queues propagate enable parents; the sdk has no matching primitive
-		if (parent->GetDisabled() != enabled) return;
+		if (!force && parent->GetDisabled() != enabled) return;
+		UInt32 id = parent->refID, generation = s_generation;
 		CdeclCall<void>(0x5AA5D0, parent);
+		if (generation != s_generation || Resolve(id) != parent) return;
 		if (enabled) CdeclCall<void>(0x5AA580, parent);
 		else CdeclCall<void>(0x5AA500, parent, false);
-		Log("distribution: parent %08X %s", parent->refID, enabled ? "enabled" : "disabled");
+		Log("distribution: parent %08X %s", id, enabled ? "enabled" : "disabled");
+	}
+
+	static void SwitchRef(TESObjectREFR* ref, UInt32 bit, bool enable)
+	{
+		if (enable && !(s_switches & bit)) return;
+		if (!enable && ref->GetDisabled()) return;
+		if (enable) s_switches &= ~bit;
+		else s_switches |= bit;
+		SetParent(ref, enable);
+	}
+
+	static void LoosePlacements(const Config& config)
+	{
+		UInt32 generation = s_generation;
+		for (unsigned i = 0; i < kFleaBit; ++i) {
+			if (generation != s_generation) return;
+			bool mount = i >= kMountStart;
+			const Placement& item = mount ? kMounts[i - kMountStart] : kPickups[i];
+			UInt32 bit = 1u << i;
+			if (s_switches & (bit << kClaimShift)) continue;
+			UInt32 id = s_prefix | item.ref;
+			auto* ref = Resolve(id);
+			if (!ref || ref->refID != id || ref->IsTaken() || !ref->baseForm || ref->baseForm->refID != (s_prefix | item.base)) continue;
+			if (mount) {
+				if (ref->typeID != kFormType_Creature || ref->baseForm->typeID != kFormType_TESCreature) continue;
+				if (static_cast<Actor*>(ref)->GetDead() || VehicleAccess::IsRetained(id) || VehicleBusy(id)
+					|| HorseOwnership::IsStabled(id) || HorseOwnership::IsOwned(ref) || HorseLead::Active(id)
+					|| HorseTethers::Contains(id) || CowboyLasso::OwnsHorseMovement(id) || CowboyLasso::HorseHasStowedCaptive(id)) {
+					s_switches = (s_switches & ~bit) | (bit << kClaimShift);
+					continue;
+				}
+			} else if (ref->typeID != kFormType_TESObjectREFR
+				|| ref->baseForm->typeID != (item.base == 0xE77 ? kFormType_TESObjectARMO : kFormType_TESObjectMISC)) continue;
+			SwitchRef(ref, bit, config.worldPlacements || (mount && config.worldMountsOnly));
+		}
 	}
 
 	static unsigned CoveredIndex(UInt32 refID)
@@ -215,7 +279,7 @@ namespace Drivables::WorldDistribution
 		return i < kCount && s_bound && !s_loading && !s_updating
 			&& s_coveredEnabled[i]
 			&& refID == (s_prefix | kVehicleIDs[i]) && (s_state[i] & kInitialized)
-			&& !(s_state[i] & kRecovered) && VehicleAccess::Fault(refID);
+			&& !(s_state[i] & (kRecovered | kScrapped)) && VehicleAccess::Fault(refID);
 	}
 
 	bool FinishCoveredRepair(UInt32 refID)
@@ -231,7 +295,7 @@ namespace Drivables::WorldDistribution
 	{
 		return s_bound && !s_loading && !s_updating && s_deathCarEnabled
 			&& refID == (s_prefix | kVehicleIDs[kDeathCar]) && (s_state[kDeathCar] & kInitialized)
-			&& !(s_state[kDeathCar] & kRecovered) && VehicleAccess::Fault(refID);
+			&& !(s_state[kDeathCar] & (kRecovered | kScrapped)) && VehicleAccess::Fault(refID);
 	}
 
 	bool FinishDeathCarRepair(UInt32 refID)
@@ -251,7 +315,7 @@ namespace Drivables::WorldDistribution
 	{
 		return s_bound && !s_loading && !s_updating && s_alienEnabled
 			&& refID == (s_prefix | kVehicleIDs[kAlien]) && (s_state[kAlien] & kInitialized)
-			&& !(s_state[kAlien] & kRecovered) && VehicleAccess::Fault(refID);
+			&& !(s_state[kAlien] & (kRecovered | kScrapped)) && VehicleAccess::Fault(refID);
 	}
 
 	bool FinishAlienRepair(UInt32 refID)
@@ -274,7 +338,7 @@ namespace Drivables::WorldDistribution
 		if (refID == (s_prefix | kVehicleIDs[kDeathCar]))
 			return !s_loading && (s_state[kDeathCar] & kRecovered);
 		if (refID != (s_prefix | kVehicleIDs[kVertibird])) return true;
-		if (s_loading || !(s_state[kVertibird] & kInitialized)) return false;
+		if (s_loading || !(s_state[kVertibird] & kInitialized) || (s_state[kVertibird] & kScrapped)) return false;
 		if (s_state[kVertibird] & kRecovered) return true;
 		TESObjectREFR* vehicle = Resolve(refID);
 		if (!vehicle || vehicle->GetDisabled() || !vehicle->GetRefNiNode()
@@ -316,7 +380,7 @@ namespace Drivables::WorldDistribution
 					s_wreckHidden = false;
 				}
 			}
-			if (!(s_state[kVertibird] & kRecovered))
+			if (!(s_state[kVertibird] & (kRecovered | kScrapped)))
 				CrashSite::Update(Resolve(s_prefix | kVehicleIDs[kVertibird]), wreck, dt);
 		}
 		if (s_hoverRetry && !s_loading) {
@@ -325,7 +389,10 @@ namespace Drivables::WorldDistribution
 		}
 		if (!s_recoveryPending || !s_bound || s_loading
 			|| !(s_state[kVertibird] & kInitialized)) return;
-		if (s_state[kVertibird] & kRecovered) { s_recoveryPending = false; return; }
+		if (s_state[kVertibird] & (kRecovered | kScrapped)) {
+			s_recoveryPending = false;
+			return;
+		}
 		s_recoveryWait -= dt;
 		if (s_recoveryWait > 0) return;
 		s_recoveryWait = 1.0f;
@@ -390,7 +457,9 @@ namespace Drivables::WorldDistribution
 			| (config.worldKhanScramblers ? (2ull << kKhanLab) | (2ull << kKhanLonghouse) : 0u)
 			| (config.worldFighterJet ? (2ull << kFighterJet) : 0u)
 			| (config.worldHovercraft ? (2ull << kHovercraft) : 0u)
-			| (config.worldTandem188 ? (2ull << kTandem188) : 0u);
+			| (config.worldTandem188 ? (2ull << kTandem188) : 0u)
+			| (config.worldFusionFlea ? (2ull << kFusionFlea) : 0u)
+			| (config.worldMountsOnly ? (8ull << kCount) : 0u);
 		if (s_appliedValid && desired == s_applied && (!s_b29Deferred
 			|| VehicleBusy(s_prefix | kVehicleIDs[kB29]))) return;
 		PlayerCharacter* player = PlayerCharacter::GetSingleton();
@@ -398,6 +467,11 @@ namespace Drivables::WorldDistribution
 		if (!player || !player->parentCell || !ui || ui->currentMode != 1) return;
 		s_updating = true;
 		UInt32 generation = s_generation;
+		LoosePlacements(config);
+		if (generation != s_generation) {
+			s_updating = false;
+			return;
+		}
 		bool awarded = false;
 		s_hoverRetry = false;
 		s_b29Deferred = false;
@@ -405,8 +479,32 @@ namespace Drivables::WorldDistribution
 		for (unsigned i = 0; i < kCount; ++i) {
 			UInt32 id = s_prefix | kVehicleIDs[i];
 			TESObjectREFR* vehicle = Resolve(id);
+			if (i == kFusionFlea && (!vehicle || vehicle->refID != id || vehicle->IsTaken() || vehicle->typeID != kFormType_TESObjectREFR || !vehicle->baseForm || vehicle->baseForm->refID != (s_prefix | 0xE17) || vehicle->baseForm->typeID != kFormType_TESObjectCONT || VehicleWrecked(id))) continue;
+			if (s_state[i] & kScrapped) {
+				s_coveredEnabled[i] = false;
+				bool inverse = ReplacesScenery(i);
+				//0x5aa720 enables parents before draining disables, even an already hidden child needs its own disable
+				if (vehicle) SetParent(vehicle, false, inverse);
+				else complete = false;
+				auto set = [&](UInt32 refID, bool enabled) {
+					if (generation != s_generation) return;
+					if (auto* ref = Resolve(refID)) SetParent(ref, enabled);
+					else complete = false;
+				};
+				if (UInt32 cover = CoverParent(i)) set(s_prefix | cover, false);
+				if (i == kAlien && (s_state[i] & kRecovered)) set(AlienRecovery::kShip, false);
+				if (kParentIDs[i] != kVehicleIDs[i]) set(s_prefix | kParentIDs[i], inverse);
+				if (generation != s_generation) {
+					s_updating = false;
+					return;
+				}
+				continue;
+			}
 			TESObjectREFR* parent = Resolve(s_prefix | kParentIDs[i]);
-			if (!vehicle || !parent) { complete = false; continue; }
+			if (!vehicle || !parent) {
+				complete = false;
+				continue;
+			}
 			bool khan = i == kKhanLab || i == kKhanLonghouse;
 			const Config* profile = khan ? ProfileForVehicle(vehicle) : nullptr;
 			float capacity = profile ? profile->fuelCap : 0;
@@ -441,7 +539,13 @@ namespace Drivables::WorldDistribution
 						continue;
 					}
 				}
-				s_state[i] = kInitialized | (existing ? kClaimed : 0) | (khan ? kFuelSeeded : 0);
+				//seeding the flea's empty tank creates history even if nobody has touched it
+				bool claimed = existing;
+				if (existing && i == kFusionFlea && (s_switches & (1u << kFleaBit)) && VehicleFuel(id) == 0) {
+					const char* fault = VehicleAccess::Fault(id);
+					if (fault && !strcmp(fault, kFleaFault)) claimed = false;
+				}
+				s_state[i] = kInitialized | (claimed ? kClaimed : 0) | (khan ? kFuelSeeded : 0);
 				Log("distribution: initialized %08X existing %u", id, existing);
 			}
 			if (i == kPatrolCar) {
@@ -493,7 +597,10 @@ namespace Drivables::WorldDistribution
 				s_b29Deferred = busy;
 				enabled = busy;
 			}
-			SetParent(parent, enabled);
+			if (i == kFusionFlea) {
+				if (s_state[i] & kClaimed) s_switches &= ~(1u << kFleaBit);
+				else SwitchRef(parent, 1u << kFleaBit, enabled);
+			} else SetParent(parent, enabled);
 			if (generation != s_generation) {
 				s_updating = false;
 				return;
@@ -519,12 +626,13 @@ namespace Drivables::WorldDistribution
 
 	void Save(NVSESerializationInterface* ser)
 	{
-		if (!s_bound || !ser->OpenRecord('DWPL', 35)) return;
+		if (!s_bound || !ser->OpenRecord('DWPL', 38)) return;
 		ser->WriteRecord32(kCount);
 		for (unsigned i = 0; i < kCount; ++i) {
 			ser->WriteRecord32(s_prefix | kVehicleIDs[i]);
 			ser->WriteRecord8(s_state[i]);
 		}
+		ser->WriteRecord32(s_switches);
 	}
 
 	void Load(NVSESerializationInterface* ser, UInt32 version, UInt32 length)
@@ -559,12 +667,13 @@ namespace Drivables::WorldDistribution
 			: version <= 32                                            ? kKhanCount
 			: version == 33                                            ? kFighterJetCount
 			: version == 34                                            ? kHovercraftCount
+			: version == 35                                            ? kTandemCount
 																	   : kCount;
 		//a rejected record leaves every placement unset, Update then sets each from the world as it stands
 		auto reject = [&](const char* why) {
 			Log("distribution: save record rejected, %s (version %u length %u), placements are set again from the world", why, version, length);
 		};
-		if (!s_load.ClaimRecord() || (version < 1 || version > 35) || length != 4 + 5 * expected) {
+		if (!s_load.ClaimRecord() || (version < 1 || version > 38) || length != 4 + 5 * expected + (version >= 37 ? 4 : 0)) {
 			reject("unknown version or length");
 			return;
 		}
@@ -578,7 +687,7 @@ namespace Drivables::WorldDistribution
 		for (unsigned row = 0; row < count; ++row) {
 			UInt32 saved = ser->ReadRecord32(), resolved = 0;
 			UInt8 state = ser->ReadRecord8();
-			if (!Valid(state) || !ser->ResolveRefID(saved, &resolved)) {
+			if (!Valid(state) || (version < 38 && (state & kScrapped)) || !ser->ResolveRefID(saved, &resolved)) {
 				reject("unknown state or reference");
 				return;
 			}
@@ -599,6 +708,12 @@ namespace Drivables::WorldDistribution
 			seen |= 1ull << i;
 			candidate[i] = state;
 		}
+		UInt32 switches = version >= 37 ? ser->ReadRecord32() : 0;
+		if (!ValidSwitches(switches)) {
+			reject("invalid placement switches");
+			return;
+		}
+		s_switches = switches;
 		memcpy(s_state, candidate, sizeof(s_state));
 		Log("distribution: loaded %u placements", count);
 	}
@@ -619,6 +734,8 @@ namespace Drivables::WorldDistribution
 		memset(s_coveredEnabled, 0, sizeof(s_coveredEnabled));
 		s_load.CallbackStarted();
 		memset(s_state, 0, sizeof(s_state));
+		//the world switch can leave unclaimed placements disabled even when dwpl is lost
+		s_switches = kHiddenMask;
 		s_appliedValid = false;
 	}
 
@@ -642,6 +759,7 @@ namespace Drivables::WorldDistribution
 		s_appliedValid = false;
 		if (loadingSave) {
 			memcpy(s_before, s_state, sizeof(s_state));
+			s_beforeSwitches = s_switches;
 			s_load.BeginAttempt();
 		}
 		else ClearPersistent(false);
@@ -664,8 +782,13 @@ namespace Drivables::WorldDistribution
 		s_recoveryPending = true;
 		s_recoveryWait = 0;
 		auto action = s_load.Finish(succeeded);
-		if (action == HorseOwnershipPolicy::kLoadFinishRestore) memcpy(s_state, s_before, sizeof(s_state));
-		else if (action == HorseOwnershipPolicy::kLoadFinishClear) memset(s_state, 0, sizeof(s_state));
+		if (action == HorseOwnershipPolicy::kLoadFinishRestore) {
+			memcpy(s_state, s_before, sizeof(s_state));
+			s_switches = s_beforeSwitches;
+		} else if (action == HorseOwnershipPolicy::kLoadFinishClear) {
+			memset(s_state, 0, sizeof(s_state));
+			s_switches = kHiddenMask;
+		}
 		s_loading = false;
 		s_appliedValid = false;
 	}
@@ -687,9 +810,11 @@ namespace Drivables::WorldDistribution
 		s_recoveryPending = true;
 		s_recoveryWait = 0;
 		memset(s_state, 0, sizeof(s_state));
+		s_switches = 0;
 		s_appliedValid = false;
 		if (loadingSave && s_load.SyntheticNewGame()) return;
 		memset(s_before, 0, sizeof(s_before));
+		s_beforeSwitches = 0;
 		s_load.Reset();
 	}
 }

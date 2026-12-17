@@ -12,6 +12,7 @@
 #include "drivables/HorseStrike.h"
 #include "drivables/HorseTethers.h"
 #include "drivables/PedestrianImpact.h"
+#include "drivables/SpikeRam.h"
 #include "drivables/RideApi.h"
 #include "drivables/VehicleProfiles.h"
 #include <cmath>
@@ -21,6 +22,7 @@ namespace Drivables::RunOverPush {
 	constexpr float kReach = 100.0f; //game units behind the body the ragdoll push comes from
 	constexpr float kLift = 0.3f; //rise of the push line over its reach, the body clears the bonnet
 	constexpr float kShoveTime = 0.3f; //seconds the controller push channel carries a shove
+	constexpr float kWatchSeconds = 1.0f;
 	constexpr UInt32 kAddr_ControllerPush = 0xC6D4D0; //thiscall(cc, NiVector3* dispGameUnits, float seconds)
 	constexpr unsigned kWatchFrames = 10;
 	constexpr unsigned kWatchSlots = 8;
@@ -30,6 +32,7 @@ namespace Drivables::RunOverPush {
 		NiVector3 start;
 		float launch, elapsed;
 		unsigned frames;
+		bool early;
 	};
 
 	static Watch s_watch[kWatchSlots];
@@ -53,12 +56,13 @@ namespace Drivables::RunOverPush {
 			victim->baseProcess->PushActorAway(victim, start.x - forwardX * kReach,
 				start.y - forwardY * kReach, start.z - kReach * kLift, force);
 		} else if (UInt8* cc = GetCharCtrl(victim)) {
-			NiVector3 disp(forwardX * launchMS * 70.0f * kShoveTime, forwardY * launchMS * 70.0f * kShoveTime, 0);
+			//the channel starts the body at as many units a second as the displacement is long and fades that out over the time
+			NiVector3 disp(forwardX * launchMS * 70.0f, forwardY * launchMS * 70.0f, 0);
 			ThisCall<void>(kAddr_ControllerPush, cc, &disp, kShoveTime);
 		} else
 			return;
 		Log("runover: %08X %s at %.1f m/s", refID, ragdoll ? "ragdolled" : "shoved", launchMS);
-		if (s_watchCount < kWatchSlots) s_watch[s_watchCount++] = {refID, start, launchMS, 0, 0};
+		if (s_watchCount < kWatchSlots) s_watch[s_watchCount++] = {refID, start, launchMS, 0, 0, false};
 	}
 
 	void Hit(Actor* victim, TESObjectREFR* vehicle, float launchMS, float forwardX,
@@ -66,6 +70,7 @@ namespace Drivables::RunOverPush {
 	{
 		if (!victim || !victim->baseProcess) return;
 		UInt32 refID = victim->refID;
+		if (ragdoll) SpikeRam::Struck(vehicle, victim);
 		HorseStrike::Facts facts;
 		facts.horse = IsLivingMountActor(victim);
 		if (facts.horse) {
@@ -106,15 +111,17 @@ namespace Drivables::RunOverPush {
 			w.frames++;
 			TESForm* form = LookupForm(w.refID);
 			TESObjectREFR* ref = form && form->IsActor() ? (TESObjectREFR*)form : nullptr;
-			if (ref && w.frames < kWatchFrames) {
-				i++;
-				continue;
-			}
-			if (ref) {
+			bool last = !ref || w.elapsed >= kWatchSeconds;
+			if (ref && (last || (!w.early && w.frames >= kWatchFrames))) {
 				float dx = ref->position.x - w.start.x, dy = ref->position.y - w.start.y,
 					  dz = ref->position.z - w.start.z;
 				Log("runover: %08X moved %.0f/%.0f/%.0f in %.3fs, %.1f m/s against %.1f asked", w.refID,
 					dx, dy, dz, w.elapsed, std::sqrt(dx * dx + dy * dy + dz * dz) / 70.0f / w.elapsed, w.launch);
+				w.early = true;
+			}
+			if (!last) {
+				i++;
+				continue;
 			}
 			s_watch[i] = s_watch[--s_watchCount];
 		}

@@ -111,7 +111,7 @@ namespace Drivables::ShowroomPage
 			&& Showroom::Draw(draw, view.x, view.y, view.x + view.w, view.y + view.h, vehicle.formID);
 		if (!live)
 			Text(draw, canvas, kLarge, 580, 450, 24, Hud(0.4f),
-				config.livingMount ? "YOUR HORSES ARE IN THE STABLE" : "NO PREVIEW FOR THIS RIDE", Align::Centre);
+				config.livingMount ? "YOUR MOUNTS ARE IN THE STABLE" : "NO PREVIEW FOR THIS RIDE", Align::Centre);
 		else Steer(view, input);
 
 		float x = 1100, right = 1490;

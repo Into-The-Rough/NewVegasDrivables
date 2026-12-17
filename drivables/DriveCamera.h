@@ -43,7 +43,7 @@ namespace Drivables
 	bool CameraAimRay(NiVector3& origin, NiVector3& direction);
 	bool CameraAimPoint(NiVector3& out);
 	void RestoreCameraState(PlayerCharacter* pc, VehicleCamera::ExitReason reason);
-	void BeginRideCamera(PlayerCharacter* pc);
+	void BeginRideCamera(PlayerCharacter* pc, bool preservePov = false);
 	//a camera tap or wheel notches on the player's ride: the chase view cycle, or the plain first and third toggle
 	void StepRideView(PlayerCharacter* pc, bool tap, int wheel);
 	void PinRideCamera();

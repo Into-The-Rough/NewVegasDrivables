@@ -682,8 +682,11 @@ namespace RaceCore
 			float angle=Angle(probe.heading-std::atan2(sample.forward.x,sample.forward.y));
 			float width=car.halfWidth*std::fabs(std::cos(angle))+car.halfLength*std::fabs(std::sin(angle));
 			if (std::fabs(sample.lateral)+width+roadMargin>track.halfWidth) {
-				//after a shove off the road, permit a return without moving farther out.
-				if (!outside || std::fabs(sample.lateral)>std::fabs(before.lateral)+.01f)
+				//allow the arc's half-step yaw on the first sample of an off-road car's turn
+				float allowance = .01f;
+				if (!car.cycle && moved == step && std::isfinite(fixedRack))
+					allowance += step * .5f * std::fabs(Angle(probe.heading - before.heading));
+				if (!outside || std::fabs(sample.lateral) > std::fabs(before.lateral) + allowance)
 					return blocked(moved-step,PathStop::Road);
 			}
 			else outside=false;

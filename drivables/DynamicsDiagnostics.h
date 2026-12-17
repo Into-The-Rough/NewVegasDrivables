@@ -32,6 +32,13 @@ namespace Drivables::DynamicsDiagnostics
 		Motion motion;
 		Presentation presentation;
 		Steering steering;
+		UInt32 vehicle;
+		const char* driver;
+	};
+	//one vehicle's second of havok load readings
+	struct LoadWindow {
+		float timer = 0, sum = 0, squares = 0, low = 0, high = 0;
+		UInt32 samples = 0, gear = 0;
 	};
 	struct Forces
 	{
@@ -44,7 +51,7 @@ namespace Drivables::DynamicsDiagnostics
 	UInt32 BaseFormID();
 	void NoteSuspensionStop();
 	void NoteSuspensionThud();
-	void Update(DrivingDynamics::State& dynamics, const Frame& frame,
+	void Update(DrivingDynamics::State& dynamics, const Frame& frame, LoadWindow& load,
 		float dt, float acceptedLong, float acceptedLat);
 	void Trace(const Frame& frame, const Forces& forces, float dt);
 }

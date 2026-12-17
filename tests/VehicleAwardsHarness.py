@@ -34,6 +34,7 @@ struct TESForm {unsigned typeID=0,refID=0;};
 struct TESQuest:TESForm {enum {kFlag_Completed=2,kFlag_Failed=0x40};uint8_t questFlags=0;};
 struct TESObjectREFR:TESForm {TESForm* baseForm=nullptr;bool deleted=false,destroyed=false;bool IsDeleted(){return deleted;}bool IsDestroyed(){return destroyed;}};
 namespace Drivables {
+ struct Config {UInt32 ridePopups=1;};
  TESForm* LookupForm(unsigned);
  const char* FormFullName(TESForm*);
  namespace RaceRewards {bool IsFormula(unsigned);}
@@ -54,7 +55,7 @@ def main():
         (tmp / 'nvse').mkdir()
         (tmp / 'Boundary.h').write_text(STUB)
         for name in ['nvse/PluginAPI.h', 'nvse/GameForms.h', 'nvse/GameObjects.h',
-                     'VehicleDelivery.h', 'VehicleAccess.h', 'VehicleProfiles.h', 'SceneApi.h',
+                     'VehicleDelivery.h', 'VehicleAccess.h', 'VehicleProfiles.h', 'SceneApi.h', 'Config.h',
                      'RaceTravel.h', 'Log.h', 'windows.h', 'SpawnRetirement.h', 'FormName.h', 'RaceRewards.h']:
             (tmp / name).write_text('#include "Boundary.h"\n')
         for name in ['VehicleAwards.cpp', 'VehicleAwards.h', 'VehicleAwardPolicy.h',

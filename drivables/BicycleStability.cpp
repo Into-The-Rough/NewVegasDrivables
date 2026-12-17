@@ -10,6 +10,7 @@
 #include "drivables/SupportRide.h"
 #include "drivables/Log.h"
 #include "drivables/BicycleStability.h"
+#include "drivables/EasyBikes.h"
 #include "dynamics/BicyclePitch.h"
 
 namespace Drivables::BicycleStability
@@ -17,7 +18,7 @@ namespace Drivables::BicycleStability
 	void Update(float dt, bool trace)
 	{
 		if (!s_cfg.bicycle || s_cfg.motorcycle || s_cfg.rigidDeck || s_cfg.deckPropulsion
-			|| s_cfg.handlingPreset == DrivingDynamics::kHandlingSim
+			|| EasyBikes::Preset(s_cfg) == DrivingDynamics::kHandlingSim
 			|| !HkActive() || !s_hkBody || !s_hkRef || s_cur->passiveMotion
 			|| s_mountPhase || s_airborne || s_jumpGrace > 0 || s_rollover || s_hkRollover.active
 			|| s_cur->cyclePresentation.wheelieTime > 0
@@ -49,7 +50,20 @@ namespace Drivables::BicycleStability
 		if (!nearTyre) return;
 		float angular[3] = { motion.angVelocity.x, motion.angVelocity.y, motion.angVelocity.z };
 		float damped[3];
-		if (!BicyclePitch::Damp(rotation, angular, groundUp, support, dt, damped)) return;
+		bool changed = BicyclePitch::Damp(rotation, angular, groundUp, support, dt, damped);
+		if (!changed)
+			for (int i = 0; i < 3; ++i) damped[i] = angular[i];
+		float forward[3] = {rotation[0], rotation[3], rotation[6]}, left[3] = {rotation[1], rotation[4], rotation[7]};
+		float up[3] = {rotation[2], rotation[5], rotation[8]}, held[3], level = SupportFrameCore::LevelBlend(groundUp[2]);
+		if (EasyBikes::Active() && EasyRoads::Upright(groundUp, forward, left, up, damped, level, held)) {
+			for (int i = 0; i < 3; ++i) damped[i] = held[i];
+			changed = true;
+		}
+		if (EasyBikes::Hold() && EasyRoads::Lean(groundUp, up, damped, level, held)) {
+			for (int i = 0; i < 3; ++i) damped[i] = held[i];
+			changed = true;
+		}
+		if (!changed) return;
 		hkVector4 velocity(damped[0], damped[1], damped[2], 0);
 		//sphere and box slot 0x44 copy the aligned vector into motion +0xe0 (0xc864d0)
 		motion.SetAngularVelocity(&velocity);

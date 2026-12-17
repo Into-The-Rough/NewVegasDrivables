@@ -21,6 +21,8 @@ namespace Drivables::SupportRide
 	float TouchingSupport();
 	//engaged on a surface steep enough that world height helpers misread it
 	bool OffLevel();
+	//one while easy roads holds this hull on level ground, zero for any other body
+	float EasyLevel(const void* body);
 	//body up against the support frame while engaged, the world reading otherwise
 	float Up(float worldUp);
 	void QueryUp(NiVector3& out);

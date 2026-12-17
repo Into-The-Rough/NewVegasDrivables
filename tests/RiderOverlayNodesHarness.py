@@ -46,6 +46,13 @@ def check_wiring():
         r"if\s*\(\s*pose\.player\s*\)\s*RiderOverlayNodes::Neutralize\(pose\.pivot\);\s*UpdateSceneObject\(\(UInt8\*\)pose\.pivot\);",
         seated,
     ), "SeatedBody::Present must neutralize player overlay nodes before UpdateSceneObject"
+    camera = (ROOT / "drivables/DriveCamera.cpp").read_text()
+    update_cam = function_body(camera, "PlayerCameraUpdateHook(PlayerCharacter* pc, void*,")
+    neutralize_cam = update_cam.find("RiderOverlayNodes::NeutralizeCamera")
+    update_dirty = update_cam.find("UpdateSceneObject((UInt8*)node)")
+    original_cam = update_cam.find("original(pc, arg1, arg2)")
+    assert 0 <= neutralize_cam < update_dirty < original_cam, \
+        "PlayerCameraUpdateHook must neutralize and update third-person camera overlay nodes before original camera update"
 
 
 def main():
@@ -85,6 +92,7 @@ HARNESS = r'''
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <map>
 #include <string>
 #include <vector>
@@ -324,7 +332,89 @@ int main()
 		FreeTree(freshPivot);
 	}
 
-	puts("rider overlay nodes: nvcs 360/tracking neutralized, high heels/real bones/scales/vanilla preserved");
+	//3. 3rd Person Procedural Movement (3PLean) body overlay nodes & NaN/Inf sanitization
+	{
+		float qnan = std::numeric_limits<float>::quiet_NaN();
+		float pinf = std::numeric_limits<float>::infinity();
+		NiNode* neck1 = Node("Bip01 Neck1", {});
+		NiNode* neck1Cont = Node("Neck1Cont", { neck1 });
+		NiNode* neck1Inrt = Node("Neck1ContInrt", { neck1Cont });
+		NiNode* spn2Cont = Node("Spn2Cont", { neck1Inrt });
+		NiNode* spn2Inrt = Node("Spn2ContInrt", { spn2Cont });
+		NiNode* spn1Cont = Node("Spn1Cont", { spn2Inrt });
+		NiNode* spn1Inrt = Node("Spn1ContInrt", { spn1Cont });
+		NiNode* spn0Cont = Node("Spn0Cont", { spn1Inrt });
+		NiNode* spn0Inrt = Node("Spn0ContInrt", { spn0Cont });
+		NiNode* hhRoot = Node("HHRoot", { spn0Inrt }, 1.03f);
+		NiNode* corr0 = Node("360Corr0", { hhRoot });
+		NiNode* corr0Inrt = Node("360Corr0Inrt", { corr0 });
+		NiNode* rootCtrl = Node("RootControl", { corr0Inrt });
+		NiNode* nonAccum = Node("Bip01 NonAccum", { rootCtrl });
+		NiNode* pivot = Node("##DrvRiderBody", { nonAccum });
+
+		hhRoot->m_transformLocal.translate = { 0.0f, 0.0f, 7.5f };
+		rootCtrl->m_transformLocal.rotate = NiMatrix33(qnan, 0, 0, 0, 1, 0, 0, 0, 1);
+		corr0Inrt->m_transformLocal.translate = { pinf, qnan, 0.0f };
+		corr0Inrt->m_transformLocal.rotate = YawMatrix(0.8f);
+		spn0Inrt->m_transformLocal.rotate = YawMatrix(-0.4f);
+		spn1Inrt->m_transformLocal.rotate = YawMatrix(0.2f);
+		spn2Inrt->m_transformLocal.rotate = YawMatrix(0.3f);
+		neck1Inrt->m_transformLocal.rotate = NiMatrix33(1, 0, 0, 0, qnan, 0, 0, 0, 1);
+		neck1Inrt->m_transformLocal.translate = { 0.0f, qnan, 0.0f };
+		neck1Inrt->m_transformLocal.scale = qnan;
+
+		assert(Neutralize(pivot) == 6);
+		assert(IsId(rootCtrl->m_transformLocal.rotate));
+		assert(corr0Inrt->m_transformLocal.translate.x == 0 && corr0Inrt->m_transformLocal.translate.y == 0 && corr0Inrt->m_transformLocal.translate.z == 0);
+		assert(IsId(corr0Inrt->m_transformLocal.rotate));
+		for (NiNode* n : { spn0Inrt, spn1Inrt, spn2Inrt, neck1Inrt })
+			assert(IsId(n->m_transformLocal.rotate));
+		assert(neck1Inrt->m_transformLocal.translate.y == 0 && neck1Inrt->m_transformLocal.scale == 1.0f);
+		assert(hhRoot->m_transformLocal.translate.z == 7.5f && hhRoot->m_transformLocal.scale == 1.03f);
+		assert(Neutralize(pivot) == 0);
+		FreeTree(pivot);
+	}
+
+	//4. 3PLean camera overlay chain above Camera3rd
+	{
+		assert(NeutralizeCamera(nullptr) == 0);
+		float qnan = std::numeric_limits<float>::quiet_NaN();
+		float ninf = -std::numeric_limits<float>::infinity();
+
+		NiNode* cam3rd = Node("Camera3rd", {});
+		cam3rd->m_transformLocal.translate = { 0, 0, 120.0f };
+		NiNode* camZ = Node("CamContZ", { cam3rd });
+		NiNode* camInt = Node("CamContInt", { camZ });
+		NiNode* camBob = Node("CamContBob", { camInt });
+		NiNode* root = Node("Scene Root", { Node("Bip01", { camBob }) });
+
+		NiNode* dirty[kCameraNodeCount] = {};
+		assert(NeutralizeCamera(root, dirty, kCameraNodeCount) == 0);
+		assert(!dirty[0]);
+
+		camBob->m_transformLocal.translate = { 0, 0, qnan };
+		camInt->m_transformLocal.translate = { 0, 0, 8.0f };
+		camZ->m_transformLocal.translate = { 0, 0, ninf };
+		camZ->m_transformLocal.rotate = YawMatrix(0.5f);
+		assert(NeutralizeCamera(root, dirty, kCameraNodeCount) == 3);
+		assert(dirty[0] == camBob && !dirty[1] && !dirty[2]);
+		for (NiNode* n : { camBob, camInt, camZ }) {
+			assert(n->m_transformLocal.translate.x == 0 && n->m_transformLocal.translate.y == 0 && n->m_transformLocal.translate.z == 0);
+			assert(IsId(n->m_transformLocal.rotate));
+		}
+		assert(cam3rd->m_transformLocal.translate.z == 120.0f);
+
+		//only leaf CamContZ dirty -> reports CamContZ as sole dirty root
+		dirty[0] = dirty[1] = dirty[2] = nullptr;
+		camZ->m_transformLocal.translate = { 0, 0, -14.0f };
+		assert(NeutralizeCamera(root, dirty, kCameraNodeCount) == 1);
+		assert(dirty[0] == camZ && !dirty[1]);
+		assert(camZ->m_transformLocal.translate.z == 0);
+		assert(NeutralizeCamera(root, dirty, kCameraNodeCount) == 0);
+		FreeTree(root);
+	}
+
+	puts("rider overlay nodes: nvcs + 3plean body/camera neutralized, NaN sanitized, high heels/real bones/scales/vanilla preserved");
 	return 0;
 }
 '''

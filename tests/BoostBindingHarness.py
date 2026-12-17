@@ -20,7 +20,7 @@ snapshot = source[source.index('\tstruct Snapshot'):source.index('\tstatic void 
 functions = '\n'.join(block(marker) for marker in [
     'static bool KeyDown(', 'static bool MouseDown(', 'static bool KeySideHeld(', 'static UInt8 KeySideKey(',
     'static bool PadSideHeld(', 'static bool ViewControlOwned()\n', 'static void Evaluate(bool edges)\n',
-    'void CancelCameraInput()', 'void SetContext(', 'bool KeyboardHeld(', 'bool PadHeldAction(', 'bool Held('])
+    'void CancelCameraInput()', 'static uint64_t MountAbsent(', 'static Layout RideLayout(', 'void SetContext(', 'bool KeyboardHeld(', 'bool PadHeldAction(', 'bool Held('])
 core = (root / 'Drivables.cpp').read_text()
 reload_mounted = block('if (deferMountedProfile)', block('void OnReloadConfig()', core))
 
@@ -32,6 +32,7 @@ code = r'''
 #include "drivables/ConfigKeys.h"
 #include "drivables/RideKeyBindings.h"
 #include "drivables/RideViewPolicy.h"
+#include "drivables/MountAbility.h"
 constexpr unsigned MAX_CONTROL_BIND=28;
 struct XINPUT_GAMEPAD_EX {};
 struct PlayerCharacter {float killCamTimer=0;static PlayerCharacter* GetSingleton(){static PlayerCharacter pc;return &pc;}};
@@ -88,6 +89,8 @@ void TestMountedHorn(){
 }
 void TestEveryEditableRideKey(){
  Config defaults,global,mounted;
+ defaults.livingMount=defaults.horseAppearance=defaults.mountRiderPhaseCarry=true;
+ defaults.jumpVelocity=1;
  registeredBike=nullptr;
  unsigned cases=0;
  for(const auto& key:RideKeyBindings::kKeyActions){
@@ -213,6 +216,7 @@ int main(){
   memset(s_now.keyBinds,0xFF,sizeof(s_now.keyBinds));
   memset(s_now.mouseBinds,0xFF,sizeof(s_now.mouseBinds));
   memset(s_now.padBinds,0xFF,sizeof(s_now.padBinds));
+  bike.livingMount=bike.horseAppearance=true;
   SetContext(Ride::Horse,mode,bike,global);Evaluate(true);
   bool drawn=mode==Mode::WeaponDrawn;
   unsigned boost=drawn?kPadL3:kPadRB,kick=drawn?kPadRight:kPadL3;

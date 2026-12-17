@@ -36,7 +36,7 @@ namespace Drivables::VehicleAddonParts {
 const BonnetProfiles::Profile* FindBonnetProp(unsigned){return nullptr;}
 const BootProfiles::Profile* FindBootProp(unsigned){return nullptr;}
 const BumperProfiles::Part* FindBumperProp(unsigned){return nullptr;}
-const char* PropMarker(unsigned){return nullptr;}
+const char* PropMarker(unsigned id){return id==0x01000C98?"DeSotoDoorRLDebris":nullptr;}
 }
 #include "drivables/DoorDamage.h"
 #define __declspec(x)
@@ -52,6 +52,22 @@ template<class T> T ThisCall(unsigned address,UInt8*,float (*impulse)[4]) {
 STATE
 INITIALIZE
 int main() {
+    Fixture car(70),rear(71);
+    rear.base.refID=0x01000C98;
+    forms[rear.base.refID]=&rear.base;
+    rear.root.name="DeSotoDoorRLDebris";
+    NiAVObject glass;
+    glass.name="DeSotoGlass_RearLeft_DoorRL";
+    rear.root.child=&glass;
+    rear.ref.root=nullptr;
+    nextProp=&rear.ref;
+    assert(BonnetDebris::Spawn(&car.ref,0xC98,NiTransform(),{},{},"DeSotoGlass_RearLeft_DoorRL"));
+    assert(!(glass.m_flags&1));
+    forms.erase(car.ref.refID);
+    rear.ref.root=&rear.root;
+    BonnetDebris::Update(.01f);
+    assert((glass.m_flags&1)&&rear.root.alphaUpdates==1);
+    BonnetDebris::Reset();
     BonnetDebris::ShowImmediately(nullptr);
     NiAVObject ordinary;ordinary.fadeNode=false;
     BonnetDebris::ShowImmediately(&ordinary);assert(ordinary.m_flags==0x10);

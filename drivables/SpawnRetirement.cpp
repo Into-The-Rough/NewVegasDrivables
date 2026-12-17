@@ -133,8 +133,18 @@ namespace Drivables
 	{
 		if (!ref || (ref->refID >> 24) != kCreatedModIndex) return false;
 		if (!ref->IsActor()) {
-			ForgetVehicleRef(ref->refID);
+			UInt32 id = ref->refID, world = s_spawnedActorWorld;
+			TESForm* base = ref->baseForm;
+			bool disabled = ref->GetDisabled();
+			auto current = [&]() {
+				return world == s_spawnedActorWorld && LookupForm(id) == ref && ref->baseForm == base
+					&& !ref->IsDeleted() && (!disabled || ref->GetDisabled());
+			};
+			if (!current()) return false;
+			ForgetVehicleRef(id);
+			if (!current()) return false;
 			ReleasePersistence(ref);
+			if (!current()) return false;
 			DeleteTemporaryReference(ref);
 			return true;
 		}

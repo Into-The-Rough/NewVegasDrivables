@@ -56,7 +56,7 @@ struct BSAnimGroupSequence:NiControllerSequence {
  unsigned state=kState_Animating;float lastScaledTime=0,beginKeyTime=0,endKeyTime=.8f;
 };
 struct AnimIdle {TESIdleForm*idleForm=nullptr;BSAnimGroupSequence*agSequence=nullptr;};
-struct AnimData {Actor*actor=nullptr;AnimIdle*idleAnim=nullptr;AnimIdle*queuedIdleAnim=nullptr;};
+struct AnimData {Actor*actor=nullptr;AnimIdle*idleAnim=nullptr;AnimIdle*queuedIdleAnim=nullptr;void*nSceneRoot=this,*controllerMngr=this;unsigned byte0CD=0;};
 #include "drivables/RideContinuation.h"
 using Drivables::MountedMelee::PoseState;
 PlayerCharacter player;Actor horse;

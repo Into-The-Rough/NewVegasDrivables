@@ -7,6 +7,19 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 main = (ROOT / "main.cpp").read_text()
+registration = main[main.index("nvse->SetOpcodeBase(kPluginOpcodeBase);"):main.index("Drivables::ViewAudit::Init(nvse);")]
+for mode in range(3):
+    for rail in (0, 1):
+        expanded = subprocess.check_output(
+            ["g++", "-E", "-P", "-x", "c++", f"-DDRIVABLES_BUILD_MODE={mode}", f"-DDRIVABLES_RAIL={rail}", "-"],
+            input=registration, text=True)
+        calls = re.findall(r"Drivables::Register(\w+)Commands\s*\(", expanded)
+        for group in ("Drv", "Seat", "Garage"):
+            assert calls.count(group) == 1, (mode, rail, group, calls)
+        assert calls.count("Train") == rail, (mode, rail, calls)
+        for group in ("Ramp", "Dirt", "TestDrive", "Tow", "Passenger", "Journey"):
+            assert calls.count(group) == int(mode != 2), (mode, rail, group, calls)
+
 logging = main[main.index("static FILE* g_log"):main.index("static PluginHandle")]
 opening = main[main.index("\tLogRotation rotation;", main.index("bool NVSEPlugin_Load")):main.index("\tg_pluginHandle = nvse->GetPluginHandle();")]
 notices = (ROOT / "drivables/TrafficNotices.cpp").read_text()

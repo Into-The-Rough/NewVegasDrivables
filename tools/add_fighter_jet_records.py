@@ -40,7 +40,8 @@ def main():
     set_field(weapon,'DNAM',dnam)
     data=bytearray(field(weapon,'DATA'));struct.pack_into('<h',data,12,30);set_field(weapon,'DATA',data)
     weapon['subrecords']=[s for s in weapon['subrecords'] if s['type'] not in ('SCRI','NNAM','SNAM','XNAM','NAM7','TNAM','UNAM')]
-    weapon['subrecords'].append({'type':'NNAM','text':'ProjectileNode\0'})
+    inam=next(i for i,s in enumerate(weapon['subrecords']) if s['type']=='INAM')
+    weapon['subrecords'].insert(inam,{'type':'NNAM','text':'ProjectileNode\0'})
     projectile=clone(vanilla[donor_proj],PROJECTILE,'DrvFighterJet30mmProjectile')
     data=bytearray(field(projectile,'DATA'));assert len(data)==84
     struct.pack_into('<fff',data,4,0,63000,70000)

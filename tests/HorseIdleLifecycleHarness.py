@@ -45,10 +45,11 @@ struct TESObjectREFR:TESForm {
 struct NiControllerSequence {enum {kState_Inactive,kState_Animating,kState_EaseIn,kState_EaseOut,kState_TransSource,kState_TransDest};};
 struct BSAnimGroupSequence:NiControllerSequence {unsigned state=kState_Animating;};
 struct TESIdleForm {unsigned refID=0;} idleForms[8],foreignForm;
-struct AnimIdle {TESIdleForm* idleForm=nullptr;BSAnimGroupSequence* agSequence=nullptr;};
+struct AnimIdle {TESIdleForm* idleForm=nullptr;BSAnimGroupSequence* agSequence=nullptr;unsigned unk08=1,unk10=0;};
 unsigned plays=0,stops=0,builds=0,observations=0,animReads=0,moverReads=0;
 std::function<void()> onPlay,onStop;
 struct AnimData {
+ void* controllerMngr=this;unsigned byte0CD=0;
  Actor* actor=nullptr;NiNode* nSceneRoot=&node;
  AnimIdle* idleAnim=nullptr;AnimIdle* queuedIdleAnim=nullptr;
  NiControllerSequence* animSequence[8]={};
@@ -96,13 +97,14 @@ namespace Drivables {
  namespace HorseDroppings {void Observe(unsigned){++observations;}}
  namespace OrphanHorses {void Note(unsigned){}}
 }
-template<class T> T ThisCall(unsigned address,AnimData*,AnimIdle** queue){assert(address==0x498670);++stops;*queue=nullptr;return 0;}
+template<class T> T ThisCall(unsigned address,AnimData*,AnimIdle** queue){assert(address==0x498670);++stops;*queue=nullptr;return T{};}
 template<class T> T ThisCall(unsigned address,AnimData* data,bool queue,bool instant){assert(address==0x498910&&!queue&&!instant);++stops;data->idleAnim=data->queuedIdleAnim;data->queuedIdleAnim=nullptr;if(onStop)onStop();}
 namespace Drivables {namespace RideContinuation {struct Token{};Token Capture(Actor*,AnimData*,bool=false){return {};}bool Current(const Token&){return true;}}}
+namespace IdleQueue {bool Live(AnimData*d,Actor*a){return d&&a&&d->actor==a&&!d->byte0CD&&d->nSceneRoot&&d->controllerMngr;}bool Available(AnimData*d,Actor*a){return Live(d,a)&&!d->queuedIdleAnim;}}
 IDLE_CLEANUP;
 void Log(const char*,...){}
 namespace HorseMount {
-constexpr unsigned kTetherClipCount=8,kAutonomousHorseSlots=64;
+constexpr unsigned kTetherClipCount=8,kTetherEat=4,kAutonomousHorseSlots=64;
 struct Entry {const char* name;};
 Entry kTetherEntries[8]={{"head"},{"look"},{"look opposite"},{"step"},{"eat"},{"drink"},{"hop"},{"sleep"}};
 TESIdleForm* s_tetherForms[8];bool s_tetherBuildAttempted=false,s_tetherBuildOk=false;
@@ -119,9 +121,9 @@ fixture = fixture.replace("IDLE_CLEANUP", block("namespace IdleCleanup", (root /
 fixture = fixture.replace("WAIT_QUERY", block("bool HorseWaitOwnsRestraint(", command_source))
 state = block("struct AutonomousHorse") + ";\n"
 production = "\n".join(block(name) for name in (
-    "static AnimData* AmbientHorseAnimData(", "static bool SequenceActive(",
+    "static AnimData* HorseAnimData(", "static AnimData* AmbientHorseAnimData(", "static bool SequenceActive(",
     "static bool FormOwned(", "static BSAnimGroupSequence* FormSequence(",
-    "bool TetherIdleActive(", "static bool IsTether(", "void StopTetherIdle(", "bool PlayTetherIdle(",
+    "bool TetherIdleActive(", "static bool IsTether(", "void StopTetherIdle(", "bool PlayTetherIdle(", "bool PlayFeedIdle(",
     "void ObserveAutonomousHorse(", "void ForgetAutonomous(",
     "static void FinishAutonomousIdle(", "static void SuspendAutonomousIdle(",
     "static bool AutonomousHorseEligible(", "void UpdateAutonomous(",
@@ -249,6 +251,18 @@ int main(){
  //direct tether playback reacquires the actor after stopping an inactive owned sequence.
  fresh();sequence.state=NiControllerSequence::kState_Inactive;data.idleAnim=&owned;
  onStop=[](){cell.stage=7;};assert(!PlayTetherIdle(&horse,4) && stops==1 && plays==0);
+ fresh();AnimIdle later{&idleForms[4],nullptr};AnimIdle earlier{&idleForms[0],&sequence};
+ data.idleAnim=&earlier;data.queuedIdleAnim=&later;
+ assert(TetherIdleActive(&horse)&&!PlayTetherIdle(&horse,1)&&!plays);
+ for(unsigned change=0;change<4;++change){
+  fresh();sequence.state=NiControllerSequence::kState_Animating;data.idleAnim=&owned;AnimData replacement;replacement.actor=&horse;
+  onStop=[&](){if(change==0)process.data=&replacement;if(change==1)data.nSceneRoot=nullptr;
+   if(change==2)data.controllerMngr=&replacement;
+   if(change==3)data.queuedIdleAnim=&foreign;};
+  assert(!PlayFeedIdle(&horse)&&stops==1&&!plays);
+  if(change==3)assert(data.queuedIdleAnim==&foreign);
+ }
+ fresh();assert(PlayFeedIdle(&horse)&&plays==1);
  //droppings now own their scheduler; every observation is forwarded, even an existing horse.
  fresh();ObserveAutonomousHorse(42);assert(observations==2 && s_autonomousHorses[0].refID==42);
  //registry pressure can reclaim an inactive retained-3d entry.

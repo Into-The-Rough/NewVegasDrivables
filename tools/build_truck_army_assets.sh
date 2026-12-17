@@ -78,6 +78,7 @@ python3 "$project_dir/tools/author_tyre_sparks.py" "$mesh_dir/truck_army_onebody
 PYTHONHASHSEED=0 python3 "$project_dir/tools/build_fleet_instruments.py"
 python3 "$project_dir/tools/add_tow_hitches.py"
 python3 "$project_dir/tools/build_dynamic_wrecks.py" truck_army
+python3 "$project_dir/tools/fit_stock_glass.py" truck_army
 (cd "$project_dir" && python3 tools/build_car_crush_assets.py \
 	'meshes\drivables\truck_army\truck_army_onebody.nif' 'meshes\drivables\truck_army\truck_army_hulk.nif')
 python3 "$project_dir/tools/make_esp.py" --no-deploy

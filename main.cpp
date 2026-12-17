@@ -11,6 +11,7 @@
 #include "drivables/RiderFitness.h"
 #include "drivables/RideControls.h"
 #include "drivables/CarriedBoard.h"
+#include "drivables/HangGlider.h"
 #include "drivables/ViewAudit.h"
 #include "drivables/HorseGunfire.h"
 #include "drivables/MountLineOfSight.h"
@@ -36,10 +37,17 @@
 #include "drivables/CompanionPositionCompat.h"
 #include "drivables/HolsterPhysicsCompat.h"
 #include "drivables/Trailer.h"
+#if DRIVABLES_RAIL
+#include "drivables/TrainRuntime.h"
+#endif
 #include "drivables/HorseGateTransit.h"
 #include "commands/RampCommands.h"
 #include "commands/TowCommands.h"
+#if DRIVABLES_RAIL
+#include "commands/TrainCommands.h"
+#endif
 #include "commands/DirtCommands.h"
+#include "commands/GarageCommands.h"
 #include "commands/PassengerCommands.h"
 #include "commands/JourneyCommands.h"
 #include "commands/SeatCommands.h"
@@ -213,6 +221,9 @@ static void MessageHandler(NVSEMessagingInterface::Message* msg)
 		Drivables::RaceAssets::Init();
 		Drivables::PatrolRoads::Prebuild();
 		Drivables::JourneyContent::Prebuild();
+#if DRIVABLES_RAIL
+		Drivables::TrainRuntime::Init();
+#endif
 		Drivables::HorseCrap::Init();
 		Drivables::CompanionPositionCompat::InitHooks(g_commandTableInterface);
 		Drivables::HolsterPhysicsCompat::InitHooks(g_commandTableInterface);
@@ -235,6 +246,7 @@ static void MessageHandler(NVSEMessagingInterface::Message* msg)
 		Drivables::HorseOwnership::InitDisplayNameHooks();
 		Drivables::HorseOwnership::InstallConditionCommands(g_commandTableInterface);
 		Drivables::CarriedBoard::Register(g_eventInterface);
+		Drivables::HangGlider::Register(g_eventInterface);
 		if (g_eventInterface) {
 			if (!g_hitEventRegistered) {
 				g_hitEventRegistered = g_eventInterface->SetNativeEventHandler("onhit", OnHit);
@@ -295,6 +307,9 @@ static void MessageHandler(NVSEMessagingInterface::Message* msg)
 		Drivables::HorsePresence::Reset();
 		Drivables::HitchingRails::Reset();
 		Drivables::Trailer::Reset();
+#if DRIVABLES_RAIL
+		Drivables::TrainRuntime::Reset();
+#endif
 		Drivables::CrashMarker::Reset();
 		Drivables::BombSight::Reset();
 		Drivables::FlightPathMarker::Reset();
@@ -327,6 +342,9 @@ static void MessageHandler(NVSEMessagingInterface::Message* msg)
 		Drivables::HorsePresence::Reset();
 		Drivables::HitchingRails::Reset();
 		Drivables::Trailer::Reset();
+#if DRIVABLES_RAIL
+		Drivables::TrainRuntime::Reset();
+#endif
 		Drivables::CrashMarker::Reset();
 		Drivables::BombSight::Reset();
 		Drivables::FlightPathMarker::Reset();
@@ -352,6 +370,9 @@ static void MessageHandler(NVSEMessagingInterface::Message* msg)
 		Drivables::HorsePresence::Reset();
 		Drivables::HitchingRails::PrepareLoad();
 		Drivables::Trailer::PrepareLoad();
+#if DRIVABLES_RAIL
+		Drivables::TrainRuntime::PrepareLoad();
+#endif
 		Drivables::CrashMarker::Reset();
 		Drivables::BombSight::Reset();
 		Drivables::FlightPathMarker::Reset();
@@ -441,6 +462,10 @@ __declspec(dllexport) bool NVSEPlugin_Load(const NVSEInterface* nvse)
 	nvse->SetOpcodeBase(kPluginOpcodeBase);
 	if (!Drivables::RegisterDrvCommands(nvse)) Log("drv command registration failed");
 	if (!Drivables::RegisterSeatCommands(nvse)) Log("seat command registration failed");
+#if DRIVABLES_RAIL
+	if (!Drivables::RegisterTrainCommands(nvse)) Log("train command registration failed");
+#endif
+	if (!Drivables::RegisterGarageCommands(nvse)) Log("garage command registration failed");
 #if DRIVABLES_BUILD_MODE != 2
 	Drivables::RegisterRampCommands(nvse);
 	if (!Drivables::RegisterDirtCommands(nvse)) Log("dirt debug command registration failed");

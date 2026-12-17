@@ -3,6 +3,7 @@
 #include <cassert>
 #include <cstdio>
 #include <limits>
+#include <initializer_list>
 
 static HorseInertiaPolicy::State Accelerate(float dt, float heading)
 {
@@ -13,8 +14,64 @@ static HorseInertiaPolicy::State Accelerate(float dt, float heading)
 	}
 	return state;
 }
+static float CanterRange(unsigned fps)
+{
+	HorseInertiaPolicy::CanterFlex flex;
+	float dt = 1.f / fps;
+	float low = 0, high = 0;
+	for (unsigned i = 0; i < 3 * fps; ++i) {
+		float angle = .36f + .17f * std::sin(i * dt * 11.31f);
+		flex.Step(std::sin(angle), std::cos(angle), dt);
+		if (!i) assert(flex.pitch == 0);
+		if (i < fps) continue;
+		low = std::fmin(low, flex.pitch);
+		high = std::fmax(high, flex.pitch);
+	}
+	for (unsigned i = 0; i < 2 * fps; ++i) flex.Step(.5f, .8660254f, dt);
+	assert(std::fabs(flex.pitch) < .0001f);
+	flex.Step(std::numeric_limits<float>::quiet_NaN(), .9f, dt);
+	assert(!flex.tracking && !flex.pitch);
+	flex.Step(.6f, .8f, dt);
+	assert(!flex.pitch);
+	flex.Step(.4f, .9f, .2f);
+	assert(!flex.tracking && !flex.pitch);
+	return high - low;
+}
+
+static float ShiftRange(unsigned fps, bool trot, float speed, float turn)
+{
+	HorseInertiaPolicy::WeightShift shift;
+	float dt = 1.f / fps;
+	float low = 0, high = 0, start = 0;
+	for (unsigned i = 0; i < 3 * fps; ++i) {
+		float phase = float(i % fps) / fps;
+		float previous = shift.roll;
+		shift.Step(phase, speed, trot, turn, dt);
+		if (i < fps) continue;
+		if (i == fps) start = shift.roll;
+		assert(std::fabs(shift.roll - previous) < .16f * dt);
+		low = std::fmin(low, shift.roll);
+		high = std::fmax(high, shift.roll);
+	}
+	assert(std::fabs(low + high) < .0003f);
+	assert(!speed || start > 0);
+	for (unsigned i = 0; i < fps / 2; ++i) shift.Step(-1, speed, trot, turn, dt);
+	assert(shift.roll == 0);
+	return high - low;
+}
+
 int main()
 {
+	float walk = ShiftRange(75, false, 94, 0);
+	float trot = ShiftRange(75, true, 217, 0);
+	assert(walk < .05f && walk > .03f && trot > .015f && trot < walk);
+	assert(!ShiftRange(75, false, 0, 0));
+	assert(ShiftRange(75, false, 20, 0) < walk / 2);
+	assert(ShiftRange(75, false, 94, .055f) < walk / 2);
+	for (unsigned fps : {30u, 60u, 144u}) assert(std::fabs(ShiftRange(fps, false, 94, 0) - walk) < .001f);
+	float reference = CanterRange(75);
+	assert(reference > .08f && reference < .15f);
+	for (unsigned fps : {30u, 60u, 144u}) assert(std::fabs(CanterRange(fps) - reference) < .005f);
 	auto coarse = Accelerate(1.f/30, 0), fine = Accelerate(1.f/144, 0), turned = Accelerate(1.f/60, 2);
 	assert(coarse.pitch.angle > .06f && std::fabs(coarse.roll.angle) < .00001f);
 	assert(std::fabs(coarse.pitch.angle-fine.pitch.angle) < .001f);

@@ -3,6 +3,7 @@
 #include "nvse/nvse/SafeWrite.h"
 #endif
 #include "SupportMeshWelding.h"
+#include "Config.h"
 #include "internal/SupportMeshWeldingLayout.h"
 #include "Log.h"
 #include <atomic>
@@ -15,7 +16,7 @@ namespace Drivables::SupportMeshWelding
 	static CallDetour s_detours[3];
 	static Process s_original[3] = {};
 	static std::atomic<hkpRigidBody*> s_body{nullptr};
-	static std::atomic<hkpRigidBody*> s_terrainBody{nullptr};
+	static std::atomic<hkpRigidBody*> s_packedBody{nullptr};
 	static std::atomic<bool> s_ready{false};
 	static std::atomic<unsigned> s_pairs{0}, s_supplied{0}, s_welded{0};
 	static std::atomic<unsigned> s_noTriangle{0}, s_noContainer{0}, s_noData{0};
@@ -25,15 +26,17 @@ namespace Drivables::SupportMeshWelding
 	static_assert(std::atomic<hkpRigidBody*>::is_always_lock_free);
 	static_assert(std::atomic<unsigned>::is_always_lock_free);
 
-	void Bind(hkpRigidBody* body, bool terrain)
+	void Bind(hkpRigidBody* body, const Config& cfg, bool supportRide)
 	{
-		s_terrainBody.store(terrain ? body : nullptr, std::memory_order_release);
+		if (!cfg.havokDrive || cfg.livingMount || cfg.trailer || !UsesTyreContact(cfg)) body = nullptr;
+		s_packedBody.store(supportRide || cfg.nativeTyreCollision ? body : nullptr, std::memory_order_release);
 		s_body.store(body, std::memory_order_release);
 	}
+
 	void Reset()
 	{
 		s_body.store(nullptr, std::memory_order_release);
-		s_terrainBody.store(nullptr, std::memory_order_release);
+		s_packedBody.store(nullptr, std::memory_order_release);
 	}
 
 	static const hkpRigidBody* Body(const hkCdBody* leaf)
@@ -62,8 +65,7 @@ namespace Drivables::SupportMeshWelding
 		auto* parent = leaf->parent->shape;
 		const auto triangleType = *reinterpret_cast<const UInt32*>(leaf->shape);
 		if (triangleType == kVtbl_hkpTriangleShape
-			&& *reinterpret_cast<const UInt32*>(parent) == kVtbl_hkpTriSampledHeightFieldBvTreeShape
-			&& s_terrainBody.load(std::memory_order_acquire) == bound) {
+			&& *reinterpret_cast<const UInt32*>(parent) == kVtbl_hkpTriSampledHeightFieldBvTreeShape) {
 			//0xdde880: cdecl(key, bv-tree, winding, word*); eax 0 succeeds, unlike the six-arg edge helper at 0xdde4c0
 			if (CdeclCall<UInt32>(0xDDE880, leaf->shapeKey, parent, kIgnoreWinding, &welding) != 0) {
 				s_noData.fetch_add(1, std::memory_order_relaxed);
@@ -72,7 +74,7 @@ namespace Drivables::SupportMeshWelding
 			terrain = true;
 			return reinterpret_cast<Triangle*>(leaf->shape);
 		}
-		if (triangleType != kVtbl_hkNormalTriangleShape) {
+		if (triangleType != kVtbl_hkNormalTriangleShape || s_packedBody.load(std::memory_order_acquire) != bound) {
 			s_noTriangle.fetch_add(1, std::memory_order_relaxed);
 			return nullptr;
 		}
@@ -153,7 +155,7 @@ namespace Drivables::SupportMeshWelding
 			s_original[i] = reinterpret_cast<Process>(s_detours[i].GetOverwrittenAddr());
 		}
 		s_ready.store(true, std::memory_order_release);
-		Log("support welding: native packed mesh and tyre terrain paths enabled at 3 calls");
+		Log("support welding: native packed mesh and player ground vehicle terrain paths enabled at 3 calls");
 		return true;
 	}
 

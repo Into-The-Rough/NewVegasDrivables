@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory(prefix='horse-guide-panel-') as directory:
     tmp = Path(directory)
     (tmp / 'Notice.inc').write_text(source[source.index('enum class NoticeEnd'):source.index('Notice s_notice;')] + 'Notice s_notice;\n')
     (tmp / 'Choice.inc').write_text('\n'.join(function(name) for name in
-                                            ('DrawChoice', 'OpenNotice', 'CloseChoice', 'UpdateChoiceInput')))
+                                            ('DrawChoice', 'FeatureNotice', 'OpenNotice', 'CloseChoice', 'UpdateChoiceInput')))
     for mode, flags in [('release', ['-O2']), ('sanitizers', ['-O1', '-g',
                        '-fsanitize=address,undefined', '-fno-omit-frame-pointer', '-no-pie'])]:
         binary = tmp / mode

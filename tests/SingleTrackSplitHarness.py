@@ -90,6 +90,8 @@ source = r'''
 #include "dynamics/CompliantSuspension.h"
 #include "dynamics/CompliantTyre.h"
 #include "dynamics/RoadHandling.h"
+#include "dynamics/EasyRoads.h"
+#include "drivables/HullStrikes.h"
 #include "dynamics/MotorcycleRoadRecovery.h"
 #include "dynamics/RestingSuspension.h"
 #include "dynamics/SuspensionContactShadow.h"
@@ -158,11 +160,13 @@ static TESObjectREFR vehicle;
 namespace Drivables {
  namespace SupportEnergyDiagnostics { void Observe(Part) {} void TraceWheel(const Wheel&) {} }
  namespace LooseBodies { bool SeeThrough(UInt8*,TESObjectREFR*) { return false; } }
- Config s_cfg;
+ Config s_cfg,s_cfgGlobal;
+ namespace HullStrikes { bool Eligible(const Config& c) {return !c.bicycle&&!c.motorcycle;} }
+ namespace EasyBikes { bool hold=false,active=false; bool Hold() {return hold;} bool Active() {return active;} UInt32 Preset(const Config& c) {return c.handlingPreset;} }
  namespace RideControls {enum class Action {Jump}; bool jump=false; bool Held(Action) {return jump;}}
  struct Session {
   bool flightAuthority=false,passiveMotion=false;
-  struct {bool raised=false,stoppie=false,backHeld=false,leanBack=false,gestureArmed=false;}motorcyclePitch;
+  struct {bool raised=false,stoppie=false,backHeld=false,leanBack=false,gestureArmed=false;}motorcyclePitch;struct {bool air=false;float remaining=0;}motorcycleLanding;
   struct {float speed=400;}planarMotion;
   SuspensionSprings::State springs;
  };

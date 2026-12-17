@@ -171,8 +171,9 @@ FAST_HOOF_FRAMES = {
 }
 ANIMATION_TEXT_KEYS = {name: () for name in FAST_HOOF_FRAMES}
 ANIMATION_TEXT_KEYS.update({
-	"attackleft.kf": ((0.466667, b"hit"),),
-	"attackright.kf": ((0.533333, b"hit"),),
+	#left and right need the chain note before the engine accepts end
+	"attackleft.kf": ((0.466667, b"hit"), (30 / 30, b"a:R")),
+	"attackright.kf": ((0.533333, b"hit"), (35 / 30, b"a:L")),
 	"attackpower.kf": ((1.1, b"hit"),),
 	"mtidle.kf": ((0.5, b"Enum: Idle"),),
 	"locomotion/mtforward.kf": (

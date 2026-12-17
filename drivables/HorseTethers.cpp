@@ -5,12 +5,15 @@
 #include "nvse/GameData.h"
 #include "nvse/PluginAPI.h"
 #include "HorseTethers.h"
+#include "HorseTetherRest.h"
 #include "HorseCamp.h"
 #include "HorseIdlePolicy.h"
 #include "HorseSocial.h"
 #include "HorseVoice.h"
 #include "HorseAppearance.h"
 #include "HorseMount.h"
+#include "VehicleProfiles.h"
+#include "MountNoun.h"
 #include "CompanionMounts.h"
 #include "SceneApi.h"
 #include "SceneQueries.h"
@@ -48,6 +51,7 @@ namespace Drivables::HorseTethers
 		float postSide = 1.0f;
 		float idleTimer = 0;
 		UInt32 idleCycle = 0;
+		UInt32 idleSerial = 0;
 		NiNode* sceneRoot = nullptr;
 		NiAVObject* leadShape = nullptr;
 		NiAVObject* leadHead = nullptr;
@@ -172,13 +176,18 @@ namespace Drivables::HorseTethers
 			? (TESObjectREFR*)form : nullptr;
 	}
 
+	static NiAVObject* FindNode(NiNode* root, const char* name)
+	{
+		return root
+			? (NiAVObject*)((UInt8 * (__cdecl*)(UInt8*, const char*))
+					  kAddr_GetObjectByName)((UInt8*)root, name)
+			: nullptr;
+	}
+
 	static void SetTetherLeadHidden(Actor* horse, bool hidden)
 	{
 		NiNode* root = horse ? horse->GetRefNiNode() : nullptr;
-		NiAVObject* lead = root
-			? (NiAVObject*)((UInt8*(__cdecl*)(UInt8*, const char*))
-				kAddr_GetObjectByName)((UInt8*)root, "Tether Lead")
-			: nullptr;
+		NiAVObject* lead = FindNode(root, "Tether Lead");
 		if (!lead || !lead->GetTriShape()) return;
 		bool current = (lead->m_flags & NiAVObject::kNiFlag_Hidden) != 0;
 		if (current == hidden) return;
@@ -340,8 +349,7 @@ namespace Drivables::HorseTethers
 		bool rootChanged = root != row.sceneRoot;
 		row.sceneRoot = root;
 		auto find = [root](const char* name) {
-			return (NiAVObject*)((UInt8*(__cdecl*)(UInt8*, const char*))
-				kAddr_GetObjectByName)((UInt8*)root, name);
+			return FindNode(root, name);
 		};
 		row.leadShape = find("Tether Lead");
 		row.leadHead = find("Reins_Bn_Head_L");
@@ -412,9 +420,13 @@ namespace Drivables::HorseTethers
 
 	static void UpdateTetheredHorsePresentations(float dt, const SceneQueries::Context& context)
 	{
-		for (auto& entry : s_tetheredHorses) {
-			Actor* horse = ResolveTetheredHorse(entry.first);
-			TetheredHorse& row = entry.second;
+		static UInt32 serial = 0;
+		auto it = s_tetheredHorses.begin();
+		auto remaining = s_tetheredHorses.size();
+		while (it != s_tetheredHorses.end() && remaining--) {
+			UInt32 id = it->first;
+			TetheredHorse& row = (it++)->second;
+			Actor* horse = ResolveTetheredHorse(id);
 			TESObjectREFR* post = ResolveTetherPost(row.postRefID);
 			if (!horse || horse->IsDeleted() || horse->GetDead()
 				|| !IsPost(post)) continue;
@@ -428,7 +440,7 @@ namespace Drivables::HorseTethers
 				if (stop) { HorseMount::StopTetherIdle(horse); return; }
 				continue;
 			}
-			if (HorseMount::FeedIdleActive(horse) || HorsePettingActive(horse->refID)) continue;
+			if (HorseMount::FeedIdleActive(horse) || HorsePettingActive(id)) continue;
 			if (!row.idleScheduled) {
 				row.idleScheduled = true;
 				row.idleTimer = TetherIdleDelay(horse->refID, row.idleCycle, true);
@@ -437,29 +449,38 @@ namespace Drivables::HorseTethers
 				row.idleTimer -= dt;
 				if (row.idleTimer > 0 && HorseMount::TetherIdleActive(horse))
 					continue;
-				HorseMount::StopTetherIdle(horse);
 				row.idleRequested = false;
-				row.idleTimer = TetherIdleDelay(horse->refID, row.idleCycle, false);
+				row.idleTimer = TetherIdleDelay(id, row.idleCycle, false);
+				HorseMount::StopTetherIdle(horse);
+				it = s_tetheredHorses.upper_bound(id);
 				continue;
 			}
 			row.idleTimer -= dt;
 			if (row.idleTimer > 0) continue;
 			UInt32 variation = TetherIdleVariation(horse->refID, row.idleCycle);
-			if (HorseMount::PlayTetherIdle(horse, variation)) {
+			UInt32 request = row.idleSerial = ++serial;
+			bool played = HorseMount::PlayTetherIdle(horse, variation);
+			auto found = s_tetheredHorses.find(id);
+			if (found == s_tetheredHorses.end() || found->second.idleSerial != request || ResolveTetheredHorse(id) != horse) {
+				it = s_tetheredHorses.upper_bound(id);
+				continue;
+			}
+			auto& current = found->second;
+			if (played) {
+				current.idleRequested = true;
+				current.idleTimer = HorseMount::TetherIdleSeconds(variation) + 0.5f;
+				current.idleCycle++;
 				char voiced[260];
 				if (variation == 0)
 					PlayOneShotVol(
-						HorseVoice::Path(horse, "Data\\Sound\\fx\\drivables\\hap_horse\\idle\\head_shake.wav", voiced),
+						HorseVoice::Route(horse, "Data\\Sound\\fx\\drivables\\hap_horse\\idle\\head_shake.wav", voiced, true),
 						0.85f, &horse->position);
 				else if (variation == 1 || variation == 2)
 					PlayOneShotVol(
-						HorseVoice::Path(horse, "Data\\Sound\\fx\\drivables\\hap_horse\\idle\\nose.wav", voiced),
+						HorseVoice::Route(horse, "Data\\Sound\\fx\\drivables\\hap_horse\\idle\\nose.wav", voiced, true),
 						0.65f, &horse->position);
-				row.idleRequested = true;
-				row.idleTimer = HorseMount::TetherIdleSeconds(variation) + 0.5f;
-				row.idleCycle++;
-			}
-			else row.idleTimer = 0.5f;
+			} else current.idleTimer = 0.5f;
+			it = s_tetheredHorses.upper_bound(id);
 		}
 	}
 
@@ -563,6 +584,17 @@ namespace Drivables::HorseTethers
 		return horseRefID && s_tetheredHorses.find(horseRefID) != s_tetheredHorses.end();
 	}
 
+	UInt32 ListTethered(UInt32* out, UInt32 capacity)
+	{
+		if (!out || !capacity) return 0;
+		UInt32 count = 0;
+		for (const auto& entry : s_tetheredHorses) {
+			if (count >= capacity) break;
+			out[count++] = entry.first;
+		}
+		return count;
+	}
+
 	bool Attach(UInt32 horseRefID, UInt32 postRefID,
 		bool (*isDriving)(UInt32), const SceneQueries::Context& context)
 	{
@@ -582,6 +614,7 @@ namespace Drivables::HorseTethers
 		TetheredHorse row;
 		row.postRefID = postRefID;
 		row.savedLifeState = Actor::kLifeState_Alive;
+		HorseTetherRest::BeginHitch(horseRefID);
 		s_tetheredHorses[horseRefID] = row;
 		PositionTetheredHorse(horse, post, s_tetheredHorses[horseRefID], context);
 		horse = ResolveTetheredHorse(horseRefID);
@@ -606,15 +639,13 @@ namespace Drivables::HorseTethers
 
 	bool ReleaseRide(UInt32 horseRefID)
 	{
-		auto found = s_tetheredHorses.find(horseRefID);
-		if (found == s_tetheredHorses.end()) return false;
+		auto row = s_tetheredHorses.extract(horseRefID);
+		if (row.empty()) return false;
 		Actor* horse = ResolveTetheredHorse(horseRefID);
-		UInt8 state = found->second.savedLifeState;
-		ClearTetherPresentation(horse, found->second);
-		s_tetheredHorses.erase(found);
-		horse = ResolveTetheredHorse(horseRefID);
+		ClearTetherPresentation(horse, row.mapped());
+		if (ResolveTetheredHorse(horseRefID) != horse || Contains(horseRefID)) return false;
 		if (horse && !horse->IsDeleted() && !horse->GetDead())
-			SetVehicleLifeState(horse, state);
+			SetVehicleLifeState(horse, row.mapped().savedLifeState);
 		return true;
 	}
 
@@ -625,17 +656,60 @@ namespace Drivables::HorseTethers
 		if (found == s_tetheredHorses.end()) return false;
 		UInt32 horseRefID = horse->refID;
 		UInt32 postRefID = found->second.postRefID;
-		UInt8 state = found->second.savedLifeState;
-		TESObjectREFR* post = ResolveTetherPost(found->second.postRefID);
+		TESObjectREFR* post = ResolveTetherPost(postRefID);
 		NiVector3 soundAt = post ? post->position : horse->position;
-		ClearTetherPresentation(horse, found->second);
-		s_tetheredHorses.erase(found);
-		if (!horse->IsDeleted() && !horse->GetDead()) SetVehicleLifeState(horse, state);
+		char untethered[64];
+		const char* message = MountNoun::Expand("{Mount} untethered.", MountNounOf(horse), untethered);
+		if (!ReleaseRide(horseRefID)) return false;
 		ContextActionAudio::PlayAt(soundAt, ContextActionAudio::Cue::Untether);
-		CornerMessage("Horse untethered.");
+		CornerMessage(message);
 		Log("tether: released horse %08X", horseRefID);
 		CompanionMounts::LeaderUntethered(horseRefID, postRefID);
 		return true;
+	}
+
+	bool HasLeadRope(TESObjectREFR* mount)
+	{
+		NiNode* root = mount ? mount->GetRefNiNode() : nullptr;
+		NiAVObject* shape = FindNode(root, "Tether Lead");
+		return shape && shape->GetTriShape() && FindNode(root, "Reins_Bn_Head_L")
+			&& FindNode(root, "Reins_Bn_Neck_L") && FindNode(root, "Reins_Bn_Hand_L");
+	}
+
+	bool UpdateLeadRope(Actor* horse, const NiVector3& anchor, float sag)
+	{
+		if (!horse || horse->IsDeleted() || horse->GetDead() || Contains(horse->refID))
+			return false;
+		NiNode* root = horse->GetRefNiNode();
+		if (!root) return false;
+		NiAVObject* shape = FindNode(root, "Tether Lead");
+		NiAVObject* headNode = FindNode(root, "Reins_Bn_Head_L");
+		NiAVObject* middleNode = FindNode(root, "Reins_Bn_Neck_L");
+		NiAVObject* endNode = FindNode(root, "Reins_Bn_Hand_L");
+		if (!shape || !shape->GetTriShape() || !headNode || !middleNode || !endNode) {
+			SetTetherLeadHidden(horse, true);
+			return false;
+		}
+		HorseAppearance::SetTetherBridle(horse, true);
+		NiVector3 head = headNode->m_transformWorld.translate;
+		NiVector3 middle = {
+			head.x + (anchor.x - head.x) * 0.52f,
+			head.y + (anchor.y - head.y) * 0.52f,
+			head.z + (anchor.z - head.z) * 0.52f - sag};
+		if (!SetTetherNodeWorld(middleNode, middle)
+			|| !SetTetherNodeWorld(endNode, anchor)) {
+			SetTetherLeadHidden(horse, true);
+			return false;
+		}
+		SetTetherLeadHidden(horse, false);
+		return true;
+	}
+
+	void ClearLeadRope(Actor* horse)
+	{
+		if (!horse || Contains(horse->refID)) return;
+		SetTetherLeadHidden(horse, true);
+		HorseAppearance::SetTetherBridle(horse, false);
 	}
 
 	void Forget(UInt32 refID)
@@ -692,6 +766,7 @@ namespace Drivables::HorseTethers
 		TetheredHorse row;
 		row.postRefID = pending.postRefID;
 		row.savedLifeState = pending.savedLifeState;
+		HorseTetherRest::BeginHitch(horseRefID);
 		s_tetheredHorses[horseRefID] = row;
 		TetheredHorse& stored = s_tetheredHorses[horseRefID];
 		PositionTetheredHorse(horse, post, stored, context);
@@ -699,7 +774,8 @@ namespace Drivables::HorseTethers
 		UpdateTetherLead(horse, post, stored);
 		PlayOneShotVol("Data\\Sound\\fx\\drivables\\hap_horse\\tether.wav",
 			1.0f, &post->position);
-		CornerMessage("Horse tethered.");
+		char tethered[64];
+		CornerMessage(MountNoun::Expand("{Mount} tethered.", MountNounOf(horse), tethered));
 		Log("tether: horse %08X secured at post %08X", horseRefID, pending.postRefID);
 	}
 

@@ -37,6 +37,8 @@ struct ActorMover {
  void ForceMoveMode(unsigned flags){forcedMoveMode=true;forcedMovementFlags=flags;++requests;}
 };
 struct Actor {unsigned refID=42;ActorMover* actorMover=nullptr;};
+namespace HorseLead { unsigned led=0; bool OwnsMovement(unsigned id){return led && id==led;} }
+namespace CowboyLasso { bool OwnsHorseMovement(unsigned){return false;} }
 unsigned calls=0;
 unsigned Original(Actor* actor){++calls;return actor&&actor->actorMover?actor->actorMover->movementFlags2:0;}
 auto s_original=Original;
@@ -74,6 +76,7 @@ int main(){
  s_livingMountRootMotionRefIDs[0]=0;s_livingMountRootMotionRefIDs[8]=42;
  SetLivingMountMoveMode(&actor,LivingMount::kIdleGroup);assert(PickMovementFlags(&actor,nullptr)==physical);
  s_livingMountRootMotionRefIDs[8]=0;assert(PickMovementFlags(&actor,nullptr)==(walk|physical));
+ HorseLead::led=42;assert(PickMovementFlags(&actor,nullptr)==physical);HorseLead::led=0;
  mover.forcedMoveMode=false;assert(PickMovementFlags(&actor,nullptr)==(walk|physical));
  actor.actorMover=nullptr;assert(!SetLivingMountMoveMode(&actor,0)&&PickMovementFlags(&actor,nullptr)==0);
  assert(PickMovementFlags(nullptr,nullptr)==0&&calls>120);

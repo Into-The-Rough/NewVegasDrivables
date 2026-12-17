@@ -134,8 +134,10 @@ def mass_properties(vertices, hull):
     return mass, np.array(center), np.array(inertia)
 
 
-def rebuild(vehicle, check):
+def rebuild(vehicle, check, *, folder=None):
     live_path, wreck_path = paths(vehicle)
+    if folder is not None:
+        live_path, wreck_path = folder / live_path.name, folder / wreck_path.name
     live, wreck = load(live_path), load(wreck_path)
     root = wreck.roots[0]
     assert root.rotation.is_identity() and root.scale == 1

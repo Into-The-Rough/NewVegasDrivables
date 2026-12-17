@@ -78,6 +78,11 @@ int main()
 		auto oldTurn = RunPoweredTurn(profile, BuildDynamicsParameters(old), c.gripSoft, 75);
 		printf("%s old tune: slip %.2f m/s, beta %.2f deg\n", profile.section.c_str(), oldTurn.slip, oldTurn.beta);
 		assert(p.engineTorque == 28 && p.tractionControl && p.gearCount == 1);
+		auto bench = BuildParameters(profile, c.qualifiedForms);
+		assert(bench.engineTorque == p.engineTorque && bench.engineInertia == p.engineInertia);
+		assert(bench.engineFriction == p.engineFriction && bench.engineFrictionRPM == p.engineFrictionRPM);
+		assert(bench.engineIdleTorque == p.engineIdleTorque && bench.engineIdleGain == p.engineIdleGain);
+		assert(std::fabs(p.engineInertia - (0.32f + 28 * 0.0002f) * (28.0f / 110.0f)) < 0.0001f);
 		assert(NetEngineTorque(p, 5000, 1, false) > 15);
 		assert(c.seatFwdOffset < c.driverSeatFwd - 30);
 		assert(c.seatZOffset + c.camOffsetZ >= -10 && c.seatZOffset + c.camOffsetZ <= 10);

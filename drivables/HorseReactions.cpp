@@ -8,11 +8,15 @@
 #include "HorseMovingCare.h"
 #include "HorseVoice.h"
 #include "HorseMount.h"
+#include "HorseLife.h"
 #include "HorseOwnership.h"
 #include "HorseAppearance.h"
 #include "SceneApi.h"
+#include "VehicleProfiles.h"
+#include "MountNoun.h"
 #include "Log.h"
 #include <cmath>
+#include <cstdio>
 
 namespace Drivables { void PlayerMessage(const char* message); }
 
@@ -26,6 +30,7 @@ namespace Drivables::HorseReactions
 		Cue pending = None, active = None;
 		float deadline = 0, elapsed = 0, calmElapsed = 0;
 		float quiet = 8;
+		HorseReactionAnimation::Clip mountedAlarm = HorseReactionAnimation::SpookFront;
 		bool sounded = false, reassuring = false, wrist = false, wristDone = false, still = false;
 		bool pendingCalms = false, careCalms = false;
 		bool visible = false, responseDone = false, gestureRequested = false, contactFoley = false;
@@ -51,7 +56,14 @@ namespace Drivables::HorseReactions
 		auto* form = LookupForm(id);
 		auto* horse = form && form->IsActor() ? (Actor*)form : nullptr;
 		return horse && !horse->IsDeleted() && !horse->GetDisabled() && !horse->GetDead()
-			&& horse->baseForm && HorseAppearance::IsBase(horse->baseForm->refID) ? horse : nullptr;
+				&& horse->baseForm && HorseAppearance::IsBase(horse->baseForm->refID)
+			? horse
+			: nullptr;
+	}
+	static const char* Named(unsigned id, const char* text)
+	{
+		static char s_text[96];
+		return MountNoun::Expand(text, MountNounOf(Resolve(id)), s_text);
 	}
 	static void Queue(State& state, Cue cue, bool calms = false)
 	{
@@ -72,14 +84,46 @@ namespace Drivables::HorseReactions
 	}
 	void Touch(unsigned id) { if (auto* state = Get(id)) Queue(*state, Care, true); }
 	void Greet(unsigned id) { if (auto* state = Get(id)) Queue(*state, Greeting); }
-	void Frighten(unsigned id, float strength)
+	void Frighten(unsigned id, float strength, int threatSide)
 	{
 		auto* state = Get(id);
 		if (!state) return;
 		if (std::isfinite(strength) && strength > 0) state->quiet = 0;
 		auto traits = HorseOwnership::Experience(id);
-		if (HorseReactionPolicy::Stimulus(state->policy, strength, traits.nerve, HorseExperiencePolicy::Bond(traits))) Queue(*state, Alarm);
+		if (HorseReactionPolicy::Stimulus(state->policy, strength, traits.nerve, HorseExperiencePolicy::Bond(traits))) {
+			using namespace HorseReactionAnimation;
+			state->mountedAlarm = threatSide < 0 ? SpookLeft : threatSide > 0 ? SpookRight
+																			  : SpookFront;
+			Queue(*state, Alarm);
+		}
 	}
+	bool VoicePreferred(unsigned id, const HorseMount::ReactionRide& ride, bool danger)
+	{
+		if (danger || ride.careBlock == HorseMount::CareBlock::Weapon || ride.careBlock == HorseMount::CareBlock::FirstPerson
+			|| (ride.gait >= HorseLife::Gallop && ride.gait <= HorseLife::SprintRight)) return true;
+		for (const auto& state : s_states)
+			if (state.id == id) return state.pending == Alarm || state.active == Alarm;
+		return false;
+	}
+
+	bool VoiceCalm(unsigned id, unsigned rider, bool bolting)
+	{
+		if (s_busy || !id || !rider) return false;
+		s_busy = true;
+		struct Guard {
+			~Guard() { s_busy = false; }
+		} guard;
+		auto ride = HorseMount::ReactionState(id);
+		if ((!ride.safe && !bolting) || ride.rider != rider) return false;
+		auto* state = Get(id);
+		if (!state || !HorseReactionPolicy::Calm(state->policy)) return false;
+		unsigned epoch = s_epoch;
+		HorseVoice::Foley(rider, "Data\\Sound\\fx\\drivables\\rider\\soothe.wav", .85f);
+		if (epoch != s_epoch) return false;
+		Log("horse calm: %08X rider %08X vocal arousal %.2f", id, rider, state->policy.arousal);
+		return HorseMount::ReactionState(id).rider == rider;
+	}
+
 	bool MovingPat(unsigned id, unsigned rider)
 	{
 		if (s_busy) return false;
@@ -88,15 +132,16 @@ namespace Drivables::HorseReactions
 		auto* state = Get(id);
 		auto ride = HorseMount::ReactionState(id);
 		const char* blocked = nullptr;
-		if (!state || !rider || ride.rider != rider) blocked = "You cannot reassure this horse right now.";
-		else if (state->reassuring) blocked = "You are already reassuring your horse.";
-		else if (ride.careBlock == HorseMount::CareBlock::Weapon) blocked = "Holster your weapon to reassure your horse.";
-		else if (ride.careBlock == HorseMount::CareBlock::FirstPerson) blocked = "Use third person to reassure your horse while riding.";
-		else if (ride.careBlock != HorseMount::CareBlock::None) blocked = "Wait until you and the horse are safe to reassure it.";
-		else if (state->policy.calmCooldown > 0) blocked = "Give your horse a moment before reassuring it again.";
-		else if (state->pending != None || state->active != None) blocked = "Your horse is responding. Give it a moment.";
-		else if (HorseMovingCare::OwnsPose(id, rider)) blocked = "Finish the pat before reassuring your horse again.";
+		if (!state || !rider || ride.rider != rider) blocked = "You cannot reassure this {mount} right now.";
+		else if (state->reassuring) blocked = "You are already reassuring your {mount}.";
+		else if (ride.careBlock == HorseMount::CareBlock::Weapon) blocked = "Holster your weapon to reassure your {mount}.";
+		else if (ride.careBlock == HorseMount::CareBlock::FirstPerson) blocked = "Use third person to reassure your {mount} while riding.";
+		else if (ride.careBlock != HorseMount::CareBlock::None) blocked = "Wait until you and the {mount} are safe to reassure it.";
+		else if (state->policy.calmCooldown > 0) blocked = "Give your {mount} a moment before reassuring it again.";
+		else if (state->pending != None || state->active != None) blocked = "Your {mount} is responding. Give it a moment.";
+		else if (HorseMovingCare::OwnsPose(id, rider)) blocked = "Finish the pat before reassuring your {mount} again.";
 		if (blocked) {
+			blocked = Named(id, blocked);
 			Log("horse calm: %08X refused: %s", id, blocked);
 			PlayerMessage(blocked);
 			return false;
@@ -113,7 +158,7 @@ namespace Drivables::HorseReactions
 		Queue(*state, Reassurance);
 		Log("horse calm: %08X requested rider %08X gait %u; visible pat %u", id, rider, ride.gait, state->visible ? 1u : 0u);
 		unsigned epoch = s_epoch;
-		PlayerMessage("Reassuring your horse...");
+		PlayerMessage(Named(id, "Reassuring your {mount}..."));
 		return epoch == s_epoch;
 	}
 	bool Reassuring(unsigned id)
@@ -123,6 +168,9 @@ namespace Drivables::HorseReactions
 	}
 	static void FinishReassurance(State& state, bool complete, const char* reason, bool immediate = true)
 	{
+		char said[96];
+		snprintf(said, sizeof(said), "%s", reason);
+		reason = said;
 		unsigned id = state.id, rider = state.rider, epoch = s_epoch;
 		bool wrist = state.wrist, head = !complete && state.active == Reassurance;
 		auto gestureResult = state.gestureResult;
@@ -145,10 +193,11 @@ namespace Drivables::HorseReactions
 		HorseAffinity::CompleteCare(id, affinityToken, rewardComplete);
 		if (epoch != s_epoch) return;
 		const char* outcome = gestureResult == HorseMovingCare::Result::Cancelled
-			? "You reassured your horse. The pat was interrupted."
+			? "You reassured your {mount}. The pat was interrupted."
 			: gestureResult == HorseMovingCare::Result::Unavailable
-				? "You reassured your horse. You couldn't pat it." : "You reassured your horse.";
-		PlayerMessage(complete ? outcome : reason);
+			? "You reassured your {mount}. You couldn't pat it."
+			: "You reassured your {mount}.";
+		PlayerMessage(complete ? Named(id, outcome) : reason);
 	}
 	static void SoundCue(unsigned id, Cue cue, bool stroke = true, bool brushing = false)
 	{
@@ -222,11 +271,11 @@ namespace Drivables::HorseReactions
 				const char* cancel = nullptr;
 				if (ride.rider != state.rider || ride.careBlock != HorseMount::CareBlock::None)
 					cancel = "Reassurance interrupted.";
-				else if (state.pending == Alarm) cancel = "Your horse was startled. Reassurance interrupted.";
+				else if (state.pending == Alarm) cancel = Named(state.id, "Your {mount} was startled. Reassurance interrupted.");
 				else if ((!state.responseDone && ((state.active != Reassurance && state.pending != Reassurance)
 					|| (state.active == Reassurance && response < 0)))
 					|| state.calmElapsed > (state.gestureRequested ? 12.f : kResponseTimeout))
-					cancel = "Your horse couldn't respond. Try again.";
+					cancel = Named(state.id, "Your {mount} couldn't respond. Try again.");
 				bool complete = !cancel && state.responseDone && !state.visible;
 				if (!cancel && state.gestureRequested && !state.contactFoley
 					&& (HorseMovingCare::ContactReached(state.id, state.rider) || gestureResult == HorseMovingCare::Result::Completed)) {
@@ -244,6 +293,11 @@ namespace Drivables::HorseReactions
 					if (epoch != s_epoch) return;
 					if (started) { state.wrist = true; state.gait = ride.gait; }
 				}
+				if (epoch != s_epoch) return;
+			}
+			if (state.pending == Alarm && state.active != None && state.active != Alarm) {
+				state.active = None;
+				Stop(state.id, Head, .12f);
 				if (epoch != s_epoch) return;
 			}
 			if (state.active != None) {
@@ -267,9 +321,11 @@ namespace Drivables::HorseReactions
 					Cue cue = state.pending;
 					bool still = ride.still && !ride.rider;
 					Clip clip = cue == Reassurance ? CareRide : cue == Care ? (still ? CareStill : CareRide)
-						: cue == Alarm ? (still ? AlarmStill : AlarmRide)
-						: cue == Greeting && still ? HorseReactionAnimation::Greeting
-						: still ? RecoveryStill : RecoveryRide;
+						: cue == Alarm                                      ? (ride.rider ? state.mountedAlarm : still ? AlarmStill
+																													   : AlarmRide)
+						: cue == Greeting && still                          ? HorseReactionAnimation::Greeting
+						: still                                             ? RecoveryStill
+																			: RecoveryRide;
 					if (ride.rider && (cue == Care || cue == Reassurance))
 						clip = HorseAffinity::Get(state.id).stage >= HorseAffinityPolicy::Trusted ? MountedRelax : MountedAttend;
 					if (Start(state.id, clip) && epoch == s_epoch) {

@@ -19,7 +19,7 @@ ESP = ROOT / "dist/New Vegas Drivables.esm"
 WORLD = ROOT / "dist/world_blobs/thunderdome_WRLD.bin"
 GRINDS = ROOT / "mod/config/drivables/grinds/thunderdome.txt"
 #the rides left at the park's edge, on their DrivablesNVSE records
-RIDES = {"TDSkateparkBoardREF": 0x01000AEF, "TDSkateparkBicycleREF": 0x01000AE6}
+RIDES = {"TDSkateparkBoardREF": 0x01000AEF, "TDSkateparkBicycleREF": 0x01000AE6, "TDSkateparkBmxREF": 0x01000E4B}
 #the tallest rail a board can come down onto from a ramp's lip or a charged ollie, game units over the slab
 RAIL_REACH = 260.0
 #game units between the points under a grind line that are checked for an open gap, how near its ends they start,

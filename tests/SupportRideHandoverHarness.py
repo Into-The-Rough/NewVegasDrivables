@@ -48,6 +48,8 @@ fixture = r'''
 #include "dynamics/CompliantSuspension.h"
 #include "dynamics/CompliantTyre.h"
 #include "dynamics/RoadHandling.h"
+#include "dynamics/EasyRoads.h"
+#include "drivables/HullStrikes.h"
 #include "dynamics/MotorcycleRoadRecovery.h"
 #include "dynamics/RestingSuspension.h"
 #include "dynamics/SuspensionContactShadow.h"
@@ -127,9 +129,11 @@ static TESObjectREFR vehicle;
 namespace Drivables {
  namespace SupportEnergyDiagnostics { Wheel captured[4]; void Observe(Part) {} void TraceWheel(const Wheel& w) {captured[w.index]=w;} }
  namespace LooseBodies { bool SeeThrough(UInt8*,TESObjectREFR*) { return false; } }
- Config s_cfg;
+ Config s_cfg,s_cfgGlobal;
+ namespace HullStrikes { bool Eligible(const Config& c) {return !c.bicycle&&!c.motorcycle;} }
+ namespace EasyBikes { bool hold=false,active=false; bool Hold() {return hold;} bool Active() {return active;} UInt32 Preset(const Config& c) {return c.handlingPreset;} }
  namespace RideControls {enum class Action {Jump}; bool jump=false; bool Held(Action) {return jump;}}
- struct Session {bool flightAuthority=false,passiveMotion=false;struct {bool raised=false,stoppie=false,backHeld=false,leanBack=false,gestureArmed=false;}motorcyclePitch;struct {float speed=400;}planarMotion;};
+ struct Session {bool flightAuthority=false,passiveMotion=false;struct {bool raised=false,stoppie=false,backHeld=false,leanBack=false,gestureArmed=false;}motorcyclePitch;struct {bool air=false;float remaining=0;}motorcycleLanding;struct {float speed=400;}planarMotion;};
  Session s_playerSession,otherSession;Session* s_cur=&s_playerSession;
  UInt8* s_hkBody=reinterpret_cast<UInt8*>(&rigid);
  NiAVObject* s_hkRoot=&node;
@@ -793,6 +797,14 @@ int main() {
  CheckLoadedRoadRecovery();
  CheckContactDamper();
  CheckCompliantStops();
+ {
+  Prepare(3,0,30,15);SupportRide::Reset();Step(false);
+  assert(SupportRide::Engaged() && SupportRide::EasyLevel(&rigid)==0);
+  s_cfgGlobal.easyRoads=true;frame++;Step(false);
+  assert(SupportRide::EasyLevel(&rigid)==1 && SupportRide::EasyLevel(&replacement)==0);
+  s_airborne=true;frame++;Step(false);assert(SupportRide::EasyLevel(&rigid)==0);
+  s_airborne=false;s_cfgGlobal.easyRoads=false;
+ }
 }
 '''
 

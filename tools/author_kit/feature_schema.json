@@ -1,6 +1,6 @@
 {
   "source": "drivables/VehicleFeatureDefinitions.cpp",
-  "sha256": "efd41d73eec8db78dace14c3726a4559fc58605fea750a73123c0171a856d952",
+  "sha256": "15c812aed54e2da9001e88d8304037618d4e83d294d61bb88185a81717444851",
   "groups": [
     "Idle",
     "SteerLStart",
@@ -146,8 +146,16 @@
       }
     },
     "Transition": {
+      "sMountPath": {
+        "method": "Resource",
+        "required": true
+      },
       "fMountSeconds": {
         "method": "Positive",
+        "required": true
+      },
+      "sDismountPath": {
+        "method": "Resource",
         "required": true
       },
       "fDismountSeconds": {
@@ -427,6 +435,54 @@
         "method": "Values<3>",
         "count": 3,
         "required": true
+      },
+      "sParts": {
+        "method": "Ref",
+        "required": true
+      }
+    },
+    "SteeringWheel": {
+      "sNode": {
+        "method": "Text",
+        "required": true
+      },
+      "fLockDegrees": {
+        "method": "Positive",
+        "required": true
+      },
+      "sParts": {
+        "method": "Ref",
+        "required": true
+      }
+    },
+    "Gauge": {
+      "sNode": {
+        "method": "Text",
+        "required": true
+      },
+      "sReading": {
+        "method": "Text",
+        "required": true
+      },
+      "fMaximum": {
+        "method": "Positive",
+        "required": true
+      },
+      "sUnits": {
+        "method": "Text",
+        "required": false
+      },
+      "sMotion": {
+        "method": "Text",
+        "required": false
+      },
+      "fStart": {
+        "method": "Number",
+        "required": false
+      },
+      "fSweep": {
+        "method": "Number",
+        "required": false
       },
       "sParts": {
         "method": "Ref",

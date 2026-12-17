@@ -61,6 +61,10 @@ namespace Drivables::VehicleAwards {
 
 	static void Acknowledge()
 	{
+		if (AwardNotification::DismissIfDisabled()) {
+			s_state.shown = s_state.earned;
+			return;
+		}
 		uint32_t token = AwardNotification::TakeShown();
 		if (token && token <= 11) s_state.shown |= uint16_t((1u << (token - 1)) & s_state.earned);
 	}
@@ -68,6 +72,7 @@ namespace Drivables::VehicleAwards {
 	static void QueueNotices()
 	{
 		if (s_loading || s_state.invalid) return;
+		Acknowledge();
 		for (uint8_t i = 0; i < 11; ++i) {
 			if (!(s_state.earned & ~s_state.shown & (1u << i))) continue;
 			const char* name = i < P::Count ? kRewards[i].name : kExternalNames[i - P::Count];
@@ -133,14 +138,16 @@ namespace Drivables::VehicleAwards {
 		if (!acquired) {
 			s_state.awards[P::Khan] = P::Available;
 			s_state.earned &= uint16_t(~(1u << P::Khan));
+			s_state.shown &= s_state.earned;
 		}
 		s_claiming = false;
 	}
 
 	void Update(float dt)
 	{
-		if (s_loading || !s_bound || s_state.invalid || s_updating) return;
+		if (s_loading || s_state.invalid || s_updating) return;
 		Acknowledge();
+		if (!s_bound) return;
 		if (!std::isfinite(dt) || dt < 0) dt = 0;
 		s_wait -= dt;
 		if (s_wait > 0) return;

@@ -38,7 +38,7 @@ def main():
 		fail('Death Car door regions do not reach the current collision shell')
 	count = 0
 	for vehicle, expected_mass in SPECS.items():
-		for side in (("left",) if vehicle == "patrol_car" else ("left", "right")):
+		for side in ("left", "right"):
 			count += 1
 			path = ROOT / "mod" / "meshes" / "drivables" / vehicle \
 				/ f"{vehicle}_door_{side}.nif"

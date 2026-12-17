@@ -32,6 +32,7 @@ static TESObjectREFR* current=nullptr;
 static TESObjectREFR* LookupForm(UInt32 id){return current&&id==current->refID?current:nullptr;}
 static UInt8 LampMaskFor(UInt32 id){auto ref=LookupForm(id);return ref?ref->broken:0;}
 namespace BodyDeformation {UInt8 HiddenHeadlamps(TESObjectREFR* ref){return ref->dented;}}
+namespace ScrapyardCrusher {bool active=false;bool Pressing(TESObjectREFR*){return active;}}
 static unsigned updates=0;
 static UInt8* GetVehicleNode(TESObjectREFR* ref){return ref->loaded?(UInt8*)ref:nullptr;}
 static UInt8* Find(UInt8* root,const char* name){
@@ -61,6 +62,10 @@ int main(){
  patrol.dented=0;RefreshBodyHeadlamps(1);
  assert(patrol.left.m_flags==14&&patrol.right.m_flags==14);
  patrol.broken=0;RefreshBodyHeadlamps(1);
+ assert(patrol.left.m_flags==15&&patrol.right.m_flags==15);
+ ScrapyardCrusher::active=true;RefreshBodyHeadlamps(1);
+ assert(patrol.left.m_flags==14&&patrol.right.m_flags==14&&!patrol.broken);
+ ScrapyardCrusher::active=false;RefreshBodyHeadlamps(1);
  assert(patrol.left.m_flags==15&&patrol.right.m_flags==15);
  patrol.dented=1;BreakBodyHeadlamps(1,1);RefreshBodyHeadlamps(1);
  assert(kills==1&&patrol.left.m_flags==15&&patrol.right.m_flags==15);

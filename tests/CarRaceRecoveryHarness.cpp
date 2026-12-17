@@ -1,7 +1,7 @@
 #define main FleetMain
 #include "tests/FleetCalibration.cpp"
 #undef main
-#include "dynamics/RaceCore.h"
+#include "IvanpahPileup.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -12,9 +12,7 @@ static Parameters parameters;
 static void Incident(float dt, bool reverseOrder, float halfLength, bool physical)
 {
 	Car cars[3]; Driver drivers[3]; EscapeLease lease; float racks[3]{}; State states[3];
-	const float distance[]={14559,15034,14824}, lateral[]={108.4f,-338.2f,-122.9f}, heading[]={4.961f,5.087f,5.219f};
-	const Point positions[]={{-51704.2f,-87418.7f,5174.4f},{-52316.1f,-87709.7f,5237.2f},{-52007.5f,-87590.1f,5197.1f}};
-	const Personality people[]={{.87f,.47f,.05f,.82f},{.42f,.20f,0,.33f},{.35f,.65f,.52f,.69f}};
+	using namespace IvanpahPileup;
 	for (unsigned i=0;i<3;++i) {
 		auto& c=cars[i]; c.id=i+1; c.present=true; c.p=positions[i]; c.heading=heading[i];
 		c.distance=distance[i]; c.lateral=lateral[i]; c.halfWidth=93; c.halfLength=halfLength;
@@ -143,6 +141,12 @@ int main(int argc,char** argv)
 	}
 	std::fclose(file); assert(count==track.count); BuildLine(track);
 	Contracts();
-	for (bool physical:{false,true}) for (float length:{150.0f,190.0f}) for (float dt:{.02f,.1f})
-		for (bool order:{false,true}) Incident(dt,order,length,physical);
+	//legacy driver replay at the shipped width and the width at recording
+	assert(track.halfWidth == 316);
+	for (float width : {track.halfWidth, 400.0f}) {
+		track.halfWidth = width;
+		std::printf("legacy Ivanpah half-width %.0f\n", width);
+		for (bool physical : {false, true}) for (float length : {150.0f, 190.0f})
+			for (float dt : {.02f, .1f}) for (bool order : {false, true}) Incident(dt, order, length, physical);
+	}
 }

@@ -45,8 +45,19 @@ def native(plugin, fid):
 
 
 def replace(record, signature, data):
-    record['subrecords'][:] = [s for s in record['subrecords'] if s['type'] != signature]
-    record['subrecords'].append(sub(signature, data))
+    subs = record['subrecords']
+    entry = sub(signature, data)
+    for i, s in enumerate(subs):
+        if s['type'] == signature:
+            subs[i] = entry
+            subs[i + 1:] = [x for x in subs[i + 1:] if x['type'] != signature]
+            return
+    if record.get('signature') == 'REFR' and signature == 'XESP':
+        for i, s in enumerate(subs):
+            if s['type'] in ('XSCL', 'DATA'):
+                subs.insert(i, entry)
+                return
+    subs.append(entry)
 
 
 def pose(record):
@@ -122,8 +133,10 @@ def records(manifest, esm):
             put(record)
     for local, sourceid, edid, title in [(0xD48,0x20058,'DrvStreetCleanerUnrepaired','Street Cleaner'), (0xD49,0xE67C7,'DrvBucketLoaderUnrepaired','Bucket Loader')]:
         source = native(esm, sourceid)
+        obnd = [s for s in source['subrecords'] if s['type'] == 'OBND']
+        modl = [s for s in source['subrecords'] if s['type'] == 'MODL']
         record = dict(signature='ACTI',form_id=f'{0x1000000|local:08X}',editor_id=edid,flags='00000000',revision='00000000',version=15,unknown=0,
-            subrecords=[sub('EDID',(edid+'\0').encode()),*[s for s in source['subrecords'] if s['type'] in ('OBND','MODL')],sub('FULL',(title+'\0').encode()),sub('XATO',b'Inspect\0')])
+            subrecords=[sub('EDID',(edid+'\0').encode()),*obnd,sub('FULL',(title+'\0').encode()),*modl,sub('XATO',b'Inspect\0')])
         put(record)
     for local, title, model in [(0xD4A,'StreetCleaner','drivables\\street_cleaner\\SpecialIdle_DrvStreetCleaner.kf'), (0xD4B,'BucketLoader','drivables\\bucket_loader\\SpecialIdle_DrvBucketLoader.kf')]:
         record = deepcopy(existing[0x1000B2B])

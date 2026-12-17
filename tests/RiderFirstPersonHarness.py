@@ -23,6 +23,7 @@ fixture = r'''
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <initializer_list>
 #include <limits>
 using UInt8=unsigned char;
 void Log(const char*,...){}
@@ -79,6 +80,12 @@ namespace BeamStation {bool CameraActive(){return false;}}
 namespace SightView {enum class Mode{None,Periscope,Gunner};Mode next=Mode::None;bool eligible=false;
  template<class... A> Mode Update(bool e,A&&...){eligible=e;return e?next:Mode::None;}}
 namespace RideControls {enum class Action{Aim};bool Held(Action){return false;}}
+struct TimeGlobal {
+ float secondsPassed = 1.0f / 60.0f;
+ static TimeGlobal* Get(){static TimeGlobal clock; return &clock;}
+};
+namespace WorldClock {bool held=false; bool Held(){return held;}}
+namespace CowboyLasso {unsigned applications=0; void ApplyPoseAndVisuals(PlayerCharacter*){++applications;}}
 namespace SeatedPoseTrace {void Update(PlayerCharacter*,bool){}}
 struct TESObjectREFR;
 TESObjectREFR* ResolveVehicleRef(){return nullptr;}
@@ -107,14 +114,14 @@ void ApplyDriverFootrestPose(PlayerCharacter*){++feet;}
 namespace HorseGunPose {bool OwnsRightArm(){return true;}void Apply(PlayerCharacter*){++guns;}}
 NiNode cameraNodeStorage;
 bool HorseCameraLocalPosition(NiAVObject*,const NiVector3& world,NiVector3& local){local=world;return true;}
-namespace DrivingCameraHandoff {void Capture(NiAVObject*,PlayerCharacter*,unsigned,unsigned){assert(false);}}
+namespace DrivingCameraHandoff {void Capture(NiAVObject*,PlayerCharacter*,unsigned,unsigned,bool){assert(false);}}
 unsigned DrivablesFrame(){return 1;}
 '''
 
 prepare = camera[camera.index('\t\tbool bicycleBodyPrepared ='):camera.index('\t\tPlayerCharacter* horsePC =')]
 post = camera[camera.index('\t\tbool bicycleVisualApplied = bicycleBodyPrepared'):camera.index('\t\tif (logCamera && bicyclePC)', camera.index('\t\tbool bicycleVisualApplied = bicycleBodyPrepared'))]
 step = r'''
-void Step(){
+void Step(bool mountedDialogue=false){
  void* cameraNode=&cameraNodeStorage;
  PlayerCharacter* bicyclePC=s_cfg.bicycle?&pc:nullptr;
  bool bicycleThirdPerson=pc.third,bicycleCameraPrepared=true;
@@ -141,7 +148,7 @@ int s_originalCameraUpdate(void*,void*){
  return 73;
 }
 int Finish(){
- bool nativeCamera=false,bicycleHandoff=false;
+ bool nativeCamera=false,bicycleHandoff=false,ordinaryCamera=false,horseStepDown=false;
  void* cameraNode=nullptr;void* updateData=nullptr;
  RideContinuation::Token continuation{livePlayer};
  bool riderHeadCamera=true;
@@ -166,7 +173,10 @@ void Reset(){
  SightView::next=SightView::Mode::None;SightView::eligible=false;
 }
 int main(){
- Reset();Step();assert(poses==1&&pedals==1&&grips==1&&ambient==1&&guns==1);
+ Reset();WorldClock::held=true;Step();assert(!CowboyLasso::applications);
+ WorldClock::held=false;TimeGlobal::Get()->secondsPassed=0;Step();assert(!CowboyLasso::applications);
+ TimeGlobal::Get()->secondsPassed=1.0f/60.0f;
+ Reset();Step();assert(CowboyLasso::applications==1);assert(poses==1&&pedals==1&&grips==1&&ambient==1&&guns==1);
  auto eye=cameraNodeStorage.m_transformLocal.translate;
  assert(Close(eye.x,20)&&Close(eye.y,44)&&Close(eye.z,48));
  assert(head.refs==2&&Close(head.m_transformWorld.scale,.001f));
@@ -201,6 +211,13 @@ int main(){
  assert(SightView::eligible&&poses==0&&feet==0&&head.refs==1&&Close(cameraNodeStorage.m_transformLocal.translate.z,0));
  Reset();s_cfg.bicycle=false;s_seatedRiderActive=true;pc.third=true;SightView::next=SightView::Mode::Periscope;Step();
  assert(!SightView::eligible);
+ for(bool cycle:{false,true}){
+  Reset();s_cfg.bicycle=cycle;s_seatedRiderActive=!cycle;Step();assert(RiderFirstPerson::Hidden());
+  cameraNodeStorage.m_transformLocal.translate.z=125;
+  SightView::next=SightView::Mode::Periscope;Step(true);
+  assert(!SightView::eligible&&!RiderFirstPerson::Hidden()&&Close(cameraNodeStorage.m_transformLocal.translate.z,125));
+  SightView::next=SightView::Mode::None;Step();assert(RiderFirstPerson::Hidden());
+ }
  Reset();head.m_transformLocal.scale=.8f;Step();
  unsigned oldUpdates=head.updates;anim.nHead=&replacement;Step();assert(head.updates==oldUpdates);
  assert(head.refs==1&&Close(head.m_transformLocal.scale,.8f)&&replacement.refs==2);

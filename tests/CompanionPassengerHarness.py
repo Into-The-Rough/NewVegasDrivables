@@ -93,7 +93,7 @@ struct TESObjectREFR:TESForm {TESForm* baseForm=nullptr;NiVector3 position;TESFo
 struct AnimIdle {TESForm* idleForm=nullptr;BSAnimGroupSequence* agSequence=nullptr;};
 std::function<void()> onPlay,onStop;unsigned plays=0,stops=0;
 bool stopPlaying=false;
-struct AnimData {enum {kSequence_Movement=1,kSequence_Idle=3};BSAnimGroupSequence* animSequence[8]={};AnimIdle* idleAnim=nullptr;void PlayIdle(TESIdleForm*){++plays;auto call=onPlay;if(call)call();}void StopIdle(){idleAnim=nullptr;++stops;auto call=onStop;if(call)call();}};
+struct AnimData {bool live=true;enum {kSequence_Movement=1,kSequence_Idle=3};BSAnimGroupSequence* animSequence[8]={};AnimIdle* idleAnim=nullptr;void PlayIdle(TESIdleForm*){++plays;auto call=onPlay;if(call)call();}void StopIdle(){idleAnim=nullptr;++stops;auto call=onStop;if(call)call();}};
 class BaseProcess {public:bool wants=false,out=false;AnimData anim;AnimData* replacement=nullptr;bool GetWantsWeaponOut(){return wants;}bool IsWeaponOut(){return out;}AnimData* GetAnimData(){return replacement?replacement:&anim;}};
 using Process=BaseProcess;
 struct hkpCharacterProxy {NiVector3 velocity;};
@@ -174,6 +174,21 @@ bool armour=false;
 bool PowerArmourRefused(Actor*,const Config&){return armour;}
 }
 bool IsCompanionPassenger(UInt32);
+namespace IdleQueue {
+constexpr float kPatience=2.5f;
+bool Live(AnimData* data,Actor*){return data&&data->live;}
+unsigned withdrawals=0;
+std::function<void()> onWithdraw;
+struct Request {
+ AnimData* tree=nullptr;
+ bool Bind(AnimData* data){bool changed=tree&&tree!=data;tree=data;return changed;}
+ void Withdraw(AnimData*){++withdrawals;auto call=onWithdraw;if(call)call();}
+ bool Observe(AnimData*,float){return true;}
+ bool Ready(AnimData* data,Actor* actor){return Live(data,actor);}
+ bool Submit(AnimData* data,TESIdleForm* form){data->PlayIdle(form);return true;}
+ void Stop(AnimData* data){if(data&&data->idleAnim)data->StopIdle();}
+};
+}
 namespace IdleCleanup {
 void StopOwned(AnimData* data,UInt32 formID){if(data&&data->idleAnim&&data->idleAnim->idleForm&&formID&&data->idleAnim->idleForm->refID==formID)data->StopIdle();}
 }
@@ -210,6 +225,7 @@ bool Shown(const Pose&){return false;}
 #include "drivables/SeatFirePolicy.h"
 namespace Drivables::SeatFire {bool Enabled(){return true;}}
 namespace Drivables::PlayerSeat {unsigned lefts=0;void Left(UInt32,UInt32,const char*){++lefts;}}
+namespace Drivables::CowboyLasso {bool HorseHasStowedCaptive(UInt32){return false;}}
 namespace Drivables::SeatedCorpse {
 SeatFirePolicy::Corpse stepResult=SeatFirePolicy::Corpse::Leave;unsigned released=0;
 SeatFirePolicy::Corpse Step(Actor*,TESObjectREFR*,float,float){return stepResult;}
@@ -229,7 +245,7 @@ SeatVehicle s_vehicles[kSeatVehicleCapacity];unsigned s_generation=0;
 volatile LONG s_passengerRootMotionRefIDs[kOccupantCapacity]={};
 UInt32 s_cloneBuildFrame=0;
 void HidePassengerRoot(PassengerState& s,Actor* a){++hides;if(!a->hidden){a->hidden=true;s.rootHideOwned=true;}}
-void InvalidatePassengerPresentation(PassengerState& s,Actor* a,bool){HidePassengerRoot(s,a);s.presentation=kPassengerPresentation_Acquiring;}
+''' + definition('InvalidatePassengerPresentation', False, occupancy) + r'''
 void ResetPassengerVisual(PassengerState& s,Actor* a){if(s.rootHideOwned)a->hidden=false;s.rootHideOwned=false;}
 bool PassengerIdlePlaying(PassengerState&,Actor* a,AnimData*& out){out=a->baseProcess?a->baseProcess->GetAnimData():nullptr;return out&&stopPlaying;}
 '''
@@ -238,7 +254,7 @@ UInt8* GetVehicleNode(TESObjectREFR*){return (UInt8*)&deckRoot;}
 NiAVObject visualFrame,testDoor;
 NiAVObject* __cdecl FindVisual(UInt8*,const char* name){if(!strcmp(name,"TestDoor"))return &testDoor;assert(!strcmp(name,"RotControl"));return &visualFrame;}
 const std::uintptr_t kAddr_GetObjectByName=(std::uintptr_t)&FindVisual;
-const char* cloneSequence=nullptr;
+const char* cloneSequence=nullptr;bool failBuild=false;
 '''
 clone_stubs = r'''
 namespace Drivables::SeatClone {
@@ -246,7 +262,7 @@ void ReleaseNiObject(NiNode* n){for(auto& s:SeatOccupancy::s_passengers)assert(s
 bool Attach(Visual& visual,NiNode*,UInt32,bool){return visual.seatRoot!=nullptr;}
 void Advance(Visual&){}
 bool ManagerBlending(AnimData*){return false;}
-bool Build(Visual& visual,Actor*,NiNode*,const char* name,const NiVector3&,float,bool){cloneSequence=name;
+bool Build(Visual& visual,Actor*,NiNode*,const char* name,const NiVector3&,float,bool){cloneSequence=name;if(failBuild)return false;
  for(unsigned i=0;i<3;i++)if(&SeatOccupancy::s_passengers[i].clone==&visual)visual.seatRoot=&clones[i];return true;}
 ''' + '\n'.join(definition(n, False, clone) for n in ('Release', 'Visible', 'HoverSequence')) + '\n}\n'
 companion_globals = 'UInt32 s_companionVehicleRefID=0;\n'
@@ -627,6 +643,46 @@ if args.lifetime or 'struct PassengerContinuation' in source:
     lifetime = r'''
  unsigned checks=0,failures=0;
  auto check=[&](bool okay,const char* name){++checks;if(!okay){++failures;std::printf("FAIL %s\n",name);}};
+ {
+  reset();Config cfg=car();cfg.numCompanions=1;HorseFalls::knockReady=true;
+  BeginCompanionRide(&vehicle,cfg);auto& state=s_passengers[0];s_bodies[0].refused=true;
+  UpdatePassenger(state,.05f);
+  check(state.active&&state.view==kOccupantView_Clone&&actors[0].ghost,"refused body switches to copy");
+  actors[0].process.anim.live=false;
+  for(int i=0;i<100;++i)UpdatePassenger(state,.05f);
+  check(state.active&&!state.idleWait&&!state.idleRequests&&!plays,"unstreamed clone stays aboard without using its deadline");
+  actors[0].process.anim.live=true;
+  UpdatePassenger(state,.05f);
+  check(plays==1&&state.idleRequests==1,"live clone starts acquisition");
+  IdleQueue::withdrawals=0;
+  for(int i=0;i<200;++i)UpdatePassenger(state,.05f);
+  check(state.active&&state.visualBuildFailed&&actors[0].hidden&&actors[0].ghost&&!Boarding::exits
+   &&plays==4&&IdleQueue::withdrawals==1,"copy timeout stays protected and stops retries");
+  AnimData replacement;actors[0].process.replacement=&replacement;
+  UpdatePassenger(state,.05f);
+  check(state.active&&!state.visualBuildFailed&&state.idleRequests==1&&plays==5,"new tree can acquire a fresh copy");
+  EndCompanionRide(true);actors[0].process.replacement=nullptr;restored(0);HorseFalls::knockReady=false;
+ }
+ {
+  reset();Config cfg=car();cfg.numCompanions=1;BeginCompanionRide(&vehicle,cfg,false);
+  auto& state=s_passengers[0];deckLoaded=true;stopPlaying=true;failBuild=true;
+  BSAnimGroupSequence sequence;AnimIdle idle;idle.idleForm=&chair;idle.agSequence=&sequence;
+  actors[0].process.anim.idleAnim=&idle;
+  for(int i=0;i<3;++i){++frame;UpdatePassenger(state,.05f);ApplyPassengerVisual(state);}
+  check(state.visualBuildFailed&&!state.clone.seatRoot,"failed clone build latched");
+  failBuild=false;stopPlaying=false;actors[0].process.anim.idleAnim=nullptr;
+  for(int i=0;i<100;++i)UpdatePassenger(state,.05f);
+  check(state.active&&actors[0].hidden&&actors[0].ghost&&!Boarding::exits&&!plays,"lost idle after failed build keeps seat");
+  EndCompanionRide(true);restored(0);
+ }
+ {
+  reset();Config cfg=car();cfg.numCompanions=1;BeginCompanionRide(&vehicle,cfg,false);
+  auto& state=s_passengers[0];UpdatePassenger(state,.05f);
+  IdleQueue::onWithdraw=[&]{IdleQueue::onWithdraw={};BeginCompanionRide(&vehicle,cfg,false);state.idleRequests=77;};
+  UpdatePassenger(state,2.6f);
+  check(state.active&&state.idleRequests==77&&!state.visualBuildFailed,"withdraw callback preserves replacement seat");
+  IdleQueue::onWithdraw={};EndCompanionRide(true);
+ }
  auto mark=[&]{for(auto& state:rideSeats){state.idleRequests=77;state.idleRetry=9;state.idleOwned=false;}};
  auto intact=[&]{for(auto& state:rideSeats)if(state.idleRequests!=77||state.idleRetry!=9||state.idleOwned)return false;return true;};
  TESForm ownedIdleForm;AnimIdle ownedIdle;

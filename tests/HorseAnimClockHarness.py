@@ -129,6 +129,11 @@ struct Entry {const char* name;} kEntries[]={{"gallop"}};
 
 production = clock[clock.index("namespace HorseAnimClock"):]
 production += "\n" + block(rider, "static void UpdateGaitPhase(")
+production += r'''
+struct JumpClock {float timePassed;};
+void StartJump(BSAnimGroupSequence* animal,BSAnimGroupSequence* riderSeq,
+               JumpClock* horseData,JumpClock* riderData,float gatherTrim){
+''' + block(rider, "if (gatherTrim > 0") + "\n}\n"
 
 tests = r'''
 float Error(float actual,float expected,float span){return std::fabs(std::remainder(actual-expected,span));}
@@ -268,6 +273,11 @@ int main(int argc,char** argv){
   s={};s.sequenceName=name;assert(RewindTime(&s,-.6f,false)==-.6f);
  }
  s={};s.sequenceName=nullptr;assert(RewindTime(&s,-.6f,false)==-.6f);
+ //a creature gait is foreign until the mount animation drives it, a clamped clip never is.
+ s={};s.sequenceName="Creatures\\DrvBrahmin\\mtfastforward.kf";assert(RewindTime(&s,-.6f,false)==-.6f);
+ BSAnimGroupSequence moo;moo.sequenceName="Creatures\\DrvBrahmin\\idleanims\\mtspecialidle_lmoo.kf";moo.cycleType=moo.kCycle_Clamp;
+ DriveLoop(&moo);DriveLoop(&s);DriveLoop(&s);assert(RewindTime(&s,-.6f,false)!=-.6f);
+ moo.cycleType=moo.kCycle_Loop;assert(RewindTime(&moo,-.6f,false)==-.6f);
  for(const char* gait:{"JumpGallop","JumpForward","MountLeft","DismountRight","Pat","SwordRightForward","GallopElse","SwimForwardElse","SwimBack"}) {
   char path[256];std::snprintf(path,sizeof(path),"Meshes\\characters\\_male\\idleanims\\drivables\\horse_pack\\SpecialIdle_DrvHorse_Rider_%s.kf",gait);
   s={};s.sequenceName=path;assert(RewindTime(&s,-.6f,false)==-.6f);
@@ -290,6 +300,84 @@ int main(int argc,char** argv){
   assert(Error(s.lastScaledTime,.3f,.6f)<.00001f);
   ComputeScaledTime(s,12.06f+s.offset);
   assert(Error(s.lastScaledTime,.324f,.6f)<.00001f);
+ }
+ //recorded gallop entry, with different actor clocks and a held destination on both trees
+ for(unsigned hz:{30u,75u,144u})for(float trim:{.32f,.22f,.25f})for(bool sampled:{false,true}){
+  JumpClock mount{41.231f},body{42.723f};
+  BSAnimGroupSequence animal,seat;
+  auto prepare=[&](BSAnimGroupSequence& seq,JumpClock clock){
+   seq.cycleType=seq.kCycle_Clamp;seq.frequency=1;seq.endKeyTime=trim==.25f?1.6f:52.f/30;
+   seq.state=seq.kState_TransDest;seq.destFrame=0;seq.endTime=clock.timePassed+.187f;
+   if(sampled)NativeUpdate(seq,clock.timePassed);
+  };
+  prepare(animal,mount);prepare(seat,body);
+  StartJump(&animal,&seat,&mount,&body,trim);
+  float start=-1;
+  for(unsigned frame=0;frame<=hz*1.2f;++frame){
+   float elapsed=float(frame)/hz;
+   NativeUpdate(animal,mount.timePassed+elapsed);NativeUpdate(seat,body.timePassed+elapsed);
+   if(start<0 && elapsed>=.187f)start=elapsed;
+   float expected=trim+(start<0?0:elapsed-start);
+   assert(std::fabs(animal.lastScaledTime-expected)<.0001f);
+   assert(std::fabs(seat.lastScaledTime-expected)<.0001f);
+  }
+ }
+ for(unsigned state:{s.kState_EaseIn,s.kState_Animating}){
+  s={};s.cycleType=s.kCycle_Clamp;s.state=state;s.offset=-41;
+  ComputeScaledTime(s,.04f);
+  SeedJump(&s,.22f,41.04f);NativeUpdate(s,41.06f);
+  assert(std::fabs(s.lastScaledTime-.244f)<.00001f);
+ }
+ s={};s.state=s.kState_TransDest;s.destFrame=0;
+ auto skipJump=[&](){
+  auto copy=s;SeedJump(&s,.22f,41.23f);assert(std::memcmp(&s,&copy,sizeof(s))==0);
+ };
+ skipJump();s.cycleType=s.kCycle_Clamp;s.partnerSequence=&s;skipJump();s.partnerSequence=nullptr;
+ for(float value:{-FLT_MAX,NAN,INFINITY}){s.destFrame=value;skipJump();}
+ s.destFrame=-FLT_MAX;
+ for(unsigned state:{s.kState_Inactive,s.kState_EaseOut,s.kState_TransSource}){s.state=state;skipJump();}
+ //a long downhill sprint stayed airborne for 1.65 s after the launch
+ for(unsigned hz:{30u,75u,144u}){
+  BSAnimGroupSequence mount,seat;
+  auto prepare=[&](BSAnimGroupSequence& seq,float clock){
+   seq.cycleType=seq.kCycle_Clamp;seq.frequency=1;seq.endKeyTime=1.6f;seq.offset=.25f-clock;
+   NativeUpdate(seq,clock);
+  };
+  prepare(mount,64);prepare(seat,66);
+  for(unsigned i=1;i<=hz*1.65f;++i){
+   float elapsed=float(i)/hz;
+   float before=mount.lastScaledTime;
+   //0x493800 tests the unscaled local clock for the end of a special idle
+   assert(64+elapsed+mount.offset<mount.endKeyTime && 66+elapsed+seat.offset<seat.endKeyTime);
+   NativeUpdate(mount,64+elapsed);NativeUpdate(seat,66+elapsed);
+   assert(mount.lastScaledTime>before && mount.lastScaledTime<mount.endKeyTime);
+   assert(std::fabs(mount.lastScaledTime-seat.lastScaledTime)<.0001f);
+   float rate=JumpFlightRate(&mount,&seat,elapsed);
+   if(elapsed<=1.04f)assert(rate==1 && std::fabs(mount.lastScaledTime-(.25f+elapsed))<.0001f);
+   assert(rate>0 && rate<=mount.frequency+.0001f);
+   mount.frequency=seat.frequency=rate;
+  }
+  assert(mount.lastScaledTime<1.55f);
+ }
+ {
+  BSAnimGroupSequence mount,seat;
+  mount.cycleType=mount.kCycle_Clamp;mount.endKeyTime=1.6f;mount.frequency=1;
+  ComputeScaledTime(mount,1.42f);mount.lastTime=1.45f;mount.offset=-64;seat=mount;
+  auto untouched=[&](float elapsed){
+   auto a=mount,b=seat;
+   assert(JumpFlightRate(&mount,&seat,elapsed)==1);
+   assert(!std::memcmp(&mount,&a,sizeof(a)) && !std::memcmp(&seat,&b,sizeof(b)));
+  };
+  untouched(1);untouched(NAN);
+  seat.partnerSequence=&mount;untouched(1.3f);seat=mount;
+  seat.state=seat.kState_EaseOut;untouched(1.3f);seat=mount;
+  seat.cycleType=seat.kCycle_Loop;untouched(1.3f);seat=mount;
+  seat.lastTime=-FLT_MAX;untouched(1.3f);seat=mount;
+  seat.destFrame=0;untouched(1.3f);seat=mount;
+  seat.weightedLastTime=NAN;untouched(1.3f);seat=mount;
+  assert(JumpFlightRate(&mount,nullptr,1.3f)==1);
+  assert(JumpFlightRate(&mount,&seat,1.3f)<1);
+  assert(std::fabs((mount.lastTime-mount.offset)-(1.45f+64))<.00001f);
  }
  //writing only +3c reproduces the former fake carry; +38 drives the next update.
  s={};ComputeScaledTime(s,.1f);s.lastScaledTime=.4f;ComputeScaledTime(s,.12f);

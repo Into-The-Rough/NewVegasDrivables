@@ -30,7 +30,8 @@ struct TempNiRefObject {
  NiAVObject* value; TempNiRefObject(NiAVObject* p):value(p){if(p)++p->references;}
  ~TempNiRefObject(){if(value){assert(value->references>0);--value->references;}}
 };
-struct TESObjectCELL {};
+struct TESWorldSpace {};
+struct TESObjectCELL { TESWorldSpace* worldSpace=nullptr; };
 struct TESForm { UInt32 refID=0; bool IsActor()const{return true;} };
 struct TESObjectREFR : TESForm { NiVector3 position,rotation; TESObjectCELL* parentCell=nullptr; };
 struct NiControllerSequence {enum {kState_Animating=1}; unsigned state=1;};
@@ -150,12 +151,78 @@ code+=r'''
   Drivables::OccupantSway::Restore(pose,&pair.root);
   assert(Distance(head->WorldTranslate(),beforeHead)<.0001f);++checked;
  }
+ using Mode=HorseInertia::Mode;
+ for(int fps:{30,60,75,144}){
+  const float dt=1.f/fps;
+  HorseInertia::Clear(0);
+  auto& slot=HorseInertia::s_states[0];
+  auto sample=[&](Mode mode){
+   HorseInertia::BeginFrame();
+   HorseInertia::Update(0,&pair.rider,&pair.horse,&pair.data,dt,mode);
+  };
+  TESWorldSpace world,other;
+  TESObjectCELL start{&world},adjacent{&world},foreignCell{&other},inside,otherInside;
+  pair.horse.parentCell=&start;
+  sample(Mode::Air);assert(!slot.riderID);
+  sample(Mode::Blend);assert(!slot.riderID);
+  //a turning rider carries lateral load across a 0.23 s destination blend
+  NiControllerSequence dest;
+  dest.state=5;
+  for(int i=0;i<fps;++i){
+   float t=i*dt;
+   pair.horse.position.x=150*t*t;
+   sample(Mode::Riding);
+  }
+  assert(slot.motion.roll.angle<-.04f);
+  pair.idle.agSequence=&dest;
+  for(int i=0;i<.23f*fps;++i){
+   float t=1+i*dt;
+   pair.horse.position.x=150*t*t;
+   sample(Mode::Blend);
+   HorseInertia::Apply(0,&pair.rider,&pair.root,&pair.frame);
+   assert(HorseAnimTrace::row.rider.apply==HorseAnimTrace::InertiaApply::Sway);
+   assert(slot.motion.roll.angle<-.04f && slot.base==&dest);
+  }
+  dest.state=1;
+  float prior=slot.motion.roll.angle;
+  pair.horse.parentCell=&adjacent;
+  pair.horse.position.x+=310*dt;
+  sample(Mode::Air);
+  assert(std::fabs(slot.motion.roll.angle-prior)<.004f);
+  for(int i=0;i<.45f*fps;++i){pair.horse.position.x+=310*dt;sample(Mode::Air);}
+  assert(std::fabs(slot.motion.roll.angle)<.012f);
+  pair.horse.position.x+=310*dt;
+  sample(Mode::Riding);
+  assert(std::fabs(slot.motion.ax)<15);
+  pair.horse.parentCell=&foreignCell;
+  sample(Mode::Air);assert(!slot.riderID);
+  pair.horse.parentCell=&inside;
+  sample(Mode::Riding);
+  pair.horse.parentCell=&otherInside;
+  sample(Mode::Blend);assert(!slot.riderID);
+  pair.horse.parentCell=&start;
+  sample(Mode::Riding);
+  pair.horse.parentCell=&adjacent;
+  HorseInertia::Apply(0,&pair.rider,&pair.root,&pair.frame);
+  assert(!slot.riderID && HorseAnimTrace::row.rider.apply==HorseAnimTrace::InertiaApply::HorseChanged);
+  pair.horse.parentCell=nullptr;
+  sample(Mode::Riding);
+  HorseInertia::BeginFrame();
+  sample(Mode::Blend);assert(!slot.riderID);
+  sample(Mode::Riding);
+  NiControllerSequence foreign;
+  sample(Mode::Blend);pair.idle.agSequence=&foreign;
+  HorseInertia::Apply(0,&pair.rider,&pair.root,&pair.frame);
+  assert(!slot.riderID && HorseAnimTrace::row.rider.apply==HorseAnimTrace::InertiaApply::SequenceChanged);
+  pair.idle.agSequence=&pair.base;
+  pair.horse.position.x=0;
+ }
  for(unsigned i=0;i<60;++i){
   HorseInertia::BeginFrame();pair.horse.position.y=i*i*.03f;
-  HorseInertia::Update(0,&pair.rider,&pair.horse,&pair.data,1.f/60,true);
+  HorseInertia::Update(0,&pair.rider,&pair.horse,&pair.data,1.f/60,HorseInertia::Mode::Riding);
  }
  auto& state=HorseInertia::s_states[0];float angle=state.motion.pitch.angle;
- assert(angle>.01f);HorseInertia::Update(0,&pair.rider,&pair.horse,&pair.data,1.f/60,true);assert(angle==state.motion.pitch.angle);
+ assert(angle>.01f);HorseInertia::Update(0,&pair.rider,&pair.horse,&pair.data,1.f/60,HorseInertia::Mode::Riding);assert(angle==state.motion.pitch.angle);
  HorseInertia::Apply(0,&pair.rider,&pair.root,&pair.frame);
  assert(HorseAnimTrace::row.rider.apply==HorseAnimTrace::InertiaApply::Sway);
  assert(HorseAnimTrace::row.rider.updated&&HorseAnimTrace::row.rider.eligible);
@@ -165,17 +232,17 @@ code+=r'''
  Drivables::callback=[&]{HorseInertia::Clear(0);HorseInertia::Apply(0,&pair.rider,&pair.root,&pair.frame);};
  HorseInertia::Apply(0,&pair.rider,&pair.root,&pair.frame);assert(!state.pose.applied && !state.riderID && !state.busy);
  assert(HorseAnimTrace::row.rider.apply==HorseAnimTrace::InertiaApply::ContextLost);
- HorseInertia::Update(0,&pair.rider,&pair.horse,&pair.data,1.f/60,true);
+ HorseInertia::Update(0,&pair.rider,&pair.horse,&pair.data,1.f/60,HorseInertia::Mode::Riding);
  pair.process.weapon=true;HorseInertia::Apply(0,&pair.rider,&pair.root,&pair.frame);assert(!state.riderID);
  assert(HorseAnimTrace::row.rider.apply==HorseAnimTrace::InertiaApply::Weapon);
  pair.process.weapon=false;
- HorseInertia::Update(0,&pair.rider,&pair.horse,&pair.data,1.f/60,true);
+ HorseInertia::Update(0,&pair.rider,&pair.horse,&pair.data,1.f/60,HorseInertia::Mode::Riding);
  NiNode replacement;pair.data.nSceneRoot=&replacement;HorseInertia::Apply(0,&pair.rider,&replacement,&pair.frame);assert(!state.riderID);
  assert(HorseAnimTrace::row.rider.apply==HorseAnimTrace::InertiaApply::RootChanged);
  pair.data.nSceneRoot=&pair.root;HorseInertia::ClearAll();
- HorseInertia::Update(0,&pair.rider,&pair.horse,&pair.data,1.f/60,true);
+ HorseInertia::Update(0,&pair.rider,&pair.horse,&pair.data,1.f/60,HorseInertia::Mode::Riding);
  HorseInertia::Apply(0,&pair.rider,nullptr,&pair.frame);assert(!state.riderID);
- HorseInertia::Update(0,&pair.rider,&pair.horse,&pair.data,1.f/60,true);
+ HorseInertia::Update(0,&pair.rider,&pair.horse,&pair.data,1.f/60,HorseInertia::Mode::Riding);
  Drivables::forms.erase(pair.rider.refID);HorseInertia::Apply(0,&pair.rider,&pair.root,&pair.frame);assert(!state.riderID);
  for(auto& bone:pair.bones)assert(bone.references==0);
  Drivables::forms.clear();
@@ -185,18 +252,127 @@ code+=r'''
  {
   Pair player(0,0),companion(1,0);
   HorseInertia::BeginFrame();
-  HorseInertia::Update(0,&player.rider,&player.horse,&player.data,1.f/60,true);
-  HorseInertia::Update(1,&companion.rider,&companion.horse,&companion.data,1.f/60,true);
+  HorseInertia::Update(0,&player.rider,&player.horse,&player.data,1.f/60,HorseInertia::Mode::Riding);
+  HorseInertia::Update(1,&companion.rider,&companion.horse,&companion.data,1.f/60,HorseInertia::Mode::Riding);
   HorseInertia::Clear(0);assert(HorseInertia::s_states[1].riderID==companion.rider.refID);
   HorseInertia::ClearAll();assert(!HorseInertia::s_states[1].riderID);
+  Drivables::forms.clear();
+ }
+ for(unsigned gait=0;gait<5;++gait){
+  bool slow=gait>=3;
+  unsigned frames=gait==3?240:gait==4?180:125;
+  float left=0,right=0;
+  constexpr unsigned count=sizeof(names)/sizeof(names[0]);
+  Pair pair(0,count);
+  for(unsigned i=0;i<count;++i)pair.Attach(i,parents[i],names[i],{},NiMatrix33());
+  Drivables::Publish(&pair.frame);
+  auto find=[&](const char* text){auto name=NiFixedString::Intern(text);return pair.root.GetObjectByName(&name);};
+  auto* head=find("Bip01 Head");
+  auto* pelvis=find("Bip01 Pelvis");
+  auto* middle=find("Bip01 Spine1");
+  NiAVObject* hands[]={find("Bip01 L Hand"),find("Bip01 R Hand")};
+  auto tilt=[&]{return std::atan2(head->WorldRotate().cr[1][0],head->WorldRotate().cr[2][0]);};
+  float low[3]={10,10,10},high[3]={-10,-10,-10},worst=0;
+  unsigned declined=0;
+  for(unsigned frame=0;frame<frames;++frame){
+   HorseInertia::BeginFrame();
+   for(auto& bone:pair.bones){
+    assert(fread(&bone.LocalTranslate(),sizeof(float),3,stdin)==3);
+    assert(fread(&bone.LocalRotate(),sizeof(float),9,stdin)==9);
+   }
+   Drivables::Publish(&pair.root);
+   auto seat=pelvis->WorldTranslate();
+   auto base=tilt();
+   auto originalX=head->WorldTranslate().x;
+   auto before=middle->LocalRotate();
+   NiVector3 targets[]={hands[0]->WorldTranslate(),hands[1]->WorldTranslate()};
+   HorseInertia::Stride stride{HorseLife::Canter};
+   if(slow)stride={gait==3?HorseLife::Walk:HorseLife::Trot,float(frame*3%frames)/frames,gait==3?94.f:217.f};
+   HorseInertia::Update(0,&pair.rider,&pair.horse,&pair.data,1.f/75,HorseInertia::Mode::Riding,stride);
+   auto apply=[&]{HorseInertia::Apply(0,&pair.rider,&pair.root,&pair.frame);};
+   apply();
+   auto& state=HorseInertia::s_states[0];
+   if(frame*3>=frames){
+    float dx=head->WorldTranslate().x-originalX;
+    left=std::fmin(left,dx);
+    right=std::fmax(right,dx);
+    float angles[]={base,tilt(),std::atan2(middle->LocalRotate().cr[1][0],middle->LocalRotate().cr[0][0])};
+    for(unsigned i=0;i<3;++i){low[i]=std::fmin(low[i],angles[i]);high[i]=std::fmax(high[i],angles[i]);}
+    if(!state.pose.applied && std::fabs(slow?state.shift.roll:state.flex.pitch)>.0001f)++declined;
+   }
+   assert(Distance(seat,pelvis->WorldTranslate())<.0001f);
+   for(unsigned side=0;side<2;++side)worst=std::fmax(worst,Distance(targets[side],hands[side]->WorldTranslate()));
+   auto published=head->WorldTranslate();
+   apply();
+   assert(Distance(published,head->WorldTranslate())<.0001f);
+   HorseInertia::RestoreAll();
+   assert(!memcmp(&before,&middle->LocalRotate(),sizeof(before)));
+  }
+  auto range=[&](unsigned i){return (high[i]-low[i])*57.29578f;};
+  if(slow){
+   std::printf("gait %u lateral head offset %.3f to %.3f wrist %.5f declined %u\n",gait,left,right,worst,declined);
+   assert(left<-.2f && right>.2f && right-left<2.f);
+  }else{
+   std::printf("canter %u head %.2f -> %.2f middle %.2f wrist %.5f declined %u\n",gait,range(0),range(1),range(2),worst,declined);
+   assert(range(2)>3 && range(2)<9);
+   assert(range(1)>.35f*range(0) && range(1)<.85f*range(0));
+  }
+  assert(worst<=.35f && declined==0);
+  for(unsigned i=0;i<36;++i){
+   HorseInertia::BeginFrame();
+   HorseInertia::Update(0,&pair.rider,&pair.horse,&pair.data,1.f/75,HorseInertia::Mode::Riding);
+   HorseInertia::Apply(0,&pair.rider,&pair.root,&pair.frame);
+  }
+  assert(!HorseInertia::s_states[0].shift.roll);
+  assert(!HorseInertia::s_states[0].flex.tracking && !HorseInertia::s_states[0].flex.pitch);
+  HorseInertia::ClearAll();
   Drivables::forms.clear();
  }
  std::printf("declined total %u\n",rejected);
  std::printf("horse inertia: %u native pose/angle combinations; production wrist IK, frame ownership, repeat publication, callback cancellation, weapon yield and root replacement passed\n",checked);
 }
 '''
+def stride_samples():
+    import numpy as np
+    from pyffi.formats.nif import NifFormat
+    from scipy.spatial.transform import Rotation, Slerp
+    folder=ROOT/'mod/meshes/drivables'
+    for gait in ('Canter','CanterLeft','CanterRight','Walk','Trot'):
+        fixture=next(f for f in fixtures if f['gait']==gait)
+        pose=fixture['pose']
+        count={'Walk':240,'Trot':180}.get(gait,125)  #three strides at 75 fps
+        samples=np.zeros((count,len(names),12),dtype='<f4')
+        for j,name in enumerate(names):
+            samples[:,j,:3]=pose[name]['p']
+            samples[:,j,3:]=matrix(pose[name]['q'])
+        for path in (f'horse_motion/rider/SpecialIdle_DrvHorse_Rider_{gait}.kf',
+                     f'hap_horse/life/rider_{gait}_Neutral.kf'):
+            data=NifFormat.Data()
+            with (folder/path).open('rb') as stream:
+                data.read(stream)
+            clip=data.roots[0]
+            times=clip.stop_time*(np.arange(count)*3%count)/count
+            for block in clip.controlled_blocks:
+                name=block.get_node_name().decode()
+                if name not in names:continue
+                track=block.interpolator.data
+                if not track:continue
+                j=names.index(name)
+                if track.num_rotation_keys>1:
+                    keys=track.quaternion_keys
+                    rotations=Rotation.from_quat([[k.value.x,k.value.y,k.value.z,k.value.w] for k in keys])
+                    samples[:,j,3:]=Slerp([k.time for k in keys],rotations)(times).as_matrix().reshape(count,9)
+                keys=track.translations.keys
+                if len(keys):
+                    for axis,field in enumerate('xyz'):
+                        samples[:,j,axis]=np.interp(times,[k.time for k in keys],[getattr(k.value,field) for k in keys])
+        for name in ('Bip01','Bip01 NonAccum'):
+            samples[:,names.index(name),:3]=0
+            samples[:,names.index(name),3:]=[1,0,0,0,1,0,0,0,1] if name=='Bip01' else [0,-1,0,1,0,0,0,0,1]
+        yield samples.tobytes()
+
 with tempfile.TemporaryDirectory() as directory:
     path=Path(directory)/'horse.cpp';path.write_text(code)
     binary=Path(directory)/'horse'
     subprocess.run(['g++','-std=c++20','-O0','-g','-fsanitize=address,undefined','-fno-omit-frame-pointer','-I',str(ROOT),'-I',str(ROOT/'tests'),str(path),'-o',str(binary)],check=True)
-    subprocess.run([str(binary)],check=True)
+    subprocess.run([str(binary)],input=b"".join(stride_samples()),check=True)

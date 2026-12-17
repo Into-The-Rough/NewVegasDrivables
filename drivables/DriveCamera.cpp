@@ -2,6 +2,7 @@
 #include "drivables/PlayerPov.h"
 #include "camera/DrivingFov.h"
 #include "camera/FovProbe.h"
+#include "HorseExitLeanTrace.h"
 #include "camera/DrivingCameraMotion.h"
 #include "camera/CameraLookDiagnostics.h"
 #include "camera/DrivingCameraClearance.h"
@@ -39,9 +40,17 @@
 #include "drivables/ThermalView.h"
 #include "drivables/MissileCamera.h"
 #include "drivables/BeamStation.h"
+#if DRIVABLES_RAIL
+#include "drivables/TrainCab.h"
+#include "drivables/TrainHandcar.h"
+#endif
 #include "drivables/PlaneGearCollision.h"
 #include "drivables/HavokBodyApi.h"
 #include "drivables/PlayerSeat.h"
+#include "drivables/WingsuitRuntime.h"
+#include "drivables/RiderOverlayNodes.h"
+#include "drivables/CowboyLasso.h"
+#include "drivables/WorldClock.h"
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -93,11 +102,13 @@ namespace Drivables
 		if (!s_playerSession.driving && !ChuteFallActive()) return 0;
 		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
 		InterfaceManager* ui = InterfaceManager::GetSingleton();
+		bool horseClip = s_playerSession.driving && s_playerSession.cfg.livingMount
+			&& (s_playerSession.transition.phase == 1 || s_playerSession.transition.phase == 6);
 		if (!pc || pc->GetDead() || !ui || ui->currentMode != 1 || ui->pipBoyMode
 			|| ConsoleIsOpen() || ConfigMenu::IsOpen() || VATSCameraData::Get()->mode
-			|| s_cameraTransition.active || MissileCamera::Active() || BeamStation::CameraActive()) return 0;
+			|| (s_cameraTransition.active && !horseClip) || MissileCamera::Active() || BeamStation::CameraActive()) return 0;
 		if (s_playerSession.driving)
-			return s_playerSession.transition.phase ? 0 : s_playerSession.vehRefID;
+			return s_playerSession.transition.phase && !horseClip ? 0 : s_playerSession.vehRefID;
 		return ChuteFallActive() ? pc->refID : 0;
 	}
 
@@ -116,6 +127,13 @@ namespace Drivables
 		StepRideView(PlayerCharacter::GetSingleton(), tap, wheel);
 	}
 
+	//engine vanity, auto vanity and orbit flags, then the camera-only pitch and yaw offsets
+	constexpr UInt32 kEngineVanityActive = 0x11E07B8, kEngineAutoVanity = 0x11E07B9, kEngineOrbitLook = 0x11E07C1;
+	constexpr UInt32 kEngineCameraPitchOffset = 0x11E0B58, kEngineCameraYawOffset = 0x11E0B60;
+	constexpr UInt32 kEngineCameraYaw = 0x11E076C;
+	//0x94a0c0 snaps the chase distance and skips the pov zoom while this is set, then clears it
+	constexpr UInt32 kEngineCameraCut = 0x11E07C3;
+
 	void StepRideView(PlayerCharacter* pc, bool tap, int wheel)
 	{
 		if (!pc || (!tap && !wheel)) return;
@@ -124,9 +142,14 @@ namespace Drivables
 		const Config& cfg = s_playerSession.cfg;
 		bool cycles = s_playerSession.driving && RideViews::Cycles(cfg)
 			&& (!RideViews::FramesHull(cfg) || ChaseOrbit::HasBounds(s_playerSession.vehRefID));
-		if (wheel && cycles && third && RideViews::Step(cfg, wheel > 0 ? -1 : 1))
+		if (wheel && cycles && third && RideViews::Step(cfg, wheel > 0 ? -1 : 1)) {
+			if (s_cameraTransition.active && s_playerSession.driving && cfg.livingMount)
+				s_cameraTransition.active = false;
 			Log("ride camera: wheel to %s", RideViews::Name(cfg));
+		}
 		if (!tap) return;
+		if (s_cameraTransition.active && s_playerSession.driving && cfg.livingMount)
+			s_cameraTransition.active = false;
 		if (cycles && !third) {
 			RideViews::EnterFromFirst(cfg);
 			RequestThirdPerson(pc);
@@ -138,6 +161,8 @@ namespace Drivables
 			else RequestThirdPerson(pc);
 			Log("ride camera: tap requested %s person", third ? "first" : "third");
 		}
+		if (s_cfgGlobal.rememberVehiclePOV && s_playerSession.driving && pc == PlayerCharacter::GetSingleton())
+			RideViews::RememberPov(pc->byte64C != 0);
 		Hints::Used(RideControls::CurrentRide() == RideControls::Ride::Parachute ? "chute.camera" : "any.camera");
 	}
 
@@ -264,7 +289,8 @@ namespace Drivables
 #endif
 		constexpr bool kTraceCarTransitions = false;
 		constexpr bool kTraceHorseTransitions = false;
-		if (!kTraceCarTransitions && (reason == kCameraTraceMount || reason == kCameraTraceDismount))
+		bool horseExit = reason == kCameraTraceDismount && s_playerSession.cfg.livingMount;
+		if (!kTraceCarTransitions && !horseExit && (reason == kCameraTraceMount || reason == kCameraTraceDismount))
 			return;
 		if (!kTraceHorseTransitions && reason == kCameraTraceHorse) return;
 		if (s_cameraTraceBufferUsed && s_cameraTraceRemaining > 0
@@ -457,8 +483,15 @@ namespace Drivables
 	{
 		PlayerCameraUpdateFn original = s_originalPlayerCameraUpdate[Index];
 		if (!original) return;
-		if (pc == PlayerCharacter::GetSingleton() && s_playerSession.driving && !s_aiDriving)
+		if (pc == PlayerCharacter::GetSingleton() && s_playerSession.driving && !s_aiDriving && !DialogMenu::Get())
 			SightView::HoldLook(pc, s_cfg, s_heading);
+		if (pc == PlayerCharacter::GetSingleton()
+			&& ((s_playerSession.driving && !s_aiDriving) || PlayerSeat::Vehicle())) {
+			NiNode* dirty[RiderOverlayNodes::kCameraNodeCount] = {};
+			if (RiderOverlayNodes::NeutralizeCamera(pc->GetRefNiNode(), dirty, RiderOverlayNodes::kCameraNodeCount))
+				for (NiNode* node : dirty)
+					if (node) UpdateSceneObject((UInt8*)node);
+		}
 		UInt32 finalCalls = s_cameraFinalCalls;
 		bool tracing = s_cameraTraceHandoff && s_cameraTraceRemaining > 0
 			&& pc == PlayerCharacter::GetSingleton();
@@ -747,7 +780,7 @@ namespace Drivables
 				(targetPosition.x - sourcePosition.x) * (targetPosition.x - sourcePosition.x)
 				+ (targetPosition.y - sourcePosition.y) * (targetPosition.y - sourcePosition.y)
 				+ (targetPosition.z - sourcePosition.z) * (targetPosition.z - sourcePosition.z));
-			float lift = s_cameraTransition.bicycleMount ? 0 : distance * 0.055f;
+			float lift = (s_cameraTransition.bicycleMount || s_cameraTransition.carriesSource) ? 0 : distance * 0.055f;
 			if (lift > 22.0f) lift = 22.0f;
 			desired.z += sinf(eased * 3.14159265f) * lift;
 		}
@@ -773,13 +806,9 @@ namespace Drivables
 		}
 	}
 
-	//engine vanity, auto vanity and orbit flags, then the camera-only pitch and yaw offsets
-	constexpr UInt32 kEngineVanityActive = 0x11E07B8, kEngineAutoVanity = 0x11E07B9, kEngineOrbitLook = 0x11E07C1;
-	constexpr UInt32 kEngineCameraPitchOffset = 0x11E0B58, kEngineCameraYawOffset = 0x11E0B60;
-	constexpr UInt32 kEngineCameraYaw = 0x11E076C;
-	//0x94a0c0 snaps the chase distance and skips the pov zoom while this is set, then clears it
-	constexpr UInt32 kEngineCameraCut = 0x11E07C3;
 	static bool s_requestedThirdPerson = false;
+	static bool s_dialogueCamera = false;
+	static void ApplyOnFootFraming();
 
 	double __fastcall CameraRiderPrepareHook(PlayerCharacter* pc, void*)
 	{
@@ -792,11 +821,26 @@ namespace Drivables
 		} scope{busy};
 		auto continuation = RideContinuation::Capture(pc);
 		SeatNodeEpoch::Begin();
+		//dialogue calls updatecamera through the last frame of zoom-out
+		if (s_playerSession.driving && DialogMenu::Get()) {
+			ChaseOrbit::Disarm();
+			if (s_camPinned && !s_dialogueCamera) {
+				s_dialogueCamera = true;
+				ApplyOnFootFraming();
+				Log("ride camera: dialogue zoom %.1f shoulder %.1f/%.1f", *(float*)kEngine_ChaseZoom, s_savedShoulderX, s_savedShoulderZ);
+			}
+			return s_originalCameraRiderPrepare ? s_originalCameraRiderPrepare(pc) : 0.0;
+		}
+		s_dialogueCamera = false;
 		//a ride pins zoom to fVanityModeWheelMin, the slowest pov zoom, so its view changes cut
 		if (pc) {
 			bool third = pc->byte64C != 0;
-			if (third != s_requestedThirdPerson && s_playerSession.driving && !s_aiDriving)
+			if (third != s_requestedThirdPerson && s_playerSession.driving && !s_aiDriving) {
 				*(UInt8*)kEngineCameraCut = 1;
+				*(float*)kEngineCameraPitchOffset = 0;
+				*(float*)kEngineCameraYawOffset = 0;
+				pc->overShoulderFOV = pc->worldFOV;
+			}
 			s_requestedThirdPerson = third;
 		}
 		if (s_driving && s_cfg.bicycle && s_cfg.riderViewModel) {
@@ -848,16 +892,25 @@ namespace Drivables
 		return { start.x + dx * fraction, start.y + dy * fraction, start.z + dz * fraction };
 	}
 
-	enum class Shot { Missile, Flyby, Beam, Loop };
+	enum class Shot {
+		Missile,
+		Flyby,
+		Beam,
+		Loop,
+		Train
+	};
 
 	static bool ApplyShotCamera(NiAVObject* camera, Shot shot, NiTransform& baseline, NiTransform& applied)
 	{
 		NiVector3 position, target;
 		float weight = 0;
 		bool view = shot == Shot::Flyby ? Racing::FlybyView(position, target, weight)
-			: shot == Shot::Beam ? BeamStation::CameraView(position, target, weight)
-			: shot == Shot::Loop ? LoopCamera::View(position, target, weight)
-			: MissileCamera::View(position, target, weight);
+			: shot == Shot::Beam        ? BeamStation::CameraView(position, target, weight)
+			: shot == Shot::Loop        ? LoopCamera::View(position, target, weight)
+#if DRIVABLES_RAIL
+			: shot == Shot::Train ? TrainCab::CameraView(position, target, weight)
+#endif
+								  : MissileCamera::View(position, target, weight);
 		if (!camera || !view || weight <= 0) return false;
 		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
 		if (!pc) return false;
@@ -873,19 +926,25 @@ namespace Drivables
 		if (!std::isfinite(baseWorld.x) || !std::isfinite(baseWorld.y) || !std::isfinite(baseWorld.z)) return false;
 		if (s_missileProbeFrame != DrivablesFrame()) {
 			s_missileProbeFrame = DrivablesFrame();
-			UInt32 filter = 0;
-			((UInt32*(__thiscall*)(Actor*, UInt32*))kAddr_GetActorFilterInfo)(pc, &filter);
-			filter = (filter & 0xFFFF0000) | 37;
-			position = ClipMissileView(target, position, filter);
-			float gapX = position.x - target.x, gapY = position.y - target.y, gapZ = position.z - target.z;
-			if (gapX * gapX + gapY * gapY + gapZ * gapZ < 16 && s_missileProbeValid)
-				position = s_missileProbePosition;
-			s_missileProbePosition = { baseWorld.x + (position.x - baseWorld.x) * weight,
-				baseWorld.y + (position.y - baseWorld.y) * weight,
-				baseWorld.z + (position.z - baseWorld.z) * weight };
-			if (weight < 0.999f)
-				s_missileProbePosition = ClipMissileView(baseWorld, s_missileProbePosition, filter);
-			s_missileProbeValid = true;
+			if (shot == Shot::Train) {
+				//train exterior camera orbits outside a 35m consist; raycasting from inside the hull clips our own cars
+				s_missileProbePosition = position;
+				s_missileProbeValid = true;
+			} else {
+				UInt32 filter = 0;
+				((UInt32 * (__thiscall*)(Actor*, UInt32*)) kAddr_GetActorFilterInfo)(pc, &filter);
+				filter = (filter & 0xFFFF0000) | 37;
+				position = ClipMissileView(target, position, filter);
+				float gapX = position.x - target.x, gapY = position.y - target.y, gapZ = position.z - target.z;
+				if (gapX * gapX + gapY * gapY + gapZ * gapZ < 16 && s_missileProbeValid)
+					position = s_missileProbePosition;
+				s_missileProbePosition = {baseWorld.x + (position.x - baseWorld.x) * weight,
+					baseWorld.y + (position.y - baseWorld.y) * weight,
+					baseWorld.z + (position.z - baseWorld.z) * weight};
+				if (weight < 0.999f)
+					s_missileProbePosition = ClipMissileView(baseWorld, s_missileProbePosition, filter);
+				s_missileProbeValid = true;
+			}
 		}
 		position = s_missileProbePosition;
 		float dx = target.x - position.x, dy = target.y - position.y, dz = target.z - position.z;
@@ -907,7 +966,10 @@ namespace Drivables
 			camera->m_transformLocal.translate = position;
 			localRotation = worldRotation;
 		}
-		BlendCameraRotation(baseline.rotate, localRotation, weight, camera->m_transformLocal.rotate);
+		if (shot == Shot::Train && weight >= 0.999f)
+			camera->m_transformLocal.rotate = localRotation;
+		else
+			BlendCameraRotation(baseline.rotate, localRotation, weight, camera->m_transformLocal.rotate);
 		applied = camera->m_transformLocal;
 		applied.scale = camera->m_transformLocal.scale;
 		return true;
@@ -1071,7 +1133,8 @@ namespace Drivables
 			return result;
 		}
 		s_pipBoyCameraLogged = false;
-		bool shotAllowed = s_playerSession.driving && !s_aiDriving
+		bool mountedDialogue = s_playerSession.driving && DialogMenu::Get();
+		bool shotAllowed = s_playerSession.driving && !s_aiDriving && !mountedDialogue
 			&& !VATSCameraData::Get()->mode && !s_cameraTransition.active
 			&& !DrivingCameraMotion::Read().director.active && DrivingCameraMotion::Read().director.weight < 0.001f;
 		bool missileCamera = shotAllowed && IsVtolAircraft(s_playerSession.cfg) && MissileCamera::Active();
@@ -1086,7 +1149,13 @@ namespace Drivables
 		bool loopCamera = shotAllowed && !missileCamera && !beamCamera && !flybyCamera
 			&& !s_playerSession.transition.phase && !s_mountPhase && shotPlayer && shotPlayer->IsThirdPerson()
 			&& LoopCamera::View(loopPosition, loopTarget, loopWeight);
-		bool shotCamera = missileCamera || flybyCamera || beamCamera || loopCamera;
+#if DRIVABLES_RAIL
+		bool trainCamera = !s_playerSession.driving && !VATSCameraData::Get()->mode
+			&& ui && ui->currentMode == 1 && !ui->pipBoyMode && TrainCab::ExteriorCameraActive();
+#else
+		constexpr bool trainCamera = false;
+#endif
+		bool shotCamera = missileCamera || flybyCamera || beamCamera || loopCamera || trainCamera;
 		if (!shotCamera) {
 			s_missileProbeFrame = ~0u;
 			s_missileProbeValid = false;
@@ -1137,7 +1206,7 @@ namespace Drivables
 				}
 			}
 		}
-		if (s_driving && !shotCamera && s_impactShakeTime > 0 && s_impactShakeDuration > 0.01f && cameraNode) {
+		if (s_driving && !mountedDialogue && !shotCamera && s_impactShakeTime > 0 && s_impactShakeDuration > 0.01f && cameraNode) {
 			float elapsed = s_impactShakeDuration - s_impactShakeTime;
 			float envelope = s_impactShakeTime / s_impactShakeDuration;
 			envelope *= envelope;
@@ -1159,7 +1228,7 @@ namespace Drivables
 				Log("evt: CAMSHAKE final %.2f/%.2f", s_impactShakeMult, s_impactShakeDuration);
 			}
 		}
-		if (s_driving && !shotCamera && fabsf(DrivingCameraMotion::Read().roll) > 0.05f && cameraNode) {
+		if (s_driving && !mountedDialogue && !shotCamera && fabsf(DrivingCameraMotion::Read().roll) > 0.05f && cameraNode) {
 			PlayerCharacter* rollPC = bicyclePC ? bicyclePC : PlayerCharacter::GetSingleton();
 			if (rollPC && rollPC->IsThirdPerson()) {
 				float angle = DrivingCameraMotion::Read().roll * 0.0174533f;
@@ -1172,7 +1241,7 @@ namespace Drivables
 				memcpy(rotation, rolled, sizeof(rolled));
 			}
 		}
-		if (s_driving && !shotCamera && DrivingCameraMotion::Read().director.weight > 0.001f && !s_cameraTransition.active && cameraNode) {
+		if (s_driving && !mountedDialogue && !shotCamera && DrivingCameraMotion::Read().director.weight > 0.001f && !s_cameraTransition.active && cameraNode) {
 			PlayerCharacter* dirPC = PlayerCharacter::GetSingleton();
 			if (dirPC && dirPC->IsThirdPerson()) {
 				NiAVObject* cam = (NiAVObject*)cameraNode;
@@ -1194,7 +1263,7 @@ namespace Drivables
 		bool bicycleBodyPrepared = false, seatedBodyPrepared = false, riderHeadCamera = false;
 		PlayerCharacter* riderPC = PlayerCharacter::GetSingleton();
 		NiNode* cameraRiderRoot = riderPC ? riderPC->GetRefNiNode() : nullptr;
-		bool headView = cameraNode && RiderHeadView(riderPC);
+		bool headView = cameraNode && !mountedDialogue && RiderHeadView(riderPC);
 		TESObjectREFR* viewVehicle = headView ? ResolveVehicleRef() : nullptr;
 		//an authored periscope or gunner sight takes first person ahead of the head eye
 		SightView::Mode sight = SightView::Update(headView, riderPC, (NiAVObject*)cameraNode,
@@ -1244,7 +1313,7 @@ namespace Drivables
 		}
 		PlayerCharacter* horsePC = s_driving && !s_aiDriving && s_cfg.livingMount
 			? PlayerCharacter::GetSingleton() : nullptr;
-		bool horseFirstPerson = horsePC && !horsePC->IsThirdPerson();
+		bool horseFirstPerson = horsePC && !mountedDialogue && !horsePC->IsThirdPerson();
 		bool horseVisualPrepared = false;
 		bool horseHeadCamera = false;
 		if (horseFirstPerson && cameraNode && s_cfg.riderViewModel && !VATSCameraData::Get()->mode) {
@@ -1268,7 +1337,7 @@ namespace Drivables
 			wasHorseHeadCamera = horseHeadCamera;
 			Log("horse camera: mounted eye anchor %s", horseHeadCamera ? "active" : "released");
 		}
-		if (cameraNode && !riderHeadCamera && s_driving && !s_aiDriving
+		if (cameraNode && !mountedDialogue && !riderHeadCamera && s_driving && !s_aiDriving
 			&& (HasExposedRider(s_cfg) || SeatsOpenCabDriver(s_cfg) || s_cur->riderSeat.bodySeat)
 			&& !s_cfg.livingMount && !PlayerCharacter::GetSingleton()->IsThirdPerson()
 			&& !VATSCameraData::Get()->mode) {
@@ -1288,9 +1357,12 @@ namespace Drivables
 			camera->m_transformLocal.translate.y += offset.y;
 			camera->m_transformLocal.translate.z += offset.z;
 		}
-		if (cameraNode && ((bicyclePC && !bicycleThirdPerson && !riderHeadCamera) || (horseFirstPerson && !horseHeadCamera)))
+		if (cameraNode && horseFirstPerson && !horseHeadCamera) {
+			//the fallback eye offset was authored from the high seat
+			((NiAVObject*)cameraNode)->m_transformLocal.translate.z += s_cfg.seat1stCameraZOffset + s_cur->mountSeat.firstPersonLift;
+		} else if (cameraNode && !mountedDialogue && bicyclePC && !bicycleThirdPerson && !riderHeadCamera)
 			((NiAVObject*)cameraNode)->m_transformLocal.translate.z += s_cfg.seat1stCameraZOffset;
-		ApplyCameraTransition((NiAVObject*)cameraNode, cameraDt);
+		if (!mountedDialogue) ApplyCameraTransition((NiAVObject*)cameraNode, cameraDt);
 		//a passenger's body is pinned to its seat for this view, its first-person view sits at that body's eye
 		bool seatEyeCamera = false;
 		if (cameraNode && !s_playerSession.driving && PlayerSeat::Vehicle()) {
@@ -1307,10 +1379,68 @@ namespace Drivables
 			wasSeatEyeCamera = seatEyeCamera;
 			Log("player seat: seated eye anchor %s", seatEyeCamera ? "active" : "released");
 		}
+		//bolt locomotive cab interior FP view directly to the rendered cab node so camera and dashboard never jitter out of phase
+		bool trainCabEyeCamera = false;
+#if DRIVABLES_RAIL
+		if (cameraNode && !s_playerSession.driving && !PlayerSeat::Vehicle() && !shotCamera
+			&& !ThermalView::Active() && !VATSCameraData::Get()->mode
+			&& ui && ui->currentMode == 1 && !ui->pipBoyMode
+			&& riderPC && TrainCab::Active() && TrainCab::CameraMode() == 0) {
+			NiVector3 eye, local;
+			if (TrainCab::CabEyeWorld(eye) && HorseCameraLocalPosition((NiAVObject*)cameraNode, eye, local)) {
+				((NiAVObject*)cameraNode)->m_transformLocal.translate = local;
+				trainCabEyeCamera = true;
+			}
+		}
+		if (cameraNode && !s_playerSession.driving && !PlayerSeat::Vehicle() && !shotCamera
+			&& !ThermalView::Active() && !VATSCameraData::Get()->mode
+			&& ui && ui->currentMode == 1 && !ui->pipBoyMode
+			&& riderPC && TrainHandcar::Riding()) {
+			TrainHandcar::ApplyRiderPose(riderPC);
+			if (!riderPC->IsThirdPerson()) {
+				NiVector3 eye, local;
+				if (TrainHandcar::RiderEyeWorld(eye) && HorseCameraLocalPosition((NiAVObject*)cameraNode, eye, local)) {
+					((NiAVObject*)cameraNode)->m_transformLocal.translate = local;
+					trainCabEyeCamera = true;
+				}
+			} else {
+				TrainHandcar::StabilizeThirdPersonCamera(riderPC, (NiAVObject*)cameraNode);
+			}
+		}
+#endif
+		bool wingsuitFirstPerson = false;
+		NiMatrix33 wingsuitCamBase;
+		float wingsuitCamRolled[9];
+		bool restoreWingsuitRoll = false;
+		if (cameraNode && !s_playerSession.driving && !PlayerSeat::Vehicle()
+			&& !shotCamera && !ThermalView::Active()
+			&& WingsuitRuntime::FirstPersonView(riderPC)) {
+			WingsuitRuntime::PrepareFirstPersonBody(riderPC);
+			NiVector3 eye, local;
+			float camRoll = 0.0f;
+			if (WingsuitRuntime::FirstPersonCamera(riderPC, eye, camRoll)
+				&& HorseCameraLocalPosition((NiAVObject*)cameraNode, eye, local)) {
+				((NiAVObject*)cameraNode)->m_transformLocal.translate = local;
+				wingsuitFirstPerson = true;
+				if (std::fabs(camRoll) > 0.001f) {
+					float rc = std::cos(camRoll), rs = std::sin(camRoll);
+					//roll about the view axis, column 1 of the camera basis
+					float rollMatrix[9] = {rc, 0.0f, -rs, 0.0f, 1.0f, 0.0f, rs, 0.0f, rc};
+					NiMatrix33& rotation = ((NiAVObject*)cameraNode)->m_transformLocal.rotate;
+					((void(__thiscall*)(float*, float*, float*))kAddr_MatrixMultiply)(
+						&rotation.cr[0][0], wingsuitCamRolled, rollMatrix);
+					wingsuitCamBase = rotation;
+					memcpy(&rotation.cr[0][0], wingsuitCamRolled, sizeof(wingsuitCamRolled));
+					restoreWingsuitRoll = true;
+				}
+			}
+		} else if (WingsuitRuntime::HasFirstPersonOverride()) {
+			WingsuitRuntime::EndFirstPersonView(riderPC);
+		}
 		NiMatrix33 rotorBase;
 		float rotorShaken[9];
 		bool restoreRotor = false;
-		if (s_playerSession.driving && UsesRotorcraftPresentation(s_playerSession.cfg)
+		if (s_playerSession.driving && !mountedDialogue && UsesRotorcraftPresentation(s_playerSession.cfg)
 			&& !s_playerSession.transition.phase && !s_cameraTransition.active
 			&& !ThermalView::Active() && !shotCamera && cameraNode) {
 			RotorDynamics::Output rotor = Rotorcraft::Get(s_playerSession.vehRefID);
@@ -1335,21 +1465,28 @@ namespace Drivables
 		NiTransform missileBaseline, missileApplied;
 		bool restoreMissile = shotCamera
 			&& ApplyShotCamera((NiAVObject*)cameraNode, missileCamera ? Shot::Missile : flybyCamera ? Shot::Flyby
-				: loopCamera ? Shot::Loop : Shot::Beam,
+					: loopCamera                                                                    ? Shot::Loop
+					: trainCamera                                                                   ? Shot::Train
+																									: Shot::Beam,
 				missileBaseline, missileApplied);
 		PlayerCharacter* clearancePlayer = PlayerCharacter::GetSingleton();
-		bool chaseCamera = s_playerSession.driving && !s_aiDriving && cameraNode
+		bool horseStepDown = s_playerSession.cfg.livingMount && s_cur == &s_playerSession
+			&& (s_mountPhase == 6 || s_mountPhase == 2);
+		bool chaseCamera = s_playerSession.driving && !s_aiDriving && !mountedDialogue && cameraNode
 			&& clearancePlayer && clearancePlayer->IsThirdPerson()
-			&& !s_playerSession.transition.phase && !s_mountPhase && !s_cameraTransition.active
+			&& ((!s_playerSession.transition.phase && !s_mountPhase) || horseStepDown) && !s_cameraTransition.active
 			&& !shotCamera && !ThermalView::Active()
 			&& !DrivingCameraMotion::Read().director.active && DrivingCameraMotion::Read().director.weight < .001f;
 		bool nativeCamera = chaseCamera && VATSCameraData::Get()->mode;
 		bool ordinaryCamera = chaseCamera && !nativeCamera;
-		bool bicycleHandoff = s_cameraTransition.bicycleMount && s_playerSession.transition.phase == 1
+		bool bicycleHandoff = !mountedDialogue && s_cameraTransition.bicycleMount && s_playerSession.transition.phase == 1
 			&& s_playerSession.driving && !s_aiDriving && cameraNode && clearancePlayer && clearancePlayer->IsThirdPerson()
 			&& !VATSCameraData::Get()->mode && !shotCamera && !ThermalView::Active()
 			&& !DrivingCameraMotion::Read().director.active && DrivingCameraMotion::Read().director.weight < .001f;
-		if (!chaseCamera) DrivingCameraHandoff::Reset();
+		bool horseExitCamera = DrivingCameraHandoff::HorseExitActive() && !s_playerSession.driving && !PlayerSeat::Vehicle()
+			&& clearancePlayer && clearancePlayer->IsThirdPerson() && clearancePlayer->byte64C && !clearancePlayer->GetDead()
+			&& ui && ui->currentMode == 1 && !ui->pipBoyMode && !VATSCameraData::Get()->mode && !s_cameraTransition.active;
+		if (!chaseCamera && !horseExitCamera) DrivingCameraHandoff::Reset();
 		UInt32 cameraTraceFlags = (s_cameraTransition.active ? CameraLookDiagnostics::Transition : 0u)
 			| (shotCamera ? CameraLookDiagnostics::Shot : 0u)
 			| (riderHeadCamera ? CameraLookDiagnostics::HeadEye : 0u)
@@ -1385,8 +1522,10 @@ namespace Drivables
 				own, ownCount);
 			if (DrivingCameraHandoff::Apply((NiAVObject*)cameraNode, clearancePlayer,
 					s_playerSession.vehRefID, DrivablesFrame(), cameraDt)) cameraTraceFlags |= CameraLookDiagnostics::Handoff;
-		}
-		else DrivingCameraClearance::Reset();
+		} else if (horseExitCamera) {
+			if (DrivingCameraHandoff::ApplyHorseExit((NiAVObject*)cameraNode, clearancePlayer, DrivablesFrame(), cameraDt))
+				cameraTraceFlags |= CameraLookDiagnostics::Handoff;
+		} else DrivingCameraClearance::Reset();
 		CameraLookDiagnostics::Camera(CameraLookDiagnostics::Stage::ClearanceAfter, (NiAVObject*)cameraNode, cameraTraceFlags);
 		int result = s_originalCameraUpdate(cameraNode, updateData);
 		//a chained camera hook can replace the ride, process or animation data
@@ -1396,16 +1535,18 @@ namespace Drivables
 			RiderFirstPerson::Reset();
 			return result;
 		}
-		if (nativeCamera || bicycleHandoff)
-			DrivingCameraHandoff::Capture((NiAVObject*)cameraNode, renderedPlayer, s_playerSession.vehRefID, DrivablesFrame());
+		if (nativeCamera || bicycleHandoff || (ordinaryCamera && horseStepDown))
+			DrivingCameraHandoff::Capture((NiAVObject*)cameraNode, renderedPlayer, s_playerSession.vehRefID, DrivablesFrame(), ordinaryCamera && horseStepDown);
 		if (horseHeadCamera) {
 			PlayerCharacter* pc = PlayerCharacter::GetSingleton();
 			NiVector3 head;
 			if (HorseMount::FirstPersonCameraPosition(pc, head))
 				AlignHorseFirstPersonArms(pc, (NiAVObject*)cameraNode);
 		}
-		if (seatEyeCamera) AlignHorseFirstPersonArms(renderedPlayer, (NiAVObject*)cameraNode);
-		if (restoreMissile) {
+		if (seatEyeCamera || trainCabEyeCamera) AlignHorseFirstPersonArms(renderedPlayer, (NiAVObject*)cameraNode);
+		//leave cameraNode->m_transformLocal intact for Shot::Train because Main::DrawWorld -> sub_872B00
+		//reads cameraNode+0x58 (m_transformLocal.translate) to center both sky roots (0x11DEB34, 0x11DEDA4)
+		if (restoreMissile && !trainCamera) {
 			NiTransform& local = ((NiAVObject*)cameraNode)->m_transformLocal;
 			if (!memcmp(&local, &missileApplied, sizeof(NiTransform))) {
 				local = missileBaseline;
@@ -1417,9 +1558,13 @@ namespace Drivables
 			NiMatrix33& rotation = ((NiAVObject*)cameraNode)->m_transformLocal.rotate;
 			if (!memcmp(&rotation.cr[0][0], rotorShaken, sizeof(rotorShaken))) rotation = rotorBase;
 		}
+		if (restoreWingsuitRoll) {
+			NiMatrix33& rotation = ((NiAVObject*)cameraNode)->m_transformLocal.rotate;
+			if (!memcmp(&rotation.cr[0][0], wingsuitCamRolled, sizeof(wingsuitCamRolled))) rotation = wingsuitCamBase;
+		}
 		//bounce vehicles flip vertical velocity in one frame, low-pass the camera
 		//height so the boom rides the bounce instead of snapping with it
-		if (!ordinaryCamera && cameraNode && s_driving && s_cfg.hopper && !s_cameraTransition.active
+		if (!mountedDialogue && !ordinaryCamera && cameraNode && s_driving && s_cfg.hopper && !s_cameraTransition.active
 			&& (!bicyclePC || bicycleThirdPerson)) {
 			NiAVObject* cam = (NiAVObject*)cameraNode;
 			float rawZ = cam->m_transformWorld.translate.z;
@@ -1433,8 +1578,7 @@ namespace Drivables
 			float lift = s_hopperCameraZ - rawZ;
 			cam->m_transformLocal.translate.z += lift;
 			cam->m_transformWorld.translate.z += lift;
-		}
-		else
+		} else
 			s_camSmoothZValid = false;
 		CameraLookDiagnostics::Camera(CameraLookDiagnostics::Stage::CameraAfter, nullptr, cameraTraceFlags);
 		if (traceCamera) {
@@ -1479,7 +1623,7 @@ namespace Drivables
 			else if (s_cameraTraceRemaining <= 0 || s_cameraTraceFrame >= 900)
 				FlushCameraTrace("complete");
 		}
-		if (cameraNode && !s_cameraTransition.active && !shotCamera) {
+		if (cameraNode && !mountedDialogue && !s_cameraTransition.active && !shotCamera) {
 			s_lastCameraPosition = ((NiAVObject*)cameraNode)->m_transformLocal.translate;
 			s_lastCameraRotation = ((NiAVObject*)cameraNode)->m_transformLocal.rotate;
 			s_lastCameraWorldRotate = ((NiAVObject*)cameraNode)->m_transformWorld.rotate;
@@ -1509,6 +1653,13 @@ namespace Drivables
 			}
 		}
 		ApplyCarTransitionDoorPose();
+		if (wingsuitFirstPerson) {
+			if (renderedPlayer->GetRefNiNode() != cameraRiderRoot
+				|| !WingsuitRuntime::FirstPersonView(renderedPlayer))
+				WingsuitRuntime::EndFirstPersonView(renderedPlayer);
+			else
+				WingsuitRuntime::ApplyFirstPersonVisibility(renderedPlayer);
+		}
 		MotorcycleFootIK::PublishAiRiders();
 		//the ai session's seated npc gets the same post-animation visual write under
 		//its own bank, the player bank stays current for everything else in this hook
@@ -1546,6 +1697,7 @@ namespace Drivables
 			|| PrepareBicycleBody(bicyclePC, bicycleThirdPerson, bicycleCameraPrepared);
 		//visibility and pose publication above may refresh the head-bound geometry
 		PlayerCharacter* visiblePlayer = PlayerCharacter::GetSingleton();
+		if (TimeGlobal::Get()->secondsPassed > 0 && !WorldClock::Held()) CowboyLasso::ApplyPoseAndVisuals(visiblePlayer);
 		RiderFirstPerson::Apply(visiblePlayer, riderHeadCamera && RiderHeadView(visiblePlayer));
 		if (logCamera && bicyclePC) {
 			NiVector3 cameraLocalOut = {};
@@ -1593,6 +1745,9 @@ namespace Drivables
 					s_bicycleCameraPrepareCount);
 		}
 		ApplySeatedRiderExitBlend((Actor*)PlayerCharacter::GetSingleton());
+#if DRIVABLES_BUILD_MODE == 0
+		HorseExitLeanTrace::Sample(PlayerCharacter::GetSingleton(), DrivablesFrame());
+#endif
 		if (traceCamera)
 			AppendTransitionState("camera-node-return",
 				PlayerCharacter::GetSingleton(), (NiAVObject*)cameraNode);
@@ -1653,6 +1808,7 @@ namespace Drivables
 	{
 		if (s_camPinned) return;
 		s_camPinned = true;
+		s_dialogueCamera = false;
 		s_savedChaseMax = *(float*)(kSetting_ChaseCameraMax + 4);
 		s_savedVanityMin = *(float*)(kSetting_VanityWheelMin + 4);
 		s_savedShoulderX = *(float*)(kSetting_OverShoulderPosX + 4);
@@ -1660,40 +1816,73 @@ namespace Drivables
 		s_savedChaseZoom = *(float*)kEngine_ChaseZoom;
 	}
 
-	static void RestoreCameraPin()
+	static float OnFootZoom()
+	{
+		float zoom = s_savedChaseZoom >= s_savedVanityMin ? s_savedChaseZoom : s_savedVanityMin;
+		return zoom > s_savedChaseMax ? s_savedChaseMax : zoom;
+	}
+
+	void BlendOnFootFraming(float weight, float& distance, float& shoulderX, float& shoulderZ)
 	{
 		if (!s_camPinned) return;
-		s_camPinned = false;
+		distance += (OnFootZoom() - distance) * weight;
+		shoulderX += (s_savedShoulderX - shoulderX) * weight;
+		shoulderZ += (s_savedShoulderZ - shoulderZ) * weight;
+	}
+
+	static void ApplyOnFootFraming()
+	{
 		*(float*)(kSetting_ChaseCameraMax + 4) = s_savedChaseMax;
 		*(float*)(kSetting_VanityWheelMin + 4) = s_savedVanityMin;
 		*(float*)(kSetting_OverShoulderPosX + 4) = s_savedShoulderX;
 		*(float*)(kSetting_OverShoulderPosZ + 4) = s_savedShoulderZ;
 		//the zoom is in the save, a mid-ride save carries the boom, the wheel keeps it in this range
-		float zoom = s_savedChaseZoom >= s_savedVanityMin ? s_savedChaseZoom : s_savedVanityMin;
-		*(float*)kEngine_ChaseZoom = zoom > s_savedChaseMax ? s_savedChaseMax : zoom;
+		*(float*)kEngine_ChaseZoom = OnFootZoom();
+	}
+
+	static void RestoreCameraPin()
+	{
+		if (!s_camPinned) return;
+		s_camPinned = false;
+		ApplyOnFootFraming();
 		DrivingCameraMotion::ResetClipLift();
 	}
 
-	void BeginRideCamera(PlayerCharacter* pc)
+	void BeginRideCamera(PlayerCharacter* pc, bool preservePov)
 	{
 		if (!pc) return;
+		DrivingCameraHandoff::Reset();
+		DrivingCameraClearance::HorseExit(0);
 		DrivingFov::BeginRide(pc);
 		//a remount before the deferred first-person handoff keeps the original view
 		if (!s_povRestoreFrames) s_was3rd = pc->byte64C;
 		s_povRestoreFrames = 0;
-		s_forced3rd = true;
+		s_forced3rd = !preservePov;
 		//0x950110 writes the requested pov at +0x64c before +0x64a catches up
-		RequestThirdPerson(pc);
+		if (s_cfgGlobal.rememberVehiclePOV) {
+			bool third = RideViews::EntryThirdPerson(s_was3rd);
+			if (third != (pc->byte64C != 0)) {
+				if (third) RequestThirdPerson(pc);
+				else pc->ToggleFirstPerson(true);
+			}
+		} else if (!preservePov) RequestThirdPerson(pc);
 	}
 
 	void RestoreCameraState(PlayerCharacter* pc, VehicleCamera::ExitReason reason)
 	{
 		if (!s_aiDriving) {
+			if (pc && reason == VehicleCamera::kNormalExit && s_cfgGlobal.rememberVehiclePOV) {
+				RideViews::RememberPov(pc->byte64C != 0);
+				RideViews::Flush();
+			}
 			CameraLookDiagnostics::End();
 			RiderFirstPerson::Reset();
 			SightView::Reset();
 			DrivingCameraClearance::Reset();
-			DrivingCameraHandoff::Reset();
+			DrivingCameraHandoff::FinishRide(s_cfg.livingMount && reason == VehicleCamera::kNormalExit && pc && pc->byte64C
+					? s_playerSession.vehRefID
+					: 0,
+				DrivablesFrame());
 			HorseLook::state = {};
 			MissileCamera::Reset("camera-restore");
 			s_missileProbeFrame = ~0u;
@@ -1706,7 +1895,11 @@ namespace Drivables
 		VehicleCamera::RestorePolicy policy = VehicleCamera::PolicyFor(reason, s_forced3rd, s_was3rd);
 		RestoreCameraPin();
 		DrivingFov::EndRide(pc);
-		if (pc && policy.restoreRotation && s_savedPlayerRotationValid) {
+		bool horseExit = !s_aiDriving && s_cfg.livingMount && reason == VehicleCamera::kNormalExit;
+		if (horseExit && tracingDismount && s_cameraTraceRemaining > 1.f) s_cameraTraceRemaining = 1.f;
+		if (horseExit && pc && pc->byte64C)
+			DrivingCameraClearance::HorseExit(s_playerSession.vehRefID);
+		if (pc && !horseExit && policy.restoreRotation && s_savedPlayerRotationValid) {
 			if (s_cfg.camExitKeepsLook) {
 				Log("sim: camera keeps the ride's heading %.3f, the mount's look was %.3f/%.3f", pc->rotation.z,
 					s_savedPlayerRotation.x, s_savedPlayerRotation.z);

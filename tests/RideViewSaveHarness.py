@@ -39,14 +39,31 @@ std::string written;
 void Log(const char*, ...) {}
 namespace Drivables::UserSettings {
  bool ConfigPath(const char* name, char* path, size_t size) { snprintf(path, size, "%s", name); return true; }
- bool WriteText(const char*, const std::string& text) { ++writes; if (failWrite) return false; written = text; return true; }
+ bool WriteText(const char* path, const std::string& text) { ++writes; if (failWrite) return false; written = text; return bool(std::ofstream(path) << text); }
 }
 using namespace Drivables;
-int main()
+int main(int argc, char** argv)
 {
+ if (argc > 1) {
+  std::string mode = argv[1];
+  assert(RideViews::EntryThirdPerson(false) == (mode == "third"));
+  assert(RideViews::EntryThirdPerson(true) == (mode != "first"));
+  if (mode != "unset") {
+   Config car; Config horse; horse.livingMount = 1;
+   assert(!strcmp(RideViews::Name(car), "far") && !strcmp(RideViews::Name(horse), "near"));
+   RideViews::RememberPov(mode == "third");
+  }
+  RideViews::Flush(); assert(!writes);
+  if (argc > 2) {
+   RideViews::RememberPov(true);
+   RideViews::Flush(); assert(writes == 1);
+  }
+  return 0;
+ }
  std::ofstream("NewVegasDrivables_views.ini") << ";old\n[Views]\ncar=far\nhorse=near\n";
  Config car; Config horse; horse.livingMount = 1;
  assert(!strcmp(RideViews::Name(car), "far") && !strcmp(RideViews::Name(horse), "near"));
+ assert(!RideViews::EntryThirdPerson(false) && RideViews::EntryThirdPerson(true));
  //twenty taps through the near, mid, far, first cycle and wheel steps write nothing
  for (int i = 0; i < 20; i++) {
   clockMs += 150;
@@ -87,6 +104,18 @@ int main()
  Config boat; boat.boat = 1; assert(!strcmp(RideViews::Name(boat), "mid"));
  assert(RideViews::Step(boat, 1) && !strcmp(RideViews::Name(boat), "far") && !RideViews::Step(boat, 1));
  assert(RideViews::Step(boat, -1) && RideViews::Step(boat, -1) && !strcmp(RideViews::Name(boat), "near") && !RideViews::Step(boat, -1));
+ //a chase-distance save must leave an unspecified pov alone
+ RideViews::EnterFromFirst(horse);
+ RideViews::Flush(); assert(written.find("pov=") == std::string::npos);
+ auto beforePov = writes;
+ clockMs += 10;
+ RideViews::RememberPov(true);
+ clockMs += 700;
+ RideViews::RememberPov(false);
+ assert(!RideViews::EntryThirdPerson(true) && !RideViews::EntryThirdPerson(false));
+ RideViews::Tick(clockMs + 1999); assert(writes == beforePov);
+ RideViews::Tick(clockMs + 2000); assert(writes == beforePov + 1);
+ assert(written.find("pov=first\n") != std::string::npos);
  puts("ride views: no write per change, one after 2 s of rest, flush at ride end and exit, retry after a failed write, aircraft near and far booms PASS");
 }
 '''
@@ -100,4 +129,11 @@ with TemporaryDirectory() as temp:
     exe = work / "ride-views"
     subprocess.run(["g++", "-std=c++20", "-Wall", "-fsanitize=address,undefined", "-I", str(work / "stub"), "-I", str(root),
                     str(cpp), str(root / "camera/RideViews.cpp"), "-o", str(exe)], check=True)
+    subprocess.run([str(exe), "unset"], cwd=work, check=True)
+    settings = work / "NewVegasDrivables_views.ini"
+    assert not settings.exists()
+    settings.write_text("[Views]\npov=mistyped\n")
+    subprocess.run([str(exe), "unset"], cwd=work, check=True)
     subprocess.run([str(exe)], cwd=work, check=True)
+    subprocess.run([str(exe), "first", "set-third"], cwd=work, check=True)
+    subprocess.run([str(exe), "third"], cwd=work, check=True)

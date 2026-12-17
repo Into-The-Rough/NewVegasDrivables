@@ -19,7 +19,7 @@ fixture = r'''
 #include <cassert>
 #include <cstdio>
 #include <initializer_list>
-struct TESObjectREFR {unsigned refID=1;};
+struct TESObjectREFR {unsigned refID=1;struct {float x=0,y=0,z=0;} position;};
 struct Actor:TESObjectREFR {enum {kLifeState_Restrained=5};bool swimming=false;};
 struct PlayerCharacter:Actor {};
 namespace hkpCharacterState {constexpr unsigned kState_OnGround=0;}
@@ -29,7 +29,9 @@ void* GetCharCtrl(Actor*){return &controller;}
 bool s_livingMountJumping=false;
 unsigned s_livingMountSolo=0xFF;
 float s_livingMountAirSeconds=0;
-TESObjectREFR* GetCrosshairRef(){return nullptr;}
+extern bool tether;
+TESObjectREFR post;
+TESObjectREFR* GetCrosshairRef(){return tether?&post:nullptr;}
 namespace HorseGateTransit {bool TryActivate(PlayerCharacter*,Actor*,TESObjectREFR*,bool){return false;}}
 struct Config {bool hull=false,motor=false,pedal=false;} s_cfg;
 struct Session {int mountSeat=0,transition=0;} bank,*s_cur=&bank;
@@ -41,7 +43,7 @@ void SetVehicleLifeState(Actor*,unsigned){}
 void TraceCameraHandoff(const char*){}
 namespace MountSeat {void SyncHome(int&,Actor*){}}
 namespace RideControls {enum class Action {Exit};bool Held(Action){return key;}}
-namespace HorseTethers {TESObjectREFR* NearestPost(Actor*){static TESObjectREFR post;return tether?&post:nullptr;}}
+namespace HorseTethers {bool IsPost(TESObjectREFR* ref){return ref==&post;}}
 bool TryBeginHorseTether(Actor*,TESObjectREFR*){return tether;}
 namespace RideTransition {void BeginExit(int&){++exits;}}
 bool ActorInWater(Actor* actor){return actor&&actor->swimming;}

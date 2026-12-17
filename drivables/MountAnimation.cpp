@@ -125,6 +125,8 @@ namespace Drivables::MountAnimation
 		float beforeDur = before ? before->endKeyTime - before->beginKeyTime : 0;
 		bool beforeLoops = before && before->cycleType == NiControllerSequence::kCycle_Loop;
 		UInt32 beforeGroup = animData->animGroupIDs[AnimData::kSequence_Movement] & 0xFF;
+		bool activeTrot = groupID == LivingMount::kFastForwardGroup && beforeGroup == groupID
+			&& before && before->state == NiControllerSequence::kState_Animating;
 		char beforeName[260];
 		strncpy_s(beforeName, before && before->sequenceName ? before->sequenceName : "none", _TRUNCATE);
 		if (profile && profile->livingMount) state.livingMountCarryPending = false;
@@ -143,7 +145,10 @@ namespace Drivables::MountAnimation
 			BSAnimGroupSequence* after = animData->animSequence[AnimData::kSequence_Movement];
 			float afterDur = after ? after->endKeyTime - after->beginKeyTime : 0;
 			float carried = 0;
-			if (profile->mountRiderPhaseCarry && before && after && before != after
+			//native playback can restart the active trot in place under the canter overlay
+			bool replayedTrot = activeTrot && after && before == after && beforeDur == afterDur
+				&& (animData->animGroupIDs[AnimData::kSequence_Movement] & 0xFF) == groupID;
+			if (profile->mountRiderPhaseCarry && before && after && (before != after || replayedTrot)
 				&& beforeLoops && after->cycleType == NiControllerSequence::kCycle_Loop
 				&& !LivingMount::IsAirGroup(beforeGroup) && !LivingMount::IsAirGroup(groupID)
 				&& beforeDur > 0.01f && afterDur > 0.01f) {
@@ -260,6 +265,7 @@ namespace Drivables::MountAnimation
 			if (BSAnimGroupSequence* sequence = animData->animSequence[1])
 			{
 				SetSequenceFrequency(sequence, presentedFrequency);
+				HorseAnimClock::DriveLoop(sequence);
 				if (state.livingMountCarryPending) {
 					state.livingMountCarryPending = false;
 					HorseAnimClock::SeedPhase(sequence, state.livingMountCarryPhase, state.livingMountCarryClock);
@@ -320,6 +326,7 @@ namespace Drivables::MountAnimation
 			if (BSAnimGroupSequence* sequence = animData->animSequence[1])
 			{
 				SetSequenceFrequency(sequence, presentedFrequency);
+				HorseAnimClock::DriveLoop(sequence);
 				if (state.livingMountCarryPending) {
 					state.livingMountCarryPending = false;
 					HorseAnimClock::SeedPhase(sequence, state.livingMountCarryPhase, state.livingMountCarryClock);

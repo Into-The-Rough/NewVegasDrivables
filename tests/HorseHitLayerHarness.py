@@ -100,24 +100,25 @@ def assets():
 def wiring():
     mount = flat((ROOT / 'drivables/HorseMount.cpp').read_text())
     need = [
-        'r.hitBody=HorseWasMoving((Actor*)horse)&&Drivables::HorseHitLayer::Begin(horse->refID,clip,0);',
-        'if(!r.hitBody)horseData->PlayIdle(s_hitHorseForms[clip]);',
+        'boolbody=HorseWasMoving((Actor*)horse)&&Drivables::HorseHitLayer::Begin(horse->refID,clip,0);',
+        'if(!r.hitBody&&!FormOwned(horseData,horseForm)&&IdleQueue::Available(horseData,horseData->actor))horseData->PlayIdle(horseForm);',
         'if(r.hitBody?Drivables::HorseHitLayer::Playing(r.horseRefID):SequenceActive(horseSeq))r.hitHorseSeen=true;',
         'if(!r.hitBody&&r.hitHorseSeen&&horseData&&HorseWasMoving((Actor*)horse)){',
-        'r.hitBody=Drivables::HorseHitLayer::Begin(r.horseRefID,r.hitClip,phase);',
+        'boolbody=Drivables::HorseHitLayer::Begin(r.horseRefID,clip,phase);',
         'if(r.hitBody){IdleCleanup::StopForm(horseData,horseForm);',
-        'if(r.hitBody)Drivables::HorseHitLayer::Begin(r.horseRefID,r.hitClip,r.hitElapsed);elseif(!FormOwned(horseData,horseForm))horseData->PlayIdle(horseForm);',
+        'if(pair.Current()&&r.actionSerial==serial&&r.hitActive&&r.hitBody)Drivables::HorseHitLayer::Begin(r.horseRefID,r.hitClip,r.hitElapsed);',
         'boolmoving=HorseWasMoving(horse);',
-        's_horseHits[slot].body=moving&&Drivables::HorseHitLayer::Begin(horse->refID,clip,0);',
+        'boolbody=moving&&Drivables::HorseHitLayer::Begin(refID,clip,0);',
         'if(!state.body&&state.seen&&animData&&HorseWasMoving(horse)){',
-        'state.body=Drivables::HorseHitLayer::Begin(refID,state.clip,phase);',
-        'if(state.body)Drivables::HorseHitLayer::Stop(state.refID,state.clip);elseIdleCleanup::StopForm(animData,hitForm);',
+        'boolbody=Drivables::HorseHitLayer::Begin(refID,clip,phase);',
+        'if(finished.body)Drivables::HorseHitLayer::Stop(finished.refID,finished.clip);elseIdleCleanup::StopForm(animData,hitForm);',
         'Drivables::HorseHitLayer::Stop(horseData->actor->refID,clip);',
         'booloverlay=HorseLife::PoseActive(r.slot)||(hitLayer&&!HorseMotion::ReadStatus(r.slot).active);',
         'life.eligible=life.eligible&&HorseMotion::OverlayReady(r.slot)&&!hitLayer;',
         #movement during the hit is unchanged: hits still coast the player and stop the gait bank
         'returns_player.hitActive||ActionCoastsRider(s_player);',
-        'boolmoving=r.active&&!r.suspended&&!r.deathActive&&!r.hitActive',
+        'boolgaitSafe=r.active&&!r.suspended&&!r.deathActive&&!r.hitActive',
+        'boolmoving=gaitSafe&&!signals.soloBusy&&supported&&',
         #the layer is picked from the legs, not from speed or gait
         'if(!SequenceActive(movement))returnfalse;UInt32group=animData->animGroupIDs[AnimData::kSequence_Movement]&0xFF;returngroup!=LivingMount::kIdleGroup;',
         #log lines the game session reads
@@ -133,7 +134,7 @@ def wiring():
                 '{"backrighthit","SpecialIdle_DrvHorse_Rider_HitBackRight.kf","hit_back_right.kf",1.433333f}'):
         assert row in mount, row
     begin = mount.index('staticboolBeginHitRider(')
-    assert mount.index('r.hitBody=HorseWasMoving', begin) < mount.index('RequestHitPair(r,riderData,horseData,clip);', begin)
+    assert mount.index('boolbody=HorseWasMoving', begin) < mount.index('r.hitBody=body;', begin) < mount.index('RequestHitPair(r,riderData,horseData,clip);', begin)
     layer = flat((ROOT / 'drivables/HorseHitLayer.h').read_text())
     assert 'returnbody?"bodylayer":"fullclip";' in layer
     motion = (ROOT / 'drivables/HorseMotion.cpp').read_text()

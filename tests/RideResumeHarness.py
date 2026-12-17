@@ -27,7 +27,9 @@ assert "StartDriving((TESObjectREFR*)form, true);" in postload
 start = block(core, "static void StartDriving(TESObjectREFR* veh, bool resume)\n")
 assert "StartLivingMount(actor, resume);" in start
 assert "StartSeatedRider(pc, veh, !resume);" in start
-assert "HorseMount::Begin(pc, mount, !resume);" in block(core, "static void StartLivingMount(")
+living_start = block(core, "static void StartLivingMount(")
+assert "HorseMount::Begin(pc, mount, !resume);" in living_start
+startup_hide = re.search(r"SetPlayerCulled\(pc, ([^;]+)\);", living_start).group(1)
 assert "animateMount && s_cur->mountCarAnimated" in block(driver, "void StartSeatedRider(")
 assert "StartDriving(TESObjectREFR* veh, bool resume = false);" in core
 if 'namespace RideTransitionAccess' in core:
@@ -43,6 +45,7 @@ fixture = r'''
 #include <cstdint>
 #include <initializer_list>
 #include "drivables/HorseAction.h"
+#include "drivables/HorseBoarding.h"
 #include "drivables/HorseSlope.h"
 #include "drivables/CarAnim.h"
 #include "drivables/HorsePivotTrace.h"
@@ -55,6 +58,7 @@ struct TESObjectCELL {unsigned refID=0;};
 struct TESObjectREFR {unsigned refID=0;TESObjectCELL* parentCell=nullptr;};
 struct Actor:TESObjectREFR {};
 struct PlayerCharacter:Actor {
+ bool thirdPerson=true; bool IsThirdPerson(){return thirdPerson;} void* GetRefNiNode(){return this;}
  static PlayerCharacter* GetSingleton(){static PlayerCharacter pc;return &pc;}
 };
 struct NiNode {};struct NiAVObject {};struct NiVector3 {};struct NiMatrix33 {};
@@ -64,15 +68,18 @@ void NiReleaseObject(NiControllerSequence* s){assert(s->m_uiRefCount>0);--s->m_u
 void Log(const char*,...){}
 void InterlockedExchange(volatile LONG* slot,LONG value){*slot=value;}
 namespace Drivables {
+ struct MountEntryAnchor {void* scene=nullptr;void Capture(void* root){scene=root;}};
  struct {struct {bool mountRiderAnim=true;} cfg;} bank;
  auto s_cur=&bank;
  unsigned rootMotionID=0,released=0;
  TESObjectREFR* forms[2]={};
  TESObjectREFR* LookupForm(unsigned id){for(auto form:forms)if(form&&form->refID==id)return form;return nullptr;}
+ namespace HorseBoarding { Move mode = Move::Ordinary; Move Current(unsigned){return mode;} }
  namespace HorseStandingGround {void Release(unsigned){++released;}bool Take(unsigned,Pose&){return false;}}
  void SetLivingMountRootMotionRef(unsigned slot,unsigned id){assert(slot==0);rootMotionID=id;}
 }
 namespace HorseMount {
+using Drivables::HorseBoarding::Move;
 '''
 for signature in ("enum Clip :", "enum Action :", "enum DeathClip :", "enum HitClip :",
                   "struct MountedPat\n", "struct Rider\n"):
@@ -84,19 +91,25 @@ TESIdleForm* s_forms[kClipCount]={};
 struct {const char* name="clip";} kEntries[kClipCount];
 bool s_buildAttempted=true,s_buildOk=true,s_mountFromRight=false;
 volatile LONG s_activeSnapshot=0;
-Rider s_player;
+Rider s_player; Drivables::MountEntryAnchor s_entryAnchor;
 bool BuildForms(){return s_buildOk;}
 bool EndRider(Rider& r,Actor*){r.active=false;r.horseRefID=0;return true;}
 void ClearHitState(Rider& r){r.hitActive=false;}
 void ResetActionState(Rider& r){r.action=HorseAction::State();}
 void ResetVisual(Rider&,Actor*){}
 '''
-for signature in ("static void EndReloadHold(", "static bool BeginRider(", "bool Begin(PlayerCharacter* pc,",
+for signature in ("static Clip BoardingClip(", "float MountClipSeconds(", "static void EndReloadHold(", "static bool BeginRider(", "bool Begin(PlayerCharacter* pc,",
                   "void PlayerRevealed()", "static float BeginDismountClipFor("):
     fixture += block(horse, signature) + "\n"
+fixture += "bool StartupHide(PlayerCharacter* pc, bool resume) { auto& s_cfg=Drivables::bank.cfg; return " + startup_hide + "; }\n"
 fixture += r'''
 void Check(){
  auto pc=PlayerCharacter::GetSingleton();pc->refID=20;
+ for(bool third:{false,true})for(bool animate:{false,true})for(bool resume:{false,true}){
+  pc->thirdPerson=third;Drivables::bank.cfg.mountRiderAnim=animate;
+  assert(StartupHide(pc,resume)==!(third && animate && !resume));
+ }
+ pc->thirdPerson=true;Drivables::bank.cfg.mountRiderAnim=1;
  TESObjectREFR mount;mount.refID=70;
  Drivables::forms[0]=pc;Drivables::forms[1]=&mount;
  for(auto& form:s_forms)form=&idle;
@@ -105,7 +118,7 @@ void Check(){
   //a load must also discard a previous entry interrupted before its reveal.
   s_player.mountArmed=true;s_player.mountHold=0.7f;s_player.currentClip=kMountLeft;
   BSAnimGroupSequence seat;seat.m_uiRefCount=2;s_player.reloadSeat=&seat;s_player.reloadHold=true;
-  assert(Begin(pc,&mount,animate));
+  assert(Begin(pc,&mount,animate));assert(bool(s_entryAnchor.scene)==animate);
   assert(!s_player.reloadSeat&&!s_player.reloadHold&&seat.m_uiRefCount==1);
   assert(s_player.active&&s_activeSnapshot&&Drivables::rootMotionID==mount.refID);
   assert(s_player.riderRefID==pc->refID&&s_player.horseRefID==mount.refID);
@@ -118,6 +131,22 @@ void Check(){
   assert(s_player.dismountClip==(side?kDismountRight:kDismountLeft));
   assert(s_player.mountHold==0&&!s_player.mountArmed);
  }
+ for(auto move:{Move::Shoulder,Move::Alongside,Move::Walk,Move::Hop})for(bool side:{false,true}){
+  Drivables::HorseBoarding::mode=move;
+  s_player=Rider();s_player.player=true;s_mountFromRight=side;
+  assert(Begin(pc,&mount,true));
+  auto clip=move==Move::Shoulder?(side?kShoulderRight:kShoulderLeft):
+    move==Move::Alongside?(side?kRunningRight:kRunningLeft):
+    move==Move::Walk?(side?kWalkMountRight:kWalkMountLeft):(side?kHopMountRight:kHopMountLeft);
+  assert(s_player.desiredClip==clip);
+  assert(s_player.mountHold==MountClipSeconds(mount.refID)-kMountHandover);
+  assert(s_player.mountHold==Drivables::HorseBoarding::Seconds(move)-kMountHandover);
+  assert(Begin(pc,&mount,false)&&s_player.desiredClip==kIdle);
+  s_forms[clip]=nullptr;
+  assert(Begin(pc,&mount,true)&&s_player.desiredClip==(side?kMountRight:kMountLeft));
+  s_forms[clip]=&idle;
+ }
+ Drivables::HorseBoarding::mode = Drivables::HorseBoarding::Move::Ordinary;
  s_player=Rider();s_player.player=true;
  s_forms[kMountLeft]=s_forms[kMountRight]=nullptr;
  assert(Begin(pc,&mount,false)&&s_player.desiredClip==kIdle&&s_player.mountHold==0);

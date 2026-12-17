@@ -40,7 +40,7 @@ unsigned world=1,generation=1;bool permit=false,wet=false,known=false,claimed=fa
 unsigned pushes=0,attacks=0,stops=0,mounts=0,restores=0,placements=0,parkClears=0;unsigned playerRide=0;
 std::function<void(const char*)> callback;
 void Callback(const char* at){if(callback)callback(at);}
-TESForm horseBase,foreignBase,owner,otherOwner;Actor horse,rider,replacement;PlayerCharacter player;NiNode node,skeleton,newSkeleton;AnimData anim;BaseProcess process,otherProcess;
+TESForm horseBase,brahminBase,foreignBase,owner,otherOwner;Actor horse,rider,replacement;PlayerCharacter player;NiNode node,skeleton,newSkeleton;AnimData anim;BaseProcess process,otherProcess;
 struct Config {bool livingMount=true;};
 struct Npc {Actor* value=nullptr;unsigned RefID()const{return value?value->refID:0;}Actor* Resolve()const{return value;}};
 struct VehicleSessionState {bool driving=false;unsigned vehRefID=0;Config cfg;unsigned rideSource=kRide_Traveller;bool aiMountRight=false;Npc aiNpc;struct Transition {unsigned phase=0,vehicleID=0;} transition;};
@@ -49,6 +49,9 @@ struct BankScope {VehicleSessionState* prev;BankScope(VehicleSessionState* b):pr
 TESForm* LookupForm(unsigned id){if(id==horse.refID)return &horse;if(id==rider.refID)return &rider;return nullptr;}
 unsigned SpawnedActorWorld(){return world;}
 namespace RideContinuation {struct Token {unsigned generation;};Token Capture(){return {Drivables::generation};}}
+bool IsLivingMountActor(TESObjectREFR* ref){
+ return ref && ref->IsActor() && (ref->baseForm==&horseBase || ref->baseForm==&brahminBase);
+}
 namespace HorseAppearance {bool IsBase(unsigned id){return id==horseBase.refID;}}
 namespace HorseOwnership {unsigned StolenFrom(unsigned){return known?owner.refID:0;}}
 namespace HorseMount {
@@ -119,6 +122,13 @@ int main(){
   if(which==0)horse.owner=&otherOwner;if(which==1)++world;if(which==2)++generation;if(which==3)s_aiSessions[0].aiNpc.value=nullptr;if(which==4)horse.baseForm=&foreignBase;
   assert(!HorseTakeover::Authorize(a));}
  ResetFixture();horse.baseForm=&foreignBase;assert(!HorseTakeover::Request(&horse,0));
+ assert(!HorseTakeover::CaptureApproval(&horse).horse);
+ ResetFixture();brahminBase={12,false};horse.baseForm=&brahminBase;
+ assert(!HorseTakeover::Request(&horse,0));
+ s_aiSessions[0].driving=false;
+ auto approval=HorseTakeover::CaptureApproval(&horse);
+ assert(approval.horse==horse.refID && !approval.rider && HorseTakeover::Authorize(approval));
+ horse.owner=&otherOwner;assert(!HorseTakeover::Authorize(approval));
  ResetFixture();permit=true;assert(!HorseTakeover::Request(&horse,0));
  for(unsigned source:{kRide_Companion,kRide_Race}){ResetFixture();known=true;s_aiSessions[0].rideSource=source;assert(HorseTakeover::Request(&horse,0));HorseTakeover::Update();assert(!stops&&!pushes);}
  for(int which=0;which<12;++which){ResetFixture();Queue();

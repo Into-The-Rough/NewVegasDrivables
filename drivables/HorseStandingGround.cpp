@@ -5,6 +5,7 @@
 #include "HorseSlope.h"
 #include "HorseIdlePolicy.h"
 #include "HorseOwnership.h"
+#include "HorseLead.h"
 #include "HorseTethers.h"
 #include "HorseAppearance.h"
 #include "HorseCommandRuntime.h"
@@ -220,7 +221,8 @@ namespace Drivables::HorseStandingGround
 			return HorseStandingGround::Current(s, e, holds);
 		};
 		if (!scene.enabled || !holds(scene.id)
-			|| HorsePettingActive(scene.id) || HorseCrap::Busy(scene.id)
+			|| HorsePettingActive(scene.id) || HorseLead::Active(scene.id)
+			|| HorseCrap::Busy(scene.id)
 			|| HorseReactions::Busy(scene.id) || HorseSocial::Busy(scene.id)) return false;
 		auto* horse = Resolve(scene.id);
 		if (!horse || !Current(scene, epoch) || horse->GetDead()) return false;

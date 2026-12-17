@@ -40,7 +40,7 @@ namespace Drivables::HorseIntroduction {
 		Hints::MenuLabel(menu, pad);
 		Hints::KeyLabel(RideControls::Action::FreeLook, look, pad);
 		const char* steering = pad ? "the left stick steers" : "the movement keys steer";
-		snprintf(s_body, sizeof(s_body), "Your horse turns toward where you look while your weapon is holstered. Hold %s to look around without turning. With a weapon drawn, %s and looking never turns the horse.\n\nPrefer that all the time? Open %s, go to the SETTINGS tab and the HORSES category, turn Horse view steering off and press APPLY.",
+		snprintf(s_body, sizeof(s_body), "Your mount turns toward where you look while your weapon is holstered. Hold %s to look around without turning. With a weapon drawn, %s and looking never turns your mount.\n\nPrefer that all the time? Open %s, go to the SETTINGS tab and the MOUNTS category, turn Mount view steering off and press APPLY.",
 			look, steering, menu);
 		return s_body;
 	}

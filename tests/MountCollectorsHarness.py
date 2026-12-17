@@ -12,7 +12,7 @@ physics = physics[physics.index('namespace Drivables::MountProxyPair'):]
 physics = physics[:physics.index('\n\ttemplate<unsigned I>\n\tstatic void Install(')]
 full_physics = (root / 'drivables/MountProxyPair.cpp').read_text()
 queries = full_physics[full_physics.index('\n\tunsigned VehicleForRider('):full_physics.index('\n\tunsigned HorseForRider(')]
-physics = physics.replace('namespace Drivables::MountProxyPair\n{', 'namespace Drivables::MountProxyPair\n{\nbool OwnCollision(unsigned, unsigned);')
+physics = physics.replace('namespace Drivables::MountProxyPair\n{', 'namespace Drivables::MountProxyPair\n{\nbool OwnCollision(unsigned, unsigned); unsigned VehicleForRider(unsigned);')
 physics += queries + '\n}\n'
 sight = (root / 'drivables/MountLineOfSight.cpp').read_text()
 sight = sight[sight.index('namespace Drivables::MountLineOfSight'):]
@@ -49,7 +49,7 @@ struct hkpCollidableHeader : hkCdBody {
  hkpCollidableHeader(hkpWorldObject* w,TESObjectREFR* r)
   : hkCdBody{w,r},collisionType(w->collisionType),filterInfo(w->layerType) {}
 };
-namespace Drivables::HorseWalkingCollision { bool IgnoreMountedPair(const hkCdBody*,const hkCdBody*) { return false; } }
+namespace Drivables::HorseWalkingCollision { unsigned approach; unsigned ApproachHorse() { return approach; } bool IgnoreMountedPair(const hkCdBody*,const hkCdBody*) { return false; } }
 namespace Drivables::RaceActorCollision { bool IgnorePair(const hkCdBody*,const hkCdBody*) { return false; } }
 struct hkpCdPoint { const hkCdBody* bodyA; const hkCdBody* bodyB; };
 struct hkCdPoint { const hkCdBody* cdBody1; const hkCdBody* cdBody2; };
@@ -115,6 +115,11 @@ void ContactCases() {
  hkpWorldObject phantom, rigid{1,1};
  hkpCollidableHeader a{&phantom,&rider}, b{&phantom,&horse}, c{&phantom,&other};
  hkCdBody child{nullptr,nullptr,&b};
+ Drivables::HorseWalkingCollision::approach=horse.refID;
+ assert(Ignore(&a,&child) && Ignore(&child,&a) && !Ignore(&a,&c) && !Ignore(&b,&c));
+ assert(!VehicleForRider(rider.refID) && !s_active);
+ Drivables::HorseWalkingCollision::approach=0;
+ assert(!Ignore(&a,&child));
  s_pairs.Reset(); assert(s_pairs.Bind(rider.refID,horse.refID)); s_active.store(true);
  s_addPoint[0]=Point0;s_addPoint[1]=Point1;s_addRootPoint[0]=Root0;s_addRootPoint[1]=Root1;
  PointCollector collector;

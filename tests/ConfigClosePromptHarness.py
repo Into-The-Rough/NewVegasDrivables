@@ -29,12 +29,15 @@ for wiring in ["if(togglePressed){RequestClose(Via::Shortcut);return;}",
                "if(togglePressed)RequestClose(Via::Shortcut);elseif(back){ConsumeBack();ShowroomPage::Close();}",
                "ConsumeBack();RequestClose(Via::Shortcut);",
                "if(s_closePrompt.Active())UpdateClosePromptInput(togglePressed);elseif(s_resetPrompt.open)UpdateResetPromptInput(togglePressed);elseif(s_choiceOpen)UpdateChoiceInput(input,togglePressed);",
-               "boolmodal=s_horseNameOpen||ShowroomPage::IsOpen()||s_closePrompt.open||s_resetPrompt.open||s_insanePromptOpen;",
-               "DrawShowroomPage(draw,canvas,display,fade);DrawInsanePrompt(draw,canvas,display);DrawResetPrompt(draw,canvas,display);DrawClosePrompt(draw,canvas,display);",
+               "boolmodal=s_horseNameOpen||ShowroomPage::IsOpen()||s_closePrompt.open||s_resetPrompt.open||s_insanePromptOpen||GarageManage::IsOpen();",
+               "DrawShowroomPage(draw,canvas,display,fade);DrawInsanePrompt(draw,canvas,display);DrawGarageManage(draw,canvas,display);DrawResetPrompt(draw,canvas,display);DrawClosePrompt(draw,canvas,display);",
                "DrawRaceSetup(draw,canvas,display);DrawClosePrompt(draw,canvas,display);",
                "StepCloseApply();if(!s_applyPending)return;",
                "voidClose(){s_closePrompt.Reset();"]:
     assert wiring in flat, wiring
+assert "SetLive(!modal&&!Busy());if(s_vehicleRows.empty())" in flat
+assert "SetLive(" not in block("void DrawHeader("), "header must inherit the modal input gate"
+
 start = menu.index("\t\tenum class Via : UInt8")
 end = menu.index("\t\tvoid SettingsPrompt(")
 assert "CloseVia(" not in menu[:start] + menu[end:], "a player close skips the prompt"

@@ -55,6 +55,22 @@ class Analysis(unittest.TestCase):
                 with self.subTest(field=field, index=index):
                     self.assertFalse(self.report(rows)["phase_discontinuity_candidates"])
 
+    def test_camera_timing_ignores_camera_swap(self):
+        rows = [row(i, .01 * i) for i in range(3)]
+        for i, sample in enumerate(rows):
+            sample.update(loop_interval_ms=14, drivables_ms=2, lanes_ms=1, blockers_ms=.1,
+                          camera_calls=1, camera_token=1 if i < 2 else 2, camera_elapsed_s=.015 * i,
+                          camera_x=3 * i, camera_y=4 * i, camera_z=0)
+            for a in range(3):
+                for b in range(3):
+                    sample[f"camera_r{a}{b}"] = int(a == b)
+        perf = self.report(rows)["pacing"]
+        self.assertEqual(len(perf["largest_camera_steps"]), 1)
+        step = perf["largest_camera_steps"][0]
+        self.assertEqual(step["camera_ms"], 15)
+        self.assertEqual(step["camera_units"], 5)
+        self.assertEqual(step["camera_degrees"], 0)
+
     def test_pause_hitch_and_long_clock_gap(self):
         rows = [row(0, 0), row(1, .01), row(2, .5, .5)]
         rows[1]["playing"] = 0
@@ -136,7 +152,7 @@ class Recorder(unittest.TestCase):
         traces = self.run_trace("basic")
         self.assertEqual(len(traces), 3)
         metadata, clips, rows = traces[0]
-        self.assertEqual(metadata["horse_anim_trace"], "9")
+        self.assertEqual(metadata["horse_anim_trace"], "10")
         self.assertEqual(metadata["horse"], "0000002A")
         self.assertEqual(clips[1], 'rider,"gallop"')
         self.assertEqual(len(rows), 3)
@@ -199,6 +215,24 @@ class Recorder(unittest.TestCase):
         self.assertEqual(rows[1]["carries"], 0)
         self.assertEqual(rows[2]["visual_calls"], 0)
         json.dumps(TRACE.analyse(metadata, clips, rows), allow_nan=False)
+
+    def test_mounted_quickload_restarts_and_separates_intervals(self):
+        traces = self.run_trace("reload")
+        self.assertEqual([len(rows) for _, _, rows in traces], [1, 2, 1])
+        first, second = traces[1][2]
+        self.assertEqual(first["frame"], 0)
+        self.assertEqual(first["loop_interval_ms"], 0)
+        self.assertGreater(first["drivables_ms"], 0)
+        self.assertGreater(second["loop_interval_ms"], 0)
+        self.assertEqual(first["camera_x"], 11)
+        self.assertEqual(first["camera_r11"], 1)
+        self.assertEqual(first["camera_flags"], 123)
+        self.assertEqual(first["camera_calls"], 1)
+        self.assertEqual(second["camera_calls"], 0)
+        self.assertEqual(second["lanes_ms"], 0)
+        peak = TRACE.analyse(*traces[1])["pacing"]["longest_intervals"][0]
+        self.assertEqual(peak["previous_lanes_ms"], 4)
+        self.assertEqual(peak["previous_blockers_ms"], 3)
 
     def test_original_format_still_readable(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -60,7 +60,7 @@
     <ClCompile>
       <Optimization>Disabled</Optimization>
       <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)\internal;$(ProjectDir)\nvse;$(ProjectDir)\lib\d3dx9\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;_USRDLL;RUNTIME_VERSION=0x040020D0;RUNTIME;IMGUI_USE_BGRA_PACKED_COLOR;DRIVABLES_BUILD_MODE=$(DrivablesModeValue);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;_USRDLL;RUNTIME_VERSION=0x040020D0;RUNTIME;IMGUI_USE_BGRA_PACKED_COLOR;DRIVABLES_RAIL=0;DRIVABLES_BUILD_MODE=$(DrivablesModeValue);%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <MinimalRebuild>false</MinimalRebuild>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
       <RuntimeLibrary>MultiThreadedDebugDLL</RuntimeLibrary>
@@ -127,20 +127,23 @@ copy "$(ProjectDir)assets\source\apocalyptic-off-road-buggy\LICENSE.md" "D:\Modd
 copy "$(ProjectDir)assets\source\buggy-type-736\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\Buggy Type 736.md"
 copy "$(ProjectDir)assets\source\corvega\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\Fallout - Corvega Atomic V8.md"
 copy "$(ProjectDir)assets\source\hoverbike\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\HoverBikeTVS.md"
-xcopy /Y /E /I "$(ProjectDir)mod\*" "D:\Modding\VNV\mods\New Vegas Drivables\"
+xcopy /Y /E /I /EXCLUDE:$(ProjectDir)tools\deploy-exclude.txt "$(ProjectDir)mod\*" "D:\Modding\VNV\mods\New Vegas Drivables\"
 if exist "D:\Modding\VNV\mods\New Vegas Drivables\sound\voice\DrivablesNVSE.esp" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\sound\voice\DrivablesNVSE.esp"
 if exist "D:\Modding\VNV\mods\New Vegas Drivables\meshes\drivables\hap_horse\SpecialIdle_DrvHorse_Crap.kf" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\meshes\drivables\hap_horse\SpecialIdle_DrvHorse_Crap.kf"
 if exist "D:\Modding\VNV\mods\New Vegas Drivables\meshes\drivables\hap_horse\SpecialIdle_DrvHorse_Crap.kf" exit /b 1
 if exist "D:\Modding\VNV\mods\New Vegas Drivables\MCM\DrivablesNVSE.json" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\MCM\DrivablesNVSE.json"
 if exist "D:\Modding\VNV\mods\New Vegas Drivables\MCM\DrivablesRacing.json" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\MCM\DrivablesRacing.json"
 if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\scripts\ln_drivablesnvse-mcm.txt" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\scripts\ln_drivablesnvse-mcm.txt"
-if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\DrivablesNVSE\OnMCMUpdate.gek" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\DrivablesNVSE\OnMCMUpdate.gek"</Command>
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\DrivablesNVSE\OnMCMUpdate.gek" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\DrivablesNVSE\OnMCMUpdate.gek"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\textures\effects" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\textures\effects"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\textures\dlcanch" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\textures\dlcanch"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\textures\gore" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\textures\gore"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
     <ClCompile>
       <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)\internal;$(ProjectDir)\nvse;$(ProjectDir)\lib\d3dx9\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;RUNTIME_VERSION=0x040020D0;RUNTIME;IMGUI_USE_BGRA_PACKED_COLOR;DRIVABLES_BUILD_MODE=$(DrivablesModeValue);%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;_USRDLL;RUNTIME_VERSION=0x040020D0;RUNTIME;IMGUI_USE_BGRA_PACKED_COLOR;DRIVABLES_RAIL=0;DRIVABLES_BUILD_MODE=$(DrivablesModeValue);%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <PrecompiledHeader />
       <WarningLevel>Level3</WarningLevel>
@@ -207,14 +210,17 @@ copy "$(ProjectDir)assets\source\apocalyptic-off-road-buggy\LICENSE.md" "D:\Modd
 copy "$(ProjectDir)assets\source\buggy-type-736\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\Buggy Type 736.md"
 copy "$(ProjectDir)assets\source\corvega\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\Fallout - Corvega Atomic V8.md"
 copy "$(ProjectDir)assets\source\hoverbike\LICENSE.md" "D:\Modding\VNV\mods\New Vegas Drivables\docs\licenses\HoverBikeTVS.md"
-xcopy /Y /E /I "$(ProjectDir)mod\*" "D:\Modding\VNV\mods\New Vegas Drivables\"
+xcopy /Y /E /I /EXCLUDE:$(ProjectDir)tools\deploy-exclude.txt "$(ProjectDir)mod\*" "D:\Modding\VNV\mods\New Vegas Drivables\"
 if exist "D:\Modding\VNV\mods\New Vegas Drivables\sound\voice\DrivablesNVSE.esp" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\sound\voice\DrivablesNVSE.esp"
 if exist "D:\Modding\VNV\mods\New Vegas Drivables\meshes\drivables\hap_horse\SpecialIdle_DrvHorse_Crap.kf" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\meshes\drivables\hap_horse\SpecialIdle_DrvHorse_Crap.kf"
 if exist "D:\Modding\VNV\mods\New Vegas Drivables\meshes\drivables\hap_horse\SpecialIdle_DrvHorse_Crap.kf" exit /b 1
 if exist "D:\Modding\VNV\mods\New Vegas Drivables\MCM\DrivablesNVSE.json" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\MCM\DrivablesNVSE.json"
 if exist "D:\Modding\VNV\mods\New Vegas Drivables\MCM\DrivablesRacing.json" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\MCM\DrivablesRacing.json"
 if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\scripts\ln_drivablesnvse-mcm.txt" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\Plugins\scripts\ln_drivablesnvse-mcm.txt"
-if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\DrivablesNVSE\OnMCMUpdate.gek" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\DrivablesNVSE\OnMCMUpdate.gek"</Command>
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\DrivablesNVSE\OnMCMUpdate.gek" del /Q "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\DrivablesNVSE\OnMCMUpdate.gek"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\textures\effects" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\textures\effects"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\textures\dlcanch" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\textures\dlcanch"
+if exist "D:\Modding\VNV\mods\New Vegas Drivables\textures\gore" rmdir /S /Q "D:\Modding\VNV\mods\New Vegas Drivables\textures\gore"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -223,6 +229,8 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClCompile Include="src\SpawnSearchDiagnostics.cpp" />
     <ClInclude Include="src\HorseIntroductionPolicy.h" />
     <ClCompile Include="src\HorseIntroduction.cpp" />
+    <ClInclude Include="src\FeatureGuides.h" />
+    <ClCompile Include="src\FeatureGuides.cpp" />
     <ClInclude Include="src\BuildMode.h" />
     <ClInclude Include="src\BuildIdentity.h" />
     <ClInclude Include="src\RoadControlFilter.h" />
@@ -290,6 +298,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClCompile Include="drivables\MountSeat.cpp" />
     <ClCompile Include="drivables\MountGaitInput.cpp" />
     <ClCompile Include="drivables\MountSolo.cpp" />
+    <ClCompile Include="drivables\MountCharge.cpp" />
     <ClCompile Include="drivables\MountJump.cpp" />
     <ClCompile Include="drivables\MountAnimation.cpp" />
     <ClCompile Include="drivables\MountTemperament.cpp" />
@@ -303,6 +312,10 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClCompile Include="drivables\UserSettings.cpp" />
     <ClCompile Include="drivables\ConfigClosePrompt.cpp" />
     <ClCompile Include="drivables\ConfigResetPrompt.cpp" />
+    <ClCompile Include="drivables\GarageManage.cpp" />
+    <ClCompile Include="drivables\ScrapyardCrusher.cpp" />
+    <ClCompile Include="drivables\ScrapyardCrusherFx.cpp" />
+    <ClCompile Include="drivables\ScrapyardCrusherTally.cpp" />
     <ClCompile Include="drivables\RiderOutfit.cpp" />
     <ClCompile Include="drivables\VehicleSettingsIdentity.cpp" />
     <ClCompile Include="drivables\CarAnimAddonAssets.cpp" />
@@ -322,6 +335,8 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClCompile Include="drivables\RideReadiness.cpp" />
     <ClCompile Include="drivables\RideRequests.cpp" />
     <ClCompile Include="drivables\RideBoarding.cpp" />
+	<ClCompile Include="drivables\HorseBoarding.cpp" />
+	<ClCompile Include="drivables\HorseJogLanding.cpp" />
 	<ClCompile Include="drivables\RideEntry.cpp" />
 	<ClCompile Include="drivables\RideTransition.cpp" />
     <ClCompile Include="drivables\RideIntent.cpp" />
@@ -387,12 +402,22 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
 	<ClCompile Include="drivables\HorseMount.cpp" />
 	<ClCompile Include="drivables\HorseAnimClock.cpp" />
 	<ClCompile Include="drivables\HorseMotion.cpp" />
+	<ClCompile Include="drivables\HorseExitContact.cpp" />
+	<ClCompile Include="drivables\HorseExitAnchor.cpp" />
+	<ClCompile Include="drivables\HorseExitLeanTrace.cpp" />
+	<ClCompile Include="drivables\HorseExitPose.cpp" />
 	<ClCompile Include="drivables\HorseHoofContact.cpp" />
 	<ClCompile Include="drivables\HorseHoofTraceContact.cpp" />
 	<ClCompile Include="drivables\TempParticle.cpp" />
 	<ClCompile Include="drivables\HorsePivotNative.cpp" />
 	<ClCompile Include="drivables\HorsePivotTrace.cpp" />
     <ClCompile Include="drivables\HorseLantern.cpp" />
+    <ClCompile Include="drivables\HungParts.cpp" />
+    <ClCompile Include="drivables\KitFits.cpp" />
+    <ClCompile Include="drivables\KitHorn.cpp" />
+    <ClCompile Include="drivables\KitPage.cpp" />
+    <ClCompile Include="drivables\KitShop.cpp" />
+    <ClCompile Include="drivables\SpikeRam.cpp" />
     <ClCompile Include="drivables\HorseLife.cpp" />
 	<ClCompile Include="src\HorseAnimationPreparation.cpp" />
     <ClCompile Include="drivables\HorseInertia.cpp" />
@@ -405,6 +430,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
 	<ClCompile Include="drivables\HorseWalkingCollision.cpp" />
 	<ClCompile Include="drivables\WalkerPush.cpp" />
 	<ClCompile Include="drivables\HorseAnimTrace.cpp" />
+	<ClCompile Include="drivables\HorseResumeTrace.cpp" />
 	<ClCompile Include="drivables\HorseMovementTrace.cpp" />
 	<ClCompile Include="drivables\HorseFalls.cpp" />
 	<ClCompile Include="drivables\AiRiderThrow.cpp" />
@@ -630,6 +656,10 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClCompile Include="drivables\VehicleWaterRuntime.cpp" />
     <ClCompile Include="drivables\HornReactions.cpp" />
     <ClCompile Include="drivables\HorseTethers.cpp" />
+    <ClCompile Include="drivables\HorseTetherRest.cpp" />
+    <ClCompile Include="drivables\HorseLead.cpp" />
+    <ClCompile Include="drivables\CowboyLasso.cpp" />
+    <ClCompile Include="drivables\CowboyLassoVisuals.cpp" />
     <ClCompile Include="drivables\HorseGateTransit.cpp" />
     <ClCompile Include="drivables\HorseArrival.cpp" />
     <ClCompile Include="drivables\HorseFastTravel.cpp" />
@@ -642,6 +672,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClCompile Include="commands\RampCommands.cpp" />
     <ClCompile Include="commands\TowCommands.cpp" />
     <ClCompile Include="commands\DirtCommands.cpp" />
+    <ClCompile Include="commands\GarageCommands.cpp" />
     <ClCompile Include="commands\PassengerCommands.cpp" />
     <ClCompile Include="commands\JourneyCommands.cpp" />
     <ClCompile Include="commands\SeatCommands.cpp" />
@@ -717,6 +748,9 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClCompile Include="drivables\BalloonCanvas.cpp" />
     <ClCompile Include="drivables\BalloonField.cpp" />
     <ClCompile Include="drivables\BalloonIdle.cpp" />
+    <ClCompile Include="drivables\IdleQueue.cpp" />
+    <ClCompile Include="drivables\HangGlider.cpp" />
+    <ClCompile Include="drivables\WingsuitRuntime.cpp" />
     <ClCompile Include="drivables\BoostFx.cpp" />
     <ClCompile Include="drivables\FlatTyreFeel.cpp" />
     <ClCompile Include="drivables\HullClearance.cpp" />
@@ -762,6 +796,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClCompile Include="drivables\RoadsideMailbox.cpp" />
     <ClCompile Include="internal\form_components.cpp" />
     <ClCompile Include="drivables\Boots.cpp" />
+    <ClCompile Include="drivables\BootAccess.cpp" />
     <ClCompile Include="drivables\RearLights.cpp" />
     <ClCompile Include="drivables\Boarding.cpp" />
     <ClCompile Include="drivables\OccupantSway.cpp" />
@@ -844,6 +879,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClCompile Include="drivables\SupportMeshWelding.cpp" />
     <ClCompile Include="drivables\SupportDiagnostics.cpp" />
     <ClCompile Include="drivables\SupportEnergyDiagnostics.cpp" />
+    <ClCompile Include="drivables\TrackedRollTrace.cpp" />
     <ClCompile Include="drivables\SupportImpulseDiagnostics.cpp" />
     <ClCompile Include="drivables\SupportHullFriction.cpp" />
     <ClCompile Include="drivables\LoopCamera.cpp" />
@@ -968,6 +1004,8 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClInclude Include="drivables\MountSeat.h" />
     <ClInclude Include="drivables\MountGaitInput.h" />
     <ClInclude Include="drivables\MountSolo.h" />
+    <ClInclude Include="drivables\MountCharge.h" />
+    <ClInclude Include="drivables\MountChargePolicy.h" />
     <ClInclude Include="drivables\MountJump.h" />
     <ClInclude Include="drivables\SessionLimits.h" />
     <ClInclude Include="drivables\MountAnimation.h" />
@@ -986,6 +1024,12 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClInclude Include="drivables\UserSettingsDocument.h" />
     <ClInclude Include="drivables\ConfigClosePrompt.h" />
     <ClInclude Include="drivables\ConfigResetPrompt.h" />
+    <ClInclude Include="drivables\GarageManage.h" />
+    <ClInclude Include="drivables\GarageManagePolicy.h" />
+    <ClInclude Include="drivables\ScrapyardCrusher.h" />
+    <ClInclude Include="drivables\ScrapyardCrusherFx.h" />
+    <ClInclude Include="drivables\ScrapyardCrusherPolicy.h" />
+    <ClInclude Include="drivables\ScrapyardCrusherTally.h" />
     <ClInclude Include="drivables\ResetPromptPolicy.h" />
     <ClInclude Include="drivables\RiderOutfit.h" />
     <ClInclude Include="drivables\ClosePromptPolicy.h" />
@@ -1106,6 +1150,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClInclude Include="dynamics\MotorcycleRoadRecovery.h" />
     <ClInclude Include="drivables\CarAnim.h" />
     <ClInclude Include="drivables\IdleCleanup.h" />
+    <ClInclude Include="drivables\IdleQueue.h" />
     <ClInclude Include="drivables\CycleAnim.h" />
     <ClInclude Include="drivables\CycleMountPose.h" />
     <ClInclude Include="drivables\CycleMountEntry.h" />
@@ -1120,6 +1165,10 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
 	<ClInclude Include="drivables\HorseAnimClock.h" />
 	<ClInclude Include="drivables\HorseMotion.h" />
 	<ClInclude Include="drivables\HorseFootwork.h" />
+	<ClInclude Include="drivables\HorseExitContact.h" />
+	<ClInclude Include="drivables\HorseExitAnchor.h" />
+	<ClInclude Include="drivables\HorseExitLeanTrace.h" />
+	<ClInclude Include="drivables\HorseExitPose.h" />
 	<ClInclude Include="drivables\HorseHoofContact.h" />
 	<ClInclude Include="drivables\HorseHoofTraceContact.h" />
 	<ClInclude Include="drivables\TempParticle.h" />
@@ -1130,6 +1179,11 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
 	<ClInclude Include="drivables\HorsePivotNative.h" />
 	<ClInclude Include="drivables\HorsePivotTrace.h" />
     <ClInclude Include="drivables\HorseLantern.h" />
+    <ClInclude Include="drivables\HungParts.h" />
+    <ClInclude Include="drivables\KitFits.h" />
+    <ClInclude Include="drivables\KitPage.h" />
+    <ClInclude Include="drivables\KitShop.h" />
+    <ClInclude Include="drivables\SpikeRam.h" />
     <ClInclude Include="drivables\HorseLanternPolicy.h" />
     <ClInclude Include="drivables\HorseLife.h" />
 	<ClInclude Include="src\HorseAnimationPreparation.h" />
@@ -1150,6 +1204,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
 	<ClInclude Include="drivables\WalkerPushPolicy.h" />
 	<ClInclude Include="drivables\MountPairRegistry.h" />
 	<ClInclude Include="drivables\HorseAnimTrace.h" />
+	<ClInclude Include="drivables\HorseResumeTrace.h" />
 	<ClInclude Include="drivables\HorseMovementTrace.h" />
 	<ClInclude Include="drivables\HorseFalls.h" />
     <ClInclude Include="drivables\PipBoyRide.h" />
@@ -1179,6 +1234,9 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
 	<ClInclude Include="drivables\HorseReactionPolicy.h" />
 	<ClInclude Include="audio\ContextActionAudio.h" />
 	<ClInclude Include="drivables\HorseVoice.h" />
+	<ClInclude Include="drivables\MountAbility.h" />
+	<ClInclude Include="drivables\MountNoun.h" />
+	<ClInclude Include="drivables\MountStandPolicy.h" />
 	<ClInclude Include="drivables\HorseDroppings.h" />
 	<ClInclude Include="drivables\HorseDroppingsPolicy.h" />
 	<ClInclude Include="drivables\HorseCrap.h" />
@@ -1390,6 +1448,11 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClInclude Include="drivables\BalloonField.h" />
     <ClInclude Include="drivables\BalloonIdle.h" />
     <ClInclude Include="dynamics\BalloonCourse.h" />
+    <ClInclude Include="drivables\HangGlider.h" />
+    <ClInclude Include="drivables\WingsuitRuntime.h" />
+    <ClInclude Include="dynamics\GliderDynamics.h" />
+    <ClInclude Include="dynamics\WingsuitDynamics.h" />
+    <ClInclude Include="dynamics\ThermalField.h" />
     <ClInclude Include="drivables\BoostFx.h" />
     <ClInclude Include="drivables\FlatTyreFeel.h" />
     <ClInclude Include="drivables\HullClearance.h" />
@@ -1408,6 +1471,15 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClInclude Include="drivables\VehicleWaterRuntime.h" />
     <ClInclude Include="drivables\HornReactions.h" />
     <ClInclude Include="drivables\HorseTethers.h" />
+    <ClInclude Include="drivables\HorseTetherRest.h" />
+    <ClInclude Include="drivables\HorseTetherRestPolicy.h" />
+    <ClInclude Include="drivables\HorseLead.h" />
+    <ClInclude Include="drivables\HorseLeadPolicy.h" />
+    <ClInclude Include="drivables\CowboyLasso.h" />
+    <ClInclude Include="drivables\CowboyLassoCarry.h" />
+    <ClInclude Include="drivables\CowboyLassoAccess.h" />
+    <ClInclude Include="drivables\CowboyLassoPolicy.h" />
+    <ClInclude Include="drivables\CowboyLassoVisuals.h" />
     <ClInclude Include="drivables\HorseGateTransit.h" />
     <ClInclude Include="drivables\HorseArrival.h" />
     <ClInclude Include="drivables\HorseFastTravel.h" />
@@ -1424,6 +1496,8 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClInclude Include="drivables\SupportMeshWelding.h" />
     <ClInclude Include="drivables\SupportDiagnostics.h" />
     <ClInclude Include="drivables\SupportEnergyDiagnostics.h" />
+    <ClInclude Include="drivables\TrackedRollTrace.h" />
+    <ClInclude Include="dynamics\TrackedRollDiagnostic.h" />
     <ClInclude Include="drivables\SupportImpulseDiagnostics.h" />
     <ClInclude Include="drivables\SupportHullFriction.h" />
     <ClInclude Include="internal\SupportFrictionLayout.h" />
@@ -1522,6 +1596,8 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClInclude Include="drivables\VehicleServiceTransactions.h" />
     <ClInclude Include="drivables\VehicleDelivery.h" />
     <ClInclude Include="drivables\VehicleGarage.h" />
+    <ClInclude Include="drivables\VehicleRemoval.h" />
+    <ClInclude Include="drivables\VehicleReference.h" />
     <ClInclude Include="drivables\VehicleAwards.h" />
     <ClInclude Include="drivables\VehicleAwardPolicy.h" />
     <ClInclude Include="drivables\AwardNotification.h" />
@@ -1630,6 +1706,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
 	<ClInclude Include="drivables\HorseIdlePolicy.h" />
     <ClInclude Include="commands\DrvCommands.h" />
     <ClInclude Include="commands\DirtCommands.h" />
+    <ClInclude Include="commands\GarageCommands.h" />
     <ClInclude Include="commands\PassengerCommands.h" />
     <ClInclude Include="commands\JourneyCommands.h" />
     <ClInclude Include="commands\SeatCommands.h" />
@@ -1724,7 +1801,7 @@ if exist "D:\Modding\VNV\mods\New Vegas Drivables\NVSE\user_defined_functions\Dr
     <ClInclude Include="drivables\OccupantSway.h" />
     <ClInclude Include="dynamics\OccupantSway.h" />
     <ClInclude Include="nvse\nvse\SafeWrite.h" />
-    <ClInclude Include="nvse\nvse\PluginAPI.h" />
+    <ClInclude Include="nvse\PluginAPI.h" />
     <ClInclude Include="audio\VehicleAudioProfile.h" />
     <ClInclude Include="audio\VehicleAudioMixer.h" />
     <ClInclude Include="audio\VehicleAudioRouter.h" />

@@ -87,6 +87,16 @@ namespace Drivables::VehicleFeatures
 		unsigned slot = 0;
 		bool intactLayers = false;
 	};
+	struct SteeringWheel : PartIdentity {
+		std::string node;
+		float lockDegrees = 0;
+	};
+	struct Gauge : PartIdentity {
+		std::string node;
+		unsigned reading = 0, units = 0;
+		float maximum = 0, start = -135, sweep = 270;
+		bool slide = false;
+	};
 	struct Definitions
 	{
 		std::vector<DriverPack> drivers;
@@ -97,6 +107,8 @@ namespace Drivables::VehicleFeatures
 		std::vector<Bumper> bumpers;
 		std::vector<Glass> glass;
 		std::vector<RearLamp> rearLamps;
+		std::vector<SteeringWheel> steeringWheels;
+		std::vector<Gauge> gauges;
 	};
 
 	//call during candidate construction; publish only after all relationships resolve

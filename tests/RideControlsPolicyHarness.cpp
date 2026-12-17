@@ -43,6 +43,17 @@ int main()
 		Check(ParsePadOverride("Vertibird.Flare", "DUp", moved) && moved.code == kPadUp, "vertibird flares rebind in [Pad]");
 	}
 	Layout industrial = DefaultLayout(Ride::Industrial, Mode::Riding);
+	for (Mode mode : {Mode::Riding, Mode::WeaponDrawn}) {
+		auto bike = DefaultLayout(Ride::Motorbike, mode);
+		Check(bike.present[(unsigned)Action::AirLeanForward] && bike.present[(unsigned)Action::AirLeanBack],
+			"both motorcycle layouts have separate pitch actions");
+		for (unsigned i = 0; i < kRideCount; ++i) {
+			if ((Ride)i == Ride::Motorbike) continue;
+			auto other = DefaultLayout((Ride)i, mode);
+			Check(!other.present[(unsigned)Action::AirLeanForward] && !other.present[(unsigned)Action::AirLeanBack],
+				"other rides keep their controls");
+		}
+	}
 	Check(DefaultKey(Action::Work).code == 49 && ResolvePad(industrial.pad[(unsigned)Action::Work], binds) == kPadY, "industrial work defaults to N and Y");
 
 	{
@@ -108,6 +119,12 @@ int main()
 
 	Layout bird = DefaultLayout(Ride::Vertibird, Mode::Riding);
 	Check(ResolvePad(bird.pad[(unsigned)Action::Fire], binds) == kPadRT, "the Vertibird gun keeps the game's Attack pad bind");
+	Layout glider = DefaultLayout(Ride::Glider, Mode::Riding);
+	Check(!TriggersDrive(Ride::Glider) && ResolvePad(glider.pad[(unsigned)Action::Jump], binds) == kPadRB
+			&& ResolvePad(glider.pad[(unsigned)Action::Crouch], binds) == kPadLB,
+		"glider pitch and bank use the stick with launch and brake on the shoulders");
+	for (Action action : {Action::Fire, Action::Flare, Action::Ignition, Action::Lights, Action::LandingGear})
+		Check(!glider.present[(unsigned)action], "glider has no aircraft equipment");
 	Check(!TriggersDrive(Ride::Vertibird) && TriggersDrive(Ride::Plane), "rotorcraft fly on the stick, planes throttle on the triggers");
 	Check(bird.present[(unsigned)Action::Boost], "a vtol keeps the boost key, its profile decides whether it warps");
 

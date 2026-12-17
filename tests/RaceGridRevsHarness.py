@@ -23,7 +23,7 @@ def wiring():
 	assert hold in core, 'the grid hold no longer revs in neutral'
 	assert core.count('input.neutral=s_actions.neutral;') == 1, 'the drive model no longer hears neutral'
 	config = flat('drivables/Config.h')
-	assert 'inlineboolIsMotorized(constConfig&c){return!c.livingMount&&!IsPedalBike(c);}' in config
+	assert 'inlineboolIsMotorized(constConfig&c){return!c.livingMount&&!IsPedalBike(c)&&!c.hangGlider;}' in config
 	assert 'inlineboolIsPedalBike(constConfig&c){returnc.humanPowered||(c.bicycle&&!c.motorcycle);}' in config
 	assert 'inlineboolUsesTyreContact(constConfig&c){return!c.hopper&&!c.hoverBike&&!c.boat&&!c.fixedWing;}' in config
 	racing = flat('drivables/Racing.cpp')

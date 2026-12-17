@@ -1,6 +1,7 @@
 #include "VehicleAddonProfiles.h"
 #include "ConfigKeys.h"
 #include "VehicleAddonPolicy.h"
+#include "VehicleAddonDefaults.h"
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -101,6 +102,7 @@ namespace Drivables::VehicleAddons
 		};
 		Config config;
 		Policy::Apply(config, global);
+		Defaults::Apply(config, global, {});
 		config.qualifiedForms = true;
 		config.driverPack[0] = config.transitionPack[0] = config.partsProfile[0] = config.impactProfile[0] = config.audioProfile[0] = 0;
 		config.hulkLow = config.keyLow = config.riderIdleLow = config.bodyIdleLow = config.driverIdleLow = 0;

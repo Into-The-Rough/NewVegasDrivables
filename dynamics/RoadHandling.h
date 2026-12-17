@@ -21,8 +21,7 @@ namespace RoadHandling {
 			return {blend, 0.85f, 0.30f, 10, 16};
 		}
 		//balanced and arcade share the car's road tune, they part on steering, grip and the skid assist
-		float blend = DrivingDynamics::Clamp((normalZ - 0.90f) / 0.07f, 0, 1);
-		return {blend, 0.85f, 0.15f, 8, 12};
+		return {SupportFrameCore::LevelBlend(normalZ), 0.85f, 0.15f, 8, 12};
 	}
 
 	inline float NearbySupport(bool singleTrack, const float compression[4],

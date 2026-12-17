@@ -7,6 +7,7 @@
 #include "Log.h"
 #include "../dynamics/HavokBody.h"
 #include "Balloon.h"
+#include "HangGlider.h"
 #include <cmath>
 #include <cstring>
 
@@ -102,6 +103,8 @@ namespace Drivables::ChassisPresentation
 			|| (config.hoverBike && rider.flight) || corneringRoll != 0 || wheelieAngle != 0 || stoppieAngle != 0;
 		BalloonSwing::Pose basket;
 		bool hanging = config.hoverBike && rider.flight && IsBalloon(config) && Balloon::Pose(veh->refID, motion.heading, basket);
+		float gliderPitch = 0, gliderRoll = 0;
+		bool gliding = config.hoverBike && rider.flight && IsHangGlider(config) && HangGlider::Pose(veh->refID, gliderPitch, gliderRoll);
 		if (leanExtras) {
 			float roll = corneringRoll + (motorcyclePose ? rider.whipRoll : 0), pitch = stoppieAngle - wheelieAngle;
 			if (config.idleRock > 0 || config.speedWobble > 0) {
@@ -121,6 +124,9 @@ namespace Drivables::ChassisPresentation
 			if (hanging) {
 				pitch += basket.pitch + basket.tipPitch;
 				roll += basket.roll + basket.tipRoll;
+			} else if (gliding) {
+				pitch += gliderPitch;
+				roll += gliderRoll;
 			} else if (config.hoverBike && rider.flight) {
 				//flight body language: nose down under acceleration, flare on
 				//braking, bank into the turn (yaw alpha is clockwise positive and a

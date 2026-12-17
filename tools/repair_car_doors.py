@@ -128,12 +128,12 @@ def highwayman(model):
         assert abs(before[0]-after[0])/before[0] < 1e-6
         assert max(abs(before[i]/before[0]-after[i]/after[0]) for i in range(1, 4)) < .0001
         print(key, {k: len(v) for k, v in owned.items()}, 'closed surface preserved')
-    #all three legacy glass names partition one windscreen, not door windows
+    #the source's three glass shapes partition one windscreen, a pane hung in a door sits behind the hinge line
     parents = {id(child): p for p in root.tree() if isinstance(p, NifFormat.NiNode)
                for child in p.children if child}
     for key in ('HighwaymanGlassFront', 'HighwaymanGlassLeft', 'HighwaymanGlassRight'):
         shape = shapes[key]
-        if shape.skin_instance:
+        if shape.skin_instance or shape.get_transform(root).m_41 + shape.data.center.x < HINGES['DoorFL'][0]:
             continue
         parents[id(shape)].remove_child(shape)
         nodes['Body'].add_child(shape)

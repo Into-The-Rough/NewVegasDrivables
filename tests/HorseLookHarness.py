@@ -27,10 +27,14 @@ assert "HorseLook::state.owner == mount->refID" in main
 motion = (root / "camera/DrivingCameraMotion.cpp").read_text()
 start = motion.index("void FollowMount(")
 end = motion.index("\n\tvoid MountBoom(", start)
-assert "DrivingCameraMotion::FollowMount(pc, s_cfg, s_heading, dt, freeLook, lookKey, viewSteer, viewAims);" in main
+start_call = main.index("bool steppingOff =", main.index("static void UpdateLivingMount(Actor* mount, PlayerCharacter* pc, float dt)\n"))
+end_call = main.index('TraceCameraHandoff("mount-seat")', start_call)
+follow_call = main[start_call:end_call]
+assert 'DrivingCameraMotion::FollowMount(' in follow_call
+
 assert "LivingMount::ViewRecentreRate(pc->rotation.z, heading, viewAims, state.mountLookHold, yawFollowRate)" in motion[start:end]
 assert "HorseLook::state.View(yaw, pitch);" in motion[start:end]
-assert "HorseLook::state.Return(pc->rotation.z, state.lastYaw, dt)" in motion[start:end]
+assert "HorseLook::state.Return(pc->rotation.z, state.lastYaw, pitch, state.lastPitch, dt)" in motion[start:end]
 assert "if (!viewSteer) HorseLook::state.EndReturn();" in motion[start:end]
 assert "HorseLook::state = {};" in camera[camera.index("void RestoreCameraState("):]
 assert "ApplyMountedRidersAfterAnimation" not in camera
@@ -221,7 +225,21 @@ int main(){
 '''
 with TemporaryDirectory() as temp:
     path = Path(temp) / "horse-look.cpp"
-    path.write_text(fixture + suppression + capture + tests)
+    gate = """
+namespace DrivingCameraMotion {
+ void FollowMount(float& camera,int,float heading,float,bool,bool,bool,bool) {camera=heading;}
+}
+float CameraAtExit(unsigned s_mountPhase,float pc){
+ int s_cfg=0;float s_heading=1,dt=.016f;bool freeLook=false,lookKey=false,viewSteer=true,viewAims=false;
+""" + follow_call + """
+ return pc;
+}
+"""
+    gate_tests = """
+ assert(CameraAtExit(0,-1.f)==1.f);
+ for(float yaw:{-2.f,0.f,2.f})for(unsigned phase:{6u,2u})assert(CameraAtExit(phase,yaw)==yaw);
+"""
+    path.write_text(fixture + suppression + capture + gate + tests.replace('int main(){', 'int main(){' + gate_tests))
     exe = Path(temp) / "horse-look"
     subprocess.run(["g++", "-std=c++17", "-Wall", "-Wextra", "-fsanitize=address,undefined",
                     "-I", str(root), str(path), "-o", str(exe)], check=True)

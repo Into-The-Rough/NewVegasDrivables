@@ -1,4 +1,5 @@
 #include "HorseAnimTrace.h"
+#include "HorseResumeTrace.h"
 #include "Log.h"
 #include <chrono>
 #include <cstdio>
@@ -19,6 +20,27 @@ namespace HorseAnimTrace
 	static char s_clips[kNames][kNameLength];
 	static char s_path[128];
 	static Clock::time_point s_start, s_previous;
+
+	static Clock::time_point s_entry, s_lastEntry;
+	static unsigned s_pass, s_pendingPass;
+
+	UpdateScope::UpdateScope() : pass(++s_pass)
+	{
+		s_entry = Clock::now();
+	}
+
+	UpdateScope::~UpdateScope()
+	{
+		if (pass != s_pass || pass != s_pendingPass || !s_hasPending) return;
+		s_pending.updateMs = std::chrono::duration<double, std::milli>(Clock::now() - s_entry).count();
+	}
+
+	void RecordCamera(Frame& frame, unsigned flags)
+	{
+		++frame.cameraCalls;
+		frame.cameraFlags = flags;
+		frame.cameraElapsed = std::chrono::duration<double>(Clock::now() - s_start).count();
+	}
 
 	static void Commit()
 	{
@@ -71,12 +93,15 @@ namespace HorseAnimTrace
 
 	void End(const char* reason)
 	{
+#if defined(DRIVABLES_BUILD_MODE) && DRIVABLES_BUILD_MODE == 0
+		HorseResumeTrace::End(reason);
+#endif
 		if (!s_rows) return;
 		Commit();
 		FILE* file = std::fopen(s_path, "w");
 		bool saved = false;
 		if (file) {
-			std::fprintf(file, "#horse_anim_trace,9\n#horse,%08X\n#end,%s\n#rows,%u\n#dropped,%u\n#name_overflow,%u\n",
+			std::fprintf(file, "#horse_anim_trace,10\n#horse,%08X\n#end,%s\n#rows,%u\n#dropped,%u\n#name_overflow,%u\n",
 				s_horse, reason, s_count, s_dropped, s_nameOverflow);
 			std::fprintf(file, "#build,%s %s\n", __DATE__, __TIME__);
 			for (unsigned i = 1; i < s_names; ++i) {
@@ -126,6 +151,8 @@ namespace HorseAnimTrace
 					for (unsigned col = 0; col < 3; ++col) std::fprintf(file, ",%s_hand_r%u%u", side, row, col);
 			}
 			std::fputs(",neck_x,neck_y,neck_z,head_x,head_y,head_z", file);
+			std::fputs(",loop_interval_ms,drivables_ms,lanes_ms,blockers_ms,camera_elapsed_s,camera_calls,camera_flags,camera_token,camera_x,camera_y,camera_z", file);
+			for (unsigned i = 0; i < 9; ++i) std::fprintf(file, ",camera_r%u%u", i / 3, i % 3);
 			std::fputc('\n', file);
 			for (unsigned i = 0; i < s_count; ++i) {
 				const Frame& f = s_rows[i];
@@ -186,6 +213,11 @@ namespace HorseAnimTrace
 				}
 				WritePoint(file, f.neck);
 				WritePoint(file, f.head);
+				std::fprintf(file, ",%.6f,%.6f,%.6f,%.6f,%.6f,%u,%u,%llu",
+					f.intervalMs, f.updateMs, f.laneMs, f.blockerMs, f.cameraElapsed, f.cameraCalls, f.cameraFlags,
+					static_cast<unsigned long long>(f.cameraToken));
+				WritePoint(file, f.camera);
+				for (float value : f.cameraRotation) std::fprintf(file, ",%.9f", value);
 				std::fputc('\n', file);
 			}
 			saved = std::ferror(file) == 0;
@@ -197,14 +229,19 @@ namespace HorseAnimTrace
 		s_rows = nullptr;
 	}
 
+	void Reset(const char* reason)
+	{
+		End(reason);
+		s_attempted = false;
+	}
+
 	void Tick(bool wanted, bool playing, unsigned horse, float gameDt)
 	{
 #if DRIVABLES_BUILD_MODE != 0
 		return;
 #endif
 		if (!wanted || (s_attempted && horse != s_horse)) {
-			End(wanted ? "horse changed" : "ride ended");
-			s_attempted = false;
+			Reset(wanted ? "horse changed" : "ride ended");
 			if (!wanted) return;
 		}
 		auto now = Clock::now();
@@ -233,6 +270,9 @@ namespace HorseAnimTrace
 			return;
 		}
 		s_pending = {};
+		s_pendingPass = s_pass;
+		if (s_count) s_pending.intervalMs = std::chrono::duration<double, std::milli>(s_entry - s_lastEntry).count();
+		s_lastEntry = s_entry;
 		s_pending.frame = s_count;
 		s_pending.playing = playing;
 		s_pending.elapsed = std::chrono::duration<double>(now - s_start).count();

@@ -40,7 +40,7 @@ def main():
             end += 1
         return menu[start:end]
 
-    claim_menu = block('const char* SpawnRefusal(UInt32 base)') + '\n' + block('void QueueSpawn(UInt32 vehicle)')
+    claim_menu = block('const char* SpawnRefusal(UInt32 base)') + '\n' + block('void QueueSpawn(UInt32 vehicle, UInt32 fee = 0)')
     claim_menu += '\nvoid ProcessClaim(){' + block('if (s_spawnPending) {') + '}\n'
     with tempfile.TemporaryDirectory(prefix='race-rewards-') as tmp:
         tmp = Path(tmp)

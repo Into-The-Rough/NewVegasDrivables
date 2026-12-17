@@ -6,6 +6,7 @@
 #include "RideContinuation.h"
 #include "MountAnimation.h"
 #include "Config.h"
+#include "MountAbility.h"
 #include "Log.h"
 #include <cmath>
 namespace Drivables
@@ -27,24 +28,29 @@ namespace Drivables::MountSolo
 		float walkTop = config.mountRunThreshold > 0 ? config.mountRunThreshold * 0.875f : 0;
 		if (state.livingMountSoloCooldown > 0) state.livingMountSoloCooldown -= dt;
 		//the horn key kicks: forward held strikes with the front legs, a steer key kicks
-		//with that side's hind leg, plain is the double barrel. slow or standing only
-		bool kickKey = !input.mountPhase && RideControls::Held(RideControls::Action::Horn);
+		//with that side's hind leg, plain is the double barrel. slow or standing only.
+		//a profile horn clip takes the key over the kicks, its run clip takes the key above a walk
+		bool hornClip = MountAbility::HornClip(config);
+		bool slow = walkTop > 0 && std::fabs(motion.speed) < walkTop;
+		bool hornRun = walkTop > 0 && !slow && MountAbility::HornRunClip(config);
+		bool kickKey = MountAbility::Horn(config) && !input.mountPhase && RideControls::Held(RideControls::Action::Horn);
 		bool kickPressed = kickKey && !state.livingMountKickKeyDown;
 		state.livingMountKickKeyDown = kickKey;
 		if (kickPressed && !input.patActive && state.livingMountSolo == 0xFF && input.panic <= 0 && !input.swimming
 			&& (!input.actionLocked || HorseMount::PivotActive())
-			&& input.onGround && !input.inAir && !input.jumping && walkTop > 0
-			&& std::fabs(motion.speed) < walkTop) {
+			&& input.onGround && !input.inAir && !input.jumping && (slow ? hornClip || MountAbility::Kick(config) : hornRun)) {
 			//a steer key at a stop is a pivot pair, the kick ends it and plays over it
 			if (HorseMount::ReleasePivot()) Log("mount: kick ends the pivot");
-			UInt8 want = RideControls::Held(RideControls::Action::MoveForward) ? (UInt8)HorseMount::kSoloAttackFrontLegs
-				: RideControls::Held(RideControls::Action::MoveRight) ? (UInt8)HorseMount::kSoloAttackBackLegRight
-				: RideControls::Held(RideControls::Action::MoveLeft) ? (UInt8)HorseMount::kSoloAttackBackLeg
-				: (UInt8)HorseMount::kSoloAttackBackLegs;
-			if (HorseMount::PlaySoloClip(mount, want)) {
+			UInt8 want = hornRun                                        ? (UInt8)HorseMount::kSoloMountHornRun
+				: hornClip                                              ? (UInt8)HorseMount::kSoloMountHorn
+				: RideControls::Held(RideControls::Action::MoveForward) ? (UInt8)HorseMount::kSoloAttackFrontLegs
+				: RideControls::Held(RideControls::Action::MoveRight)   ? (UInt8)HorseMount::kSoloAttackBackLegRight
+				: RideControls::Held(RideControls::Action::MoveLeft)    ? (UInt8)HorseMount::kSoloAttackBackLeg
+																		: (UInt8)HorseMount::kSoloAttackBackLegs;
+			if (HorseMount::PlaySoloClip(mount, want, &config)) {
 				state.livingMountSolo = want;
 				state.livingMountSoloFrequency = 1.0f;
-				state.livingMountSoloLength = HorseMount::SoloClipSeconds(want);
+				state.livingMountSoloLength = HorseMount::SoloClipSeconds(want, &config);
 				state.livingMountSoloTimer = state.livingMountSoloLength;
 				state.livingMountSoloRate = 0;
 				ResetMountKickContext();
@@ -56,11 +62,9 @@ namespace Drivables::MountSolo
 				Log("mount: %s at %.0f u/s over %.2fs, hold %u, %s", HorseMount::SoloClipName(want),
 					std::fabs(motion.speed), state.livingMountSoloLength, state.livingMountSoloHold,
 					LivingMountSlotText(mount));
-				Hints::Used("horse.kick");
-			}
-			else Log("mount: kick clip refused, %s", LivingMountSlotText(mount));
-		}
-		else if (kickPressed)
+				Hints::Used(hornClip || hornRun ? "mount.horn" : "horse.kick");
+			} else Log("mount: kick clip refused, %s", LivingMountSlotText(mount));
+		} else if (kickPressed)
 			Log("mount: kick refused, solo %u action %d ground %d air %d jump %d speed %.0f of %.0f",
 				state.livingMountSolo, input.actionLocked ? 1 : 0, input.onGround ? 1 : 0, input.inAir ? 1 : 0,
 				input.jumping ? 1 : 0, std::fabs(motion.speed), walkTop);
@@ -85,9 +89,20 @@ namespace Drivables::MountSolo
 			bool interrupted = IsMountWalkEndClip(state.livingMountSolo)
 				&& (!LivingMount::RelaxedStop(command, motion.yawRate)
 					|| input.panic > 0 || input.patActive);
-			if (state.livingMountSolo == HorseMount::kSoloWalkStart)
-				interrupted = command.forward <= 0.05f || command.reverse > 0.05f
+			if (state.livingMountSolo == HorseMount::kSoloWalkStart) {
+				bool fastRung = command.cap <= 0 || (walkTop > 0 && command.cap > walkTop * 1.15f);
+				bool fastExit = fastRung && (seconds - state.livingMountSoloTimer) >= 0.35f;
+				interrupted = fastExit || command.forward <= 0.05f || command.reverse > 0.05f
 					|| command.brake > 0.05f || command.sprint || input.panic > 0 || input.patActive;
+			}
+			if (IsMountMovingTurn(state.livingMountSolo)) {
+				interrupted = !input.viewSteer || input.panic > 0 || input.patActive || input.swimming
+					|| !input.onGround || command.sprint || command.forward <= 0.05f
+					|| command.brake > 0.05f || command.reverse > 0.05f;
+			}
+			//a call gives way to the rider moving off, a strike plays through
+			if (state.livingMountSolo == HorseMount::kSoloMountHorn && config.mountHornStrikeAt <= 0)
+				interrupted = command.forward > 0.05f || command.reverse > 0.05f || command.sprint || input.panic > 0;
 			bool paired = input.actionLocked && !HorseMount::PivotActive();
 			//a turn sweeps what is left of the view's error over what is left of the clip
 			float sweep = state.livingMountSoloRate != 0 && input.viewSteer
@@ -127,6 +142,15 @@ namespace Drivables::MountSolo
 					DeliverMountKick(mount, pc, state.livingMountSolo == HorseMount::kSoloAttackFrontLegs);
 				}
 			}
+			//a horn clip with no strike time is a call and never lands a blow
+			float hornStrikeAt = state.livingMountSolo == HorseMount::kSoloMountHornRun ? config.mountHornRunStrikeAt
+																						: config.mountHornStrikeAt;
+			if (IsMountHornClip(state.livingMountSolo) && hornStrikeAt > 0
+				&& !state.livingMountSoloStruck && state.livingMountSoloTimer > 0
+				&& seconds - state.livingMountSoloTimer >= hornStrikeAt) {
+				state.livingMountSoloStruck = true;
+				DeliverMountKick(mount, pc, config.mountHornStrikeFront);
+			}
 		}
 		else if (config.mountTransitions && !input.mountPhase && !input.actionLocked && !input.patActive && input.onGround && !input.swimming
 			&& !input.inAir && !input.jumping && !input.rearReady
@@ -140,7 +164,13 @@ namespace Drivables::MountSolo
 			float turn = std::fabs(error) * 57.2957795f;
 			UInt8 want = 0xFF;
 			UInt32 motionGroupForHold = input.locomotionGroup;
-			if ((walking || speed <= 0.5f) && turn >= 150.0f)
+			bool trot = input.locomotionGroup == LivingMount::kFastForwardGroup
+				|| input.locomotionGroup == LivingMount::kFastLeftGroup || input.locomotionGroup == LivingMount::kFastRightGroup;
+			if (turn >= 115.0f && motion.speed >= walkTop && !command.sprint && input.panic <= 0
+				&& (trot || LivingMount::IsCanterGroup(input.locomotionGroup))) {
+				if (trot) want = error < 0 ? HorseMount::kSoloTrotLeft135 : HorseMount::kSoloTrotRight135;
+				else want = error < 0 ? HorseMount::kSoloCanterLeft135 : HorseMount::kSoloCanterRight135;
+			} else if ((walking || speed <= 0.5f) && turn >= 150.0f)
 				want = error < 0 ? HorseMount::kSoloWalkLeft180 : HorseMount::kSoloWalkRight180;
 			else if ((walking || speed <= 0.5f) && turn >= 100.0f)
 				want = error < 0 ? HorseMount::kSoloWalkLeft135 : HorseMount::kSoloWalkRight135;
@@ -154,7 +184,11 @@ namespace Drivables::MountSolo
 				want = stride && stride->lastScaledTime > half
 					? HorseMount::kSoloWalkEndRight : HorseMount::kSoloWalkEndLeft;
 			}
-			if (want != 0xFF && HorseMount::PlaySoloClip(mount, want)) {
+			if (want != 0xFF) {
+				auto mountContinuation = RideContinuation::Capture(mount);
+				auto riderContinuation = RideContinuation::Capture(pc);
+				if (!HorseMount::PlaySoloClip(mount, want) || !RideContinuation::Current(mountContinuation)
+					|| !RideContinuation::Current(riderContinuation)) return sweepYaw;
 				//a turn clip authored faster than the sweep limit is slowed to it, the
 				//clip keeps its shape and the heading keeps pace with the legs
 				float seconds = HorseMount::SoloClipSeconds(want);

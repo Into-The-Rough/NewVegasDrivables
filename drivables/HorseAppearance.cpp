@@ -7,6 +7,8 @@
 #include "HorseMount.h"
 #include "HorseTackPolicy.h"
 #include "SceneApi.h"
+#include "VehicleProfiles.h"
+#include "MountAbility.h"
 #include "Log.h"
 
 #include <set>
@@ -167,9 +169,15 @@ namespace Drivables::HorseAppearance
 			if (TESObjectREFR* horse = ResolveHorse(refID)) Apply(horse, false);
 	}
 
+	bool HasTack(TESObjectREFR* horse)
+	{
+		const Config* profile = horse ? ProfileForVehicle(horse) : nullptr;
+		return profile && MountAbility::Tack(*profile);
+	}
+
 	bool TackVisible(TESObjectREFR* horse)
 	{
-		return horse && !DesiredHidden(horse);
+		return HasTack(horse) && !DesiredHidden(horse);
 	}
 
 	unsigned Known(UInt32* out, unsigned capacity)
@@ -358,7 +366,7 @@ namespace Drivables::HorseAppearance
 
 	bool SetTack(TESObjectREFR* horse, bool visible)
 	{
-		if (!horse || !horse->IsActor() || horse->IsDeleted() || !horse->baseForm)
+		if (!horse || !horse->IsActor() || horse->IsDeleted() || !horse->baseForm || !HasTack(horse))
 			return false;
 		bool defaultVisible = true;
 		if (!BaseTackVisible(horse->baseForm->refID, defaultVisible)) return false;

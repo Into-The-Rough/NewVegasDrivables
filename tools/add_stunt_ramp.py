@@ -19,7 +19,6 @@ def build_record():
 	body = b"".join(pack_subrecord(name, value) for name, value in (
 		(b"EDID", EDITOR_ID),
 		(b"OBND", struct.pack("<6h", *BOUNDS)),
-		(b"FULL", FULL_NAME),
 		(b"MODL", MODEL),
 	))
 	return b"STAT" + struct.pack("<IIIIHH", len(body), 0, FORM_ID, 0, 0x0F, 0) + body

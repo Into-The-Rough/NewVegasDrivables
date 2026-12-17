@@ -16,9 +16,33 @@ namespace HorseAnimClock
 	static CallDetour s_idleLoop;
 	static std::atomic<unsigned> s_corrections{0};
 	using SetTimePassed = void(__thiscall*)(BSAnimGroupSequence*, float, bool);
+	//gait loops a living mount is played at its own rate, entries are written once and published by the count
+	static char s_driven[96][128];
+	static std::atomic<unsigned> s_drivenCount{0};
+
+	static bool DrivenLoop(const char* name)
+	{
+		unsigned count = s_drivenCount.load(std::memory_order_acquire);
+		for (unsigned i = 0; i < count; ++i)
+			if (!_stricmp(s_driven[i], name)) return true;
+		return false;
+	}
+
+	void DriveLoop(const NiControllerSequence* sequence)
+	{
+		const char* name = sequence ? sequence->sequenceName : nullptr;
+		if (!name || !*name || sequence->cycleType != NiControllerSequence::kCycle_Loop
+			|| std::strlen(name) >= sizeof(s_driven[0]) || DrivenLoop(name)) return;
+		unsigned count = s_drivenCount.load(std::memory_order_relaxed);
+		if (count >= sizeof(s_driven) / sizeof(s_driven[0])) return;
+		std::memcpy(s_driven[count], name, std::strlen(name) + 1);
+		s_drivenCount.store(count + 1, std::memory_order_release);
+		Log("horse clock: gait loop %u %s", count + 1, name);
+	}
 
 	static bool OwnedLoop(const char* name)
 	{
+		if (DrivenLoop(name)) return true;
 		const char* path = !_strnicmp(name, "Meshes\\", 7) ? name + 7 : name;
 		constexpr char cycle[] = "characters\\_male\\idleanims\\drivables\\cyclist_pack\\SpecialIdle_DrvCy_";
 		if (!_strnicmp(path, cycle, sizeof(cycle) - 1)) {
@@ -116,10 +140,9 @@ namespace HorseAnimClock
 		sequence->lastScaledTime = target;
 	}
 
-	bool BlendPhase(BSAnimGroupSequence* sequence, float target)
+	static bool SetBlendFrame(BSAnimGroupSequence* sequence, float target)
 	{
-		if (!sequence || sequence->state != NiControllerSequence::kState_TransDest
-			|| sequence->cycleType != NiControllerSequence::kCycle_Loop || sequence->partnerSequence
+		if (sequence->state != NiControllerSequence::kState_TransDest || sequence->partnerSequence
 			|| sequence->destFrame == -FLT_MAX || !std::isfinite(sequence->destFrame)
 			|| !std::isfinite(target) || !std::isfinite(sequence->beginKeyTime)
 			|| !std::isfinite(sequence->endKeyTime) || target < sequence->beginKeyTime
@@ -134,6 +157,55 @@ namespace HorseAnimClock
 		sequence->weightedLastTime = target;
 		//leave the displayed sample for native update's wrap/event-cursor comparison.
 		return true;
+	}
+
+	bool BlendPhase(BSAnimGroupSequence* sequence, float target)
+	{
+		return sequence && sequence->cycleType == NiControllerSequence::kCycle_Loop && SetBlendFrame(sequence, target);
+	}
+
+	void SeedJump(BSAnimGroupSequence* sequence, float target, float clock)
+	{
+		if (!sequence || sequence->cycleType != NiControllerSequence::kCycle_Clamp || sequence->partnerSequence) return;
+		if (sequence->state == NiControllerSequence::kState_TransDest) {
+			SetBlendFrame(sequence, target);
+		} else if (sequence->destFrame == -FLT_MAX && (sequence->state == NiControllerSequence::kState_Animating || sequence->state == NiControllerSequence::kState_EaseIn)) {
+			SeedPhase(sequence, target, clock);
+		}
+	}
+
+	static bool RunningJump(const BSAnimGroupSequence* sequence)
+	{
+		return sequence && sequence->cycleType == NiControllerSequence::kCycle_Clamp
+			&& sequence->state == NiControllerSequence::kState_Animating
+			&& !sequence->partnerSequence && sequence->destFrame == -FLT_MAX
+			&& std::isfinite(sequence->offset) && sequence->offset != -FLT_MAX
+			&& sequence->lastTime >= 0 && sequence->lastTime < sequence->endKeyTime
+			&& sequence->weightedLastTime == sequence->lastScaledTime
+			&& std::isfinite(sequence->endKeyTime) && sequence->lastScaledTime > 0
+			&& sequence->lastScaledTime < sequence->endKeyTime;
+	}
+
+	static void AlignJumpTime(BSAnimGroupSequence* sequence)
+	{
+		//0x493800 checks clock + offset for expiry, 0xa30970 advances from lasttime
+		sequence->offset += sequence->lastScaledTime - sequence->lastTime;
+		sequence->lastTime = sequence->lastScaledTime;
+	}
+
+	float JumpFlightRate(BSAnimGroupSequence* horse, BSAnimGroupSequence* rider, float airborneSeconds)
+	{
+		constexpr float normalFlight = 1.04f;
+		constexpr float landingTail = 0.30f;
+		constexpr float easeSeconds = 0.12f;
+		constexpr float minimumRate = 0.18f;
+		if (!(airborneSeconds > normalFlight) || !RunningJump(horse) || !RunningJump(rider)) return 1.0f;
+		float remaining = std::fmin(horse->endKeyTime - horse->lastScaledTime, rider->endKeyTime - rider->lastScaledTime);
+		if (remaining >= landingTail) return 1.0f;
+		AlignJumpTime(horse);
+		AlignJumpTime(rider);
+		float t = std::fmin(1.0f, (landingTail - remaining) / easeSeconds);
+		return 1.0f - (1.0f - minimumRate) * t * t * (3.0f - 2.0f * t);
 	}
 
 	bool CarryPhase(BSAnimGroupSequence* sequence, float target)

@@ -81,9 +81,9 @@ TESForm* TESForm::CreateFormByType(unsigned type){assert(type==kFormType_TESIdle
 
 extern const char* assetBones[];
 struct Actor;
-struct AnimIdle {NiControllerSequence* agSequence=nullptr;TESIdleForm* idleForm=nullptr;};
+struct AnimIdle {NiControllerSequence* agSequence=nullptr;TESIdleForm* idleForm=nullptr;unsigned unk08=1,unk10=0;};
 struct AnimData {
- Actor* actor=nullptr;NiNode* nSceneRoot=nullptr;NiControllerManager* controllerMngr=nullptr;float timePassed=0;
+ unsigned byte0CD=0;Actor* actor=nullptr;NiNode* nSceneRoot=nullptr;NiControllerManager* controllerMngr=nullptr;float timePassed=0;
  AnimIdle* idleAnim=nullptr;AnimIdle* queuedIdleAnim=nullptr;
  void PlayIdle(TESIdleForm* form){assert(!idleAnim&&!queuedIdleAnim);auto* seq=NewSequence();seq->main=true;seq->endKeyTime=3.6f;seq->state=NiControllerSequence::kState_EaseIn;seq->endTime=.25f;for(unsigned i=0;i<62;++i){seq->tags[i]={{assetBones[i]},{"NiTransformController"}};seq->blocks[i].priority=90;}
  auto key=NiFixedString::Intern(("main"+std::to_string(played)).c_str());seq->manager=controllerMngr;++seq->refs;controllerMngr->sequences.emplace(key.Get(),seq);idleAnim=new AnimIdle{seq,form};++played;Dispatch(Event::Play);}
@@ -109,7 +109,7 @@ struct ModelLoader {
  if(invalidSource==6)source.blocks[8].interpolator=nullptr;
  Dispatch(Event::Load);return &models[i];}
 };
-template<class T> T ThisCall(unsigned address,AnimData* data,AnimIdle** slot){assert(address==0x498670&&slot==&data->queuedIdleAnim);delete *slot;*slot=nullptr;++cleared;Dispatch(Event::ClearQueue);}
+template<class T> T ThisCall(unsigned address,AnimData* data,AnimIdle** slot){assert(address==0x498670&&(slot==&data->queuedIdleAnim||(slot==&data->idleAnim&&!(*slot)->agSequence&&!(*slot)->unk08&&!(*slot)->unk10)));delete *slot;*slot=nullptr;++cleared;Dispatch(Event::ClearQueue);}
 template<class T> T ThisCall(unsigned address,AnimData* data,bool a,bool b){assert(address==0x498910&&!a&&!b);data->StopNative(false);}
 static std::vector<std::string> messages;
 void Log(const char* format,...){char line[1024];va_list args;va_start(args,format);vsnprintf(line,sizeof(line),format,args);va_end(args);messages.emplace_back(line);}

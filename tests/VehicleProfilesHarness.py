@@ -22,14 +22,17 @@ fixture = r'''
 #include <string>
 #include <vector>
 #include "drivables/VehicleProfiles.h"
+#include "drivables/MountAbility.h"
 #include "drivables/VehicleProfilesAccess.h"
 #include "drivables/VehicleAddonRegistry.h"
 #include "drivables/VehicleAddonPolicy.h"
+#include "drivables/VehicleAddonDefaults.h"
 #include "drivables/ConfigDocument.h"
 #include "drivables/ConfigMenu.h"
 #include "drivables/VehicleSettingsIdentity.h"
 #include "drivables/ProfileConfig.h"
 #ifndef _WIN32
+#define __cdecl
 #define _strnicmp strncasecmp
 template<size_t N> void strcpy_s(char(&out)[N],const char* text){assert(strlen(text)<N);strcpy(out,text);}
 void strcpy_s(char* out,size_t capacity,const char* text){assert(strlen(text)<capacity);strcpy(out,text);}
@@ -40,7 +43,10 @@ class TESForm {
 public:
  UInt32 refID=0;UInt8 typeID=0;bool actor=false;const char* name="";
  bool IsActor()const{return actor;}
+ bool GetIsReference()const{return actor;}
  const char* GetName()const{return name;}
+ const char* GetEditorID()const{return name;}
+ bool IsBoundObject()const{return true;}
 };
 class TESObjectREFR:public TESForm {public:TESForm* baseForm=nullptr;};
 const char* FormFullName(TESForm* form){return form ? form->GetName() : "";}
@@ -73,6 +79,7 @@ namespace HorseAppearance {void RegisterBase(UInt32,bool){}void FinishBaseRegist
 namespace BodyDeformation {void SetEnabled(bool){}}
 namespace PlaneDamage {void SetEnabled(bool){}}
 namespace WorldDistribution {void Bind(UInt8){}}
+namespace CowboyLasso {void Bind(UInt8){}}
 namespace IndustrialDiscovery {void Bind(UInt8,UInt8,UInt8){}}
 namespace WildHorses {void Bind(UInt8){}}
 namespace VehicleAwards {void Bind(UInt32){}}
@@ -81,7 +88,12 @@ namespace RoadsideMailbox {void Bind(UInt8){}}
 namespace VehicleAddonParts {bool Init(){return true;}}
 namespace CarAnimAssets {void Initialize(){}}
 namespace OneBody {UInt32 profile=0;UInt32 ProfileFormForRef(TESObjectREFR*){return profile;}}
-namespace Racing {bool active=false;bool Active(){return active;}}
+namespace ArenaVehicleAccess {const char* Refusal(UInt32 id){return id==0x03000101 ? "arena only" : nullptr;}}
+namespace Racing {
+ bool active=false;bool Active(){return active;}
+ enum VehicleKind {InvalidVehicle,Horses};
+ VehicleKind VehicleForBase(UInt32 id){return id==0x02000456 ? Horses : InvalidVehicle;}
+}
 void ApplyRiddenProfileOverride(UInt32,UInt32,const Config&){}
 namespace ConfigMenu {
  void ReloadOverrides(){}
@@ -102,7 +114,7 @@ int main(){
  using namespace Drivables;
  Config selected,global;UInt32 cap=0;
  const std::string legacy="VehicleLegacySectionLongerThanSixteen";
- input="[Global]\niConfigVersion=22\n["+legacy+"]\nsForm=New Vegas Drivables.esm|123\nbOneBody=1\nsPrompt=Drive Legacy\n[VehicleMount]\nsForm=Other.esp|456\nbLivingMount=1\n";
+ input="[Global]\niConfigVersion=22\n[Camera]\nsSteadyRiderRides=Bicycle\nsSteadyCameraRides=Car,Motorbike\nfCamRollMax=7\nfSlowmoJump=0.25\n["+legacy+"]\nsForm=New Vegas Drivables.esm|123\nbOneBody=1\nsPrompt=Drive Legacy\n[VehicleMount]\nsForm=Other.esp|456\nbLivingMount=1\n";
  Form(0x01000123);Form(0x02000456);
  for(unsigned i=0;i<48;++i){
   VehicleAddons::Profile p;
@@ -111,10 +123,28 @@ int main(){
   p.authored.qualifiedForms=true;p.authored.oneBody=true;p.authored.mass=1000.0f+i;
   p.authored.liveryCount=1;p.authored.liveryLows[0]=p.formID+0x1000;
   p.authored.proxyLow=p.formID+0x2000;strcpy_s(p.authored.promptText,"Drive Addon");
+  if(i%2){p.authored.camRollMax=3;p.ownDefaults={"fCamRollMax"};}
   VehicleAddons::fixtureProfiles.push_back(p);Form(p.formID);Form(p.authored.liveryLows[0]);
  }
  VehicleProfiles::Load(selected,global,cap,[](UInt8 id){assert(id==1);});
  assert(VehicleProfiles::Entries().size()==50&&ConfigMenu::GetProfileCount()==50);
+ forms.at(0x01000123).name="DrvCar";
+ forms.at(0x02000456).name="DrvMountBase";
+ forms.at(0x03000100).name="PackCar";
+ forms.at(0x03001100).name="PackLivery";
+ forms.at(0x03000101).name="ArenaOnly";
+ char editorID[64]{};
+ auto choices=[&](UInt32 race){
+  std::vector<std::string> names;
+  UInt32 cursor=0;
+  while((cursor=NVD_NextVehicleEditorID(cursor,race,editorID,sizeof(editorID)))) names.emplace_back(editorID);
+  return names;
+ };
+ assert((choices(0)==std::vector<std::string>{"DrvCar","DrvMountBase","PackCar","PackLivery"}));
+ assert((choices(1)==std::vector<std::string>{"DrvMountBase"}));
+ assert(!NVD_NextVehicleEditorID(0,0,editorID,6));
+ assert(!NVD_NextVehicleEditorID(0,0,nullptr,64));
+ assert(!NVD_NextVehicleEditorID(~0u,0,editorID,64));
  const auto stable=VehicleSettingsIdentity::StableID("New Vegas Drivables.esm",0x123);
  assert(stable==VehicleSettingsIdentity::Resolve(legacy));
  TESObjectREFR ref;ref.baseForm=LookupForm(0x01000123);
@@ -124,6 +154,8 @@ int main(){
  assert(!ProfileForForm(0x05000100)&&!ProfileForForm(0));
  for(const auto& p:VehicleAddons::fixtureProfiles){
   const auto* config=ProfileForForm(p.formID);assert(config&&config->mass==p.authored.mass);
+  assert(global.steadyCameraRides==6&&config->steadyCameraRides==6&&global.steadyRiderRides==8&&config->steadyRiderRides==8);
+  assert(global.camRollMax==7&&config->camRollMax==(p.ownDefaults.empty()?7:3)&&config->slowmoJump==0.25f);
   assert(ProfileForForm(p.authored.liveryLows[0])==config);
   assert(!ProfileForForm(p.authored.proxyLow));
   assert(VehicleProfiles::HullProfileForBase(p.formID)==p.formID);
@@ -161,7 +193,7 @@ int main(){
  ref.baseForm=LookupForm(0x01000123);assert(stable==SectionForVehicle(&ref));
  VehicleProfiles::CaptureWorkerBases();
  assert(s_vehicleFormsBackup.data()==publishedStorage&&s_vehicleFormsBackup==published);
- VehicleProfiles::Clear();s_vehicleForms.push_back(0x02000999);VehicleProfiles::CaptureWorkerBases();
+ VehicleProfiles::Clear();assert(choices(0).empty());s_vehicleForms.push_back(0x02000999);VehicleProfiles::CaptureWorkerBases();
  assert(s_vehicleFormsBackup.data()==publishedStorage&&s_vehicleFormsBackup==published);
  TESForm extra;extra.refID=0x02000999;assert(!IsWorkerVehicleBase(&extra));
  std::vector<UInt32>().swap(s_vehicleForms);VehicleProfiles::RecoverBaseForms();

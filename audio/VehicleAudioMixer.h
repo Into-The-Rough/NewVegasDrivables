@@ -16,6 +16,9 @@ namespace VehicleAudio
 	constexpr float kEntryRampSeconds = 0.04f;
 	constexpr float kSwapFadeSeconds = 0.06f;
 	constexpr float kMinSwapFadeSeconds = 0.02f;
+	constexpr float kMinFadeUpdates = 3.0f;
+	constexpr float kMaxFadeStep = 1.0f / kMinFadeUpdates;
+	constexpr float kMaxLoadStep = 0.25f;
 	constexpr float kMaxSwapWaitSeconds = 1.5f;
 	constexpr float kRpmTrendSeconds = 0.25f;
 	constexpr float kShiftTargetFollowTau = 0.04f;
@@ -186,6 +189,7 @@ namespace VehicleAudio
 			float dwell = 0;
 			float swapFadeSeconds = kSwapFadeSeconds;
 			float swapWait = 0;
+			float loadWeight = 0;
 			bool swapBlocked = false;
 		};
 

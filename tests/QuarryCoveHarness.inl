@@ -29,7 +29,7 @@ for (unsigned i = 0; i < kCommonwealthCount; ++i) {
 	config.worldMotorChariot=true; W::Update(config); W::Claim(chariot); faults[chariot].clear();
 	fuel[apc]=40; fuel[chariot]=12; refs[apc].position={401,502,603};
 	NVSESerializationInterface quarryCove; W::Save(&quarryCove);
-	assert(quarryCove.version == kSaveVersion && quarryCove.data.size() == 4 + 5 * kCount && quarryCove.data[8 + 5 * kMarineAPC] == 7);
+	assert(quarryCove.version == kSaveVersion && quarryCove.data.size() == kSaveLength && quarryCove.data[8 + 5 * kMarineAPC] == 7);
 	config.worldPlacements=false; config.worldMarineAPC=false; config.worldMotorChariot=false;
 	W::OnWorldReset(true);
 	W::PrepareLoad();

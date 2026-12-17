@@ -31,6 +31,7 @@ static Frame Riding(Ride ride, uint64_t states)
 {
 	Frame frame;
 	frame.ride = ride;
+	if (ride == Ride::Horse) frame.mountAbilities = kNeedCare | kNeedKick | kNeedRear | kNeedJump | kNeedGaitLadder | kNeedBond;
 	frame.states = states;
 	frame.calm = true;
 	frame.available = Present(ride);
@@ -81,6 +82,140 @@ int main()
 {
 	Settings settings;
 
+	{
+		Runtime runtime;
+		Progress progress;
+		progress.mode = HintMode::On;
+		Frame bike = Riding(Ride::Motorbike, Bit(State::OnRide) | Bit(State::FuelLow));
+		int fuel = Find("any.fuel");
+		Check(Run(runtime, progress, settings, bike, 3.5f) == fuel, "low fuel tip starts on a bike");
+		Check(Run(runtime, progress, settings, bike, 4.2f) == fuel, "low fuel tip stays for nearly five seconds");
+		Check(Run(runtime, progress, settings, bike, .5f) != fuel, "low fuel tip expires at five seconds even when still low");
+		Progress loaded;
+		loaded.mode = HintMode::On;
+		LoadLists(loaded, SaveLearned(progress).c_str(), SaveShown(progress).c_str());
+		Runtime later;
+		Settings many = settings;
+		many.maxShows = 20;
+		Frame car = Riding(Ride::Car, bike.states);
+		Check(loaded.shown[fuel] == 1 && !Eligible(later, loaded, many, car, fuel),
+			"low fuel tip stays dismissed across reloads and vehicles");
+	}
+
+	{
+		Runtime runtime;
+		Progress progress;
+		progress.mode = HintMode::On;
+		Frame car = Riding(Ride::Car, Bit(State::OnRide) | Bit(State::FuelLow));
+		Check(Is(Run(runtime, progress, settings, car, 3.5f), "any.fuel"), "low fuel tip starts on a car");
+		Check(FuelLow(.24f, .25f) && FuelLow(.24f, .24f) && !FuelLow(.25f, .26f), "low fuel starts below a quarter tank");
+		if (!FuelLow(.20f, .10f)) car.states &= ~Bit(State::FuelLow);
+		Check(!Is(Update(runtime, progress, settings, car, .01f).card, "any.fuel"), "refuelling ends the low fuel tip on the next frame");
+	}
+
+	{
+		Settings legacy;
+		legacy.cardSeconds = 20;
+		auto duration = [&](Frame frame, const char* id) {
+			Runtime runtime;
+			Progress progress;
+			progress.mode = HintMode::On;
+			int frames = 0;
+			for (int n = 0; n < 300; ++n) {
+				Output out = Update(runtime, progress, legacy, frame, .05f);
+				if (Is(out.card, id) || AlertShown(out, id)) ++frames;
+			}
+			return frames;
+		};
+		int basic = duration(Riding(Ride::Car, Bit(State::OnRide)), "car.drive");
+		int contextual = duration(Riding(Ride::Horse, Bit(State::OnRide) | Bit(State::NearDoor)), "horse.door");
+		Check(basic >= 159 && basic <= 161 && contextual >= 99 && contextual <= 101,
+			"legacy twenty-second profiles use eight-second lessons and five-second situations");
+		int cleaner = duration(Riding(Ride::Industrial, Bit(State::Cleaner)), "cleaner.brush");
+		int travel = duration(Riding(Ride::Industrial, Bit(State::LoaderTravel)), "loader.travel");
+		Check(cleaner >= 99 && cleaner <= 101 && travel >= 99 && travel <= 101,
+			"industrial travel prompts time out even while driving");
+	}
+
+	{
+		for (State state : {State::HorseTired, State::NearDoor, State::InTrouble, State::PassengerDriver}) {
+			Runtime runtime;
+			Progress progress;
+			bool passenger = state == State::PassengerDriver;
+			progress.mode = passenger ? HintMode::Off : HintMode::On;
+			Frame frame = Riding(passenger ? Ride::OnFoot : state == State::InTrouble ? Ride::Car : Ride::Horse, Bit(state));
+			int i = Run(runtime, progress, settings, frame, 3.5f);
+			frame.states = 0;
+			Check(i >= 0 && kHints[i].state == state && Update(runtime, progress, settings, frame, .05f).card < 0,
+				"contextual advice clears when its condition ends without changing rides");
+		}
+	}
+
+	{
+		Runtime runtime;
+		Progress progress;
+		progress.mode = HintMode::On;
+		Frame car = Riding(Ride::Car, Bit(State::TrailerNear));
+		auto next = [&]() { return Update(runtime, progress, settings, car, .05f); };
+		Check(AlertShown(next(), "car.hitch"), "hitch advice appears near a trailer");
+		car.states = Bit(State::TrailerHitched);
+		Output latched = next();
+		Check(AlertShown(latched, "car.unhitch") && !AlertShown(latched, "car.hitch"), "hitch and unhitch instructions never overlap");
+		car.states |= Bit(State::CrusherBed) | Bit(State::TyreFlat);
+		Output busy = next();
+		Check(AlertShown(busy, "crusher.exit") && AlertShown(busy, "car.flat") && !AlertShown(busy, "car.unhitch"),
+			"exit and tyre warnings outrank unhitch advice");
+		for (int i = 0; i < 110; ++i) busy = next();
+		Check(AlertShown(busy, "crusher.exit") && !AlertShown(busy, "car.flat") && AlertShown(busy, "car.unhitch"),
+			"unhitch resumes when the tyre advice expires");
+		for (int i = 0; i < 120; ++i) busy = next();
+		Check(busy.alertCount == 1 && AlertShown(busy, "crusher.exit"), "unhitch times out and the crusher warning remains");
+		car.states = Bit(State::TrailerHitched);
+		car.calm = false;
+		next();
+		car.calm = true;
+		Check(!AlertShown(next(), "car.unhitch"), "opening a menu does not restart expired instructions");
+		car.states = 0;
+		next();
+		car.states = Bit(State::TrailerHitched);
+		Check(AlertShown(next(), "car.unhitch"), "a new hitch can teach unhitching again");
+	}
+
+	{
+		Runtime runtime;
+		Progress progress;
+		progress.mode = HintMode::On;
+		Frame plane = Riding(Ride::Plane, Bit(State::OnRide));
+		int initial = Run(runtime, progress, settings, plane, 3.5f);
+		float elapsed = runtime.age;
+		plane.feedback = true;
+		Check(initial >= 0 && Run(runtime, progress, settings, plane, 9) < 0 && runtime.age == elapsed,
+			"earned feedback pauses routine tips");
+		plane.states |= Bit(State::Bailout);
+		progress.learned[Find("air.bailout")] = true;
+		for (int i = 0; i < 600; ++i) Update(runtime, progress, settings, plane, .05f);
+		Check(AlertShown(Update(runtime, progress, settings, plane, .05f), "air.bailout"), "aircraft emergency stays ahead of earned feedback");
+		plane.states = Bit(State::Stopped) | Bit(State::OnRide);
+		plane.feedback = false;
+		Output landed = Update(runtime, progress, settings, plane, .05f);
+		Check(!landed.alertCount && landed.card == initial && progress.shown[initial] == 1,
+			"landing clears the emergency and resumes the lesson without counting another showing");
+	}
+
+	{
+		Runtime runtime;
+		Progress progress;
+		progress.mode = HintMode::Off;
+		Frame seat = Riding(Ride::OnFoot, Bit(State::PassengerKillCam));
+		auto skip = [&]() { return AlertShown(Update(runtime, progress, settings, seat, .05f), "seat.killcam"); };
+		seat.calm = false;
+		Check(!skip(), "no passenger prompt behind a menu");
+		seat.calm = true;
+		Check(skip(), "passenger skip remains available with ordinary tips off");
+		MarkLearned(progress, runtime, (unsigned)Find("seat.killcam"));
+		Check(!skip(), "using passenger skip retires the prompt");
+	}
+
 	bool unique = true;
 	for (unsigned i = 0; i < kHintCount; i++)
 		for (unsigned j = i + 1; j < kHintCount; j++) if (!strcmp(kHints[i].id, kHints[j].id)) unique = false;
@@ -94,14 +229,14 @@ int main()
 				const char* close = strchr(name, '}');
 				size_t length = close ? (size_t)(close - name) : 0;
 				bool special = false;
-				for (const char* control : {"Menu", "Pitch", "Activate", "Forward", "Back", "Left", "Right", "Ready", "Sneak"})
+				for (const char* control : {"mount", "Menu", "Pitch", "Activate", "Forward", "Back", "Left", "Right", "Ready", "Sneak"})
 					special |= length == strlen(control) && !strncmp(name, control, length);
 				if (!close || (!special && ActionNamed(name, length) == Action::Count)) {
 					printf("  bad token in %s\n", hint.id);
 					tokens = false;
 				}
 			}
-	Check(tokens, "every card token names an action, Menu, Pitch or one of the game's own controls");
+	Check(tokens, "card tokens resolve to actions, mount names, Menu, Pitch or game controls");
 
 	bool reachable = true;
 	for (unsigned i = 0; i < kHintCount; i++) {
@@ -149,8 +284,15 @@ int main()
 		Check(!progress.learned[Find("moto.pitch")], "a state-bound hint needs its state when used");
 		bike.states |= Bit(State::InAir);
 		Update(runtime, progress, settings, bike, 0.05f);
-		Check(progress.learned[Find("moto.pitch")], "pitch counts once in the air");
+		Check(!progress.learned[Find("moto.pitch")], "airborne throttle does not count as a lean");
 		bike.pressed[(unsigned)Action::MoveForward] = false;
+		bike.pressed[(unsigned)Action::AirLeanForward] = true;
+		Update(runtime, progress, settings, bike, 0.05f);
+		Check(progress.learned[Find("moto.pitch")], "pitch counts once in the air");
+		bike.pressed[(unsigned)Action::AirLeanForward] = false;
+		Check(Label(PadLabel(Ride::Motorbike, Action::AirLeanForward, RC::kPadNone), "LEFT STICK UP")
+				&& Label(PadLabel(Ride::Motorbike, Action::AirLeanBack, RC::kPadNone), "LEFT STICK DOWN"),
+			"motorcycle pitch hints name the stick independently of the triggers");
 		Check(Run(runtime, progress, settings, bike, 10.0f) < 0, "no cards until hints are switched on");
 	}
 
@@ -364,6 +506,31 @@ int main()
 
 	{
 		Runtime runtime; Progress progress; progress.mode = HintMode::On;
+		Frame parked = Riding(Ride::Car, Bit(State::Stopped) | Bit(State::CrusherBed));
+		progress.learned[Find("any.exit")] = true;
+		auto reminder = [&]() {
+			return AlertShown(Update(runtime, progress, settings, parked, .1f), "crusher.exit");
+		};
+		Check(reminder(), "crusher exit reminder survives learning the ordinary exit control");
+		parked.states = Bit(State::Moving);
+		Check(!reminder(), "driving off clears the crusher reminder immediately");
+		parked.states = Bit(State::Stopped) | Bit(State::CrusherBed);
+		Check(reminder(), "the reminder returns on a later visit");
+		parked.ride = Ride::OnFoot;
+		Check(!reminder(), "stepping out clears the reminder immediately");
+		parked.ride = Ride::Car;
+		progress.mode = HintMode::Off;
+		Check(!reminder(), "crusher respects tips off");
+		progress.mode = HintMode::On;
+		Settings once = settings;
+		once.repeatCards = false;
+		Check(!AlertShown(Update(runtime, progress, once, parked, .1f), "crusher.exit"), "crusher respects repeat cards off");
+	}
+
+	{
+		Runtime runtime;
+		Progress progress;
+		progress.mode = HintMode::On;
 		auto show = [&](State state) {
 			Frame frame = Riding(Ride::Industrial, Bit(State::OnRide) | Bit(state));
 			return Update(runtime, progress, settings, frame, .1f);
@@ -553,6 +720,9 @@ int main()
 		Frame car = Riding(Ride::Car, Bit(State::OnRide) | Bit(State::Moving));
 		progress.learned[Find("car.drive")] = true;
 		progress.learned[Find("any.camera")] = true;
+		Runtime horn;
+		Check(Is(Run(horn, progress, settings, car, 3.5f), "car.horn"), "the basic horn lesson precedes handbrake");
+		progress.learned[Find("car.horn")] = true;
 		Check(Is(Run(runtime, progress, settings, car, 3.5f), "car.handbrake"), "moving car offers a bound handbrake");
 		car.pad = true;
 		car.available = PadAvailable(Ride::Car, RideMode::WeaponDrawn);
@@ -583,6 +753,9 @@ int main()
 				&& !strstr(Text(kHints[Find("horse.weapon")], false), "stick"),
 			"keyboard horse text names the mouse");
 		Check(!strstr(Text(kHints[Find("plane.stunts")], false), "Hold"), "mouse aerobatics never asks for a held mouse");
+		const char* flames = Text(kHints[Find("kit.flames")], true);
+		Check(strstr(flames, "{WeaponToggle}") && strstr(flames, "hold {Fire}") && !strstr(flames, "RB"),
+			"flame kit follows both controller bindings");
 		Check(strstr(Text(kHints[Find("any.fire")], true), "Hold {Reload}"), "holstering explicitly requires a hold");
 	}
 

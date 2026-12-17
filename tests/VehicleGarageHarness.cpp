@@ -43,6 +43,9 @@ struct TESObjectREFR : TESForm {
 
 	bool IsDeleted() { return deleted; }
 
+	bool quest = false;
+	bool BaseIsQuestItem() { return quest; }
+
 	bool IsPersistent() { return persistent; }
 
 	bool GetDisabled() { return disabled; }
@@ -171,6 +174,45 @@ namespace Drivables {
 
 	bool IsRegisteredVehicleActor(TESObjectREFR*) { return false; }
 
+	namespace BootAccess {
+		unsigned captive = 0;
+		bool hidden = false, failDelivery = false;
+
+		bool Occupied(unsigned id) { return id == captive; }
+		unsigned Contents(unsigned id) { return Occupied(id) ? 7 : 0; }
+		bool Pending(unsigned id) { return Occupied(id) && hidden; }
+
+		bool Store(unsigned id)
+		{
+			if (Occupied(id)) hidden = true;
+			return true;
+		}
+
+		void CancelStore(unsigned id)
+		{
+			if (Occupied(id)) hidden = false;
+		}
+
+		void CancelScrap(TESObjectREFR* ref)
+		{
+			ref->disabled = false;
+			CancelStore(ref->refID);
+		}
+
+		bool Restore(unsigned id)
+		{
+			if (Occupied(id)) {
+				assert(hidden);
+				if (failDelivery) return false;
+				hidden = false;
+			}
+			return true;
+		}
+
+		bool canClear = true;
+		bool PrepareScrap(TESObjectREFR*) { return canClear; }
+		bool Scrap(TESObjectREFR* vehicle);
+	}
 	bool VehicleBusy(unsigned id) { return id == busy; }
 
 	bool RideVehicleRidden(unsigned id) { return id == busy; }
@@ -191,6 +233,41 @@ namespace Drivables {
 		bool IsBumped(unsigned id) { return id == bumped; }
 
 		bool IsHull(unsigned id) { return id != unhulled; }
+
+		unsigned forgotten = 0;
+
+		std::function<void()> onForget;
+		void ForgetHull(unsigned id)
+		{
+			forgotten = id;
+			if (onForget) onForget();
+		}
+	}
+
+	unsigned deleted = 0;
+	bool refuseDelete = false, resetDuringDelete = false;
+	unsigned world = 1;
+	unsigned SpawnedActorWorld() { return world; }
+
+	bool SafeDeleteSpawnedRef(TESObjectREFR* ref, float = 2.0f)
+	{
+		assert(ref->disabled && !OneBody::forgotten);
+		if (refuseDelete) return false;
+		ref->deleted = true;
+		++deleted;
+		if (resetDuringDelete) ++world;
+		VehicleAccess::Forget(ref->refID);
+		return true;
+	}
+
+	bool BootAccess::Scrap(TESObjectREFR* vehicle)
+	{
+		if (!SafeDeleteSpawnedRef(vehicle)) return false;
+		if (Occupied(vehicle->refID)) {
+			assert(hidden);
+			captive = 0;
+		}
+		return true;
 	}
 
 	namespace Trailer {
@@ -259,6 +336,20 @@ namespace Drivables::CarriedBoard {
 	bool IsPacked(unsigned id) { return id && id == packed; }
 }
 
+namespace Drivables::KitFits {
+	static unsigned paidFor;
+	unsigned Salvage(unsigned id) { return id == paidFor ? 250 : 0; }
+	void Forget(unsigned id)
+	{
+		if (paidFor == id) paidFor = 0;
+	}
+}
+
+namespace Drivables::KitShop {
+	unsigned paid;
+	void PaySalvage(unsigned amount) { paid += amount; }
+}
+
 #define VEHICLE_GARAGE_TEST
 #include "drivables/VehicleGarage.cpp"
 using namespace Drivables;
@@ -268,12 +359,17 @@ TESObjectREFR car, second;
 
 void reset()
 {
+	BootAccess::captive = 0;
+	BootAccess::hidden = BootAccess::failDelivery = false;
 	ArenaVehicleAccess::loan = 0;
 	engineCallback = theftCallback = ownerCallback = deliveryCallback = {};
 	VehicleAccess::ClearPersistent(false);
 	VehicleGarage::ClearPersistent(false);
 	forms.clear();
 	disables = thefts = assignments = busy = passenger = coast = bumped = hitched = burning = wrecked = active = loan = unhulled = 0;
+	deleted = OneBody::forgotten = 0;
+	OneBody::onForget = {};
+	refuseDelete = resetDuringDelete = false;
 	CarriedBoard::packed = 0;
 	deliveryRefusal = nullptr;
 	deliverSuccess = true;
@@ -565,6 +661,20 @@ int main()
 	far.refID = 5;
 	forms[5] = &far;
 	own();
+	BootAccess::captive = 10;
+	assert(VehicleGarage::Occupied(10));
+	assert(!VehicleGarage::SendRefusal(10) && VehicleGarage::ScrapRefusal(10) && VehicleGarage::Refusal(10));
+	assert(VehicleGarage::SendToGarage(10, failure) && BootAccess::hidden);
+	deliverSuccess = false;
+	assert(!VehicleGarage::Retrieve(10, failure) && BootAccess::hidden);
+	deliverSuccess = true;
+	BootAccess::failDelivery = true;
+	assert(!VehicleGarage::Retrieve(10, failure) && car.disabled && BootAccess::hidden);
+	BootAccess::failDelivery = false;
+	assert(VehicleGarage::Retrieve(10, failure) && !BootAccess::hidden && VehicleGarage::Occupied(10));
+	reset();
+	own();
+	forms[5] = &far;
 	busy = 10;
 	car.parentCell = &far;
 	tick();
@@ -653,5 +763,144 @@ int main()
 	car.node = true;
 	tick();
 	assert(VehicleGarage::Parked(10) && refused("This vehicle is parked nearby."));
+	//a ride parked beside the player is sent to the garage on request
+	reset();
+	own();
+	assert(VehicleGarage::Parked(10) && VehicleGarage::SendRefusal(10) == nullptr);
+	assert(VehicleGarage::SendToGarage(10, failure) && VehicleGarage::IsStored(10) && car.disabled && disables == 1);
+	assert(!strcmp(VehicleGarage::SendRefusal(10), "This vehicle is already in the garage."));
+	//the ride under the player and a ride someone else uses stay in the world
+	reset();
+	own();
+	active = 10;
+	assert(!VehicleGarage::SendToGarage(10, failure) && !strcmp(failure, "You are riding this vehicle.") && !car.disabled);
+	reset();
+	own();
+	VehicleAccess::Mounted(second.refID);
+	VehicleAccess::Update();
+	passenger = 11;
+	assert(VehicleGarage::SendAllToGarage() == 1 && VehicleGarage::IsStored(10) && !VehicleGarage::IsStored(11) && !second.disabled);
+	//a ride found in the world is never deleted, a wreck's row is dropped and the wreck left as scenery
+	reset();
+	own();
+	assert(!VehicleGarage::Scrap(10, failure) && !strcmp(failure, "Vehicles found in the world can only be sent to the garage."));
+	assert(VehicleGarage::GetOwnedRows(nullptr, 0) == 1 && !car.disabled && !deleted);
+	KitFits::paidFor = 10;
+	VehicleGarage::MarkDestroyed(10);
+	assert(!KitFits::paidFor && !VehicleGarage::ScrapBonus(10));
+	assert(VehicleGarage::Scrap(10, failure) && !VehicleGarage::GetOwnedRows(nullptr, 0) && !deleted && !car.disabled);
+	//a created ride leaves the scene by disable, then its reference is deleted and its row dropped
+	reset();
+	forms.erase(car.refID);
+	car.refID = 0xFF000010;
+	forms[car.refID] = &car;
+	own();
+	assert(VehicleGarage::GetOwnedRows(nullptr, 0) == 1);
+	KitFits::paidFor = car.refID;
+	assert(VehicleGarage::ScrapBonus(car.refID) == 250);
+	assert(VehicleGarage::Scrap(car.refID, failure) && car.deleted && deleted == 1 && disables == 1);
+	assert(!KitFits::paidFor && !VehicleGarage::ScrapBonus(car.refID) && KitShop::paid == 250);
+	assert(!VehicleGarage::GetOwnedRows(nullptr, 0) && !VehicleAccess::IsRetained(car.refID));
+	auto created = [] {
+		reset();
+		forms.erase(car.refID);
+		car.refID = 0xFF000010;
+		forms[car.refID] = &car;
+		own();
+		second.refID = car.refID;
+		second.disabled = true;
+	};
+	created();
+	assert(!VehicleGarage::CrushRefusal(car.refID));
+	for (auto* blocked : {&burning, &coast, &bumped}) {
+		*blocked = car.refID;
+		assert(VehicleGarage::CrushRefusal(car.refID));
+		*blocked = 0;
+	}
+	wrecked = car.refID;
+	assert(!VehicleGarage::CrushRefusal(car.refID));
+	wrecked = 0;
+	for (auto* special : {&loan, &ArenaVehicleAccess::loan, &hitched}) {
+		*special = car.refID;
+		assert(!VehicleGarage::CrushRefusal(car.refID) && VehicleGarage::ScrapRefusal(car.refID));
+		*special = 0;
+	}
+	passenger = car.refID;
+	assert(!VehicleGarage::CrushRefusal(car.refID));
+	passenger = 0;
+	car.quest = true;
+	assert(!VehicleGarage::CrushRefusal(car.refID) && VehicleGarage::ScrapRefusal(car.refID));
+	car.quest = false;
+	car.owner = &foreignBase;
+	assert(!VehicleGarage::CrushRefusal(car.refID) && !VehicleGarage::ScrapRefusal(car.refID));
+	assert(VehicleGarage::Scrap(car.refID, failure, true) && deleted);
+	created();
+	VehicleAccess::Forget(car.refID);
+	assert(!VehicleGarage::CrushRefusal(car.refID) && VehicleGarage::ScrapRefusal(car.refID));
+	created();
+	car.owner = &playerBase;
+	assert(VehicleAccess::SetFault(car.refID, "missing engine"));
+	assert(!VehicleGarage::CrushRefusal(car.refID) && VehicleGarage::ScrapRefusal(car.refID));
+	created();
+	BootAccess::canClear = false;
+	assert(!VehicleGarage::Scrap(car.refID, failure) && !disables && !deleted);
+	BootAccess::canClear = true;
+	created();
+	second.baseForm = &foreignBase;
+	forms[car.refID] = &second;
+	tick();
+	assert(!VehicleGarage::Scrap(car.refID, failure, true));
+	assert(VehicleGarage::Scrap(car.refID, failure));
+	assert(!deleted && !OneBody::forgotten && !VehicleGarage::GetOwnedRows(nullptr, 0));
+	assert(!VehicleAccess::IsRetained(car.refID));
+	created();
+	resetDuringDelete = true;
+	assert(!VehicleGarage::Scrap(car.refID, failure, true));
+	created();
+	engineCallback = [] {
+		forms[car.refID] = &second;
+	};
+	assert(!VehicleGarage::Scrap(car.refID, failure) && !deleted && !OneBody::forgotten);
+	created();
+	engineCallback = [] {
+		forms[car.refID] = &second;
+	};
+	assert(!VehicleGarage::Scrap(car.refID, failure, true) && !deleted);
+	created();
+	engineCallback = [] {
+		car.disabled = false;
+	};
+	assert(!VehicleGarage::Scrap(car.refID, failure) && !deleted);
+	created();
+	engineCallback = [] {
+		VehicleGarage::OnWorldReset(true);
+	};
+	assert(!VehicleGarage::Scrap(car.refID, failure) && !deleted);
+	created();
+	engineCallback = [] {
+		BootAccess::captive = car.refID;
+	};
+	assert(!VehicleGarage::Scrap(car.refID, failure, true) && !deleted && !car.disabled);
+	assert(VehicleAccess::IsRetained(car.refID) && BootAccess::Occupied(car.refID));
+	created();
+	BootAccess::captive = car.refID;
+	refuseDelete = true;
+	assert(!VehicleGarage::Scrap(car.refID, failure, true) && !deleted);
+	assert(!car.disabled && !BootAccess::hidden && BootAccess::Occupied(car.refID) && !OneBody::forgotten);
+	refuseDelete = false;
+	assert(VehicleGarage::Scrap(car.refID, failure, true) && !BootAccess::Occupied(car.refID));
+	created();
+	refuseDelete = true;
+	assert(!VehicleGarage::Scrap(car.refID, failure, true) && !deleted);
+	assert(!VehicleGarage::IsStored(car.refID) && !car.disabled && VehicleAccess::IsRetained(car.refID));
+	assert(VehicleGarage::SendToGarage(car.refID, failure));
+	assert(!VehicleGarage::Scrap(car.refID, failure, true) && !deleted);
+	assert(VehicleGarage::IsStored(car.refID) && car.disabled);
+	created();
+	OneBody::onForget = [] {
+		const char* reason = nullptr;
+		assert(!VehicleGarage::Scrap(car.refID, reason));
+	};
+	assert(VehicleGarage::Scrap(car.refID, failure, true) && deleted == 1 && OneBody::forgotten == car.refID);
 	puts("PASS garage ownership, native callback boundaries, real unload gating, individual identity, retrieval, migration and save rollback");
 }

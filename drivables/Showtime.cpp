@@ -14,6 +14,8 @@
 #include <set>
 #include <vector>
 
+namespace Drivables { extern Config s_cfgGlobal; }
+
 namespace Drivables::Showtime
 {
 	constexpr UInt32 kRecordVersion = 1;
@@ -104,6 +106,10 @@ namespace Drivables::Showtime
 
 	void ShowCard(const char* eyebrow, const char* title, const char* body)
 	{
+		if (!s_cfgGlobal.ridePopups) {
+			StuntXP::Carded();
+			return;
+		}
 		QueuedCard entry;
 		strncpy_s(entry.card.eyebrow, eyebrow ? eyebrow : "", _TRUNCATE);
 		strncpy_s(entry.card.title, title ? title : "", _TRUNCATE);
@@ -135,6 +141,7 @@ namespace Drivables::Showtime
 
 	void Banner(const char* line, const char* detail, Tone tone, const char* note)
 	{
+		if (!s_cfgGlobal.ridePopups) return;
 		s_banner = BannerView();
 		strncpy_s(s_banner.line, line ? line : "", _TRUNCATE);
 		strncpy_s(s_banner.detail, detail ? detail : "", _TRUNCATE);
@@ -172,6 +179,11 @@ namespace Drivables::Showtime
 	void Update(const Inputs& in, float dt)
 	{
 		s_in = in;
+		if (!s_cfgGlobal.ridePopups) {
+			s_queue.clear();
+			s_cardAge = 0;
+			s_bannerAge = -1;
+		}
 		if (!(dt >= 0)) dt = 0;
 		if (in.riding != s_wasRiding) {
 			s_wasRiding = in.riding;

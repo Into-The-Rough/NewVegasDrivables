@@ -29,7 +29,7 @@
 		assert(!refs[pershingParent].disabled && refs[pershingCover].disabled);
 		fuel[common]=47; refs[common].position={400,500,600};
 		NVSESerializationInterface both; W::Save(&both);
-		assert(both.version == kSaveVersion && both.data.size() == 4 + 5 * kCount);
+		assert(both.version == kSaveVersion && both.data.size() == kSaveLength);
 		assert(both.data[8+5*kCommonwealth]==7 && both.data[8+5*kPershing]==7);
 		config.worldPlacements=false; config.worldPershing=false; config.worldCommonwealthTank=false;
 		W::OnWorldReset(true);

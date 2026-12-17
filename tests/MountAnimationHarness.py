@@ -56,7 +56,7 @@ struct Actor { AnimData data;BSAnimGroupSequence clip;bool present=true;bool acc
 using namespace Drivables::MountAnimation;
 void* GetVehicleAnimData(Actor* a){return a->present ? &a->data : nullptr;}
 void SetSequenceFrequency(BSAnimGroupSequence* a,float f){if(a)a->frequency=f;}
-namespace HorseAnimClock { void SeedPhase(BSAnimGroupSequence* s,float p,float c){s->lastScaledTime=p;s->offset=-c;} }
+namespace HorseAnimClock { void SeedPhase(BSAnimGroupSequence* s,float p,float c){s->lastScaledTime=p;s->offset=-c;} void DriveLoop(const BSAnimGroupSequence*){} }
 void Log(const char*,...){}
 //this equivalence replay covers the default, disabled motion-layer path
 UInt32 PresentedGroup(Actor*,UInt32 group){return group;}

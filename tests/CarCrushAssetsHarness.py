@@ -23,7 +23,13 @@ folder = root / 'mod/meshes/drivables/effects/carcrush'
 archive = BSAReader('/mnt/d/SteamLibrary/steamapps/common/Fallout New Vegas/Data/Fallout - Meshes.bsa')
 manifest = json.loads((folder / 'manifest.json').read_text())
 from build_car_crush_assets import bake, fleet_models
-models = {entry['model'].lower() for entry in manifest}
+def model_path(entry):
+    name = entry['model'].lower().replace('/', '\\')
+    return name if name.endswith('.nif') else f'meshes\\vehicles\\{name}.nif'
+
+
+sources = {model_path(entry): entry for entry in manifest}
+models = set(sources)
 assert len(models) == len(manifest) == len(list(folder.glob('*.ccrush')))
 if selected_models is not None:
     assert selected_models <= models
@@ -36,7 +42,6 @@ else:
             assert 'exceed kMaxParts' in str(error), (model, error)
             continue
         raise AssertionError(f'{model} bakes but has no crush asset')
-sources = {entry['sha256']: entry for entry in manifest}
 wrecks = {model.lower() for model in fleet_models(True)} if args.wrecks else None
 vertices = bodies = shapes = checked = 0
 for asset in sorted(folder.glob('*.ccrush')):
@@ -46,11 +51,17 @@ for asset in sorted(folder.glob('*.ccrush')):
     model = model.split(b'\0')[0].decode()
     if selected_models is not None and model not in selected_models:
         continue
-    entry = sources[digest.hex()]
+    entry = sources[model]
+    assert entry['sha256'] == digest.hex(), asset
     if wrecks is not None and entry['model'].lower() not in wrecks:
         continue
     checked += 1
-    source = archive.extract(model) if entry['source'] == 'archive' else Path(entry['source']).read_bytes()
+    if model.startswith('meshes\\drivables\\'):
+        path = root / 'mod' / model.replace('\\', '/')
+        assert path == root / entry['source'], asset
+        source = path.read_bytes()
+    else:
+        source = archive.extract(model) if entry['source'] == 'archive' else Path(entry['source']).read_bytes()
     assert hashlib.sha256(source).digest() == digest, asset
     nif = N.Data()
     nif.read(io.BytesIO(source))

@@ -95,6 +95,10 @@ python3 "$project_dir/tools/make_highwayman_clean.py"
 python3 "$project_dir/tools/make_highwayman_showroom.py"
 python3 "$project_dir/tools/apply_highwayman_body.py"
 python3 "$project_dir/tools/build_highwayman_lamps.py"
+mkdir -p "$project_dir/assets/work/highwayman-blower"
+"$blender" --background --python-exit-code 1 --python "$(wslpath -w "$project_dir/tools/build_highwayman_blower.py")" -- \
+	--output "$(wslpath -w "$project_dir/assets/work/highwayman-blower")"
+python3 "$project_dir/tools/make_highwayman_blower.py"
 python3 "$project_dir/tools/remap_highwayman_plate.py"
 #wheel sheets: the donor wheels are projected onto the wheel mapping, then composed
 for archive in classic-wheel wheel-lowpoly; do
@@ -109,6 +113,8 @@ mkdir -p "$project_dir/assets/work/highwayman-wheels"
 	"$(wslpath -w "$project_dir/assets/work/highwayman-wheels/scan.npz")" 2048 auto "11.5:16.5,27:27"
 python3 "$project_dir/tools/make_highwayman_wheels.py"
 python3 "$project_dir/tools/remap_highwayman_wheels.py"
+python3 "$project_dir/tools/build_highwayman_panes.py"
+python3 "$project_dir/tools/build_tint_films.py" highwayman
 python3 "$project_dir/tools/add_highwayman_livery.py"
 python3 "$project_dir/tools/validate_highwayman_fuel_cap.py"
 python3 "$project_dir/tools/add_highwayman_environment.py"
@@ -118,6 +124,10 @@ python3 "$project_dir/tools/reduce_environment_masks.py" --output "$dds_dir" \
 	--names highwayman_1_m.dds highwayman_2_m.dds highwayman_3_m.dds highwayman_body_m.dds
 
 python3 "$project_dir/tools/build_highwayman_glass.py" --output "$project_dir/mod"
+PYTHONHASHSEED=0 python3 "$project_dir/tools/highwayman_cabin_lining.py"
+python3 "$project_dir/tools/fit_sedan_clearance.py" highwayman
+PYTHONHASHSEED=0 python3 "$project_dir/tools/build_car_crush_assets.py" 'meshes\drivables\highwayman\highwayman_onebody.nif' \
+	'meshes\drivables\highwayman\highwayman_hulk.nif'
 
 #a rotated or mistyped BSBound is invisible until you walk into the car, so the
 #whole fleet is rechecked after any asset build

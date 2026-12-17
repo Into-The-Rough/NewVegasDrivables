@@ -192,7 +192,7 @@ namespace DeckAnim
 		AnimData* animData = actor->baseProcess->GetAnimData();
 		//a freshly spawned rider reaches here before its skeleton streams in, and
 		//PlayIdle on a rootless actor is an engine crash, the machine waits for the 3d
-		if (!animData || !animData->nSceneRoot) return nullptr;
+		if (!IdleQueue::Live(animData, actor)) return nullptr;
 		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
 		if (actor == (Actor*)pc && animData == pc->animData1stPerson) return nullptr;
 		return animData;
@@ -210,11 +210,18 @@ namespace DeckAnim
 			form->anim.nifPath.m_data ? form->anim.nifPath.m_data : "?");
 		r.current = form;
 		r.currentLoop = entry->loop;
-		r.requests = 1;
-		r.retry = 0.25f;
+		r.requests = 0;
+		r.retry = 0;
 		r.seenActive = false;
 		r.oneshotCap = entry->seconds;
-		animData->PlayIdle(form);
+		if (r.currentLoop && IdleQueue::Playing(animData, form)) {
+			r.seenActive = true;
+			return;
+		}
+		if (!r.idle.Ready(animData, animData->actor)) return;
+		r.requests = 1;
+		r.retry = 0.25f;
+		r.idle.Submit(animData, form);
 	}
 
 	//the engine accumulates each update's delta at the sequence frequency
@@ -376,6 +383,7 @@ namespace DeckAnim
 		if (!s_built) BuildForms(templateIdle);
 		if (!s_buildOk) return false;
 		r.active = true;
+		r.idle = {};
 		r.machine = Machine();
 		r.current = nullptr;
 		r.footLevel = 0;
@@ -409,61 +417,41 @@ namespace DeckAnim
 		r.facing = FollowFacing(r.facing, GroupOf(r.current), r.machine.railAcross, dt);
 		r.calm = FollowCalm(r.calm, GroupOf(r.current), dt);
 
-		//maintain the running request before deciding anew
-		bool playingOurs = animData->idleAnim && animData->idleAnim->idleForm == r.current
-			&& r.current;
-		if (playingOurs) {
+		if (r.idle.Bind(animData)) {
+			r.requests = 0;
+			r.retry = 0;
+			r.seenActive = false;
+		}
+		if (!r.idle.Observe(animData, dt)) return;
+		bool playing = IdleQueue::Playing(animData, r.current);
+		if (playing) {
 			r.seenActive = true;
 			r.retry = 0;
 			PacePush(r, animData, in.pushRate);
+		} else if (r.current) {
+			r.retry -= dt;
 		}
-		else if (r.current) {
-			//dev diagnostic: name whatever took the slot, and
-			//tell a replacement apart from our own clip simply ending
-			static float s_thiefLog = 0;
-			s_thiefLog -= dt;
-			if (s_thiefLog <= 0) {
-				s_thiefLog = 2.0f;
-				TESIdleForm* other = animData->idleAnim ? animData->idleAnim->idleForm : nullptr;
-				Log("%s: slot %s, holder %08X (%s)", "deckanim",
-					animData->idleAnim ? "taken" : "empty",
-					other ? other->refID : 0,
-					other && other->anim.nifPath.m_data ? other->anim.nifPath.m_data : "none");
-			}
-			if (r.currentLoop) {
-				if (r.seenActive || r.requests < 4) {
-					r.retry -= dt;
-					if (r.retry <= 0) {
-						auto continuation = Drivables::RideContinuation::Capture(actor, animData);
-						animData->PlayIdle(r.current);
-						if (!Drivables::RideContinuation::Current(continuation)) return;
-						r.requests++;
-						r.retry = r.seenActive ? 0.05f : 0.25f;
-					}
-				}
-			}
-			else if (r.seenActive || r.requests >= 4 || r.machine.stateTime > r.oneshotCap) {
-				Done(r);
-			}
-			else {
-				r.retry -= dt;
-				if (r.retry <= 0) {
-					auto continuation = Drivables::RideContinuation::Capture(actor, animData);
-					animData->PlayIdle(r.current);
-					if (!Drivables::RideContinuation::Current(continuation)) return;
-					r.requests++;
-					r.retry = 0.25f;
-				}
-			}
-		}
-		if (r.current && !r.currentLoop && r.machine.stateTime > r.oneshotCap && r.seenActive)
+		if (r.current && !r.currentLoop && (r.machine.stateTime > r.oneshotCap || (!playing && (r.seenActive || (r.requests >= 4 && !animData->queuedIdleAnim && r.retry <= 0))))) {
+			bool pending = r.idle.queued.Matches(animData->queuedIdleAnim) && r.idle.queued.form == r.current;
 			Done(r);
-
+			if (pending) {
+				r.idle.Withdraw(animData);
+				return;
+			}
+		}
 		UInt8 before = r.machine.state;
 		Decision d = Step(r.machine, in, dt, Have(), r.seenActive, GroupOf(r.current));
-		if (d.request) Play(r, animData, before, d.state, d.group, in);
 		if constexpr (Drivables::BuildMode::Developer)
 			if (&r == &s_player) TraceHead(r, animData, dt);
+		if (d.request) {
+			Play(r, animData, before, d.state, d.group, in);
+			return;
+		}
+		if (!r.current || playing || r.retry > 0 || (!r.seenActive && r.requests >= 4)
+			|| !r.idle.Ready(animData, actor)) return;
+		++r.requests;
+		r.retry = r.seenActive ? 0.05f : 0.25f;
+		r.idle.Submit(animData, r.current);
 	}
 
 	bool Begin(PlayerCharacter* pc, TESIdleForm* templateIdle)

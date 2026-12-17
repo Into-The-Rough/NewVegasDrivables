@@ -53,7 +53,7 @@ SETS = (
 		("drivables\\highwayman_clean_3_d.dds", "drivables\\highwayman_clean_3_n.dds", "drivables\\highwayman_clean_3_m.dds", CHROME)),
 	(0x0124BA7B, "DrvHighwaymanCleanWheelTXST", "textures\\drivables\\highwayman_wheel_d.dds",
 		("drivables\\highwayman_wheel_clean_d.dds", "drivables\\highwayman_wheel_clean_n.dds", "drivables\\highwayman_wheel_clean_m.dds", CHROME)),
-	(0x0124BA7C, "DrvHighwaymanCleanGlassTXST", "textures\\drivables\\highwayman_glass_d.dds",
+	(0x0124BA7C, "DrvHighwaymanCleanGlassTXST", "textures\\drivables\\highwayman_pane_d.dds",
 		("drivables\\highwayman_glass_clean_d.dds", "drivables\\highwayman_glass_clean_n.dds", "drivables\\highwayman_glass_clean_m.dds", BRIGHT)),
 )
 #atlas 1 shapes that keep their paint: the wheels do not touch the interior cell

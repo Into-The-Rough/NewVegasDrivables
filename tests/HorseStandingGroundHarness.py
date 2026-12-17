@@ -66,6 +66,7 @@ namespace Drivables {
   unsigned known[4]={};unsigned knownCount=0;
   unsigned Known(UInt32* out,unsigned capacity){unsigned n=0;for(;n<knownCount&&n<capacity;++n)out[n]=known[n];return n;}}
  namespace HorseTethers {bool Contains(unsigned){return tethered;}}
+ namespace HorseLead {bool Active(unsigned){return false;}}
  bool HorseWaitOwnsRestraint(unsigned){return waiting;}
  bool HorseActivationPending(unsigned){return pending;}
  bool HorseCareMounting(unsigned){return mounting;}

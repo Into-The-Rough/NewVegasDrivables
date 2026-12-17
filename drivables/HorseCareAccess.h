@@ -5,6 +5,11 @@ namespace Drivables
 	constexpr float kMountApproachTurn = 7.0f;
 	constexpr UInt32 kAddr_SetLifeState = 0x8A1800;				//Actor::SetLifeState(state), writes +0x108 with side effects
 	bool HorseCareDriving();
+	bool HorseCareMountedRidden(UInt32 refID);
+	const char* HorseCareMountedBlockReason(UInt32 refID, bool saddlebags);
+	bool HorseCareMountedDismount();
+	bool HorseCareMountedHitch(UInt32 refID);
+	bool TryHorseCareKey();
 	bool HorseCareMounting();
 	bool HorseCareMounting(UInt32 refID);
 	bool HorseCareStaminaEnabled();

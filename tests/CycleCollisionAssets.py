@@ -16,6 +16,7 @@ from pyffi.formats.nif import NifFormat as N
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 from build_vehicle_onebody import load
+from fit_cycle_collision import fit
 
 
 def serialized(data):
@@ -79,6 +80,11 @@ def check(path, old):
 		vertices = mesh.get_skin_deformation()[0] if mesh.skin_instance else mesh.data.vertices
 		matrix = np.array(mesh.get_transform(root).as_list())
 		vertices = np.array([v.as_list() for v in vertices]) @ matrix[:3, :3] + matrix[3, :3]
+		if path.parent.name == 'bicycle' and mesh.name == b'HeadlampGlowL':
+			#the outer ring of the glow disc is fully transparent
+			alpha = [colour.a for colour in mesh.data.vertex_colors]
+			assert alpha == [1] * 13 + [0] * 12
+			vertices = vertices[np.array(alpha) > 0]
 		bottom = max(floor, 24) if path.parent.name == 'bicycle' and mesh.name.startswith(b'Wheel') else floor
 		vertices = vertices[vertices[:, 2] >= bottom]
 		if len(vertices):
@@ -86,6 +92,7 @@ def check(path, old):
 			checked += len(vertices)
 	if path.name.endswith('_onebody.nif'):
 		assert checked > 2000
+		assert not fit(root, path.parent.name), 'collision fitting would modify the deployed model'
 		shapes = [points(p) for p in parts]
 		shift = [120, 0, 0] if path.parent.name == 'bicycle' else [140 if path.parent.name == 'shuriken' else 130, 0, 0]
 		assert overlaps(shapes, np.array(shift)), 'front/rear contact gap remains'

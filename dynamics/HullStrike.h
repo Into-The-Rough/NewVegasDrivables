@@ -2,6 +2,7 @@
 
 #include "BumperContact.h"
 #include "DynamicsCore.h"
+#include "EasyRoads.h"
 
 namespace HullStrike {
 	constexpr unsigned kPending = 8;
@@ -15,7 +16,7 @@ namespace HullStrike {
 	struct Strike {
 		BumperContact::Binding vehicle;
 		unsigned tick = 0;
-		float angular[3] = {}, closing = 0;
+		float angular[3] = {}, closing = 0, rise = 0;
 	};
 
 	struct Window {
@@ -23,6 +24,7 @@ namespace HullStrike {
 		unsigned tick = 0, opened = 0;
 		float reference[3] = {}, gained[3] = {};
 		float closing = 0, trimmed = 0;
+		EasyRoads::Lift lift;
 		bool foreign = false;
 	};
 
@@ -141,6 +143,7 @@ namespace HullStrike {
 			empty->tick = empty->opened = strike.tick;
 			empty->closing = strike.closing;
 			for (int i = 0; i < 3; ++i) empty->reference[i] = strike.angular[i];
+			empty->lift.reference = strike.rise;
 			return empty;
 		}
 

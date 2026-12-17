@@ -12,6 +12,22 @@ from add_horde_travel_marker import add_marker
 from repair_horde_scripts import repair, own_script, USE_SCRIPT
 
 
+def nav_parents(raw, world=0, cell=0):
+    pos = 0
+    while pos < len(raw):
+        sig, size = struct.unpack_from('<4sI', raw, pos)
+        if sig == b'GRUP':
+            owner, group = struct.unpack_from('<II', raw, pos + 8)
+            yield from nav_parents(raw[pos+24:pos+size], owner if group == 1 else world,
+                                   owner if group == 6 else cell)
+            pos += size
+        else:
+            if sig == b'NAVM':
+                yield struct.unpack_from('<I', raw, pos+12)[0], (world, cell)
+            pos += 24 + size
+        assert 0 < size and pos <= len(raw)
+
+
 def records(raw):
     pos = 0
     while pos < len(raw):
@@ -41,7 +57,10 @@ def subs(body):
 
 raw = (ROOT/'content/drivein-horde/MojaveHorde.esm').read_bytes()
 source = list(records(raw))
-shipped = list(records((ROOT/'dist/New Vegas Drivables.esm').read_bytes()))
+master = (ROOT/'dist/New Vegas Drivables.esm').read_bytes()
+shipped = list(records(master))
+original_parents = dict(nav_parents(raw))
+shipped_parents = dict(nav_parents(master))
 for pool, offset in [(source, 0), (shipped, 0x300000)]:
     creatures = [(fid, dict(subs(body))) for sig,fid,body in pool
                  if sig == 'CREA' and 0x01000910+offset <= fid <= 0x01000915+offset]
@@ -69,7 +88,15 @@ for sig,fid,body in source:
     if sig == 'NAVI':
         for tag,data in subs(body):
             changed = remap.map_sub(sig,tag,data)
-            if tag == 'NVMI': assert changed == nav_infos[struct.unpack_from('<I', changed,4)[0]]
+            if tag == 'NVMI':
+                nav, parent = struct.unpack_from('<II', data, 4)
+                world, cell = original_parents[nav]
+                assert world and cell and parent == cell
+                target = remap.map_id(nav)
+                assert shipped_parents[target] == (remap.map_id(world), remap.map_id(cell))
+                #exterior NVMI identifies the worldspace even when its source names the cell
+                expected = changed[:8] + struct.pack('<I', remap.map_id(world)) + changed[12:]
+                assert expected == nav_infos[target]
             elif tag == 'NVCI': assert changed == nav_connections[struct.unpack_from('<I',changed)[0]]
         continue
     target_sig, target_body = by_id[remap.map_id(fid)]

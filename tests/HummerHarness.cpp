@@ -24,9 +24,9 @@ int main()
 		assert(ApplyKey(c, key.first, key.second, true, &known) && known);
 	}
 	assert(c.monsterTruck && c.hullHealth == 16000 && !c.tyrePop && c.glassShatter);
-	assert(c.nativeTyreCollision && !c.supportRide && !c.suspensionContactAuthority);
+	assert(!c.nativeTyreCollision && c.supportRide && !c.suspensionContactAuthority);
 	assert(c.allWheelDrive && c.tractionControl);
-	assert(c.hkHeaveGain == 1 && c.wheelPresentationCap == 0 && c.baseRest == 0);
+	assert(c.hkHeaveGain == Config().hkHeaveGain && c.wheelPresentationCap == Config().wheelPresentationCap && c.baseRest == Config().baseRest);
 	assert(!Config().nativeTyreCollision && ConfigValueValid("bNativeTyreCollision", "1"));
 	for (const char* invalid : {"2", "-1", "nan", "1x"}) assert(!ConfigValueValid("bNativeTyreCollision", invalid));
 	assert(VehicleGlass::UsesMeshPicking(0xAB000CDA));

@@ -30,7 +30,7 @@ def read_trace(path):
                     metadata[values[0]] = values[1]
             else:
                 lines.append(line)
-    if metadata.get("horse_anim_trace") not in ("1", "2", "3", "4", "5", "6", "7", "8", "9"):
+    if metadata.get("horse_anim_trace") not in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10"):
         raise ValueError("unsupported or missing horse animation trace version")
     rows = [{key: float(value) for key, value in row.items()} for row in csv.DictReader(lines)]
     if len(rows) != int(metadata["rows"]):
@@ -197,6 +197,30 @@ def reins(clips, rows):
     return report
 
 
+def pacing(rows):
+    intervals, camera_steps = [], []
+    for old, new in zip(rows, rows[1:]):
+        if not old["playing"] or not new["playing"] or not new.get("loop_interval_ms", 0) > 0:
+            continue
+        #entry-to-entry time includes the previous update, not the one just starting
+        sample = {**context(new), "interval_ms": new["loop_interval_ms"]}
+        for field in ("drivables_ms", "lanes_ms", "blockers_ms"):
+            sample["previous_" + field] = old[field]
+        if (old["camera_calls"] and new["camera_calls"] and old["third_person"] == new["third_person"]
+                and old["camera_token"] == new["camera_token"]):
+            sample["camera_ms"] = (new["camera_elapsed_s"] - old["camera_elapsed_s"]) * 1000
+            sample["camera_units"] = math.dist(point(old, "camera"), point(new, "camera"))
+            sample["camera_degrees"] = rotation_step(old, new, "camera")
+            camera_steps.append(sample)
+        intervals.append(sample)
+    return {"loop_interval_ms": stats([s["interval_ms"] for s in intervals]),
+            "drivables_ms": stats([s["previous_drivables_ms"] for s in intervals]),
+            "blockers_ms": stats([s["previous_blockers_ms"] for s in intervals]),
+            "camera_ms": stats([s["camera_ms"] for s in camera_steps]),
+            "longest_intervals": sorted(intervals, key=lambda s: s["interval_ms"], reverse=True)[:20],
+            "largest_camera_steps": sorted(camera_steps, key=lambda s: s["camera_degrees"] or 0, reverse=True)[:20]}
+
+
 def analyse(metadata, clips, rows):
     intervals, changes, pose_steps, carries, offsets = [], [], [], [], []
     residuals = {slot: [] for slot in SLOTS}
@@ -293,6 +317,7 @@ def analyse(metadata, clips, rows):
                 for r in rows[index-1:index+1]]
     return {
         "metadata": metadata, "clip_names": clips, "rows": len(rows),
+        "pacing": pacing(rows),
         "playing_rows": sum(bool(r["playing"]) for r in rows),
         "missing_visual_rows": sum(bool(r["playing"]) and not r["visual_calls"] for r in rows),
         "missing_pelvis_rows": sum(bool(r["visual_calls"]) and not r["pelvis_valid"] for r in rows),

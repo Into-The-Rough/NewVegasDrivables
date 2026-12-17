@@ -1,6 +1,7 @@
 #include "nvse/GameAPI.h"
 #include "nvse/GameObjects.h"
 #include "CameraRotation.h"
+#include "CameraTransitionMotion.h"
 #include "drivables/RideApi.h"
 #include "drivables/Log.h"
 #include "DrivingCameraClearance.h"
@@ -14,9 +15,9 @@ namespace Drivables::DrivingCameraHandoff {
 
 	struct State {
 		uint32_t owner = 0, frame = 0;
-		bool pending = false, active = false;
+		bool pending = false, active = false, stepDown = false, onFoot = false;
 		Policy::State motion;
-		NiTransform source, output;
+		NiTransform source, output, relative;
 		NiVector3 anchor = NiVector3(0, 0, 0);
 	};
 
@@ -82,11 +83,11 @@ namespace Drivables::DrivingCameraHandoff {
 	void Reset()
 	{
 		s_state.owner = 0;
-		s_state.pending = s_state.active = false;
+		s_state.pending = s_state.active = s_state.stepDown = s_state.onFoot = false;
 		++s_generation;
 	}
 
-	void Capture(NiAVObject* camera, PlayerCharacter* player, uint32_t owner, uint32_t frame)
+	void Capture(NiAVObject* camera, PlayerCharacter* player, uint32_t owner, uint32_t frame, bool horseStepDown)
 	{
 		if (s_busy) return;
 		if (!camera || !player || !owner || owner != GetPlayerVehicle() || !Finite(camera->m_transformWorld)) {
@@ -98,14 +99,82 @@ namespace Drivables::DrivingCameraHandoff {
 		s_state.anchor = player->position;
 		s_state.owner = owner;
 		s_state.frame = frame;
+		s_state.stepDown = horseStepDown;
+		s_state.onFoot = false;
 		s_state.pending = true;
 		s_state.active = false;
 		s_state.motion = {};
 	}
 
+	void FinishRide(uint32_t horse, uint32_t frame)
+	{
+		if (!horse || s_state.owner != horse || !s_state.stepDown || frame - s_state.frame > 2) {
+			Reset();
+			return;
+		}
+		s_state.onFoot = true;
+		s_state.stepDown = false;
+	}
+
+	bool HorseExitActive() { return s_state.onFoot; }
+
+	bool ApplyHorseExit(NiAVObject* camera, PlayerCharacter* player, uint32_t frame, float dt)
+	{
+		if (s_busy || !s_state.onFoot) return false;
+		NiTransform target;
+		if (!camera || !player || frame - s_state.frame > 4 || !std::isfinite(dt) || dt <= 0 || dt > 0.2f
+			|| GetPlayerVehicle() || !World(camera, target)) {
+			Reset();
+			return false;
+		}
+		if (!s_state.pending && frame == s_state.frame) return Publish(camera, s_state.output);
+		constexpr float duration = 0.45f;
+		NiTransform carried;
+		if (s_state.pending) {
+			//the rider's move from saddle to ground precedes the first on-foot camera
+			CameraTransitionMotion::SourceInTarget(&s_state.source.translate.x, s_state.source.rotate,
+				&player->position.x, target.rotate, &s_state.relative.translate.x, s_state.relative.rotate);
+			Copy(carried, s_state.source);
+		} else {
+			CameraTransitionMotion::CarriedSource(&s_state.relative.translate.x, s_state.relative.rotate,
+				&player->position.x, target.rotate, &carried.translate.x, carried.rotate);
+			s_state.motion.elapsed += dt;
+		}
+		Policy::Point gap = PointOf(target.translate) - PointOf(s_state.output.translate);
+		if (gap.x * gap.x + gap.y * gap.y + gap.z * gap.z > kMaximumMove * kMaximumMove) {
+			Reset();
+			return false;
+		}
+		float weight = Policy::Ease(s_state.motion.elapsed / duration);
+		NiTransform pose;
+		Copy(pose, target);
+		pose.translate = VectorOf(PointOf(carried.translate) + (PointOf(target.translate) - PointOf(carried.translate)) * weight);
+		BlendCameraRotation(carried.rotate, target.rotate, weight, pose.rotate);
+		if (!Finite(pose)) {
+			Reset();
+			return false;
+		}
+		uint32_t generation = s_generation;
+		s_busy = true;
+		bool clear = DrivingCameraClearance::HorseExitPath(player, s_state.owner, s_state.output.translate, pose.translate, target.translate);
+		s_busy = false;
+		if (generation != s_generation) return false;
+		if (!clear || player != PlayerCharacter::GetSingleton() || GetPlayerVehicle() || !Publish(camera, pose)) {
+			if (!clear) Log("horse camera: dismount handoff returned to native clearance");
+			Reset();
+			return false;
+		}
+		Copy(s_state.output, pose);
+		if (s_state.pending) Log("horse camera: dismount handoff from rendered pose, %.2fs", duration);
+		s_state.pending = false;
+		s_state.frame = frame;
+		if (weight >= 1) Reset();
+		return true;
+	}
+
 	bool Apply(NiAVObject* camera, PlayerCharacter* player, uint32_t owner, uint32_t frame, float dt)
 	{
-		if (s_busy || (!s_state.pending && !s_state.active)) return false;
+		if (s_busy || s_state.stepDown || s_state.onFoot || (!s_state.pending && !s_state.active)) return false;
 		if (!camera || !player || !owner || owner != GetPlayerVehicle() || s_state.owner != owner
 			|| frame - s_state.frame > 4 || !std::isfinite(dt) || dt <= 0 || dt > 0.2f) {
 			Reset();

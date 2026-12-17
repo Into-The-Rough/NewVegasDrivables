@@ -17,7 +17,7 @@ def block(text, name):
     return text[start:end]
 
 
-state = '#include "drivables/HorseAffinity.h"\n' + block(source, "struct MountedPat") + ";\n"
+state = '#include "drivables/HorseAffinity.h"\n#include "drivables/MountNoun.h"\n' + block(source, "struct MountedPat") + ";\n"
 actions = block((root / "nvse/GameProcess.h").read_text(), "enum AnimAction") + ";\n"
 signals = block((root / "drivables/HorseMount.h").read_text(), "struct Signals") + ";\n"
 functions = "\n".join(block(source, n) for n in (
@@ -38,10 +38,11 @@ TESIdleForm* s_forms[]={&forms[0],&forms[1]};
 struct NiVector3 {float x=0,y=0,z=0;};
 struct NiControllerSequence {};
 struct BSAnimGroupSequence:NiControllerSequence {bool active=false;float lastScaledTime=0,beginKeyTime=0;};
-struct AnimIdle {TESIdleForm* idleForm=nullptr;BSAnimGroupSequence* agSequence=nullptr;};
+struct AnimIdle {TESIdleForm* idleForm=nullptr;BSAnimGroupSequence* agSequence=nullptr;unsigned unk08=1,unk10=0;};
 AnimIdle seat{&forms[0]},pat{&forms[1]},foreign{&forms[2]};
 struct AnimData {
- void* nSceneRoot=this;void* actor=nullptr;AnimIdle *idleAnim=nullptr,*queuedIdleAnim=nullptr;
+ void* controllerMngr=this;unsigned byte0CD=0;
+ void* nSceneRoot=this;void* actor=this;AnimIdle *idleAnim=nullptr,*queuedIdleAnim=nullptr;
  NiControllerSequence* animSequence[8]={};
  void BlendSequence(unsigned){}
  void StopIdle(){idleAnim=nullptr;queuedIdleAnim=nullptr;}
@@ -92,6 +93,9 @@ namespace Drivables {
  namespace HorseReactions { bool MovingPat(unsigned,unsigned){return false;} void Touch(unsigned){++sounds;} }
  void ResetDriveByFire(){++gunResets;}
  void CornerMessage(const char*){}
+ struct Config{bool livingMount=true,horseAppearance=true;char mountNoun[24]="horse";};
+ struct Session{Config cfg;} session,*s_cur=&session;
+ namespace MountAbility{bool Care(const Config& c){return c.livingMount&&c.horseAppearance;}}
  void SetSequenceFrequency(BSAnimGroupSequence*,float f){assert(f==1);}
  void PlayOneShotVol(const char*,float,NiVector3*){++sounds;}
  namespace HorseAffinity {Token BeginCare(unsigned,Care){return 1;} bool CompleteCare(unsigned id,Token,bool complete,bool){assert(id==42);if(complete)++rewards;return complete;}}
@@ -119,6 +123,7 @@ bool Tick(float dt=.1f){return UpdatePat(s_player,&player,&horse,signal,dt);}
 void Start(){assert(RequestPat(&player));Tick(.25f);assert(requests==1);}
 void Activate(float time){data.idleAnim=&pat;data.queuedIdleAnim=nullptr;sequence.active=true;sequence.lastScaledTime=time;}
 int main(){
+ Reset();Drivables::session.cfg.horseAppearance=false;assert(!RequestPat(&player)&&!PatActive()&&!requests);Drivables::session.cfg.horseAppearance=true;
  Reset();player.third=false;player.animData1stPerson=&data;data.idleAnim=&foreign;
  assert(!RequestPat(&player)&&!player.third&&!gunResets&&!PatActive());
  Reset();player.third=false;player.animData1stPerson=&data;data.queuedIdleAnim=&foreign;

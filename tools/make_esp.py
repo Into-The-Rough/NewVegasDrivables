@@ -25,6 +25,75 @@ ENGINE_GROUP_ORDER = (
 	"IMOD", "REPU", "RCPE", "RCCT", "CHIP", "CSNO", "LSCT", "MSET", "ALOC", "CHAL", "AMEF", "CCRD",
 	"CMNY", "CDCK", "DEHY", "HUNG", "SLPD",
 )
+#fnvedit wbDefinitionsFNV.pas wbEDIDReq record signatures
+EDID_REQUIRED = frozenset((
+	"ACTI", "ARMO", "BPTD", "CLMT", "CONT", "CREA", "CSTY", "EXPL", "FACT", "GLOB", "LIGH", "LVLC",
+	"LVLI", "LVLN", "MESG", "MGEF", "MISC", "MSTT", "NPC_", "PACK", "PROJ", "QUST", "RCPE", "RGDL",
+	"SCPT", "SOUN", "SPEL", "STAT", "TXST", "WEAP", "WRLD", "WTHR",
+))
+#fnvedit canonical subrecord schemas for authored records (strict and unsorted)
+SUBRECORD_ORDER = {
+	"ACTI": ("EDID", "OBND", "FULL", "MODL", "MODB", "MODT", "MODS", "MODD", "SCRI", "DEST", "DSTD", "DMDL", "DMDT", "DSTF", "SNAM", "VNAM", "INAM", "RNAM", "WNAM", "XATO"),
+	"STAT": ("EDID", "OBND", "MODL", "MODB", "MODT", "MODS", "MODD", "BRUS", "RNAM"),
+	"EXPL": ("EDID", "OBND", "FULL", "MODL", "MODB", "MODT", "MODS", "MODD", "EITM", "MNAM", "DATA", "INAM"),
+	"IDLE": ("EDID", "MODL", "MODB", "MODT", "MODS", "MODD", "CTDA", "ANAM", "DATA"),
+	"GLOB": ("EDID", "FNAM", "FLTV"),
+	"LVLI": ("EDID", "OBND", "LVLD", "LVLF", "LVLG", "LVLO", "COED"),
+	"QUST": ("EDID", "SCRI", "FULL", "ICON", "MICO", "DATA", "CTDA"),
+	"CONT": ("EDID", "OBND", "FULL", "MODL", "MODB", "MODT", "MODS", "MODD", "SCRI", "CNTO", "COED", "DEST", "DSTD", "DMDL", "DMDT", "DSTF", "DATA", "SNAM", "QNAM", "RNAM"),
+	"CREA": ("EDID", "OBND", "FULL", "MODL", "MODB", "MODT", "MODS", "MODD", "SPLO", "EITM", "EAMT", "NIFZ", "NIFT", "ACBS", "SNAM", "INAM", "VTCK", "TPLT", "DEST", "DSTD", "DMDL", "DMDT", "DSTF", "SCRI", "CNTO", "COED", "AIDT", "PKID", "KFFZ", "DATA", "RNAM", "ZNAM", "PNAM", "TNAM", "BNAM", "WNAM", "NAM4", "NAM5", "CSCR", "CSDT", "CSDI", "CSDC", "CNAM", "LNAM"),
+	"NPC_": ("EDID", "OBND", "FULL", "MODL", "MODB", "MODT", "MODS", "MODD", "ACBS", "SNAM", "INAM", "VTCK", "TPLT", "RNAM", "SPLO", "EITM", "EAMT", "DEST", "DSTD", "DMDL", "DMDT", "DSTF", "SCRI", "CNTO", "COED", "AIDT", "PKID", "KFFZ", "CNAM", "DATA", "DNAM", "PNAM", "HNAM", "LNAM", "ENAM", "HCLR", "ZNAM", "NAM4", "FGGS", "FGGA", "FGTS", "NAM5", "NAM6", "NAM7"),
+	"WEAP": ("EDID", "OBND", "FULL", "MODL", "MODB", "MODT", "MODS", "MODD", "ICON", "MICO", "SCRI", "EITM", "EAMT", "NAM0", "DEST", "DSTD", "DMDL", "DMDT", "DSTF", "REPL", "ETYP", "BIPL", "YNAM", "ZNAM", "MOD2", "MO2T", "MO2S", "MOD3", "MO3T", "MO3S", "EFSD", "MOD4", "MO4T", "MO4S", "MWD1", "MWD2", "MWD3", "MWD4", "MWD5", "MWD6", "MWD7", "VANM", "NNAM", "INAM", "WNAM", "WNM1", "WNM2", "WNM3", "WNM4", "WNM5", "WNM6", "WNM7", "WMI1", "WMI2", "WMI3", "SNAM", "XNAM", "NAM7", "TNAM", "NAM6", "UNAM", "NAM9", "NAM8", "WMS1", "WMS2", "DATA", "DNAM", "CRDT", "VATS", "VNAM"),
+}
+REPEATABLE_GROUPS = {
+	"ACTI": (("DSTD", "DMDL", "DMDT", "DSTF"),),
+	"CONT": (("CNTO", "COED"), ("DSTD", "DMDL", "DMDT", "DSTF")),
+	"CREA": (("DSTD", "DMDL", "DMDT", "DSTF"), ("CNTO", "COED"), ("CSDT", "CSDI", "CSDC")),
+	"LVLI": (("LVLO", "COED"),),
+	"NPC_": (("DSTD", "DMDL", "DMDT", "DSTF"), ("CNTO", "COED")),
+	"WEAP": (("DSTD", "DMDL", "DMDT", "DSTF"),),
+}
+
+
+def validate_record_subrecords(item, strict_refr=True):
+	sig = item["signature"]
+	subs = [sub["type"] for sub in item["subrecords"]]
+	if sig in EDID_REQUIRED and (not subs or subs[0] != "EDID"):
+		raise ValueError(f"{sig} {item['form_id']} must start with EDID")
+	if sig == "REFR":
+		if "EDID" in subs and subs[0] != "EDID":
+			raise ValueError(f"REFR {item['form_id']} has out-of-order subrecord EDID")
+		name_at = 1 if subs and subs[0] == "EDID" else 0
+		if "NAME" in subs and subs.index("NAME") != name_at:
+			raise ValueError(f"REFR {item['form_id']} has out-of-order subrecord NAME")
+		if strict_refr and "DATA" in subs and subs[-1] != "DATA":
+			raise ValueError(f"REFR {item['form_id']} has subrecord after DATA")
+		if "XESP" in subs and "XSCL" in subs and subs.index("XSCL") < subs.index("XESP"):
+			raise ValueError(f"REFR {item['form_id']} has XSCL before XESP")
+		return
+	order = SUBRECORD_ORDER.get(sig)
+	if not order:
+		return
+	repeat_range = {}
+	for group in REPEATABLE_GROUPS.get(sig, ()):
+		lo, hi = order.index(group[0]), order.index(group[-1])
+		for tag in group:
+			repeat_range[tag] = (lo, hi)
+	pos = -1
+	for kind in subs:
+		if sig == "QUST" and kind in ("INDX", "QOBJ"):
+			break
+		if kind not in order:
+			raise ValueError(f"{sig} {item['form_id']} has unexpected subrecord {kind}")
+		idx = order.index(kind)
+		if kind in repeat_range:
+			lo, hi = repeat_range[kind]
+			if lo <= pos <= hi:
+				pos = idx
+				continue
+		if idx < pos:
+			raise ValueError(f"{sig} {item['form_id']} has out-of-order subrecord {kind}")
+		pos = idx
 
 
 def value_bytes(item):
@@ -192,7 +261,7 @@ def build_esp(manifest):
 	parts = [build_record(header)]
 	form_ids = set()
 	record_count = 0
-	def build_group(group, top=False):
+	def build_group(group, top=False, strict_refr=True):
 		nonlocal record_count
 		header_tail = bytes.fromhex(group["header_hex"])
 		if len(header_tail) != 16:
@@ -210,12 +279,15 @@ def build_esp(manifest):
 			if form_id == 0 or form_id in form_ids:
 				raise ValueError(f"invalid or duplicate FormID {form_id:08X}")
 			form_ids.add(form_id)
+			validate_record_subrecords(record, strict_refr=strict_refr)
 			records.append(build_record(record))
 			record_count += 1
+			#custom worldspace blobs unpacked by export_manifest carry unsorted blob REFRs
+			child_strict = strict_refr and not (record["signature"] == "WRLD" and (form_id >> 24) == 1 and (form_id & 0xFFFFFF) >= 0x10000)
 			for child in record.get("children", []):
-				records.append(build_group(child))
+				records.append(build_group(child, strict_refr=child_strict))
 		for child in group.get("groups", []):
-			records.append(build_group(child))
+			records.append(build_group(child, strict_refr=strict_refr))
 		if top and is_navi(group) and group.get("blobs"):
 			if NAVI_MASTER in form_ids:
 				raise ValueError("the NAVI override appears twice")
@@ -241,10 +313,17 @@ def build_esp(manifest):
 			record_count += count
 			records.append(data)
 		body = b"".join(records)
+		if top and not body:
+			raise ValueError(f"empty top-level group {group['signature']}")
 		return b"GRUP" + struct.pack("<I", 24 + len(body)) + header_tail + body
 	#persistent world refs are built while the file is read, so their bases must already be loaded
 	rank = {signature: index for index, signature in enumerate(ENGINE_GROUP_ORDER)}
+	seen_top = set()
 	for group in sorted(manifest["groups"], key=lambda g: rank.get(g["signature"], len(rank))):
+		sig = group["signature"]
+		if sig in seen_top:
+			raise ValueError(f"duplicate top-level group {sig}")
+		seen_top.add(sig)
 		parts.append(build_group(group, True))
 
 	if record_count != manifest["record_count"]:

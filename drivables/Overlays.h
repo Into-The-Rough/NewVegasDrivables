@@ -32,10 +32,10 @@ namespace Drivables::Overlays
 		bool standingsShown = false;
 		HordeChallenge::Status horde;
 		bool hordeShown = false;
-		bool balloonShown = false, seatShown = false, trafficShown = false;
+		bool balloonShown = false, gliderShown = false, seatShown = false, trafficShown = false, trainShown = false;
 
 		bool Cards() const { return hintShown || alertCount || showShown || bigShown || bannerShown || affinityShown || awardShown; }
-		bool Any() const { return Cards() || sightShown || standingsShown || hordeShown || balloonShown || seatShown || trafficShown; }
+		bool Any() const { return Cards() || sightShown || standingsShown || hordeShown || balloonShown || gliderShown || seatShown || trafficShown || trainShown; }
 	};
 
 	Frame Collect();

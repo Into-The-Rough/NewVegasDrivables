@@ -15,6 +15,7 @@ namespace Drivables::RiderFitness
 	bool LameLegs(TESObjectREFR* mount, char* out, UInt32 size);
 	//every mount says what slows this ride: a lame horse, a heavy load, crippled limbs
 	void AnnounceMount(Actor* rider, TESObjectREFR* vehicle, const Config& profile);
+	bool DescribeLoad(Actor* mount, const Config& profile, char* out, UInt32 size);
 	void ScaleConfig(Config& config, const ::RiderFitness::Factors& factors);
 	void ScaleDynamics(DrivingDynamics::Parameters& params, const ::RiderFitness::Factors& factors);
 	float Wobble(float amplitude, float speed, float dt);

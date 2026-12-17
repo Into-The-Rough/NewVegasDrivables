@@ -51,6 +51,7 @@ void Event(const char*s){events.push_back(s);}void Log(const char*,...){Event("l
 LONG InterlockedExchange(volatile LONG*p,LONG x){LONG old=*p;*p=x;return old;}
 LONG InterlockedCompareExchange(volatile LONG*p,LONG x,LONG expected){LONG old=*p;if(old==expected)*p=x;return old;}
 LONG InterlockedIncrement(volatile LONG*p){return ++*p;}
+#include "drivables/IdleQueue.h"
 class Actor;struct AnimData;
 uintptr_t NativeAddress(uintptr_t);
 template<class R=void,class... A>R ThisCall(uintptr_t address,void*self,A...args){return ((R(__thiscall*)(void*,A...))NativeAddress(address))(self,args...);}
@@ -65,7 +66,7 @@ using TESObjectCELL=Cell;
 class TESObjectREFR:public TESForm{public:Cell*parentCell=nullptr;};
 class TESIdleForm:public TESForm{};
 struct AnimIdle{TESIdleForm*idleForm=nullptr;NiControllerSequence*agSequence=nullptr;UInt32 sequenceID=7;};
-struct AnimData{Actor*actor=nullptr;NiNode*nSceneRoot=nullptr;NiControllerManager*controllerMngr=nullptr;AnimIdle*idleAnim=nullptr;AnimIdle*queuedIdleAnim=nullptr;NiControllerSequence*animSequence[8]={};
+struct AnimData{Actor*actor=nullptr;NiNode*nSceneRoot=nullptr;NiControllerManager*controllerMngr=nullptr;unsigned byte0CD=0;AnimIdle*idleAnim=nullptr;AnimIdle*queuedIdleAnim=nullptr;NiControllerSequence*animSequence[8]={};
 SDK_STOP
 };
 class BaseProcess{public:unsigned processLevel=0;AnimData*data=nullptr;AnimData*GetAnimData(){return data;}};
@@ -92,6 +93,7 @@ namespace HorseInertia{void Clear(unsigned){}}
 namespace HorseMotion{void Clear(unsigned){}}
 namespace HorseLife{void Clear(unsigned){}}
 namespace HorseReins{void Clear(unsigned){}}
+namespace HorseReinHold{void Clear(unsigned){}}
 namespace HorseSaddleGun{void Tick(unsigned,float){}template<class...A>void Apply(unsigned,A...){}void Clear(unsigned){}}
 #include "drivables/HorseHitLayer.h"
 namespace Drivables::HorseHitLayer{bool Begin(unsigned,unsigned,float){return false;}bool Playing(unsigned){return false;}void Stop(unsigned,unsigned){}}

@@ -1,8 +1,13 @@
 #include "AwardNotification.h"
+#include "Config.h"
 #include <windows.h>
 #include <atomic>
 #include <cmath>
 #include <cstring>
+
+namespace Drivables {
+	extern Config s_cfgGlobal;
+}
 
 namespace Drivables::AwardNotification {
 	struct Entry {
@@ -28,6 +33,7 @@ namespace Drivables::AwardNotification {
 
 	bool Enqueue(uint32_t token, const char* name, const char* detail)
 	{
+		if (DismissIfDisabled()) return false;
 		if (!token || !name || !detail || s_count == 16 || s_current.token == token) return false;
 		for (uint32_t i = 0; i < s_count; ++i)
 			if (s_queue[i].token == token) return false;
@@ -48,6 +54,7 @@ namespace Drivables::AwardNotification {
 
 	void Update(float dt, bool allowed)
 	{
+		if (DismissIfDisabled()) return;
 		uint64_t rendered = s_rendered.exchange(0);
 		if (s_current.token && rendered == s_current.card.serial && !s_acknowledged && !s_shown) {
 			s_acknowledged = true;
@@ -59,7 +66,7 @@ namespace Drivables::AwardNotification {
 		}
 		if (!std::isfinite(dt) || dt < 0) dt = 0;
 		if (dt > .1f) dt = .1f;
-		if (s_current.token && s_acknowledged) s_age += dt;
+		if (s_current.token && rendered == s_current.card.serial && s_acknowledged) s_age += dt;
 		if (s_age >= 6.f) s_current = {};
 		if (!s_current.token && s_count && !s_shown) {
 			s_current = s_queue[0];
@@ -92,6 +99,13 @@ namespace Drivables::AwardNotification {
 	}
 
 	void Rendered(uint64_t serial) { s_rendered.store(serial); }
+
+	bool DismissIfDisabled()
+	{
+		if (s_cfgGlobal.ridePopups) return false;
+		if (s_count || s_current.token || s_shown) Reset();
+		return true;
+	}
 
 	void Reset()
 	{

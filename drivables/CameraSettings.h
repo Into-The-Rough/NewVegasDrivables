@@ -9,4 +9,6 @@ namespace Drivables
 	//engine third person zoom distance, the chase point the camera direction is taken from
 	constexpr UInt32 kEngine_ChaseZoom = 0x11E0B5C;
 	constexpr UInt32 kAddr_TogglePOV = 0x950110;				//thiscall(pc, bool firstPerson)
+
+	void BlendOnFootFraming(float weight, float& distance, float& shoulderX, float& shoulderZ);
 }

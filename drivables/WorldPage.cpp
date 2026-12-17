@@ -4,9 +4,15 @@
 #include "RideMixPage.h"
 #include "RideShares.h"
 #include "Traffic.h"
+#if DRIVABLES_RAIL
+#include "RailNetwork.h"
+#include "TrainPage.h"
+#include "TrainRuntime.h"
+#endif
 #include "TravellerPage.h"
 #include "TravellerSettings.h"
 #include "WorldPresetPolicy.h"
+#include "UserSettings.h"
 #include <cstdio>
 #include <cstring>
 
@@ -15,10 +21,14 @@ namespace Drivables::WorldPage {
 	using namespace WorldPresetPolicy;
 
 	enum Row : unsigned {
+		kPotatoMode,
 		kPreset,
 		kTraffic,
 		kRides,
 		kJourneys,
+#if DRIVABLES_RAIL
+		kTrains,
+#endif
 		kTravellers,
 		kWildHorses,
 		kCarts,
@@ -36,23 +46,26 @@ namespace Drivables::WorldPage {
 		kMain,
 		kList,
 		kRiders,
-		kMix
+		kMix,
+#if DRIVABLES_RAIL
+		kTrainView
+#endif
 	};
 
 	constexpr const char* kFuelKeys[] = {"bVendorJerryCans", "bVendorCoolant", "bCoolantLoot", "bJerrycanLoot"};
 	constexpr unsigned kFuelCount = sizeof kFuelKeys / sizeof *kFuelKeys;
 
-	constexpr float kLeft = 100, kWidth = 1400, kTop = 198, kRowStep = 32, kHeadStep = 26, kNoteY = 758;
+	constexpr float kLeft = 100, kWidth = 1400, kTop = 196, kRowStep = 28, kHeadStep = 24, kNoteY = 758;
 	constexpr float kListTop = 258, kListStep = 38, kPromptY = 796;
 	constexpr unsigned kListVisible = 11;
 
-	static unsigned s_row = 0, s_view = kMain, s_list = 0, s_listRow = 0, s_listFirst = 0, s_choice = kCustom;
+	static unsigned s_row = kPreset, s_view = kMain, s_list = 0, s_listRow = 0, s_listFirst = 0, s_choice = kCustom;
 	static bool s_saved = true;
 
 	void Reset()
 	{
 		RideMixPage::Reset();
-		s_row = 0;
+		s_row = kPreset;
 		s_view = kMain;
 		s_choice = kCustom;
 	}
@@ -172,6 +185,7 @@ namespace Drivables::WorldPage {
 		content.travellers = TravellerSettings::Requested().enabled;
 		content.wildHorses = On(host, Switches, "bWildHorses");
 		content.finds = On(host, Switches, "bWorldPlacements");
+		content.mountsOnly = On(host, Switches, "bWorldMountsOnly");
 		content.sites = On(host, Switches, "bWorldSites");
 		content.deliveries = On(host, Switches, "bWorldVehicleSpawning");
 		content.feed = On(host, Supplies, "bHorseFeedDrops");
@@ -193,6 +207,7 @@ namespace Drivables::WorldPage {
 		SetTravellers(preset.travellers);
 		Turn(host, Switches, "bWildHorses", preset.wildHorses);
 		Turn(host, Switches, "bWorldPlacements", preset.finds);
+		Turn(host, Switches, "bWorldMountsOnly", !preset.finds);
 		Turn(host, Switches, "bWorldSites", preset.sites);
 		Turn(host, Switches, "bWorldVehicleSpawning", preset.deliveries);
 		Turn(host, Supplies, "bHorseFeedDrops", preset.feed);
@@ -219,6 +234,9 @@ namespace Drivables::WorldPage {
 	static void Change(const Host& host, int step)
 	{
 		switch (s_row) {
+			case kPotatoMode:
+				s_saved = UserSettings::SetPotatoMode(step ? step > 0 : !UserSettings::PotatoMode());
+				break;
 			case kPreset: {
 				unsigned shown = s_choice < kPresetCount ? s_choice : Current(host);
 				if (!step) {
@@ -243,6 +261,19 @@ namespace Drivables::WorldPage {
 				}
 				break;
 			case kJourneys: SetJourneys(!JourneyContent::Enabled()); break;
+#if DRIVABLES_RAIL
+			case kTrains:
+				if (step) {
+					auto cfg = RailNetwork::Config();
+					cfg.enabled = step > 0;
+					s_saved = RailNetwork::SaveSettings(cfg);
+					TrainRuntime::ApplySettings();
+				} else {
+					s_view = kTrainView;
+					TrainPage::Reset();
+				}
+				break;
+#endif
 			case kTravellers:
 				if (step) SetTravellers(step > 0);
 				else {
@@ -256,8 +287,10 @@ namespace Drivables::WorldPage {
 				else Open(Carts);
 				break;
 			case kFinds:
-				if (step) Turn(host, Switches, "bWorldPlacements", step > 0);
-				else Open(Finds);
+				if (step) {
+					Turn(host, Switches, "bWorldMountsOnly", false);
+					Turn(host, Switches, "bWorldPlacements", step > 0);
+				} else Open(Finds);
 				break;
 			case kSites: Flip(host, Switches, "bWorldSites"); break;
 			case kHostile:
@@ -287,6 +320,12 @@ namespace Drivables::WorldPage {
 			RideMixPage::Input(vertical, horizontal, activate);
 			return;
 		}
+#if DRIVABLES_RAIL
+		if (s_view == kTrainView) {
+			TrainPage::Input(vertical, horizontal, activate);
+			return;
+		}
+#endif
 		if (s_view == kList) {
 			unsigned count = host.count(s_list);
 			if (!count) return;
@@ -321,6 +360,7 @@ namespace Drivables::WorldPage {
 			snprintf(text, size, "%s", value ? "ON" : "OFF");
 		};
 		switch (row) {
+			case kPotatoMode: onOff(UserSettings::PotatoMode()); break;
 			case kPreset: {
 				unsigned shown = s_choice < kPresetCount ? s_choice : Current(host);
 				snprintf(text, size, "%s", shown < kPresetCount ? kPresets[shown].name : "CUSTOM");
@@ -333,6 +373,9 @@ namespace Drivables::WorldPage {
 				break;
 			}
 			case kJourneys: onOff(JourneyContent::Enabled()); break;
+#if DRIVABLES_RAIL
+			case kTrains: onOff(RailNetwork::Config().enabled); break;
+#endif
 			case kTravellers: onOff(TravellerSettings::Requested().enabled); break;
 			case kWildHorses: onOff(On(host, Switches, "bWildHorses")); break;
 			case kCarts:
@@ -362,20 +405,24 @@ namespace Drivables::WorldPage {
 	{
 		bool quiet = !Traffic::Enabled();
 		switch (row) {
+			case kPotatoMode: return "Skips tyre smoke and dust, skid marks, wheel spray, hoof particles, windscreen rain and race floodlights. Off restores your usual effects.";
 			case kPreset:
 				return s_choice < kPresetCount && s_choice != Current(host) ? "Enter sets every row below to this choice."
-																			: "Everything, or horses only with nobody on the roads. Changing a row below makes it custom.";
+																			: "Mounts Only keeps horses, Brahmin, Bighorners, carts and feed. Roads stay quiet.";
 			case kTraffic: return quiet ? "Off. Nobody rides the roads, mounted travellers and hostile encounters stay away too." : "How many riders use the roads near you. Your level sets the number, this scales it.";
 			case kRides: return "What road riders and squads ride. Enter sets the mix. Horses leaves out every vehicle, a squad or boss that needs one stays away.";
 			case kJourneys: return "Bicycle riders who follow the roads between settlements, stop, and ride on.";
+#if DRIVABLES_RAIL
+			case kTrains: return "Mojave Express automated/drivable train (Freeside & Boulder City branches), J15 switchboard, and handcars. Enter opens rail settings.";
+#endif
 			case kTravellers: return quiet ? "Needs road traffic. Enter lists who may ride." : "Some travelling groups have a horse. Enter lists who may ride and how often.";
 			case kWildHorses: return "Five wild herds to find and tame. A horse you have tamed stays yours when this is off.";
 			case kCarts: return "Horse-drawn wooden carts at the 188 Trading Post and Grub n' Gulp. Enter lists them.";
-			case kFinds: return "Abandoned vehicles to find and repair around the world. Ones you already use stay. Enter lists every place.";
+			case kFinds: return "Vehicles, aerial gear and saddled mounts. Claimed rides stay yours. Enter lists the vehicles.";
 			case kSites: return "Tale of Two Wastelands only. Bicycles, skateboards and other small rides waiting in Capital Wasteland towns.";
 			case kHostile: return quiet ? "Needs road traffic. Enter lists the squads and bosses." : "Hit squads and bosses that come for you on wheels, on horseback or by air. Enter lists them.";
 			case kFuel: return "Jerry cans and reactor coolant at vendors and in clutter. Enter lists them.";
-			case kFeed: return "One to three bags of horse feed beside each hitching post.";
+			case kFeed: return "One to three bags of Livestock Feed beside each hitching post.";
 			case kInsaneMode: return "Unofficial chaos cheat. Spawns disposable hostile maniacs in armed vehicles who attack everyone. Will kill quest NPCs.";
 			case kDeliveries: return "Debug only. With bSpawnDebug on, lets the garage's SPAWN action work outside the Thunderdome.";
 		}
@@ -445,6 +492,19 @@ namespace Drivables::WorldPage {
 			if (Prompts(draw, canvas, 1496, kPromptY, prompts, 1) == 0) s_view = kMain;
 			return;
 		}
+#if DRIVABLES_RAIL
+		if (s_view == kTrainView) {
+			TrainPage::Draw(draw, canvas);
+			const char* st = TrainPage::Status();
+			const char* msg = (st && *st) ? st : (TrainPage::Saved() ? "CHANGES APPLY AT ONCE" : "COULD NOT SAVE WASTELANDNV_TRAINS.INI");
+			TextFit(draw, canvas, GameFonts::kLarge, kLeft + 16, kPromptY + 4, 20, 760, Hud(0.65f), msg);
+			Prompt prompts[] = {{"a", "ENTER", "CHANGE"}, host.back};
+			int clicked = Prompts(draw, canvas, 1496, kPromptY, prompts, 2);
+			if (clicked == 0) TrainPage::Input(0, 0, true);
+			else if (clicked == 1) s_view = kMain;
+			return;
+		}
+#endif
 		if (s_view == kList) {
 			DrawList(draw, canvas, host);
 			if (host.status && *host.status) TextFit(draw, canvas, GameFonts::kLarge, kLeft + 16, kPromptY + 4, 20, 560, Hud(0.9f), host.status);
@@ -454,9 +514,13 @@ namespace Drivables::WorldPage {
 			else if (clicked == 1) s_view = kMain;
 			return;
 		}
-		static const char* const kLabels[kRowCount] = {"Mod content", "Road traffic", "Traffic rides", "Bicycle journeys", "Mounted travellers",
+#if DRIVABLES_RAIL
+		static const char* const kLabels[kRowCount] = {"Potato mode", "Mod content", "Road traffic", "Traffic rides", "Bicycle journeys", "Mojave Rail", "Mounted travellers",
+#else
+		static const char* const kLabels[kRowCount] = {"Potato mode", "Mod content", "Road traffic", "Traffic rides", "Bicycle journeys", "Mounted travellers",
+#endif
 			"Wild horses", "Horse carts", "Vehicles to find", "Capital Wasteland finds", "Hostile encounters", "Fuel and coolant",
-			"Horse feed at hitching posts", "Insane mode (cheat)", "Debug spawning in the world"};
+			"Livestock feed at hitching posts", "Insane mode (cheat)", "Debug spawning in the world"};
 		auto heading = [](unsigned row) -> const char* {
 			return row == kTraffic ? "ON THE ROADS" : row == kWildHorses ? "TO FIND"
 				: row == kHostile                                        ? "HOSTILE"
@@ -464,7 +528,11 @@ namespace Drivables::WorldPage {
 																		 : nullptr;
 		};
 		auto opens = [](unsigned row) {
+#if DRIVABLES_RAIL
+			return row == kRides || row == kTrains || row == kTravellers || row == kCarts || row == kFinds || row == kHostile || row == kFuel;
+#else
 			return row == kRides || row == kTravellers || row == kCarts || row == kFinds || row == kHostile || row == kFuel;
+#endif
 		};
 		float y = kTop;
 		unsigned rows = Rows(host);

@@ -577,7 +577,7 @@ namespace VehicleAudio
 
 	void NotifyEngineRunning()
 	{
-		StartupTrace::Mark("profile startup handoff begins (0.45s)");
+		StartupTrace::Mark("profile notified of ignition");
 		s_mixer.NotifyEngineRunning();
 	}
 

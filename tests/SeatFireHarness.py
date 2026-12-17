@@ -44,7 +44,7 @@ def wiring():
 		'the gun and life state are settled before the seat clip is kept'
 	idle = squash(block(read('drivables/SeatedBody.cpp'), 'static void MaintainIdle(Pose& pose'))
 	assert 'boolwanted=pose.player?process->GetWantsWeaponOut():pose.armsManaged&&pose.armsWanted;' in idle
-	assert 'if(process->GetWantsWeaponOut()!=wanted)actor->SetWantsWeaponOut(wanted);' in idle
+	assert 'if(process->GetWantsWeaponOut()!=wanted){autobefore=RideContinuation::Capture(actor);actor->SetWantsWeaponOut(wanted);if(!RideContinuation::Current(before))return;}' in idle
 	assert 'boolchanging=process->GetWantsWeaponOut()!=wanted||process->IsWeaponOut()!=wanted;' in idle
 	assert 'if(!exposedRider&&(pose.seatPart.laid?gun||pose.player:changing)){' in idle, \
 		'the seat clip steps aside for a draw or holster, and for the whole time the gun is up once the seat part holds the body'

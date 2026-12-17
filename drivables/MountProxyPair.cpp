@@ -33,7 +33,8 @@ namespace Drivables::MountProxyPair
 	static bool Ignore(const hkCdBody* a, const hkCdBody* b)
 	{
 		if (RaceActorCollision::IgnorePair(a, b)) return true;
-		if (!s_active.load(std::memory_order_acquire) || !a || !b) return false;
+		unsigned approach = HorseWalkingCollision::ApproachHorse();
+		if ((!approach && !s_active.load(std::memory_order_acquire)) || !a || !b) return false;
 		const auto* first = (const hkpCollidableHeader*)a->GetRoot();
 		const auto* second = (const hkpCollidableHeader*)b->GetRoot();
 		bool firstCharacter = first->collisionType == kPhantom
@@ -50,13 +51,16 @@ namespace Drivables::MountProxyPair
 		if (!vehicle && !(firstCharacter && secondCharacter)) return false;
 		ref = other->GetParentRef();
 		unsigned secondID = ref ? ref->refID : 0;
+		constexpr unsigned kPlayerRefID = 0x14;
+		if (approach && firstCharacter && secondCharacter && ((firstID == kPlayerRefID && secondID == approach) || (secondID == kPlayerRefID && firstID == approach))) return true;
 		bool horsePair = firstCharacter && secondCharacter && firstID && secondID
 			&& s_pairs.Partner(firstID) == secondID;
 		bool vehiclePair = (vehicle && OwnCollision(firstID, secondID))
 			|| (firstCharacter && secondCharacter && s_vehicles.HorseForRider(secondID)
 				&& OwnCollision(secondID, firstID));
-		//two riders of one vehicle sit through each other
-		bool crewPair = firstCharacter && secondCharacter && vehicle && s_vehicles.HorseForRider(secondID) == vehicle;
+		//two riders or stowed captives sharing one horse or vehicle sit through each other
+		unsigned crewHost = firstCharacter && secondCharacter ? VehicleForRider(firstID) : 0;
+		bool crewPair = crewHost && VehicleForRider(secondID) == crewHost;
 		if (!horsePair && !vehiclePair && !crewPair) return false;
 		s_contacts.fetch_add(1, std::memory_order_relaxed);
 		return true;
@@ -173,6 +177,7 @@ namespace Drivables::MountProxyPair
 
 	void Unbind(unsigned ref)
 	{
+		if (ref && ref == HorseWalkingCollision::ApproachHorse()) HorseWalkingCollision::SetApproachHorse(0);
 		unsigned partner = s_pairs.Partner(ref);
 		unsigned vehiclePartner = s_vehicles.Partner(ref);
 		unsigned hullPartner = s_hulls.Partner(ref);
@@ -188,6 +193,7 @@ namespace Drivables::MountProxyPair
 
 	void Reset()
 	{
+		HorseWalkingCollision::SetApproachHorse(0);
 		s_pairs.Reset();
 		s_vehicles.Reset();
 		s_hulls.Reset();

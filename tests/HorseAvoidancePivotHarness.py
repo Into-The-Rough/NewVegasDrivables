@@ -59,6 +59,7 @@ void Route(Rider& r, const Signals& signals)
 {
 	void* rider = nullptr;
 	void* horse = nullptr;
+	struct {bool Current() const {return true;}} continuation;
 ROUTING
 }
 namespace HorseMount {

@@ -69,8 +69,7 @@ namespace Drivables::HorseTakeover {
 	Approval CaptureApproval(TESObjectREFR* horse)
 	{
 		Approval result;
-		if (!horse || !horse->IsActor() || !horse->baseForm
-			|| !HorseAppearance::IsBase(horse->baseForm->refID)) return result;
+		if (!IsLivingMountActor(horse)) return result;
 		result.horse = horse->refID;
 		result.base = horse->baseForm->refID;
 		result.horseIdentity = reinterpret_cast<uintptr_t>(horse);

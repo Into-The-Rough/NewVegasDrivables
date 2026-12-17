@@ -1,6 +1,12 @@
 #include "IdleCleanupFixture.h"
 #include <cstdio>
 #include <IdleCleanupImplementation.inc>
+#include "../drivables/IdleQueue.h"
+#include "../src/BuildMode.h"
+#include <cmath>
+#include <chrono>
+void Log(const char*, ...) {}
+#include <IdleQueueImplementation.inc>
 
 namespace Drivables {
 	struct {
@@ -29,6 +35,7 @@ namespace Drivables {
 	}
 	constexpr UInt32 kFormID_ChairDynamicIdle=0x3BCB;
 	struct Session {
+		IdleQueue::Request driverIdle;
 		bool mountCarAnimated = false;
 		unsigned rootMotionDriverRefID = 0;
 		struct { bool enteringCar = false; } transition;
@@ -88,6 +95,10 @@ struct Fixture {
 	void Exit()
 	{
 		Drivables::s_driverSeatScale.fitted = true;
+		auto& request = Drivables::s_cur->driverIdle;
+		request.Bind(&data);
+		if (data.idleAnim && data.idleAnim->idleForm == &golf) request.active = {data.idleAnim, &golf};
+		if (data.queuedIdleAnim && data.queuedIdleAnim->idleForm == &golf) request.queued = {data.queuedIdleAnim, &golf};
 		Drivables::StopSeatedRider(&actor, true);
 		assert(!Drivables::s_driverSeatScale.fitted);
 	}
@@ -164,6 +175,9 @@ int main()
 			f.data.idleAnim=nullptr;
 			f.data.queuedIdleAnim=&f.idle;
 		}
+		auto& request = Drivables::s_cur->driverIdle;
+		request.Bind(&f.data);
+		(queuedChair ? request.queued : request.active) = {&f.idle, &f.chair};
 		Drivables::SetSeatedRiderIdleForm(&f.actor,f.golf.refID);
 		assert(!IdleCleanup::Owns(&f.data,f.chair.refID) && !f.data.refusedStops);
 		assert(Drivables::s_seatedRiderIdleFormID==f.golf.refID);

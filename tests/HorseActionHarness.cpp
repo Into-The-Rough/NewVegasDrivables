@@ -1,3 +1,4 @@
+#include <initializer_list>
 #include "../drivables/HorseAction.h"
 
 #include <cstdio>
@@ -42,6 +43,17 @@ int main()
 		"replacement requires a higher priority and engine teardown");
 
 	HorseAction::PairStart pair;
+	for (bool horseFirst : {true, false}) {
+		HorseAction::BeginPair(pair);
+		for (unsigned tick = 0; tick < 70; ++tick)
+			Check(HorseAction::StepPair(pair, horseFirst, !horseFirst, .016f, .08f, 13, true)
+						== HorseAction::kPairWaiting
+					&& pair.attempts == 1,
+				"a queued partner spends no retries");
+		Check(HorseAction::StepPair(pair, true, true, .016f) == HorseAction::kPairReady, "asynchronous pair joins");
+		Check(HorseAction::StepPair(pair, false, false, .2f, .08f, 13, true) == HorseAction::kPairTimeout,
+			"blocked pair keeps its deadline");
+	}
 	HorseAction::BeginPair(pair);
 	Check(HorseAction::StepPair(pair, true, false, 0.01f)
 		== HorseAction::kPairWaiting,
@@ -66,6 +78,26 @@ int main()
 	}
 	Check(pairResult == HorseAction::kPairTimeout && pair.attempts == 4,
 		"paired start retries are bounded");
+
+	//non-jump pairs still start when both clips become ready at 0.60s
+	HorseAction::BeginPair(pair);
+	pairResult = HorseAction::kPairWaiting;
+	for (unsigned i = 0; i < 6; ++i)
+		pairResult = HorseAction::StepPair(pair, false, false, 0.10f);
+	Check(pairResult != HorseAction::kPairTimeout
+			&& HorseAction::StepPair(pair, true, true, 0.01f) == HorseAction::kPairReady,
+		"non-jump pair still latches when clips become ready at 0.60s");
+
+	//fast-gait jumps retry on 0.08s cadence while preserving the full start window
+	HorseAction::BeginPair(pair, 0.08f);
+	Check(HorseAction::StepPair(pair, false, false, 0.08f, 0.08f, 13u) == HorseAction::kPairRequest
+			&& pair.attempts == 2,
+		"fast-gait jump retries after 0.08s");
+	for (unsigned i = 0; i < 6; ++i)
+		pairResult = HorseAction::StepPair(pair, false, false, 0.08f, 0.08f, 13u);
+	Check(pairResult != HorseAction::kPairTimeout
+			&& HorseAction::StepPair(pair, true, true, 0.01f, 0.08f, 13u) == HorseAction::kPairReady,
+		"fast-gait jump preserves start window past 0.60s");
 
 	HorseAction::Clear(state);
 	HorseAction::Spec jump = { 30, 3.0f, 1.0f, false, false, false, true };

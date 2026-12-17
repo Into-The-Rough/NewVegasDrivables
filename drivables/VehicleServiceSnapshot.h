@@ -7,6 +7,7 @@ class TESObjectREFR;
 namespace Drivables
 {
 	VehicleServicePolicy::VehicleClass VehicleClassFor(const Config& config);
+	bool SaddlebagWeight(TESObjectREFR* mount, float& weight);
 	bool VehicleCargoWeight(TESObjectREFR* vehicle, float& weight);
 	VehicleServicePolicy::RefuelQuote BuildVehicleRefuelQuote(TESObjectREFR* vehicle,
 		const Config& config);

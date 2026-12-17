@@ -10,6 +10,7 @@ namespace Drivables::WorldDistribution
 	void UpdateRecovery(float dt);
 	bool RecoverRestored(UInt32 refID, bool commit);
 	void Claim(UInt32 refID);
+	void Scrap(UInt32 refID);
 	//the placed world vehicle whose base is this form, 0 when none is placed
 	UInt32 PlacedRefForBase(UInt32 baseFormID);
 	UInt32 RepairRequirement(UInt32 refID);

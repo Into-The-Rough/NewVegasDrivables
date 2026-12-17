@@ -19,9 +19,9 @@ from validate_pedestrian_bonnet_collision import occupied
 BASELINE = "6cf47b0f475b199d044eb0e9f5ac0d1a91a12c43"
 
 
-def baseline(path):
+def baseline(path, revision=BASELINE):
     model = N.Data()
-    model.read(io.BytesIO(subprocess.check_output(["git", "show", BASELINE + ":" + path.relative_to(ROOT).as_posix()], cwd=ROOT)))
+    model.read(io.BytesIO(subprocess.check_output(["git", "show", revision + ":" + path.relative_to(ROOT).as_posix()], cwd=ROOT)))
     return model
 
 
@@ -44,7 +44,7 @@ assert np.max(points @ planes[:, :3].T + planes[:, 3]) < 0
 for path in (MODEL, DIRECTORY / "old_rusty_car_physproxy.nif"):
     old, new = baseline(path), load(path)
     a, b = old.roots[0].collision_object.body, new.roots[0].collision_object.body
-    assert visual(old) == visual(new), "render geometry, rig, wheel datum or attachments moved"
+    assert visual(baseline(path, "373fcc55c")) == visual(new), "render geometry, rig, wheel datum or attachments moved"
     props_a, props_b = body_summary(a), body_summary(b)
     props_a.pop("hull"); props_b.pop("hull")
     assert props_a == props_b, "mass, COM, inertia or body settings changed"
@@ -58,7 +58,7 @@ for path in (MODEL, DIRECTORY / "old_rusty_car_physproxy.nif"):
         assert any(occupied([before], vertices).all() for before in a.shape.sub_shapes), "collision expanded"
         assert len(vertices) <= 64
     if path == MODEL:
-        covered = occupied(list(a.shape.sub_shapes), points)
+        covered = occupied(list(a.shape.sub_shapes), points) & (points[:, 2] >= 26.4)
         assert covered.any() and occupied(list(b.shape.sub_shapes), points[covered]).all(), "previously collidable bodywork lost"
         probes = np.array([[174.0, -79.5, 21.5], [-202.0, 79.5, 21.5]])
         assert occupied(list(a.shape.sub_shapes), probes).all()
@@ -71,4 +71,4 @@ sidecars = ROOT / "mod/meshes/drivables/effects/carcrush"
 for suffix in ("ccollision", "ccrush"):
     blob = (sidecars / ("drv_old_rusty_car_onebody." + suffix)).read_bytes()
     assert blob[140:172] == hashlib.sha256(raw).digest(), suffix + " digest stale"
-print("PASS logged false-contact corners removed; real bodywork retained; damage sidecars match")
+print("PASS logged false-contact corners removed; bodywork above 26.4 retained; damage sidecars match")

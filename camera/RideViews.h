@@ -17,6 +17,8 @@ namespace Drivables::RideViews {
 
 	//the ride steps through chase views, the rest toggle first and third person
 	bool Cycles(const Config& config);
+	bool EntryThirdPerson(bool fallbackThird);
+	void RememberPov(bool third);
 	//the views frame the hull and wait for its chase bounds, the rest step a boom of the ride's own
 	bool FramesHull(const Config& config);
 	//the unframed driving boom's base length in the current view

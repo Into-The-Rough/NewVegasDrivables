@@ -43,6 +43,20 @@ namespace Drivables
 			return kind != kOneBodyHull || oneBodyConfigured;
 		}
 
+		inline bool LiveCellRequired(bool aiDriving, bool livingMount, bool companion, bool isActor)
+		{
+			//companion living mounts hold and catch up across cell detachments in UpdateAiLivingMount
+			return aiDriving && !(livingMount && companion && isActor);
+		}
+
+		inline bool LiveSessionValid(bool hasVehicle, bool hasParentCell, bool cellAttached,
+			bool aiDriving, bool livingMount, bool companion, bool isActor)
+		{
+			if (!hasVehicle) return false;
+			if (!hasParentCell) return aiDriving && livingMount && companion && isActor;
+			return cellAttached || !LiveCellRequired(aiDriving, livingMount, companion, isActor);
+		}
+
 		inline float ReferenceYaw(float heading, VehicleKind kind)
 		{
 			return kind == kOneBodyHull ? heading - 1.5707963268f : heading;

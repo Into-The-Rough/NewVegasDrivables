@@ -96,9 +96,11 @@ constexpr ParamInfo kParams_DrvStartEncounter[] =
 };
 
 constexpr ParamInfo kParams_DrvSpawnVehicle[] =
-{
-	{"vehicle base", kParamType_AnyForm, 0},
-	{"at", kParamType_ObjectRef, 1},
+	{
+		{"vehicle base", kParamType_AnyForm, 0},
+		{"at", kParamType_ObjectRef, 1},
+		{"ahead", kParamType_Float, 1},
+		{"right", kParamType_Float, 1},
 };
 
 constexpr ParamInfo kParams_DrvVehicleOptFloat[] =
@@ -422,10 +424,12 @@ bool Cmd_DrvSpawnVehicle_Execute(COMMAND_ARGS)
 	*(UInt32*)result = 0;
 	TESForm* baseForm = nullptr;
 	TESForm* atForm = nullptr;
-	if (!s_script || !s_script->ExtractArgsEx(EXTRACT_ARGS_EX, &baseForm, &atForm)) return true;
+	float ahead = 0, right = 0;
+	if (!s_script || !s_script->ExtractArgsEx(EXTRACT_ARGS_EX, &baseForm, &atForm, &ahead, &right)) return true;
 	if (!baseForm) return true;
 	TESObjectREFR* at = OptionalVehicle(atForm, thisObj);
-	*(UInt32*)result = SpawnVehicle(baseForm->refID, at);
+	if (atForm && !at) return true;
+	*(UInt32*)result = SpawnVehicleBeside(baseForm->refID, at, ahead, right);
 	return true;
 }
 

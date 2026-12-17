@@ -80,7 +80,7 @@ struct Session {{
 #define s_fPhHit (s_cur->springs.fPhHit)
 
 struct Config {{
-\tbool hopper = true, hoverBike = false, boat = false, fixedWing = false;
+\tbool hopper = true, hoverBike = false, boat = false, fixedWing = false, hangGlider = false;
 \tfloat exitSideOffset = 80.0f;
 }} s_cfg;
 bool UsesRotorcraftPresentation(const Config&) {{ return false; }}

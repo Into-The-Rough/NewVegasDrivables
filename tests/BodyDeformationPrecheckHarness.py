@@ -26,8 +26,7 @@ def fixtures(folder):
             for index, (part, vertices, triangles) in enumerate(re.findall(r'\{"([^"]+)",\s*(\d+),\s*(\d+)\}', line)):
                 shape = shapes[part]
                 data = shape.data
-                if (data.num_vertices, data.num_triangles) != (int(vertices), int(triangles)):
-                    print("existing profile mismatch; checking refusal", name, part, flush=True)
+                assert (data.num_vertices, data.num_triangles) == (int(vertices), int(triangles)), (name, part)
                 stem = folder / f"{name}-{index}"
                 with stem.with_suffix(".bin").open("wb") as stream:
                     stream.write(struct.pack("<II4f", data.num_vertices, data.num_triangles, *data.center.as_list(), data.radius))
@@ -65,10 +64,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix="dent-precheck-") as temporary:
         folder = Path(temporary)
         fixtures(folder)
-        (folder / "BodyDeformationHarness.cpp").write_text(base_source())
-        for name in ("BodyDeformationPrecheckHarness", "BodyFleetHarness", "HighwaymanFuelCapHarness"):
+        for name in ("BodyDeformationHarness", "BodyDeformationPrecheckHarness", "BodyFleetHarness", "HighwaymanFuelCapHarness"):
             source = folder / (name + ".cpp")
-            source.write_text((ROOT / "tests" / source.name).read_text())
+            source.write_text(base_source() if name == "BodyDeformationHarness" else (ROOT / "tests" / source.name).read_text())
             for flags, suffix in ((["-O2"], "release"), (["-O1", "-g", "-fsanitize=address,undefined", "-fno-omit-frame-pointer", "-no-pie"], "sanitized")):
                 binary = folder / (name + "-" + suffix)
                 subprocess.run(["g++", "-std=c++17", *flags, "-I", str(ROOT), str(source), "-o", str(binary)], check=True)

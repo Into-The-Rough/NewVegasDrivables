@@ -55,11 +55,16 @@ namespace Drivables {
   unsigned Prepare(TESObjectREFR*, Actor*) { return ++prepares; }
   bool Arm(unsigned ticket) { return ticket && binds; }
  }
+ namespace SpikeRam {
+  static unsigned struck = 0;
+  void Struck(TESObjectREFR*, Actor*) { ++struck; }
+ }
 }
 template<class T> T ThisCall(UInt32 address, UInt8* cc, NiVector3* disp, float seconds) {
  assert(address == 0xC6D4D0 && seconds > 0);
  auto* actor = (Actor*)cc;
- float push = std::hypot(disp->x, disp->y) / (70.0f * seconds);
+ //0xC6D5C0 adds the stored velocity times the seconds left, so the body starts at the displacement's length a second
+ float push = std::hypot(disp->x, disp->y) / 70.0f;
  if (push > actor->baseProcess->controller) actor->baseProcess->controller = push;
  return T();
 }
@@ -107,6 +112,11 @@ static void CheckPushes() {
  Clear(a, p); p.knockable = true;
  RunOverPush::Hit(&a, &car, L, 0, 1, true, true, config);
  assert(PedestrianImpact::prepares == 1 && p.ragdolls.size() == 1 && Near(p.ragdolls[0], L * RunOverPush::kInteractionShare));
+ //every knockdown is offered to the spikes, a shove is not
+ assert(SpikeRam::struck == 1);
+ Clear(a, p); p.knockable = true;
+ RunOverPush::Hit(&a, &car, L, 0, 1, false, true, config);
+ assert(SpikeRam::struck == 1);
  //a prepared interaction that cannot bind falls back to the whole launch
  Clear(a, p); p.knockable = false; PedestrianImpact::binds = false;
  RunOverPush::Hit(&a, &car, L, 0, 1, true, true, config);

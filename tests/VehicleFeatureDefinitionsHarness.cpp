@@ -3,6 +3,7 @@
 #include "../drivables/GeneratedDoorProfiles.h"
 #include "../drivables/RearLightProfiles.h"
 #include "../drivables/VehicleGlass.h"
+#include "../drivables/RoadInstrumentPolicy.h"
 #include <cassert>
 #include <cstdio>
 
@@ -125,5 +126,80 @@ int main()
 	assert(Parse("example.cars", {lamp}, Resolve, nullptr, output, errors));
 	assert(output.rearLamps[0].parents[0] == "CustomBrake" && output.rearLamps[0].parents[1] == "CustomReverse");
 	Set(lamp, "sReverseParent", "CustomBrake"); Reject({lamp}, "sReverseParent");
+	auto wheel = Make("SteeringWheel", "wheel", {{"sParts", "example.cars:coupe"}, {"sNode", "SteeringWheel"}, {"fLockDegrees", "450"}});
+	auto speed = Make("Gauge", "speed", {{"sParts", "example.cars:coupe"}, {"sNode", "NeedleSpeed"}, {"sReading", "speed"}, {"fMaximum", "160"}, {"sUnits", "kmh"}});
+	auto fuel = Make("Gauge", "fuel", {{"sParts", "example.cars:coupe"}, {"sNode", "FuelSlider"}, {"sReading", "fuel"}, {"fMaximum", "1"}, {"sMotion", "slide"}, {"fStart", "-1.5"}, {"fSweep", "3"}});
+	assert(Parse("example.cars", {wheel, speed, fuel}, Resolve, nullptr, output, errors));
+	assert(output.steeringWheels.size() == 1 && output.steeringWheels[0].node == "SteeringWheel");
+	assert(output.steeringWheels[0].lockDegrees == 450 && output.steeringWheels[0].parts == "example.cars:coupe");
+	assert(output.gauges.size() == 2 && output.gauges[0].reading == Drivables::RoadInstrumentPolicy::kSpeed);
+	assert(output.gauges[0].units == DashboardPolicy::kKmh && output.gauges[0].maximum == 160 && !output.gauges[0].slide);
+	assert(output.gauges[0].start == -135 && output.gauges[0].sweep == 270);
+	assert(output.gauges[1].slide && output.gauges[1].reading == Drivables::RoadInstrumentPolicy::kFuel);
+	assert(output.gauges[1].start == -1.5f && output.gauges[1].sweep == 3 && output.gauges[1].units == DashboardPolicy::kMph);
+	const char* readings[] = {"speed", "rpm", "fuel", "condition", "throttle"};
+	for (unsigned i = 0; i < 5; ++i) {
+		auto gauge = speed;
+		Set(gauge, "sReading", readings[i]);
+		if (i) gauge.fields.erase(gauge.fields.begin() + 4);
+		assert(Parse("example.cars", {gauge}, Resolve, nullptr, output, errors) && output.gauges[0].reading == i);
+	}
+	bad = wheel;
+	bad.fields.erase(bad.fields.begin() + 1);
+	Reject({bad}, "sNode");
+	bad = wheel;
+	Set(bad, "fLockDegrees", "0");
+	Reject({bad}, "fLockDegrees");
+	bad = wheel;
+	Set(bad, "fLockDegrees", "1081");
+	Reject({bad}, "fLockDegrees");
+	bad = wheel;
+	Set(bad, "fLockDegrees", "1080");
+	assert(Parse("example.cars", {bad}, Resolve, nullptr, output, errors));
+	auto second = wheel;
+	second.id = "spare";
+	Reject({wheel, second}, "sParts");
+	Set(second, "sParts", "example.cars:other");
+	assert(Parse("example.cars", {wheel, second}, Resolve, nullptr, output, errors));
+	bad = speed;
+	bad.fields.erase(bad.fields.begin() + 1);
+	Reject({bad}, "sNode");
+	bad = speed;
+	Set(bad, "sReading", "oil");
+	Reject({bad}, "sReading");
+	bad = speed;
+	Set(bad, "fMaximum", "0");
+	Reject({bad}, "fMaximum");
+	bad = speed;
+	Set(bad, "sUnits", "knots");
+	Reject({bad}, "sUnits");
+	bad = fuel;
+	Set(bad, "sUnits", "mph");
+	Reject({bad}, "sUnits");
+	bad = speed;
+	Set(bad, "sMotion", "spin");
+	Reject({bad}, "sMotion");
+	bad = fuel;
+	bad.fields.erase(bad.fields.begin() + 5);
+	Reject({bad}, "fStart");
+	bad = fuel;
+	bad.fields.pop_back();
+	Reject({bad}, "fSweep");
+	bad = speed;
+	Set(bad, "sMotion", "slide");
+	Reject({bad}, "fStart");
+	auto duplicate = speed;
+	duplicate.id = "again";
+	Reject({speed, duplicate}, "sNode");
+	std::vector<Section> gauges;
+	for (unsigned i = 0; i < 8; ++i) {
+		auto s = speed;
+		s.id += std::to_string(i);
+		Set(s, "sNode", ("Needle" + std::to_string(i)).c_str());
+		gauges.push_back(s);
+	}
+	Reject(gauges, "sParts");
+	gauges.pop_back();
+	assert(Parse("example.cars", gauges, Resolve, nullptr, output, errors) && output.gauges.size() == 7);
 	std::puts("vehicle feature definitions: passed");
 }

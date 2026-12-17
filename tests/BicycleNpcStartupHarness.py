@@ -42,7 +42,11 @@ PlayerCharacter player;
 PlayerCharacter* PlayerCharacter::GetSingleton(){return &player;}
 bool IsPlayerRider(Actor* actor){return actor==&player;}
 struct Config {bool livingMount=false,bicycle=false,riderViewModel=false,boat=false,fixedWing=false;UInt32 driverIdleLow=0;}s_cfg;
-struct Session {UInt32 rootMotionDriverRefID=0;struct {bool enteringCar=false;}transition;}session,*s_cur=&session;
+struct DriverIdle {
+ bool Ready(AnimData* data, Actor*){return data && !data->queuedIdleAnim;}
+ void Submit(AnimData* data,TESIdleForm* form){assert(!data->queuedIdleAnim);data->PlayIdle(form);}
+};
+struct Session {DriverIdle driverIdle;UInt32 rootMotionDriverRefID=0;struct {bool enteringCar=false;}transition;}session,*s_cur=&session;
 namespace SeatNodeEpoch {unsigned epochs=0;void Begin(){++epochs;}}
 void ClearDriverExitBlend(Actor*){}void ResetHopperSeatPose(){}void CaptureSeatedRiderRest(Actor*){}
 UInt32 rootMotionDriver=0;void AddAiRootMotionDriver(UInt32 id){rootMotionDriver=id;}
@@ -95,7 +99,8 @@ int main(){
  //a real foreign idle survives procedural startup
  TESIdleForm foreign;data={};data.queuedIdleAnim=&foreign;
  StartSeatedRider(&npc,&vehicle,false);assert(data.requests==0 && data.queuedIdleAnim==&foreign);
- s_cfg={};data={};StartSeatedRider(&npc,&vehicle,false);
+ s_cfg={};StartSeatedRider(&npc,&vehicle,false);assert(!data.requests&&data.queuedIdleAnim==&foreign);
+ data={};StartSeatedRider(&npc,&vehicle,false);
  assert(data.requests==1 && data.queuedIdleAnim==&chair);
  s_cfg.livingMount=true;data={};StartSeatedRider(&npc,&vehicle,false);
  assert(data.requests==0 && !s_seatedRiderIdleFormID);

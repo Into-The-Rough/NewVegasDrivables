@@ -14,7 +14,11 @@ ROOT = Path(__file__).resolve().parents[1]
 TEXTURES = ROOT / "mod/textures"
 DEPLOYED = Path("/mnt/d/Modding/VNV/mods/New Vegas Drivables/textures")
 #first match wins, None leaves a class alone. a path is relative to the textures folder, lower case, forward slashes
+#the 640-unit sail and the close-up tandem frame each share one atlas
 RULES = (
+	*((f"drivables/hang_glider_sail{livery}{suffix}.dds", 2048)
+		for livery in ("", "_brotherhood", "_legion", "_ncr") for suffix in ("", "_n")),
+	("drivables/tandem/tandem_d.dds", 2048),
 	("drivables/hoverbike_instruments/*", 2048),
 	("drivables/hap_horse/*", 2048),
 	("drivables/crowd/*", 2048),

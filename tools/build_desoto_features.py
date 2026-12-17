@@ -167,6 +167,8 @@ def main():
     rear_damage(model,nodes)
     from build_desoto_instruments import install, textures
     textures();install(root)
+    from desoto_cabin_lining import install as install_lining
+    install_lining(root)
     save(model,path)
     donor=load(ROOT/'mod/meshes/drivables/clutter/jerry_can.nif').roots[0].collision_object.body
     doors.SPECS['desoto']=dict(profile=0xC8C,props=(0xC93,0xC94),mass=45)

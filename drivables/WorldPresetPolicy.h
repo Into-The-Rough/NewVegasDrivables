@@ -36,13 +36,14 @@ namespace WorldPresetPolicy {
 
 	inline constexpr Preset kPresets[] = {
 		{"EVERYTHING", kTrafficNormal, kRidesAll, true, true, true, true, true, true, kHostileAll, true, true, true},
-		{"HORSES ONLY", kTrafficOff, kRidesHorses, false, false, true, true, false, false, kHostileNone, false, true, false},
+		{"MOUNTS ONLY", kTrafficOff, kRidesHorses, false, false, true, true, false, false, kHostileNone, false, true, false},
 	};
 	constexpr unsigned kPresetCount = sizeof kPresets / sizeof *kPresets, kCustom = kPresetCount;
 
 	//the switches as they stand, lists as how many of their rows are on
 	struct Content {
 		unsigned traffic = kTrafficNormal, rides = kRidesAll;
+		bool mountsOnly = false;
 		bool journeys = true, travellers = true, wildHorses = true, finds = true, sites = true, feed = true, deliveries = true;
 		unsigned cartsOn = 0, carts = 0, findsOn = 0, findsOf = 0, fuelOn = 0, fuelOf = 0;
 		Hostile hostile = kHostileAll;
@@ -52,7 +53,7 @@ namespace WorldPresetPolicy {
 	{
 		//with nobody on the roads the rides choice shows nowhere
 		if (content.traffic != preset.traffic || (preset.traffic != kTrafficOff && content.rides != preset.rides)) return false;
-		if (content.journeys != preset.journeys || content.travellers != preset.travellers || content.wildHorses != preset.wildHorses
+		if (content.mountsOnly != !preset.finds || content.journeys != preset.journeys || content.travellers != preset.travellers || content.wildHorses != preset.wildHorses
 			|| content.finds != preset.finds || content.sites != preset.sites || content.feed != preset.feed
 			|| content.deliveries != preset.deliveries)
 			return false;
@@ -79,6 +80,7 @@ namespace WorldPresetPolicy {
 		content.travellers = preset.travellers;
 		content.wildHorses = preset.wildHorses;
 		content.finds = preset.finds;
+		content.mountsOnly = !preset.finds;
 		content.sites = preset.sites;
 		content.feed = preset.feed;
 		content.deliveries = preset.deliveries;

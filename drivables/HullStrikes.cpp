@@ -11,14 +11,15 @@
 #include "drivables/Log.h"
 #include "drivables/BumperContacts.h"
 #include "drivables/HullStrikes.h"
+#include "drivables/SupportRide.h"
+#include "drivables/EasyBikes.h"
 #include "drivables/VehicleProfiles.h"
 #include "dynamics/HullStrike.h"
 
 namespace Drivables::HullStrikes {
 	static HullStrike::Windows s_windows;
 
-	//rides that balance, float or fly answer to their own models
-	static bool Eligible(const Config& c)
+	bool Eligible(const Config& c)
 	{
 		return !c.fixedWing && !c.vtol && !c.hopper && !c.hoverBike && !c.boat
 			&& !c.motorcycle && !c.bicycle && !c.balanceSteering && !c.livingMount;
@@ -28,10 +29,12 @@ namespace Drivables::HullStrikes {
 	{
 		auto vehicle = BumperContacts::ResolveCurrent(w.vehicle);
 		auto config = vehicle ? ProfileForVehicle(vehicle) : nullptr;
-		if (!config || !Eligible(*config)) return nullptr;
-		limit = HullStrike::TiltLimit(config->handlingPreset);
+		//the player's bike takes arcade's allowance with easy roads on
+		bool easyBike = (UInt8*)w.vehicle.body == s_hkBody && EasyBikes::Active();
+		if (!config || (!Eligible(*config) && !easyBike)) return nullptr;
+		limit = HullStrike::TiltLimit(easyBike ? (UInt32)DrivingDynamics::kHandlingArcade : config->handlingPreset);
 		//ResolveCurrent proved the bound body is the hull's live one
-		return limit > 0 ? (hkpRigidBody*)w.vehicle.body : nullptr;
+		return limit > 0 || s_cfgGlobal.easyRoads ? (hkpRigidBody*)w.vehicle.body : nullptr;
 	}
 
 	static void Close(HullStrike::Window& w, unsigned now)
@@ -40,6 +43,9 @@ namespace Drivables::HullStrikes {
 		if (w.trimmed > 0 && units > 0)
 			Log("hull strike: veh %08X closing %.2f tilt kept %.2f/%.2f/%.2f rad/s, %.2f taken out over %u ms",
 				w.vehicle.refID, w.closing / units, w.gained[0], w.gained[1], w.gained[2], w.trimmed, now - w.opened);
+		if (w.lift.trimmed > 0 && units > 0)
+			Log("hull strike: veh %08X closing %.2f lift kept %.2f m/s, %.2f taken out over %u ms",
+				w.vehicle.refID, w.closing / units, w.lift.gained / units, w.lift.trimmed / units, now - w.opened);
 		w = {};
 	}
 
@@ -70,9 +76,18 @@ namespace Drivables::HullStrikes {
 			}
 			const hkVector4& angular = body->motion.angVelocity;
 			float spin[3] = {angular.x, angular.y, angular.z}, result[3];
-			if (!HullStrike::Limit(w, up, spin, limit, result)) continue;
-			hkVector4 held(result[0], result[1], result[2], 0);
-			body->motion.SetAngularVelocity(&held);
+			bool foreign = w.foreign;
+			if (HullStrike::Limit(w, up, spin, limit, result)) {
+				hkVector4 held(result[0], result[1], result[2], 0);
+				body->motion.SetAngularVelocity(&held);
+			}
+			const hkVector4& linear = body->motion.linVelocity;
+			float level = foreign ? 0 : SupportRide::EasyLevel(body), rise;
+			float allowance = EasyRoads::kLiftAllowance * HavokBody::kVelScale * 70.0f * s_hkImpScale;
+			if (level > 0 && EasyRoads::Limit(w.lift, linear.z, allowance / level, rise)) {
+				hkVector4 held(linear.x, linear.y, rise, 0);
+				body->motion.SetLinearVelocity(&held);
+			}
 		}
 	}
 
@@ -90,6 +105,7 @@ namespace Drivables::HullStrikes {
 			w.reference[0] = angular.x;
 			w.reference[1] = angular.y;
 			w.reference[2] = angular.z;
+			w.lift.reference = body->motion.linVelocity.z;
 		}
 	}
 }

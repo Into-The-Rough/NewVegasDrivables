@@ -1,4 +1,5 @@
 #pragma once
+#include "IdleQueue.h"
 #include "DriverTransitionApi.h"
 #include "SceneApi.h"
 #include "RiderPositionApi.h"
@@ -103,6 +104,7 @@ namespace Drivables
 		bool motorcycle = false;
 		NiAVObject* motorcycleNonAccum = nullptr;
 		UInt32 poseDiagFrame = 0;
+		IdleQueue::Request handlebarIdle, bodyIdle;
 
 		UInt32 idleFormID = 0;
 		UInt32 idleRequests = 0;

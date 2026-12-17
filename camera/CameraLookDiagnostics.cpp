@@ -5,12 +5,14 @@
 #include "CameraLookDiagnostics.h"
 #include "DrivingCameraMotion.h"
 #include "DrivingCameraClearance.h"
+#include "ChaseOrbit.h"
 #include "drivables/Config.h"
 #include "drivables/RideApi.h"
 #include "drivables/RideControls.h"
 #include "drivables/MountInput.h"
 #include "drivables/VehicleInteractionAccess.h"
 #include "drivables/Log.h"
+#include "drivables/HorseAnimTrace.h"
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -43,7 +45,9 @@ namespace Drivables::CameraLookDiagnostics {
 		"shake_x", "shake_z", "director_weight", "air_yaw", "vertical_lag",
 		"player_x", "player_y", "player_z", "player_pitch", "player_roll", "player_yaw",
 		"fov", "clearance_desired", "clearance_published", "clearance_fraction",
-		"pad_right_x", "pad_right_y", "clearance_requested", "clearance_native"};
+		"pad_right_x", "pad_right_y", "clearance_requested", "clearance_native",
+		"hull_x", "hull_y", "hull_z", "frame_z", "pivot_in_x", "pivot_in_y", "pivot_in_z",
+		"pivot_out_x", "pivot_out_y", "pivot_out_z", "orbit_z", "floor_lift"};
 
 	struct Pose {
 		float rotation[9] = {};
@@ -94,7 +98,7 @@ namespace Drivables::CameraLookDiagnostics {
 		}
 		static char fileBuffer[65536];
 		std::setvbuf(file, fileBuffer, _IOFBF, sizeof(fileBuffer));
-		std::fprintf(file, "#camera_look_trace,4\n#build,%s %s\n#vehicle,%08X\n#reason,%s\n#overwritten,%u\n",
+		std::fprintf(file, "#camera_look_trace,5\n#build,%s %s\n#vehicle,%08X\n#reason,%s\n#overwritten,%u\n",
 			__DATE__, __TIME__, s_owner, reason, s_overwritten);
 		std::fprintf(file, "#tuning,delay,rate,max_rate_deg_s,yaw_follow,motion_mode,heading_follow\n#tuning");
 		for (float value : s_tuning) std::fprintf(file, ",%.6f", value);
@@ -157,8 +161,22 @@ namespace Drivables::CameraLookDiagnostics {
 		s_recording = owner && !paused;
 	}
 
+	static const NiAVObject* LiveCamera()
+	{
+		SceneGraph* scene = *(SceneGraph**)0x11DEB7C;
+		return scene ? scene->camera : nullptr;
+	}
+
 	void Camera(Stage stage, const NiAVObject* camera, uint32_t flags)
 	{
+		auto* horse = stage == Stage::CameraAfter ? HorseAnimTrace::Current(GetPlayerVehicle()) : nullptr;
+		if (auto* live = horse ? LiveCamera() : nullptr) {
+			horse->cameraToken = reinterpret_cast<uintptr_t>(live);
+			const auto& pose = live->m_transformWorld;
+			horse->camera = {pose.translate.x, pose.translate.y, pose.translate.z};
+			std::memcpy(horse->cameraRotation, &pose.rotate, sizeof(horse->cameraRotation));
+			HorseAnimTrace::RecordCamera(*horse, flags);
+		}
 		if (!s_recording || GetPlayerVehicle() != s_owner) return;
 		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
 		if (!pc) return;
@@ -189,6 +207,9 @@ namespace Drivables::CameraLookDiagnostics {
 		row.queries = clearance.queries;
 		row.hitRef = clearance.hitRef;
 		row.nativeHitRef = clearance.nativeHitRef;
+		//the chase orbit's plan reads zero on a frame it did not reshape
+		static const ChaseOrbit::Plan kNoPlan;
+		const ChaseOrbit::Plan& plan = ChaseOrbit::LastPlan().frame == row.frame ? ChaseOrbit::LastPlan() : kNoPlan;
 		const float values[] = {
 			s_motion[0], s_motion[1], s_motion[2], s_motion[3], s_motion[4], s_motion[5],
 			state.smoothYaw, state.smoothPitch, state.lastYaw, state.lastPitch, state.lookYaw, state.lookPitch,
@@ -197,7 +218,9 @@ namespace Drivables::CameraLookDiagnostics {
 			pc->position.x, pc->position.y, pc->position.z, pc->rotation.x, pc->rotation.y, pc->rotation.z,
 			pc->worldFOV, clearance.desired, clearance.published, clearance.fraction,
 			pad ? pad->sThumbRX / 32768.0f : 0, pad ? pad->sThumbRY / 32768.0f : 0,
-			clearance.requested, clearance.nativeDistance};
+			clearance.requested, clearance.nativeDistance,
+			plan.hull[0], plan.hull[1], plan.hull[2], plan.frameZ, plan.pivotIn[0], plan.pivotIn[1], plan.pivotIn[2],
+			plan.pivotOut[0], plan.pivotOut[1], plan.pivotOut[2], plan.orbitZ, plan.floorLift};
 		static_assert(sizeof(values) == sizeof(row.values));
 		std::memcpy(row.values, values, sizeof(values));
 		if (camera) {
@@ -206,11 +229,9 @@ namespace Drivables::CameraLookDiagnostics {
 			CopyPose(row.local, camera->m_transformLocal);
 			CopyPose(row.world, camera->m_transformWorld);
 		}
-		//resolve the render camera afresh at each stage, retain only values
-		SceneGraph* scene = *(SceneGraph**)0x11DEB7C;
-		if (scene && scene->camera) {
-			row.live = reinterpret_cast<uintptr_t>(scene->camera);
-			CopyPose(row.rendered, scene->camera->m_transformWorld);
+		if (auto* live = LiveCamera()) {
+			row.live = reinterpret_cast<uintptr_t>(live);
+			CopyPose(row.rendered, live->m_transformWorld);
 		}
 		s_next = (s_next + 1) % kCapacity;
 		if (s_count < kCapacity) ++s_count;

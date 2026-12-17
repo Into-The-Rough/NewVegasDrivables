@@ -239,7 +239,7 @@ namespace Drivables::TowedRigs {
 		else if (Trailer::IsHitched(trailer->refID)) *error = "That trailer is hitched already.";
 		else if (!tug && !(tug = NearestTug(trailer))) *error = "No vehicle with a hitch it fits nearby, name one: DrvCoupleTrailer <tug ref>.";
 		else if (!tug->baseForm || !Fits(tug->baseForm->refID, trailer->baseForm->refID))
-			*error = rc->trailerShafts ? "A cart's shafts need a horse." : "A trailer's lunette needs a hitched vehicle.";
+			*error = rc->trailerShafts ? "A cart's shafts need a mount." : "A trailer's lunette needs a hitched vehicle.";
 		else if (Trailer::IsHitched(tug->refID)) *error = "That vehicle tows a trailer already.";
 		if (*error) return 0;
 		if (!Lay(tug, trailer, true)) {
@@ -262,8 +262,8 @@ namespace Drivables::TowedRigs {
 		else if (!tc || !rc) *error = "DrvSpawnRig takes a vehicle and a trailer, e.g. DrvSpawnRig DrvOldRustyCar DrvTrailerM8A1.";
 		else if (!rc->trailer) *error = "The second base is not a trailer.";
 		else if (!tc->towHitch) *error = "The first base has no tow hitch.";
-		else if (rc->trailerShafts && !tc->livingMount) *error = "A cart's shafts need a horse.";
-		else if (!rc->trailerShafts && tc->livingMount) *error = "A trailer's lunette needs a hitched vehicle, not a horse.";
+		else if (rc->trailerShafts && !tc->livingMount) *error = "A cart's shafts need a mount.";
+		else if (!rc->trailerShafts && tc->livingMount) *error = "A trailer's lunette needs a hitched vehicle, not a mount.";
 		if (*error) return 0;
 		float heading = pc->rotation.z;
 		float lead = kPlayerClear + Reach(tugBase->refID, trailerBase->refID);

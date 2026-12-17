@@ -30,6 +30,10 @@ PIECES = (
 	(0x01000DEB, "DrvStuntLaneLine", "Lane Line", "stunt_lane_line"),
 	(0x01000DEC, "DrvStuntStartLine", "Start Line", "stunt_start_line"),
 	(0x01000DED, "DrvStuntBoard", "Arena Board", "stunt_board"),
+	(0x01000E13, "DrvStuntRumbleRipples", "Rumble Strip", "stunt_rumble_ripples"),
+	(0x01000E14, "DrvStuntRumbleHumps", "Rumble Strip", "stunt_rumble_humps"),
+	(0x01000E15, "DrvStuntRumbleStagger", "Rumble Strip", "stunt_rumble_stagger"),
+	(0x01000E16, "DrvStuntRumbleRollers", "Rumble Strip", "stunt_rumble_rollers"),
 ) + tuple((0x01000DEE + index, f"DrvStuntSign{index + 1:02d}", "Name Board", f"stunt_sign_{index + 1:02d}") for index in range(15))
 
 
@@ -70,7 +74,6 @@ def record(form_id, edid, name, mesh, report):
 		"subrecords": [
 			{"type": "EDID", "text": edid + "\0"},
 			{"type": "OBND", "hex": struct.pack("<6h", *bounds).hex()},
-			{"type": "FULL", "text": name + "\0"},
 			{"type": "MODL", "text": f"drivables\\stunts\\{mesh}.nif\0"},
 		],
 		"editor_id": edid,

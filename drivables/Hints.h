@@ -24,6 +24,7 @@ namespace Drivables::Hints
 		bool horseUnnamed = false;
 		bool horseGhoul = false;
 		bool calm = false;
+		bool feedback = false;
 		bool underCanopy = false;
 		bool loaded = false;
 		bool hurt = false;
@@ -40,15 +41,21 @@ namespace Drivables::Hints
 		bool tyreFlat = false;
 		bool cleaner = false, loaderTravel = false, loaderWork = false;
 		bool loaderBlocked = false;
+		bool crusherBed = false;
 		bool bailout = false, whipAir = false;
 		bool nuclearRack = false;
 		bool viewSteer = false, horseTired = false, nearDoor = false;
 		bool fuelLow = false, feedRail = false;
 		bool railsNear = false;
+		bool kitGuns = false, kitFlames = false, kitCannon = false, kitBoostFire = false, kitSpikes = false, kitBlades = false;
 		bool passenger = false, passengerThermal = false, passengerPilot = false, passengerKillCam = false, passengerGuns = false;
 		int gait = -1;
 		float walkSpeed = 0;
 		uint64_t unavailable = 0;
+		//the mount in hand, ridden or the active one on foot
+		char mountNoun[24] = "horse";
+		char mountHorn[24] = "";
+		uint8_t mountAbilities = 0;
 	};
 
 	void Update(const Inputs& inputs, float dt);
@@ -78,6 +85,7 @@ namespace Drivables::Hints
 	//alert cards stack above the current card, newest at the bottom
 	unsigned AlertCards(Card* out, unsigned capacity);
 	bool HasCard();
+	bool HasPriorityAlert();
 	bool RequestVehicleChoice();
 	bool VehicleChoiceWaiting();
 	bool ChoiceAnswered();
@@ -91,6 +99,10 @@ namespace Drivables::Hints
 	void SetEnabled(bool show);
 	void Reset();
 	bool Learned(const char* id);
+	unsigned ReadGuides();
+	void CompleteGuide(unsigned mask);
+	void ControlLabel(uint8_t control, char (&out)[48], bool pad);
+	void RideLabel(RideControls::Ride ride, RideControls::Action action, char (&out)[48], bool pad);
 	unsigned HorseGuides();
 	void CompleteHorseGuide(unsigned guides);
 	bool Still();

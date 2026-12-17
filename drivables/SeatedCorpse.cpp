@@ -131,7 +131,7 @@ namespace Drivables::SeatedCorpse {
 		for (unsigned b = 0; b < kBones; b++) {
 			if (!h.springs[b]) continue;
 			hkpRigidBody* bone = RagdollSpring::Body(h.springs[b]);
-			if (!Limp(bone) || bone != BoneBody(body, kBoneNames[b]) || bone->pWorld != hull->pWorld) {
+			if (bone != BoneBody(body, kBoneNames[b]) || !Limp(bone) || bone->pWorld != hull->pWorld) {
 				if (b == kPelvis || b == kChest) return false;
 				bhkSerializable* spring = h.springs[b];
 				h.springs[b] = nullptr;
@@ -226,6 +226,53 @@ namespace Drivables::SeatedCorpse {
 		Log("seat corpse: %08X cannot be held in %08X after %.2f s, %s", h->actorID, h->vehicleID, h->seconds,
 			!limp ? "its ragdoll never went limp" : !holdable ? "its ragdoll and the hull are not in one writable world"
 															  : "a spring would not take");
+		Free(*h);
+		return Corpse::Leave;
+	}
+
+	Corpse Lay(Actor* body, TESObjectREFR* vehicle, const NiVector3* points, float dt)
+	{
+		if (!body || !vehicle || !points || !body->GetRefNiNode()) return Corpse::Leave;
+		Hold* h = Claim(body->refID);
+		if (!h) return Corpse::Leave;
+		auto root = (std::uintptr_t)body->GetRefNiNode();
+		if ((h->vehicleID && h->vehicleID != vehicle->refID) || (h->root && h->root != root)) {
+			UInt32 id = h->actorID;
+			Free(*h);
+			h->actorID = id;
+		}
+		h->vehicleID = vehicle->refID;
+		h->root = root;
+		Publish(h->vehicleID, h->actorID);
+		if (std::isfinite(dt) && dt > 0) h->seconds += dt;
+		UInt8* worldObj = nullptr;
+		NiAVObject* hullRoot = nullptr;
+		auto* hull = (hkpRigidBody*)HkResolveBodyByID(vehicle->refID, &worldObj, &hullRoot);
+		hkpRigidBody* pelvis = BoneBody(body, kBoneNames[kPelvis]);
+		if (!hull || !RagdollSpring::WritableWorld(pelvis) || pelvis->pWorld != hull->pWorld) return Corpse::Wait;
+		unsigned generation = s_generation;
+		for (unsigned b = 0; b < kBones; b++) {
+			hkVector4 world{points[b].x / kGameUnitsPerHavok, points[b].y / kGameUnitsPerHavok, points[b].z / kGameUnitsPerHavok, 0};
+			RagdollSpring::ToLocal(h->local[b], hull, world);
+			if (!Finite(h->local[b])) return Corpse::Wait;
+			if (h->springs[b]) continue;
+			hkpRigidBody* bone = BoneBody(body, kBoneNames[b]);
+			if (!Limp(bone) || bone->pWorld != hull->pWorld) continue;
+			hkVector4 origin{0, 0, 0, 0};
+			bhkSerializable* spring = RagdollSpring::Create(bone, origin, world, kHoldAcceleration);
+			if (generation != s_generation) {
+				RagdollSpring::Release(spring);
+				return Corpse::Leave;
+			}
+			h->springs[b] = spring;
+		}
+		if (!h->springs[kPelvis] || !h->springs[kChest]) return Corpse::Wait;
+		if (!h->held) {
+			h->held = true;
+			Log("seat corpse: %08X laid on %08X, %.2f s after it was put there", h->actorID, h->vehicleID, h->seconds);
+		}
+		if (Carry(*h, body, hull, dt)) return Corpse::Hold;
+		Log("seat corpse: %08X lost its hold on %08X after %.1f s", h->actorID, h->vehicleID, h->seconds);
 		Free(*h);
 		return Corpse::Leave;
 	}

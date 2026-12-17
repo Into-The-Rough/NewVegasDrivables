@@ -18,11 +18,28 @@ namespace Drivables::MountTemperament
 		state.healthSeen = -1;
 	}
 
+	void Soothe(State& state)
+	{
+		if (state.seconds <= 0) return;
+		state.seconds *= .45f;
+		state.riderControl += (1.f - state.riderControl) * .6f;
+		state.rear = false;
+	}
+
 	void Frighten(State& state, Actor* mount, const NiVector3* source,
 		float strength, const char* why, const Ride& ride)
 	{
 		if (!mount || !ride.driving || !ride.livingMount || !ride.spooks) return;
-		HorseReactions::Frighten(mount->refID, strength);
+		int side = 0;
+		if (source) {
+			float dx = source->x - mount->position.x;
+			float dy = source->y - mount->position.y;
+			float distanceSquared = dx * dx + dy * dy;
+			float lateral = dx * std::cos(ride.heading) - dy * std::sin(ride.heading);
+			if (distanceSquared > 1.f && lateral * lateral > .10f * distanceSquared)
+				side = lateral > 0 ? 1 : -1;
+		}
+		HorseReactions::Frighten(mount->refID, strength, side);
 		if (state.cooldown > 0) return;
 		auto fright = HorseExperiencePolicy::Panic(HorseOwnership::Experience(mount->refID), strength);
 		if (fright.seconds <= 0) return;

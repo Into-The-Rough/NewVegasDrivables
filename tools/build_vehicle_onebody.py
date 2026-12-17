@@ -816,6 +816,11 @@ def build(vehicle):
 		subprocess.run([sys.executable, str(ROOT / "tools/repair_corvega_glass.py")], check=True)
 	if vehicle == "old_rusty_car":
 		subprocess.run([sys.executable, str(ROOT / "tools/fit_old_rusty_lower_hull.py")], check=True)
+	if vehicle in ("desoto", "corvega"):
+		subprocess.run([sys.executable, str(ROOT / "tools/fit_sedan_clearance.py"), vehicle], check=True)
+	if vehicle in ("old_rusty_car", "corvega"):
+		subprocess.run([sys.executable, str(ROOT / "tools/build_car_crush_assets.py"),
+			fr"meshes\drivables\{vehicle}\{vehicle}_onebody.nif"], check=True)
 	print(f"{vehicle}: {source_scene[0]} triangles, {converted} rigid shapes, "
 		f"{len(preserved)} preserved skins, one {expected_mass:.0f} kg body -> {output_path.name}")
 

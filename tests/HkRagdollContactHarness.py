@@ -71,6 +71,10 @@ namespace SupportContactDiagnostics {
         ++calls;point=p;sideA=a;rejected=reject;prior=previous;toi=isToi;
     }
 }
+namespace TrackedRollTrace {
+    void CaptureContact(const hkpRigidBody*,const hkpRigidBody*,const hkCdBody*,const hkCdBody*,
+        const HavokContact::Point*,bool,bool,bool) {}
+}
 namespace PedestrianImpact {
     static unsigned calls = 0;
     static void* hull = nullptr;

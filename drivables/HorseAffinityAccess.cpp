@@ -9,6 +9,8 @@
 #include "HorseAppearance.h"
 #include "HorseMount.h"
 #include "HorseGaitPolicy.h"
+#include "VehicleProfiles.h"
+#include "MountAbility.h"
 
 namespace Drivables::HorseAffinity
 {
@@ -18,8 +20,9 @@ namespace Drivables::HorseAffinity
 		auto* player = PlayerCharacter::GetSingleton();
 		if (!form || !form->IsActor() || !player || player->GetDead()) return {};
 		auto* horse = static_cast<Actor*>(form);
-		if (horse->IsDeleted() || horse->GetDisabled() || horse->GetDead() || !horse->baseForm
-			|| !HorseAppearance::IsBase(horse->baseForm->refID)) return {};
+		const Config* profile = ProfileForVehicle(horse);
+		if (horse->IsDeleted() || horse->GetDisabled() || horse->GetDead() || !profile
+			|| !MountAbility::Bond(*profile)) return {};
 		auto* horseRoot = horse->GetRefNiNode();
 		auto* playerRoot = player->GetRefNiNode();
 		if (!horseRoot || !playerRoot) return {};

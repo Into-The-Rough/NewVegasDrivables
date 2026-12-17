@@ -111,7 +111,19 @@ namespace Drivables {
 	unsigned s_hkProxyID = 10;
 	constexpr unsigned kAddr_GetObjectByName = 0x4AAE30;
 	constexpr float kHavokPerGameVel = 0.0699219f, kGameUnitsPerHavok = 7;
-	struct Session { bool driving = true; Config cfg; } session;
+	struct Session {
+		bool driving = true;
+		Config cfg;
+		struct { float speed = 700; } planarMotion;
+	} session;
+	namespace HungParts {
+		bool spikes = false;
+		bool Spiked(unsigned, bool) { return spikes; }
+	}
+	namespace RideImpact {
+		bool ally = false;
+		bool Protected(Actor*, unsigned, bool playerSide) { return playerSide && ally; }
+	}
 	static bool passenger = false;
 	static bool hoodPresent = false;
 	std::map<unsigned, UInt8> s_hoodStateMap;
@@ -181,6 +193,10 @@ int main()
 	alignas(16) float point[4] = {1, 2, 3, 0};
 	auto begin = [&] { unsigned ticket = Prepare(&hullRef, &victim); assert(ticket); Arm(ticket); return ticket; };
 	auto hit = [&](hkpRigidBody& body, const float* p) { begin(); Capture(&hullBody, &body, p); Update(0.016f); };
+	HungParts::spikes = RideImpact::ally = true;
+	hit(torso, point);
+	assert(!RagdollSpring::current && lastLog.find("protected") != std::string::npos);
+	HungParts::spikes = RideImpact::ally = false;
 	begin(); Update(0.016f);
 	assert(!RagdollSpring::current && !RagdollSpring::impulses);
 	Capture(&hullBody, &torso, point); Update(0.016f);

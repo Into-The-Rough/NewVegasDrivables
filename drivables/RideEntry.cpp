@@ -17,6 +17,12 @@
 #include "HudApi.h"
 #include "OneBody.h"
 #include "HorseMount.h"
+#include "HorseWalkingCollision.h"
+#include "ExitClearance.h"
+#include "drivables/HorseBoarding.h"
+#include "HorseTethers.h"
+#include "HorseExitLeanTrace.h"
+#include "drivables/HorseJogLanding.h"
 #include "HorseCareAccess.h"
 #include "WildHorses.h"
 #include "Boarding.h"
@@ -38,15 +44,29 @@
 #include "RiderFitness.h"
 #include "AiRideEnd.h"
 #include "RideClaims.h"
+#include "RideControls.h"
 #include "RiderBrain.h"
 #include "nvse/GameOSDepend.h"
 #include "internal/xinput.h"
+#include "HorsePetting.h"
+
+namespace Drivables {
+	bool ProbeRay(float x0, float y0, float z0, float x1, float y1, float z1,
+		UInt32 filterInfo, float* outFrac, UInt32* outActorRefID = nullptr,
+		TESObjectREFR** outOwner = nullptr, int* outMaterial = nullptr,
+		UInt8** outHkBody = nullptr, NiVector3* outNormal = nullptr,
+		bool skipDriveBody = true, bool* outComplete = nullptr, UInt32* outLandTextureID = nullptr);
+}
 
 namespace Drivables::RideTransition
 {
 	namespace Access = RideTransitionAccess;
 	static bool approachRight = false;
 	static bool approachWalk = false;
+	static bool approachHorseInput = false;
+	static bool approachHorseAlign = false;
+	static bool approachHorseStopped = false;
+	static NiVector3 approachHorseStart;
 	static bool approachInPlace = false;
 	static float approachLastDistance = -1;
 	static float approachStall = 0;
@@ -57,8 +77,14 @@ namespace Drivables::RideTransition
 	static NiVector3 standingExit;
 	static float standingExitYaw = 0;
 	static bool standingExitValid = false;
+	static UInt32 exitCameraHorse = 0;
+	static NiVector3 exitCameraLanding;
+	static float exitCameraPhase = 0;
 	constexpr float kMountApproachArrive = 6.0f;
-	constexpr float kMountApproachStallSeconds = 0.2f;
+	constexpr float kMountApproachStandStill = 64.f;
+	constexpr float kMountApproachOutside = 20.f;
+	constexpr float kMountApproachStirrupReach = 12.0f;
+	constexpr float kMountApproachStallSeconds = 0.45f;
 	constexpr float kMountApproachWalkSeconds = 2.5f;
 	constexpr float kMountApproachTimeout = 3.5f;
 	constexpr float kCarTransitionApproachArrive = 12.0f;
@@ -126,22 +152,30 @@ namespace Drivables::RideTransition
 
 	void InjectApproachInput(OSInputGlobals* input)
 	{
-		UInt8* base = (UInt8*)input;
-		if (!approachWalk || !base) return;
-		UInt8* curr = base + 0x18F8;
-		UInt8* binds = base + 0x1B94;
-		curr[binds[eCtrlID_Forward]] |= 0x80;
-		curr[binds[eCtrlID_Backward]] &= ~0x80;
-		curr[binds[eCtrlID_Left]] &= ~0x80;
-		curr[binds[eCtrlID_Right]] &= ~0x80;
-		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
+		if (!input || (!approachWalk && !approachHorseInput)) return;
+		InterfaceManager* ui = InterfaceManager::GetSingleton();
+		if (!ui || ui->currentMode != 1 || ui->pipBoyMode || ConsoleIsOpen() || ConfigMenu::IsOpen()) return;
+		for (auto control : {eCtrlID_Forward, eCtrlID_Backward, eCtrlID_Left, eCtrlID_Right, eCtrlID_Run})
+			SuppressMappedControl(input, control);
 		if (*(UInt8*)0x11F35C8) {
-			//half stick deflection walks when the game reads the controller instead of keys
-			auto* pad = (XINPUT_GAMEPAD_EX*)0x11F35A8;
-			pad->sThumbLX = 0;
-			pad->sThumbLY = 16384;
-		} else if (pc && pc->alwaysRun) curr[binds[eCtrlID_Run]] |= 0x80;
-		else curr[binds[eCtrlID_Run]] &= ~0x80;
+			auto* current = (XINPUT_GAMEPAD_EX*)0x11F35A8;
+			auto* previous = (XINPUT_GAMEPAD_EX*)0x11F35B8;
+			current->sThumbLX = previous->sThumbLX = 0;
+			current->sThumbLY = previous->sThumbLY = approachWalk ? 16384 : 0;
+			return;
+		}
+		if (!approachWalk) return;
+		auto hold = [input](ControlCode control) {
+			unsigned key = input->keyBinds[control], mouse = input->mouseBinds[control];
+			if (key != 0xFF) input->currKeyStates[key] = input->lastKeyStates[key] = 0x80;
+			else if (mouse < 8) {
+				if (mouse < 2 && input->ltrtButtonState) mouse = 1 - mouse;
+				input->currButtonStates[mouse] = input->lastButtonStates[mouse] = 0x80;
+			}
+		};
+		hold(eCtrlID_Forward);
+		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
+		if (pc && pc->alwaysRun) hold(eCtrlID_Run);
 	}
 
 	static bool CarProfile(TESObjectREFR* veh, CarTransitionProfile::Profile& profile)
@@ -177,6 +211,13 @@ namespace Drivables::RideTransition
 		feet.y += cosf(yaw) * forward + sinf(yaw) * side;
 		feet.z += profile.standingHeight;
 		return true;
+	}
+
+	static NiVector3 HorseApproachPoint(NiVector3 feet, float inwardYaw)
+	{
+		feet.x -= sinf(inwardYaw) * kMountApproachOutside;
+		feet.y -= cosf(inwardYaw) * kMountApproachOutside;
+		return feet;
 	}
 
 	void Begin(State& state, TESObjectREFR* veh, bool atDoor, bool prepared)
@@ -257,6 +298,8 @@ namespace Drivables::RideTransition
 		if (mountConfig) RiderFitness::AnnounceMount(pc, veh, *mountConfig);
 		RideClaims::DropHandovers(veh->refID);
 		RiderBrain::ForgetVehicle(veh->refID);
+		HorseBoarding::Reset();
+		HorseJogLanding::Reset();
 		state.phase = 1;
 		state.timer = 0;
 		state.acted = false;
@@ -310,12 +353,19 @@ namespace Drivables::RideTransition
 				dx * dx + dy * dy, ox * ox + oy * oy);
 			if (right) { standFeet = otherFeet; standYaw = otherYaw; dx = ox; dy = oy; }
 			approachRight = right;
-			//the horse stands for the approach, its own walk is asked to stop now rather
-			//than at the attach. the player walks on his own legs, the poll hook holds
-			//forward for him while the heading steers at the standing point
-			StopLivingMountMovement((Actor*)veh);
 			//a drawn weapon is holstered on the way, a holster mid ride hides the seated
 			//body until it ends
+			if (!atDoor && mountConfig->mountRiderAnim) {
+				auto* horse = static_cast<Actor*>(veh);
+				auto continuation = RideContinuation::Capture(horse);
+				bool boarding = HorseBoarding::Shoulder(pc, horse, right, standFeet,
+					horse->rotation.z + mountConfig->mountRiderYaw * .0174532925f);
+				if (!RideContinuation::Current(continuation)) return;
+				if (boarding) {
+					StopLivingMountMovement(horse);
+					return;
+				}
+			}
 			bool drawn = pc->baseProcess && (pc->baseProcess->IsWeaponOut() || pc->baseProcess->GetWantsWeaponOut());
 			if (drawn) {
 				pc->SetWantsWeaponOut(false);
@@ -323,6 +373,7 @@ namespace Drivables::RideTransition
 			}
 			//first person has no walk up, a drawn weapon is put away where he stands
 			if (!thirdPerson) {
+				StopLivingMountMovement((Actor*)veh);
 				approachInPlace = drawn;
 				if (drawn) state.phase = 5;
 				else Access::CullPlayer(pc, true);
@@ -330,10 +381,22 @@ namespace Drivables::RideTransition
 				return;
 			}
 			state.phase = 5;
-			approachFeet = standFeet;
+			approachFeet = HorseApproachPoint(standFeet, standYaw);
+			dx = approachFeet.x - pc->position.x;
+			dy = approachFeet.y - pc->position.y;
 			approachYaw = standYaw;
 			approachFlags = pc->pcControlFlags;
-			approachWalk = true;
+			approachHorseAlign = false;
+			approachHorseInput = true;
+			approachHorseStart = veh->position;
+			approachHorseStopped = dx * dx + dy * dy <= kMountApproachStandStill * kMountApproachStandStill;
+			if (approachHorseStopped) {
+				StopLivingMountMovement((Actor*)veh);
+			}
+			float headingError = LivingMount::WrapAngle(atan2f(dx, dy) - pc->rotation.z);
+			approachWalk = dx * dx + dy * dy > kMountApproachStirrupReach * kMountApproachStirrupReach
+				&& std::fabs(headingError) < .4f;
+			if (!approachWalk) ClearWalkerVelocity(pc);
 			approachLastDistance = -1;
 			approachStall = 0;
 			//the view holds where it is for the walk up, the climb then carries it to
@@ -439,22 +502,37 @@ namespace Drivables::RideTransition
 			TESObjectREFR* mountRef = mountForm
 				&& (OneBody::IsHull(mountForm->refID) || mountForm->IsActor())
 				? (TESObjectREFR*)mountForm : nullptr;
+			bool horseApproach = approachHorseInput;
+			if (horseApproach && (!pc || !mountRef || mountRef->IsDeleted() || mountRef->GetDisabled() || !mountRef->baseForm)) {
+				Finish(state);
+				return;
+			}
+			NiVector3 horsePosition = horseApproach ? mountRef->position : NiVector3{};
 			bool bicycleApproach = CycleBoarding::Available(mountRef);
 			bool carTransitionApproach = IsCar(mountRef) || bicycleApproach;
-			Config* mountProfile = mountRef ? ProfileForForm(mountRef->baseForm->refID) : nullptr;
+			Config* mountProfile = mountRef && mountRef->baseForm ? ProfileForForm(mountRef->baseForm->refID) : nullptr;
 			NiVector3 liveFeet;
 			float liveYaw = 0;
 			bool livePoint = bicycleApproach ? CycleBoarding::ApproachPoint(mountRef, approachRight, liveFeet, liveYaw)
 				: carTransitionApproach      ? StandingPoint(mountRef, liveFeet, liveYaw)
 											 : mountRef && mountProfile && HorseMount::MountGroundPoint(mountRef, *mountProfile, approachRight, liveFeet, liveYaw);
+			if (horseApproach && !livePoint) {
+				Finish(state);
+				return;
+			}
 			if (livePoint) {
-				approachFeet = liveFeet;
+				approachFeet = horseApproach ? HorseApproachPoint(liveFeet, liveYaw) : liveFeet;
 				approachYaw = liveYaw;
 			}
+			float outward = horseApproach ? (liveFeet.x - pc->position.x) * sinf(liveYaw) + (liveFeet.y - pc->position.y) * cosf(liveYaw) : 0.f;
 			if (pc) {
 				float dx = approachFeet.x - pc->position.x;
 				float dy = approachFeet.y - pc->position.y;
 				float dist = sqrtf(dx * dx + dy * dy);
+				if (horseApproach && dist <= kMountApproachStandStill && !approachHorseStopped) {
+					approachHorseStopped = true;
+					StopLivingMountMovement((Actor*)mountRef);
+				}
 				if (carTransitionApproach) {
 					auto continuation = RideContinuation::Capture(pc);
 					HolsterCarDriverWeapon(pc);
@@ -481,18 +559,32 @@ namespace Drivables::RideTransition
 				float arrive = bicycleApproach ? kBicycleApproachArrive
 					: carTransitionApproach    ? kCarTransitionApproachArrive
 											   : kMountApproachArrive;
+				if (horseApproach) arrive = kMountApproachStirrupReach;
 				float stallSeconds = carTransitionApproach ? 0.75f : kMountApproachStallSeconds;
 				float walkSeconds = carTransitionApproach ? 4.0f : kMountApproachWalkSeconds;
 				bool blocked = approachStall > stallSeconds
 					|| state.timer > walkSeconds;
 				bool finalStep = dist <= arrive
 					|| (!bicycleApproach && carTransitionApproach && blocked && dist <= kCarTransitionApproachFallback);
-				if (carTransitionApproach && blocked && !finalStep) {
+				bool settleAtStirrup = horseApproach && !finalStep && (blocked || approachHorseAlign)
+					&& dist <= kMountApproachOutside && outward > 0 && std::fabs(pc->position.z - liveFeet.z) <= 32.f;
+				if (settleAtStirrup) {
+					finalStep = true;
+					if ((holstered && std::fabs(LivingMount::WrapAngle(approachYaw - pc->rotation.z)) <= turn) || state.timer > kMountApproachTimeout) {
+						float sx = liveFeet.x - pc->position.x, sy = liveFeet.y - pc->position.y;
+						auto continuation = RideContinuation::Capture(pc);
+						finalStep = ExitClearance::HorseLane(mountRef, pc->position, atan2f(sx, sy), sqrtf(sx * sx + sy * sy));
+						if (!RideContinuation::Current(continuation) || state.phase != 5 || !approachHorseInput) return;
+						if (!finalStep) blocked = true;
+					}
+				}
+				if ((carTransitionApproach || horseApproach) && blocked && !finalStep) {
 					approachWalk = false;
 					SetPlayerControlFlags(pc, approachFlags);
-					Log("car transition mount approach blocked %.0f units away after %.2fs",
-						dist, state.timer);
-					CornerMessage(mountProfile && mountProfile->bicycle ? "Can't reach the bicycle." : "Can't reach the driver's side.");
+					Log("%s mount approach blocked %.1f units away after %.2fs, outside stirrup %.1f",
+						horseApproach ? "horse" : "car transition", dist, state.timer, outward);
+					CornerMessage(horseApproach ? "Can't reach the stirrup." : mountProfile && mountProfile->bicycle ? "Can't reach the bicycle."
+																													 : "Can't reach the driver's side.");
 					Finish(state);
 					return;
 				}
@@ -500,7 +592,8 @@ namespace Drivables::RideTransition
 					//walking: the heading points at the standing point and the engine walks him there
 					float want = atan2f(dx, dy);
 					float dyaw = LivingMount::WrapAngle(want - pc->rotation.z);
-					approachWalk = !bicycleApproach || std::fabs(dyaw) < .4f;
+					approachHorseAlign = false;
+					approachWalk = (!bicycleApproach && !horseApproach) || std::fabs(dyaw) < .4f;
 					float yaw = std::fabs(dyaw) <= turn ? want : pc->rotation.z + (dyaw > 0 ? turn : -turn);
 					SetAngleZ(pc, pc->rotation.x, 0, yaw);
 				}
@@ -510,8 +603,9 @@ namespace Drivables::RideTransition
 						dist > arrive ? "blocked" : "arrived", dist, state.timer);
 					approachWalk = false;
 					approachStall = 0;
-					if (carTransitionApproach) ClearWalkerVelocity(pc);
-					if (!bicycleApproach) TeleportActor(pc, ApproachSpot(pc, mountRef, arrive));
+					if (carTransitionApproach || (horseApproach && !approachHorseAlign)) ClearWalkerVelocity(pc);
+					approachHorseAlign = horseApproach;
+					if (!bicycleApproach && !horseApproach) TeleportActor(pc, ApproachSpot(pc, mountRef, arrive));
 					float dyaw = LivingMount::WrapAngle(approachYaw - pc->rotation.z);
 					if (carTransitionApproach) {
 						if (!bicycleApproach) SetAngleZ(pc, pc->rotation.x, 0, approachYaw);
@@ -529,11 +623,18 @@ namespace Drivables::RideTransition
 				approachWalk = false;
 				if (pc) {
 					SetPlayerControlFlags(pc, approachFlags);
-					if (!bicycleApproach)
+					if (!bicycleApproach && !horseApproach)
 						TeleportActor(pc, ApproachSpot(pc, mountRef, carTransitionApproach ? kCarTransitionApproachArrive : kMountApproachArrive));
 					if (bicycleApproach)
 						SetAngleZ(pc, approachRotation.x, approachRotation.y, approachRotation.z);
 					else SetAngleZ(pc, pc->rotation.x, 0, approachYaw);
+				}
+				if (horseApproach) {
+					HorseWalkingCollision::SetApproachHorse(state.vehicleID);
+					approachHorseInput = false;
+					float x = horsePosition.x - approachHorseStart.x;
+					float y = horsePosition.y - approachHorseStart.y;
+					Log("horse approach: outside stirrup %.1f approach gap %.1f horse travel %.1f after %.2fs", outward, approachLastDistance, sqrtf(x * x + y * y), state.timer);
 				}
 				Log("mount approach %s after %.2fs", done ? "done" : "timed out", state.timer);
 				state.phase = 1;
@@ -543,34 +644,155 @@ namespace Drivables::RideTransition
 			return;
 		}
 
-	void UpdateHorseExit(State& state, float dt)
-	{
-			state.timer -= dt;
-			if (state.timer > 0) return;
-			//the clip has stood the rider on the ground beside the seat, the exit lands
-			//the actor there facing the horse
-			TESObjectREFR* veh = ResolveVehicleRef(Access::ReadRide().vehicleID);
+		static bool HorseExitSideClear(PlayerCharacter* pc, TESObjectREFR* horse, const NiVector3& feet)
+		{
+			if (!pc || !horse) return true;
+			UInt32 filter = 0;
+			((UInt32 * (__thiscall*)(Actor*, UInt32*)) kAddr_GetActorFilterInfo)(pc, &filter);
+			filter = (filter & 0xFFFF0000) | 37;
+			float startZ = horse->position.z + 90.0f;
+			float endZ = feet.z + 60.0f;
+			float frac = 1.0f;
+			UInt32 hitActor = 0;
+			TESObjectREFR* owner = nullptr;
+			if (!ProbeRay(horse->position.x, horse->position.y, startZ, feet.x, feet.y, endZ,
+					filter, &frac, &hitActor, &owner)) return true;
+			if (owner == horse || owner == pc || hitActor == horse->refID || hitActor == pc->refID) return true;
+			return frac >= 0.85f;
+		}
+
+		void ChooseHorseExitSide(TESObjectREFR* vehicle, const Config& config)
+		{
+			exitCameraPhase = 0;
+			exitCameraHorse = 0;
+			if (!vehicle || !vehicle->IsActor()) return;
+			PlayerCharacter* pc = PlayerCharacter::GetSingleton();
+			NiVector3 leftFeet, rightFeet;
+			float leftYaw = 0, rightYaw = 0;
+			bool haveLeft = HorseMount::MountGroundPoint(vehicle, config, false, leftFeet, leftYaw);
+			bool haveRight = HorseMount::MountGroundPoint(vehicle, config, true, rightFeet, rightYaw);
+			bool leftClear = haveLeft && HorseExitSideClear(pc, vehicle, leftFeet);
+			bool rightClear = haveRight && HorseExitSideClear(pc, vehicle, rightFeet);
+			bool askLeft = RideControls::Held(RideControls::Action::MoveLeft);
+			bool askRight = RideControls::Held(RideControls::Action::MoveRight);
+			bool chooseRight = approachRight;
+			if (askLeft && !askRight)
+				chooseRight = leftClear ? false : (rightClear ? true : false);
+			else if (askRight && !askLeft)
+				chooseRight = rightClear ? true : (leftClear ? false : true);
+			else if (leftClear != rightClear)
+				chooseRight = rightClear;
+			approachRight = chooseRight;
+			HorseMount::SetMountFromRight(chooseRight);
+		}
+
+		static bool HorseLanding(TESObjectREFR* horse, NiVector3& feet, float& yaw)
+		{
+			if (!horse || !horse->IsActor()) return false;
+			auto token = RideContinuation::CapturePlayer(horse);
+			const Config& config = Access::CurrentConfig();
+			if (!HorseMount::MountGroundPoint(horse, config, approachRight, feet, yaw) || !RideContinuation::CurrentPlayer(token)) return false;
+			auto move = HorseBoarding::Current(horse->refID);
+			if (HorseBoarding::AuthoredExit(move)) {
+				float heading = horse->rotation.z + config.mountRiderYaw * .0174532925f;
+				HorseBoarding::ExitPoint(move, approachRight, heading, feet);
+				if (move == HorseBoarding::Move::Jog) yaw = heading;
+			}
+			auto* pc = PlayerCharacter::GetSingleton();
+			feet.z = pc ? AiRideEnd::StandHeight(pc, horse, feet.x, feet.y, feet.z) : feet.z + 20.f;
+			return RideContinuation::CurrentPlayer(token);
+		}
+
+		float BeginHorseExitClip()
+		{
+			exitCameraHorse = 0;
+			const auto id = Access::ReadRide().vehicleID;
+			float duration = HorseMount::BeginDismountClip();
+			if (!(duration > 0) || !id || Access::ReadRide().vehicleID != id) return duration;
+			auto* horse = ResolveVehicleRef(id);
 			NiVector3 feet;
 			float yaw = 0;
-			standingExitValid = veh && veh->IsActor() && HorseMount::MountGroundPoint(veh, Access::CurrentConfig(),
-				approachRight, feet, yaw);
-			if (standingExitValid) {
+			if (HorseLanding(horse, feet, yaw)) {
+				exitCameraLanding = {feet.x - horse->position.x, feet.y - horse->position.y, feet.z - horse->position.z};
+				exitCameraHorse = id;
+			}
+			return duration;
+		}
+
+		float HorseExitPhase(UInt32 id, NiVector3& landing)
+		{
+			if (!id || id != exitCameraHorse) return 0;
+			landing = exitCameraLanding;
+			return exitCameraPhase;
+		}
+
+		bool UpdateHorseExit(State& state, float dt)
+		{
+			const auto id = state.vehicleID;
+			auto stillExiting = [&]() {
+				return state.phase == 6 && state.vehicleID == id;
+			};
+			if (state.timer < 0) {
+				auto* horse = ResolveVehicleRef(id);
+				auto token = RideContinuation::CapturePlayer(horse);
+				if (HorseBoarding::CheckDismount(horse, approachRight, false, dt)
+					|| !stillExiting() || (horse && !RideContinuation::CurrentPlayer(token))) return false;
+				if (HorseBoarding::Current(id) == HorseBoarding::Move::Cancelled) {
+					HorseExitLeanTrace::Cancel();
+					HorseBoarding::Reset();
+					HorseTethers::CancelPending(id);
+					exitCameraHorse = 0;
+					exitCameraPhase = 0;
+					standingExitValid = false;
+					state.phase = 0;
+					state.timer = 0;
+					state.acted = false;
+					return false;
+				}
+				float seconds = horse ? BeginHorseExitClip() : 0;
+				if (!stillExiting() || (horse && !RideContinuation::CurrentPlayer(token))) return false;
+				state.timer = seconds;
+				if (seconds > 0) return false;
+			}
+			if (state.timer > 0) {
+				auto end = HorseBoarding::AdvanceExit(id, HorseMount::ExitClipPhase(), state.timer, dt, exitCameraPhase);
+				if (end == HorseBoarding::ClipEnd::Playing) return false;
+				if (end == HorseBoarding::ClipEnd::Ordinary) {
+					exitCameraHorse = 0;
+					exitCameraPhase = 0;
+					state.timer = -1.f;
+					return false;
+				}
+			}
+			auto* horse = ResolveVehicleRef(id);
+			auto token = RideContinuation::CapturePlayer(horse);
+			NiVector3 feet;
+			float yaw = 0;
+			bool landed = HorseLanding(horse, feet, yaw);
+			if (!stillExiting() || (horse && !RideContinuation::CurrentPlayer(token))) return false;
+			exitCameraPhase = 1.f;
+			standingExitValid = landed;
+			if (landed) {
 				standingExit = feet;
-				standingExit.z += 20.0f;
 				standingExitYaw = yaw;
 			}
 			Log("dismount clip done, exit %s", standingExitValid ? "at the standing point" : "at the profile offset");
 			state.phase = 2;
 			state.timer = 0;
 			state.acted = false;
-			return;
+			return true;
 		}
 
 	bool FromRight() { return approachRight; }
 	float StandingExitYaw() { return standingExitYaw; }
-	void SuspendApproach() { approachWalk = approachInPlace = false; }
+	void SuspendApproach()
+	{
+		FinishApproach();
+	}
 	void ResetRequest()
 	{
+		HorseBoarding::Reset();
+		HorseJogLanding::Reset();
 		rightRequest = RightRequest();
 		idleRequest = IdleRequest();
 	}
@@ -587,6 +809,10 @@ namespace Drivables::RideTransition
 	}
 	void FinishApproach()
 	{
+		HorseWalkingCollision::SetApproachHorse(0);
+		approachHorseInput = false;
+		approachHorseStopped = false;
+		approachHorseAlign = false;
 		approachWalk = false;
 		approachInPlace = false;
 		approachLastDistance = -1;

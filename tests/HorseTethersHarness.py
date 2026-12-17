@@ -1,6 +1,7 @@
 """Replay tether ownership, placement and cosave transitions before/after extraction."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import re
 import subprocess
 
 root = Path(__file__).resolve().parents[1]
@@ -61,6 +62,8 @@ void CancelPending(UInt32 id){if(s_pendingHorseTether.horseRefID==id)s_pendingHo
 
 fixture = r'''
 #include "drivables/HorseIdlePolicy.h"
+#include "drivables/MountNoun.h"
+namespace MountNoun=Drivables::MountNoun;
 #include "audio/ContextActionAudio.h"
 
 namespace ContextActionAudio=Drivables::ContextActionAudio;
@@ -86,7 +89,8 @@ struct NiAVObject{
     void SetHidden(bool hidden){if(hidden)m_flags|=1;else m_flags&=~1u;}
 };
 using NiNode=NiAVObject;
-struct TESForm{UInt32 refID=0,typeID=1;bool actor=false;bool IsActor(){return actor;}};
+constexpr UInt32 kFormType_TESObjectREFR=1,kFormType_TESObjectACTI=2,kFormType_BGSListForm=3;
+struct TESForm{UInt32 refID=0,typeID=1;bool actor=false;bool IsActor(){return actor;}bool GetIsReference(){return actor||typeID==kFormType_TESObjectREFR;}};
 struct TESObjectCELL;
 struct TESObjectREFR:TESForm{
     TESForm* baseForm=nullptr;TESObjectCELL* parentCell=nullptr;NiNode* node=nullptr;
@@ -108,7 +112,6 @@ struct TESObjectCELL{bool interior=false;RefList objectList;int locked=0;bool Is
 struct GridCellArray{UInt32 gridSize=0;TESObjectCELL**gridCells=nullptr;};
 struct TES{GridCellArray*gridCellArray=nullptr;static TES*GetSingleton();};
 struct DataHandler{static DataHandler*GetSingleton();};
-constexpr UInt32 kFormType_TESObjectREFR=1,kFormType_TESObjectACTI=2,kFormType_BGSListForm=3;
 struct BGSListForm:TESForm{struct{struct Iterator{explicit operator bool(){return false;}void operator++(){}TESForm*Get(){return nullptr;}};Iterator Begin(){return{};}}list;};
 static TES world;static DataHandler data;static bool dataAvailable=true;
 TES*TES::GetSingleton(){return &world;}DataHandler*DataHandler::GetSingleton(){return dataAvailable?&data:nullptr;}
@@ -139,20 +142,22 @@ static void SetVehicleLifeState(Actor*h,UInt32 state){Event(8,h->refID);Hash(sta
 static void PlayOneShotVol(const char*file,float vol,const NiVector3*at){Event(9);for(;*file;++file)Hash((UInt32)(unsigned char)*file);Hash(vol);Hash(at->x);Hash(at->y);Hash(at->z);}
 namespace Drivables::ContextActionAudio {void PlayAt(const NiVector3& at,Cue cue){assert(cue==Cue::Untether);PlayOneShotVol("Data\\Sound\\fx\\drivables\\actions\\untether.wav",.8f,&at);}}
 static void CornerMessage(const char*){Event(10);}
+static const char* MountNounOf(void*){return "horse";}
 namespace HorseAppearance{void SetTetherBridle(Actor*h,bool on){Event(11,h->refID);Hash((UInt32)on);}}
-static bool campEnabled=false,socialBusy=false;static unsigned campSelections=0;static std::function<void()> onIdleStop;
+static bool campEnabled=false,socialBusy=false;static unsigned campSelections=0;static std::function<void()> onIdleStop,onIdlePlay;
 namespace HorseCamp{bool Applies(unsigned){return campEnabled;}float Delay(unsigned,unsigned,bool){return 3;}unsigned char Select(unsigned,unsigned,unsigned char){++campSelections;return HorseIdlePolicy::kLook;}}
 namespace HorseSocial{bool Busy(unsigned){return socialBusy;}}
-namespace HorseVoice{const char* Path(TESObjectREFR*,const char* path,char(&)[260]){return path;}}
+namespace HorseVoice{const char* Path(TESObjectREFR*,const char* path,char(&)[260]){return path;}const char* Route(TESObjectREFR*,const char* path,char(&)[260],bool){return path;}}
 namespace HorseMount{
 bool FeedIdleActive(Actor*h){return h->feed;}
 bool TetherIdleActive(Actor*h){return h->idle;}
 void StopTetherIdle(Actor*h){Event(12,h->refID);h->idle=false;if(onIdleStop)onIdleStop();}
 UInt32 TetherIdleCount(){return idleCount;}
-bool PlayTetherIdle(Actor*h,UInt32 variation){Event(13,h->refID);Hash(variation);h->idle=playWorks;return playWorks;}
+bool PlayTetherIdle(Actor*h,UInt32 variation){Event(13,h->refID);Hash(variation);h->idle=playWorks;if(onIdlePlay)onIdlePlay();return playWorks;}
 float TetherIdleSeconds(UInt32 variation){return 1.0f+variation;}
 }
-namespace CompanionMounts{void LeaderUntethered(UInt32 horse,UInt32 post){Event(14,horse);Hash(post);}}
+static std::function<void()> onLeaderReleased;
+namespace CompanionMounts{void LeaderUntethered(UInt32 horse,UInt32 post){Event(14,horse);Hash(post);if(onLeaderReleased)onLeaderReleased();}}
 namespace Hints{inline void Used(const char*){}}
 namespace SceneQueries{
 struct Context{void*driveBody=nullptr;UInt32 frame=0;bool(*isVehicleBase)(TESForm*)=nullptr;};
@@ -172,6 +177,33 @@ struct NVSESerializationInterface{
     bool ResolveRefID(UInt32 id,UInt32*out){auto i=remap.find(id);if(i!=remap.end()){*out=i->second;return i->second!=0;}*out=id;return id!=0;}
 };
 '''
+
+rest = (root / 'drivables/HorseTetherRest.cpp').read_text()
+commands = (root / 'drivables/HorseCommandRuntime.cpp').read_text()
+rest_fixture = r'''
+#include "drivables/HorseTetherRestPolicy.h"
+namespace HorseTetherRest {
+    std::map<UInt32,HorseTetherRestPolicy::Entry> s_entries;
+    BEGIN_HITCH
+    ANNOUNCE
+}
+'''.replace('BEGIN_HITCH', block(rest, 'void BeginHitch(')).replace('ANNOUNCE', block(rest, 'void NotifyMountOrUntether('))
+
+untether = r'''
+namespace HorseTethers {using ::Release;}
+namespace HorseCommandMenu {enum {kActionUntether};}
+namespace RideContinuation {bool Current(Actor* captured){return LookupForm(1)==captured;}}
+namespace HorseOwnership {
+    unsigned reads=0;
+    const char* DisplayName(Actor* horse){assert(horse==LookupForm(1)&&!horse->IsDeleted());++reads;return "Horse";}
+}
+static void Untether(Actor* horse){
+    auto action=HorseCommandMenu::kActionUntether;
+    auto continuation=horse;
+    UInt32 refID=horse->refID;
+    UNTETHER_COMMAND
+}
+'''.replace('UNTETHER_COMMAND', block(commands, 'if (action == HorseCommandMenu::kActionUntether)'))
 
 driver = r'''
 static void Setup(){
@@ -258,6 +290,11 @@ def native_fixture(source):
     }
     for old, new in replacements.items():
         source = source.replace(old, new)
+    source = re.sub(
+        r'\(\(UInt8\s*\*\s*\(__cdecl\*\)\(UInt8\*, const char\*\)\)\s*kAddr_GetObjectByName\)',
+        'Find',
+        source,
+    )
     assert '__thiscall' not in source and '__cdecl' not in source
     return source
 
@@ -271,15 +308,61 @@ with TemporaryDirectory(prefix='horse-tethers-') as temp:
         for name, source in [('before', baseline().replace(r'hap_horse\\untether.wav', r'actions\\untether.wav').replace('1.0f, &soundAt', '.8f, &soundAt')), ('after', current)]:
             path = temp / (name + '.cpp')
             extra = r"""
+    using namespace HorseTetherRestPolicy;
+    for(bool pending:{false,true}){
+        Setup();
+        auto& rest=HorseTetherRest::s_entries[1];
+        rest={};
+        assert(Attach(1,100,AnySessionDriving,context));
+        for(int i=0;i<49;++i)StepHitched(rest,.5f,10,true);
+        assert(Attach(1,100,AnySessionDriving,context));
+        assert(rest.realSeconds==24.5f);
+        assert(Release(&horses[0]));
+        if(pending){
+            assert(QueuePending(&horses[0],&posts[0]));
+            CompletePending(&horses[0],1,context);
+        }else assert(Attach(1,100,AnySessionDriving,context));
+        assert(Contains(1));
+        auto first=StepHitched(rest,.5f,10+1.f/24,true);
+        assert(!first.fullRest&&!rest.earned&&rest.realSeconds==.5f);
+        assert(StepHitched(rest,.1f,10+2.f/24,true).fullRest);
+        assert(Release(&horses[0]));
+        StepRiding(rest,.5f);
+        assert(Attach(1,100,AnySessionDriving,context));
+        assert(rest.wellRestedRemaining==kWellRestedDurationSeconds-.5f);
+    }
+    for(int mode:{0,1,2}){
+        Setup();
+        assert(Attach(1,100,AnySessionDriving,context));
+        onLeaderReleased=[mode](){
+            if(mode==1)horses[0].present=false;
+            if(mode==2)horses[0].deleted=true;
+        };
+        HorseOwnership::reads=0;
+        Untether(&horses[0]);
+        assert(HorseOwnership::reads==(mode==0?1u:0u));
+        onLeaderReleased={};
+    }
+    Setup();assert(Attach(1,100,AnySessionDriving,context));
+    onIdleStop=[](){s_tetheredHorses.clear();horses[0].present=false;};
+    assert(!Release(&horses[0]));
+    onIdleStop={};
     Setup();campEnabled=true;assert(Attach(1,100,AnySessionDriving,context));
     for(unsigned n=0;n<100;++n)Update(.1f,context);
     assert(campSelections>0);
     auto& row=s_tetheredHorses[1];row.idleRequested=true;horses[0].idle=true;
     socialBusy=true;onIdleStop=[](){s_tetheredHorses.clear();};
-    Update(.1f,context);assert(s_tetheredHorses.empty());onIdleStop={};
+    Update(.1f,context);assert(s_tetheredHorses.empty());onIdleStop={};socialBusy=false;
+    for(bool stop:{false,true}){
+        Setup();assert(Attach(1,100,AnySessionDriving,context));
+        auto& active=s_tetheredHorses[1];active.idleScheduled=true;active.idleRequested=stop;active.idleTimer=0;
+        (stop?onIdleStop:onIdlePlay)=[](){s_tetheredHorses.clear();};
+        UpdateTetheredHorsePresentations(.1f,context);assert(s_tetheredHorses.empty());onIdleStop=onIdlePlay={};
+    }
 """ if name == 'after' else ''
             run_driver = driver[:driver.rfind('}')] + extra + driver[driver.rfind('}'):]
-            path.write_text(fixture + native_fixture(source) + run_driver)
+            command = untether if name == 'after' else ''
+            path.write_text(fixture + rest_fixture + native_fixture(source) + command + run_driver)
             exe = temp / name
             subprocess.run(['g++', '-std=c++17', '-Wno-multichar', '-I', str(root), *flags, str(path), '-o', str(exe)], check=True)
             outputs.append(subprocess.check_output([str(exe)], text=True))

@@ -215,10 +215,12 @@ namespace CarAnim
 
 	bool IsBuiltinDriverPack(const char* id) { return NamedDriver(id) != kPackInvalid; }
 	bool IsBuiltinTransitionPack(const char* id) { return NamedTransition(id) != CarTransitionProfile::kInvalid; }
-	unsigned BuiltinTransitionDoors(const char* id)
+	unsigned BuiltinTransitionClipDoor(const char* id)
 	{
 		const UInt8 index = NamedTransition(id);
-		return index < CarTransitionProfile::kCount ? CarTransitionProfile::kProfiles[index].authoredDoors : 0;
+		if (index >= CarTransitionProfile::kCount) return 0;
+		const auto& profile = CarTransitionProfile::kProfiles[index];
+		return profile.authoredDoors & profile.driverDoor;
 	}
 	bool BuiltinDriverIdlePath(const char* id, char* path, unsigned capacity)
 	{
@@ -434,7 +436,7 @@ namespace CarAnim
 	{
 		if (!actor || !actor->baseProcess) return nullptr;
 		AnimData* animData = actor->baseProcess->GetAnimData();
-		if (!animData || !animData->nSceneRoot) return nullptr;
+		if (!IdleQueue::Live(animData, actor)) return nullptr;
 		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
 		if (actor == (Actor*)pc && animData == pc->animData1stPerson) return nullptr;
 		return animData;
@@ -443,7 +445,7 @@ namespace CarAnim
 	static void RestoreTransitionBlend(Rider& r, AnimData* animData)
 	{
 		if (!r.noBlendHeld) return;
-		if (animData) animData->noBlend = r.savedNoBlend;
+		if (r.idle.Current(animData)) animData->noBlend = r.savedNoBlend;
 		Log("caranim: transition no-blend restored %u",
 			r.savedNoBlend);
 		r.noBlendHeld = false;
@@ -582,11 +584,18 @@ namespace CarAnim
 			form->anim.nifPath.m_data ? form->anim.nifPath.m_data : "?");
 		r.current = form;
 		r.currentLoop = loop;
-		r.requests = 1;
-		r.retry = 0.25f;
+		r.requests = 0;
+		r.retry = 0;
 		r.seenActive = false;
 		r.oneshotCap = loop ? 0 : seconds + 0.75f;
-		animData->PlayIdle(form);
+		if (r.currentLoop && IdleQueue::Playing(animData, form)) {
+			r.seenActive = true;
+			return;
+		}
+		if (!r.idle.Ready(animData, animData->actor)) return;
+		r.requests = 1;
+		r.retry = 0.25f;
+		r.idle.Submit(animData, form);
 	}
 
 	static void Done(Rider& r)
@@ -652,6 +661,8 @@ namespace CarAnim
 			Done(r);
 			return false;
 		}
+		if (!r.idle.Ready(animData, animData->actor)) return false;
+		r.idle.Bind(animData);
 		r.current = form;
 		r.currentLoop = false;
 		r.requests++;
@@ -667,8 +678,7 @@ namespace CarAnim
 				entry.name, r.savedNoBlend);
 		}
 		animData->noBlend = 1;
-		animData->PlayIdle(form);
-		return true;
+		return r.idle.Submit(animData, form);
 	}
 
 	static bool ObserveTransitionStart(Rider& r, AnimData* animData)
@@ -704,8 +714,10 @@ namespace CarAnim
 			StopOurs(animData);
 			if (!Drivables::RideContinuation::Current(continuation)) return;
 		}
+		bool cancel = !started && r.idle.queued.Matches(animData->queuedIdleAnim) && r.idle.queued.form == r.current;
 		r.transition = kTransitionNone;
 		Done(r);
+		if (cancel) r.idle.Withdraw(animData);
 	}
 
 	static void UpdateTransition(Rider& r, Actor* actor, AnimData* animData, float dt)
@@ -732,7 +744,8 @@ namespace CarAnim
 		if (r.transitionStage != kTransitionPlaying
 			&& ObserveTransitionStart(r, animData)) return;
 		if (r.transitionStage == kTransitionWait) {
-			PlayTransition(r, animData);
+			if (r.transitionTime >= kTransitionStartTimeout) FinishTransition(r, animData, false);
+			else PlayTransition(r, animData);
 			return;
 		}
 		if (r.transitionStage == kTransitionPlaying) {
@@ -1007,6 +1020,13 @@ namespace CarAnim
 			}
 			return;
 		}
+		if (r.idle.Bind(animData)) {
+			r.noBlendHeld = false;
+			r.requests = 0;
+			r.seenActive = false;
+			r.retry = 0;
+			if (r.transition) r.transitionStage = kTransitionClear;
+		}
 		if (r.transition) {
 			UpdateTransition(r, actor, animData, dt);
 			return;
@@ -1015,10 +1035,8 @@ namespace CarAnim
 		Advance(r.machine, dt);
 		UInt8 before = r.machine.state;
 
-		bool playingOurs = r.current && animData->idleAnim
-			&& animData->idleAnim->idleForm == r.current;
-		bool queuedOurs = r.current && animData->queuedIdleAnim
-			&& animData->queuedIdleAnim->idleForm == r.current;
+		if (!r.idle.Observe(animData, dt)) return;
+		bool playingOurs = IdleQueue::Playing(animData, r.current);
 		if (playingOurs) {
 			r.seenActive = true;
 			r.everActive = true;
@@ -1030,44 +1048,17 @@ namespace CarAnim
 				&& sequence->cycleType == NiControllerSequence::kCycle_Clamp
 				&& HandoffDue(sequence->lastScaledTime, sequence->beginKeyTime, sequence->endKeyTime))
 				Done(r);
-		}
-		else if (r.current && !queuedOurs) {
-			if (r.currentLoop) {
-				if (r.seenActive || r.requests < 4) {
-					r.retry -= dt;
-					if (r.retry <= 0) {
-						auto continuation = Drivables::RideContinuation::Capture(actor, animData);
-						animData->PlayIdle(r.current);
-						if (!Drivables::RideContinuation::Current(continuation)) return;
-						r.requests++;
-						r.retry = r.seenActive ? 0.05f : 0.25f;
-						if (r.requests <= 4)
-							Log("caranim: retry %s request %u",
-								kStateNames[r.machine.state], r.requests);
-					}
-				}
-			}
-			else if (r.seenActive || r.requests >= 4
-				|| r.machine.stateTime > r.oneshotCap) {
-				Done(r);
-			}
-			else {
-				r.retry -= dt;
-				if (r.retry <= 0) {
-					auto continuation = Drivables::RideContinuation::Capture(actor, animData);
-					animData->PlayIdle(r.current);
-					if (!Drivables::RideContinuation::Current(continuation)) return;
-					r.requests++;
-					r.retry = 0.25f;
-					if (r.requests <= 4)
-						Log("caranim: retry %s request %u",
-							kStateNames[r.machine.state], r.requests);
-				}
-			}
-		}
-		if (r.current && !r.currentLoop && r.seenActive
-			&& r.machine.stateTime > r.oneshotCap)
+		} else if (r.current) r.retry -= dt;
+		bool leaving = animData->idleAnim && animData->idleAnim->idleForm == r.current && animData->idleAnim->agSequence
+			&& animData->idleAnim->agSequence->state == NiControllerSequence::kState_EaseOut;
+		if (r.current && !r.currentLoop && (r.machine.stateTime > r.oneshotCap || (!playingOurs && !leaving && (r.seenActive || (r.requests >= 4 && !animData->queuedIdleAnim && r.retry <= 0))))) {
+			bool pending = r.idle.queued.Matches(animData->queuedIdleAnim) && r.idle.queued.form == r.current;
 			Done(r);
+			if (pending) {
+				r.idle.Withdraw(animData);
+				return;
+			}
+		}
 
 		const Available* available = nullptr;
 		if (r.addonDriver != kInvalidAddon) {
@@ -1083,6 +1074,12 @@ namespace CarAnim
 				if (!Drivables::RideContinuation::Current(continuation)) return;
 			}
 			Play(r, animData, before, d.state, d.group);
+			return;
 		}
+		if (!r.current || playingOurs || leaving || r.retry > 0 || (!r.seenActive && r.requests >= 4)
+			|| !r.idle.Ready(animData, actor)) return;
+		++r.requests;
+		r.retry = r.seenActive ? 0.05f : 0.25f;
+		r.idle.Submit(animData, r.current);
 	}
 }

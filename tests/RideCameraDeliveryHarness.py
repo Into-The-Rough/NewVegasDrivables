@@ -50,12 +50,21 @@ bool s_missileProbeValid=false;
 float s_cameraTraceRemaining=0;
 int s_cameraTraceReason=0, kCameraTraceDismount=1;
 struct { bool controlsHeld=false; } s_cameraTransition;
-struct { bool camExitKeepsLook=false; } s_cfg;
+struct { bool camExitKeepsLook=false,livingMount=false; } s_cfg;
+struct { unsigned vehRefID=42; } s_playerSession;
+struct { bool rememberVehiclePOV=false; } s_cfgGlobal;
+namespace RideViews {
+    int saved=-1;
+    bool EntryThirdPerson(bool fallback) { return saved<0 ? fallback : saved!=0; }
+    void RememberPov(bool third) { saved=third; }
+    void Flush() {}
+}
 float distanceA=0, distanceB=0;
 namespace RiderFirstPerson { void Reset() {} }
 namespace SightView { unsigned resets=0; void Reset() { ++resets; } }
-namespace DrivingCameraClearance { void Reset() {} }
-namespace DrivingCameraHandoff { void Reset() {} }
+namespace DrivingCameraClearance { unsigned lastHorse=0; void HorseExit(unsigned id){lastHorse=id;} void Reset() {} }
+namespace DrivingCameraHandoff { void Reset() {} void FinishRide(unsigned,unsigned) {} }
+unsigned DrivablesFrame(){return 1;}
 namespace HorseLook { int state=0; }
 namespace MissileCamera { void Reset(const char*) {} }
 namespace CameraLookDiagnostics { void End() {} }
@@ -64,13 +73,14 @@ namespace DrivingCameraMotion { void EndFollow() {} }
 void AppendTransitionState(const char*, PlayerCharacter*, void*) {}
 void FlushCameraTrace(const char*) {}
 void RestoreCameraPin() {}
-void SetAngleZ(PlayerCharacter*, float, float, float) {}
+void SetAngleZ(PlayerCharacter* pc, float x, float y, float z) { pc->rotation={x,y,z}; }
 void SetPlayerTransitionCulled(PlayerCharacter* pc, bool culled) {
     auto visibility=VehicleCamera::PlayerVisibilityFor(culled, pc->byte64C);
     pc->worldHidden=visibility.worldHidden;
     pc->firstPersonHidden=visibility.firstPersonHidden;
 }
 #define Log(...) ((void)0)
+void BeginRideCamera(PlayerCharacter* pc, bool preservePov = false);
 '''
 camera_source += block(camera, "\tvoid BeginRideCamera(") + "\n"
 camera_source += block(camera, "\tvoid RestoreCameraState(") + "\n"
@@ -101,6 +111,14 @@ int main() {
         assert(!s_forced3rd);
     }
     assert(SightView::resets==4);
+    for (bool initial : {false,true}) for (bool last : {false,true}) {
+        Reset(initial);s_cfg.livingMount=true;s_savedPlayerRotationValid=true;
+        BeginRideCamera(&player,true);player.byte64C=last;player.rotation={.4f,0,2.7f};
+        RestoreCameraState(&player,VehicleCamera::kNormalExit);
+        assert(player.rotation.x==.4f && player.rotation.z==2.7f && player.byte64C==last);
+        assert(player.calls==0 && !s_povRestoreFrames && DrivingCameraClearance::lastHorse==(last?42u:0u));
+    }
+    s_cfg.livingMount=false;
     for (bool held : {false,true}) {
         Reset(false);
         BeginRideCamera(&player);
@@ -144,6 +162,47 @@ int main() {
     Reset(false);
     BeginRideCamera(nullptr);
     assert(!s_forced3rd && !player.calls);
+    s_cfgGlobal.rememberVehiclePOV=true;
+    for (bool foot : {false,true}) for (bool last : {false,true}) {
+        Reset(foot);
+        RideViews::saved=-1;
+        BeginRideCamera(&player);
+        assert(player.byte64C==foot && player.calls==0);
+        player.byte64C=last;
+        RestoreCameraState(&player, VehicleCamera::kNormalExit);
+        assert(RideViews::saved==last);
+        for (unsigned i=0; i<7; ++i) PumpRestore();
+        assert(player.byte64C==foot);
+        Reset(!last);
+        BeginRideCamera(&player);
+        assert(player.byte64C==last);
+        player.byte64C=!last;
+        RestoreCameraState(&player, VehicleCamera::kWorldReset);
+        assert(RideViews::saved==last);
+        RestoreCameraState(&player, VehicleCamera::kDeath);
+        assert(RideViews::saved==last);
+    }
+    Reset(false);
+    RideViews::saved=true;
+    BeginRideCamera(&player);
+    RestoreCameraState(&player, VehicleCamera::kNormalExit);
+    assert(s_povRestoreFrames);
+    BeginRideCamera(&player);
+    assert(player.byte64C && !s_was3rd && !s_povRestoreFrames);
+    Reset(true);
+    RideViews::saved=false;
+    BeginRideCamera(&player,true);
+    assert(!player.byte64C && !s_forced3rd);
+    s_cfgGlobal.rememberVehiclePOV=false;
+    //horse preservePov keeps the latest explicit perspective through ride and exit
+    for (bool original : {false, true}) for (bool riding : {false, true}) {
+        Reset(original);
+        BeginRideCamera(&player, true);
+        assert(player.byte64C == original && !s_forced3rd && !player.calls);
+        player.byte64C = riding;
+        RestoreCameraState(&player, VehicleCamera::kNormalExit);
+        assert(!s_povRestoreFrames && player.byte64C == riding && !player.calls);
+    }
 }
 '''
 camera_source = "#include <initializer_list>\n" + camera_source

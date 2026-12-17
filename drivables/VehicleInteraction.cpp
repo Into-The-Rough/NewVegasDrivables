@@ -263,6 +263,32 @@ namespace Drivables
 		SetActivatePromptText(refr, text);
 	}
 
+	void UpdateHitchingPostPrompt(TESObjectREFR* ref, const char* horseName)
+	{
+		if (!ref || !horseName || !horseName[0]) return;
+		HUDMainMenu* hud = HUDMainMenu::Get();
+		if (!hud || hud->crosshairRef != ref) return;
+		char prompt[96];
+		snprintf(prompt, sizeof(prompt), "Hitch %s", horseName);
+		char action[128];
+		BuildActivatePromptText(action, sizeof(action), VehicleServicePolicy::kMount,
+			prompt, ref->GetName());
+		SetHudAction(hud->tile09C, action);
+		ClearPromptKeyPrefix(hud->tile09C);
+	}
+
+	void CowboyLassoShowPrompt(TESObjectREFR* target, const char* verb, const char* name)
+	{
+		if (!target || !verb || !verb[0]) return;
+		HUDMainMenu* hud = HUDMainMenu::Get();
+		if (!hud || hud->crosshairRef != target) return;
+		char action[128];
+		BuildActivatePromptText(action, sizeof(action), VehicleServicePolicy::kMount,
+			verb, name && name[0] ? name : target->GetName());
+		SetHudAction(hud->tile09C, action);
+		ClearPromptKeyPrefix(hud->tile09C);
+	}
+
 	void ClearActivatePrompt(TESObjectREFR* refr)
 	{
 		ExtraActivateRef* extra = ((ExtraActivateRef*(__thiscall*)(BaseExtraList*, UInt8))

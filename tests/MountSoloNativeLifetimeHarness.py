@@ -83,7 +83,7 @@ struct NiControllerSequence{
 struct BSAnimGroupSequence:NiControllerSequence{};
 class TESForm{public:char prefix[0xc]={};UInt32 refID=0;};
 class TESObjectREFR:public TESForm{public:
- char beforeRotation[0x24-sizeof(TESForm)]={};NiVector3 rotation,position;
+ char beforeBase[0x20-sizeof(TESForm)]={};TESForm*baseForm=nullptr;NiVector3 rotation,position;
  char tail[0x68-0x3c]={};bool IsActor()const{return IsActorBoundary(this);}
 };
 class BaseProcess{public:
@@ -96,12 +96,12 @@ class Actor:public TESObjectREFR{public:BaseProcess*baseProcess=nullptr;
 };
 class PlayerCharacter:public Actor{public:char beforeFirst[0x690-sizeof(Actor)]={};AnimData*animData1stPerson=nullptr;static PlayerCharacter*GetSingleton();};
 class TESIdleForm:public TESForm{public:char beforeData[0x38-sizeof(TESForm)]={};struct{UInt8 groupFlags=0;UInt8 rest[7]={};}data;};
-class AnimIdle{public:char prefix[0x14]={};UInt32 sequenceID=0;BSAnimGroupSequence*agSequence=nullptr;
+class AnimIdle{public:char prefix[8]={};UInt32 unk08=1,kind=3,unk10=0;UInt32 sequenceID=0;BSAnimGroupSequence*agSequence=nullptr;
  char beforeForm[0x2c-0x18-sizeof(void*)]={};TESIdleForm*idleForm=nullptr;
 };
 struct AnimData{
  enum{kSequence_Movement=1};UInt32 unknown=0;Actor*actor=nullptr;void*nSceneRoot=nullptr;
- char beforeSequences[0xe0-4-2*sizeof(void*)]={};BSAnimGroupSequence*animSequence[8]={};
+ char beforeTeardown[0xcd-4-2*sizeof(void*)]={};UInt8 byte0CD=0;char beforeManager[0xd8-0xce]={};void*controllerMngr=this;BSAnimGroupSequence*animSequence[8]={};
  char beforeIdle[0x124-0xe0-8*sizeof(void*)]={};AnimIdle*idleAnim=nullptr;AnimIdle*queuedIdleAnim=nullptr;
 SDK_PLAY
 SDK_STOP
@@ -118,6 +118,7 @@ static_assert(offsetof(AnimIdle,agSequence)==0x18);
 static_assert(offsetof(AnimIdle,idleForm)==0x2c);
 static_assert(sizeof(UInt32)==4);
 static_assert(sizeof(TESObjectREFR)==0x68);
+static_assert(offsetof(TESObjectREFR,baseForm)==0x20);
 static_assert(offsetof(Actor,baseProcess)==0x68);
 static_assert(offsetof(Actor,isSwimming)==0x14d);
 static_assert(offsetof(PlayerCharacter,animData1stPerson)==0x690);
@@ -138,12 +139,23 @@ struct Sound{UInt32 soundKey=0xFFFFFFFF;};
 #ifdef _MSC_VER
 #include "drivables/Config.h"
 #else
-namespace Drivables{struct Config{float mountRunThreshold=0;bool mountTransitions=true;UInt32 keyHorn=0,keyForward=1,keyRight=2,keyLeft=3;};}
+namespace Drivables{
+ struct Config{
+  float mountRunThreshold=0;
+  bool mountTransitions=true,livingMount=true,horseAppearance=true,mountHornStrikeFront=true;
+  UInt32 keyHorn=0,keyForward=1,keyRight=2,keyLeft=3;
+  char mountHornClip[128]={},mountHornRunClip[128]={};
+  float mountHornStrikeAt=0,mountHornRunStrikeAt=0,mountHornRunSeconds=0;
+ };
+}
 #endif
+namespace Drivables::HorseAppearance { bool IsBase(UInt32 id){return id==900;} }
+PROFILE_ABILITY
 std::vector<std::string> events;
 constexpr bool sharedCleanup=SHARED_CLEANUP;
 void Event(const char*name){events.push_back(name);}
 void Log(const char*,...){Event("log");}
+TESForm horseBase;
 Actor mount,replacementMount;PlayerCharacter rider,replacementRider;
 BaseProcess mountProcess,riderProcess,replacementProcess;
 AnimData mountData,riderData,replacementData,firstData;
@@ -182,6 +194,7 @@ namespace Hints { inline void Used(const char*) {} }
 TOKEN_FUNCTIONS
 }
 IDLE_CLEANUP
+namespace IdleQueue {bool Live(AnimData*d,Actor*a){return d&&a&&d->actor==a&&!d->byte0CD&&d->nSceneRoot&&d->controllerMngr;}bool Available(AnimData*d,Actor*a){return Live(d,a)&&!d->queuedIdleAnim;}}
 namespace HorseMount{
  static TESIdleForm*s_soloForms[kSoloClipCount]={};
  static bool s_soloBuildAttempted=true,s_soloBuildOk=true;
@@ -192,7 +205,7 @@ namespace HorseMount{
 PURE_PIVOT
 HORSE_FUNCTIONS
  float ActionSweepRate(){return 3.5f;}
- float SoloClipSeconds(unsigned clip){assert(clip<kSoloClipCount);return 1.0f+float(clip%3)*0.25f;}
+ float SoloClipSeconds(unsigned clip PROFILE_PARAM){assert(clip<kSoloClipCount);return 1.0f+float(clip%3)*0.25f;}
  float SoloClipSweepDegrees(unsigned clip){return clip==kSoloWalkLeft180?-180.0f:clip==kSoloWalkRight180?180.0f:0;}
  const char*SoloClipName(unsigned){return "clip";}
  const char*LastActionName(){return "pair";}
@@ -285,6 +298,7 @@ void Reset(){
  if(allocatedData){delete allocatedData;allocatedData=nullptr;}
  banks[0]={};banks[1]={};s_cur=&banks[0];s_cycleAPGeneration=10;
  mount={};rider={};replacementMount={};replacementRider={};mountData={};riderData={};replacementData={};firstData={};
+ horseBase.refID=900;mount.baseForm=&horseBase;
  mount.refID=200;rider.refID=20;replacementMount.refID=200;replacementRider.refID=20;
  mount.baseProcess=&mountProcess;rider.baseProcess=&riderProcess;replacementMount.baseProcess=&replacementProcess;replacementRider.baseProcess=&replacementProcess;
  mountProcess.animation=&mountData;riderProcess.animation=&riderData;replacementProcess.animation=&replacementData;
@@ -312,7 +326,7 @@ bool SentinelSame(){
   &&w.livingMountSplashPending==swimSentinel.livingMountSplashPending&&w.livingMountSwimSwitch==swimSentinel.livingMountSwimSwitch;
 }
 void SoloTick(){
- Config cfg;cfg.mountRunThreshold=140;cfg.keyHorn=0;cfg.keyForward=1;cfg.keyRight=2;cfg.keyLeft=3;
+ Config cfg;cfg.livingMount=cfg.horseAppearance=true;cfg.mountRunThreshold=140;BASELINE_KEYS
  LivingMount::State motion;LivingMount::Input command;
  MountSolo::Input in{0,255,0,false,false,true,true,false,false,false,false,0};
  MountSolo::Update(banks[0].solo,&mount,&rider,cfg,motion,command,in,.05f);
@@ -342,6 +356,7 @@ void Valid(){
  Reset();assert(HorseMount::StopSoloClip(nullptr));TESObjectREFR nonactor;assert(HorseMount::StopSoloClip(&nonactor));
  mount.baseProcess=nullptr;assert(HorseMount::StopSoloClip(&mount));Dump("missing animation");
  for(unsigned clip=0;clip<HorseMount::kSoloClipCount;++clip){Reset();mountData.idleAnim=nullptr;mountData.animSequence[0]=nullptr;
+  PROFILE_CLIP
   assert(HorseMount::PlaySoloClip(&mount,clip));assert(playCount==1&&callbackCount==0&&mountData.queuedIdleAnim->idleForm==&idleForms[clip]);
   assert(!HorseMount::PlaySoloClip(&mount,clip));Dump("async solo play");
  }
@@ -413,12 +428,33 @@ def translation(old):
         'static AnimData* HorseAnimData(', 'static bool SequenceActive(',
         'bool SoloClipActive(', 'bool StopSoloClip(', 'bool PlaySoloClip('])
     if not old:
-        bodies = function(horse, 'static bool IsSolo(') + '\n' + bodies
+        horns = horse[horse.index('struct HornForm {'):horse.index('static TESIdleForm* s_deathRiderForms')]
+        slots = horse[horse.index('constexpr UInt32 kSoloFormSlots'):horse.index('bool SoloClipActive(')]
+        bodies = horns + slots + function(horse, 'static bool IsSolo(') + '\n' + function(horse, 'static bool IsHornSlot(') + r"""
+        static TESIdleForm* HornFormFor(const char* path) {
+            for (auto& entry : s_hornForms)
+                if (entry.form && !strcmp(entry.path, path)) return entry.form;
+            return nullptr;
+        }
+        """ + bodies
     token = '\n'.join(function(core, signature) for signature in [
         'RideContinuation::Token RideContinuation::Capture(', 'bool RideContinuation::Current('])
     pivot = '\n'.join(function(horse, signature) for signature in [
         'static void BeginActionStop(', 'bool PivotActive(', 'bool ReleasePivot('])
     out = prefix.replace('PROCESS_SLOTS', '\n'.join(f'virtual void Padding{i}(){{}}' for i in range(0x1b8 // 4)))
+    if old:
+        #compile the replay with its original input bindings and solo API
+        config = read('drivables/Config.h', True).replace('../dynamics/', 'dynamics/')
+        out = out.replace('#include "drivables/Config.h"', config.replace('#pragma once', ''))
+        header = read('drivables/MountSolo.h', True).replace('#include "HorseMount.h"', read('drivables/HorseMount.h', True))
+        header = header.replace('#include "LivingMount.h"', '#include "drivables/LivingMount.h"')
+        out = out.replace('#include "drivables/MountSolo.h"', header.replace('#pragma once', ''))
+        out = out.replace('PROFILE_PARAM', '').replace('PROFILE_ABILITY', '')
+    else:
+        ability = read('drivables/MountAbility.h')
+        checks = [function(ability, 'inline bool ' + name + '(') for name in ('HorseBody', 'Kick', 'HornClip', 'HornRunClip', 'Horn')]
+        out = out.replace('PROFILE_PARAM', ', const Drivables::Config*')
+        out = out.replace('PROFILE_ABILITY', 'namespace Drivables::MountAbility {\n' + '\n'.join(checks) + '\n}')
     for key, value in [('SDK_PLAY', function(sdk, '__forceinline void PlayIdle(')),
                        ('SDK_STOP', function(sdk, '__forceinline void StopIdle(')),
                        ('SDK_BLEND', function(sdk, 'void BlendSequence(')),
@@ -430,7 +466,25 @@ def translation(old):
         out = out.replace(key, value)
     adapted_tests = tests.replace('SWIM_OBSERVE', '' if old else 'MountSwimming::Observe(banks[0].swim,&mount);')
     adapted_tests = adapted_tests.replace('SWIM_ARGUMENTS', '' if old else ',120,false,swimSource,swimLoop,0,0')
-    return out + adapted_tests
+    keys = 'cfg.keyHorn=0;cfg.keyForward=1;cfg.keyRight=2;cfg.keyLeft=3;'
+    adapted_tests = adapted_tests.replace('BASELINE_KEYS', keys if old else '')
+    profile = r"""
+  if(HorseMount::IsHornSlot(clip)){
+   Config config;
+   bool running=clip==HorseMount::kSoloMountHornRun;
+   auto& horn=HorseMount::s_hornForms[running?1:0];
+   snprintf(horn.path,sizeof(horn.path),"%s",running?"run.kf":"idle.kf");
+   snprintf(running?config.mountHornRunClip:config.mountHornClip,sizeof(config.mountHornClip),"%s",running?"run.kf":"idle.kf");
+   horn.form=&idleForms[clip];
+   HorseMount::s_soloForms[clip]=nullptr;
+   assert(!HorseMount::PlaySoloClip(&mount,clip));
+   assert(HorseMount::PlaySoloClip(&mount,clip,&config));
+   assert(playCount==1&&callbackCount==0&&mountData.queuedIdleAnim->idleForm==horn.form);
+   assert(!HorseMount::PlaySoloClip(&mount,clip,&config));
+   continue;
+  }
+"""
+    return out + adapted_tests.replace('PROFILE_CLIP', '' if old else profile)
 
 
 def windows(path):

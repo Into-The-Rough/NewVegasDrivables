@@ -136,6 +136,7 @@ namespace Drivables {
 		return form > 0xFFFFFF ? form : (vehicle->baseForm->refID & 0xFF000000) | form;
 	}
 }
+#include "../drivables/BonnetDebris.h"
 #include "../drivables/BonnetDebris.cpp"
 #include "../drivables/BonnetDamage.h"
 namespace Drivables::LiveryParts {

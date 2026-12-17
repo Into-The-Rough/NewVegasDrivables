@@ -18,8 +18,8 @@ WHEEL_RADII = {"front": 27.55, "rear": 27.02, "cart": 25.21}
 WHEEL_NODES = ("WheelFL", "WheelFR", "WheelRL", "WheelRR", "WheelR2L", "WheelR2R")
 FX_SIDES = ("FL", "FR", "RL", "RR", "R2L", "R2R")
 TEXTURES = {
-	"motor_chariot_cart_d.dds": (b"DXT1", 2048),
-	"motor_chariot_cart_n.dds": (b"DXT5", 2048),
+	"motor_chariot_cart_d.dds": (b"DXT1", 1024),
+	"motor_chariot_cart_n.dds": (b"DXT5", 1024),
 	"motor_chariot_tyres_d.dds": (b"DXT1", 1024),
 	"motor_chariot_tyres_n.dds": (b"DXT5", 1024),
 	"motor_chariot_wood_n.dds": (b"DXT5", 512),
@@ -205,6 +205,46 @@ def check_body(body, conversion, failures):
 DECORATION = ("HeadlightCone", "HeadlampDead", "HeadlampGlow", "RearLamp")
 
 
+def check_instruments(body, failures):
+	if body is None:
+		return set()
+	clusters = [node for node in body.children if node and node.name == b"MotorChariotInstruments"]
+	if len(clusters) != 1 or clusters[0].flags & 1:
+		failures.append("instrument cluster is missing or hidden")
+		return set()
+	cluster = clusters[0]
+	for dial in ("Speed", "Fuel"):
+		prefix = f"Roadscrambler_{dial}"
+		mount = cluster.find(block_name=(prefix + "Mount").encode())
+		pivot = cluster.find(block_name=prefix.encode())
+		face = cluster.find(block_name=(prefix + "Face").encode())
+		needle = cluster.find(block_name=(prefix + "Needle").encode())
+		if not mount or not pivot or not face or not needle or mount not in cluster.children \
+				or pivot not in mount.children or face not in mount.children or needle not in pivot.children:
+			failures.append(f"{dial} is missing its face or movable needle")
+			continue
+		if not pivot.rotation.is_identity() or pivot.controller or not pivot.flags & 1 \
+				or mount.flags & 1 or face.flags & 1 or needle.flags & 1:
+			failures.append(f"{dial} has the wrong rest pose or visibility for the dashboard runtime")
+		if mount.rotation.m_11 < 0.5 or mount.rotation.m_13 > -0.5:
+			failures.append(f"{dial} does not face back and up toward the rider")
+		uvs = face.data.uv_sets[0]
+		verts = face.data.vertices
+		right = min(range(len(verts)), key=lambda i: verts[i].y)
+		top = max(range(len(verts)), key=lambda i: verts[i].z)
+		if uvs[right].u < 0.99 or uvs[top].v > 0.01:
+			failures.append(f"{dial} face is mirrored or upside down")
+		shader = next((prop for prop in face.properties
+			if isinstance(prop, NifFormat.BSShaderPPLightingProperty)), None)
+		texture = f"textures\\drivables\\light_bike_instruments\\{dial.lower()}_worn.dds".encode()
+		if not shader or shader.texture_set.textures[0].lower() != texture:
+			failures.append(f"{dial} uses the wrong scale artwork")
+		tip = max(needle.data.vertices, key=lambda v: v.z)
+		if tip.z < verts[top].z * 0.7 or abs(tip.y) > 0.01 or tip.x >= face.translation.x:
+			failures.append(f"{dial} needle is misaligned or behind the face")
+	return {shape for shape in cluster.tree() if isinstance(shape, NifFormat.NiTriShape)}
+
+
 def check_onebody(onebody, expected_triangles, failures):
 	root = onebody.roots[0] if onebody.roots else None
 	if not isinstance(root, NifFormat.BSFadeNode):
@@ -219,7 +259,7 @@ def check_onebody(onebody, expected_triangles, failures):
 	tyres = []
 	try:
 		rigs = list(selected(root, "motor_chariot"))
-		for wheel, shape, _, prefix in rigs:
+		for wheel, shape, _, prefix, _ in rigs:
 			validate_wheel(wheel, shape, prefix)
 			tyres.append(shape)
 	except (AssertionError, ValueError, StopIteration) as error:
@@ -240,9 +280,10 @@ def check_onebody(onebody, expected_triangles, failures):
 	missing = {"Bip01", "Base", "RotControl", "Body", "SteerFL", "SteerFR", *WHEEL_NODES} - set(nodes)
 	if missing:
 		failures.append("one-body rig nodes absent: " + ", ".join(sorted(missing)))
+	instrument_shapes = check_instruments(nodes.get("Body"), failures)
 	total = sum(block.data.num_triangles for block in onebody.get_global_iterator()
 		if isinstance(block, NifFormat.NiTriShape)
-		and not name_of(block).startswith(DECORATION))
+		and block not in instrument_shapes and not name_of(block).startswith(DECORATION))
 	if total != expected_triangles:
 		failures.append(f"one-body has {total} triangles, expected {expected_triangles}")
 	present = {name_of(block) for block in onebody.get_global_iterator()
@@ -251,6 +292,7 @@ def check_onebody(onebody, expected_triangles, failures):
 			"BrakeLights", "ReverseLights", "EngineSmoke"):
 		if name not in present:
 			failures.append(f"one-body is missing {name}")
+	return sorted(name_of(shape) for shape in instrument_shapes)
 
 
 def check_textures(folder, failures):
@@ -301,7 +343,7 @@ def main():
 			failures.append(f"{label} has unexpected FNV version fields")
 	nodes = check_skeleton(skeleton, failures)
 	geometry, bounds, paths = check_body(body, conversion, failures)
-	check_onebody(onebody, conversion["output_triangles"], failures)
+	instruments = check_onebody(onebody, conversion["output_triangles"], failures)
 	dds = check_textures(args.textures, failures)
 	if conversion.get("source_vertices") != SOURCE_VERTICES \
 			or conversion.get("source_triangles") != SOURCE_TRIANGLES:
@@ -350,6 +392,7 @@ def main():
 		"failures": failures,
 		"skeleton_nodes": sorted(nodes),
 		"geometry": geometry,
+		"instrument_geometry": instruments,
 		"bounds": bounds,
 		"textures": paths,
 		"dds": dds,

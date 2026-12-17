@@ -143,6 +143,17 @@ int main(){
  assert(PlayVehicleAnim(&horse,kFastForwardGroup));
  assert(clips[kFastForwardGroup].lastScaledTime==0 && s_livingMountCarryPending);
  assert(std::fabs(s_livingMountCarryPhase-0.48f)<0.001f);
+ //native playback can restart the same trot sequence during the canter handoff
+ auto& trot=clips[kFastForwardGroup];
+ for(bool enabled : {false,true}) for(bool active : {false,true}){
+  profile.mountRiderPhaseCarry=enabled;
+  trot.state=active?NiControllerSequence::kState_Animating:NiControllerSequence::kState_Inactive;
+  trot.lastScaledTime=.627f;
+  data.animSequence[1]=&trot;data.animGroupIDs[1]=kFastForwardGroup;
+  assert(PlayVehicleAnim(&horse,kFastForwardGroup));
+  assert(s_livingMountCarryPending==(active&&enabled));
+  if(s_livingMountCarryPending)assert(std::fabs(s_livingMountCarryPhase-.627f)<.0001f);
+ }
  //the fall loop cannot lend its phase to the next gait, despite both being loops.
  old={};old.state=NiControllerSequence::kState_Animating;old.lastScaledTime=0.9f;
  data.animSequence[1]=&old;data.animGroupIDs[1]=kJumpLoopGroup;

@@ -31,6 +31,8 @@ namespace Drivables::MountGaitInput
 		HorseGaitPolicy::Caps(config, gaitCaps);
 		bool ladder = HorseGaitPolicy::Enabled(config, enabled) && !mounting && !patting;
 		bool sprintHold = actions.boost;
+		float tapBrake = 0;
+		unsigned activeRung = state.livingMountGait;
 		if (ladder) {
 			//above walking pace a pad's back trigger arrives as brake, not reverse
 			bool rein = actions.throttle <= 0.05f;
@@ -53,19 +55,25 @@ namespace Drivables::MountGaitInput
 				Log("mount: gait %s", kGaitNames[--state.livingMountGait]);
 			if (!back) state.livingMountBackStep = false;
 			if (back && moving && state.livingMountBackHeld < kGaitTap) {
+				//never enter reverse during a downshift tap, but apply immediate check-rein braking
 				actions.reverse = 0;
-				if (rein) actions.brake = 0;
+				tapBrake = slow * 0.45f;
+				if (rein) actions.brake = tapBrake;
 			}
 			state.livingMountBoostDown = boost;
 			state.livingMountBackDown = back;
-			sprintHold = boost && state.livingMountBoostHeld >= kGaitTap;
+			//acknowledge a spur press immediately by opening the next rung (or sprint at gallop)
+			bool spurLead = boost && !rearChord && state.livingMountBoostHeld < kGaitTap;
+			activeRung = spurLead && state.livingMountGait < 3 ? state.livingMountGait + 1 : state.livingMountGait;
+			sprintHold = boost && (state.livingMountBoostHeld >= kGaitTap || (spurLead && state.livingMountGait >= 3));
 		}
+		float brake = actions.brake > actions.handbrake ? actions.brake : actions.handbrake;
+		if (tapBrake > brake) brake = tapBrake;
 		LivingMount::Input command = {
 			actions.throttle, actions.reverse,
-			actions.brake > actions.handbrake ? actions.brake : actions.handbrake,
-			steer, sprintHold, false
-		};
-		command.cap = ladder && !sprintHold ? gaitCaps[state.livingMountGait] : 0;
+			brake,
+			steer, sprintHold, false};
+		command.cap = ladder && !sprintHold ? gaitCaps[activeRung] : 0;
 		return command;
 	}
 }

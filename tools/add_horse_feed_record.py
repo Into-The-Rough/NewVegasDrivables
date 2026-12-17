@@ -22,7 +22,7 @@ def horse_feed_record():
 		"subrecords": [
 			{"type": "EDID", "text": f"{EDITOR_ID}\u0000"},
 			{"type": "OBND", "hex": "fcfff8fffdff030008000400"},
-			{"type": "FULL", "text": "Horse Feed\u0000"},
+			{"type": "FULL", "text": "Livestock Feed\u0000"},
 			{"type": "MODL", "text": "landscape\\plants\\Maize_HealthyPDrop.NIF\u0000"},
 			{"type": "ICON", "text": "interface\\icons\\pipboyimages\\items\\items_fresh_maize.dds\u0000"},
 			{"type": "DATA", "hex": "050000000000003f"},

@@ -102,8 +102,8 @@ def main():
 	subs = subrecords(record(esp_data, b"STAT", FORM_ID))
 	if one(subs, b"EDID") != b"DrvStuntRamp\0":
 		raise RuntimeError("stunt ramp EDID is wrong")
-	if one(subs, b"FULL") != b"Wooden Stunt Ramp\0":
-		raise RuntimeError("stunt ramp name is wrong")
+	if b"FULL" in subs:
+		raise RuntimeError("STAT records must not carry FULL")
 	if one(subs, b"OBND") != struct.pack("<6h", -347, -1432, 0, 347, 0, 306):
 		raise RuntimeError("stunt ramp OBND is wrong")
 	if one(subs, b"MODL") != b"drivables\\stunt_ramp.nif\0":

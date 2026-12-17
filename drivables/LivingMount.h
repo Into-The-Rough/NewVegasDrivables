@@ -325,6 +325,33 @@ namespace LivingMount
 		return Clamp(error / (cone * 0.01745329251994329577f), -1, 1);
 	}
 
+	//softens the 45-degree diagonal-to-lateral intent jump when forward is released while lateral is held
+	inline float StepViewForwardBlend(float& forwardBlend, float forward, float keySteer, float dt)
+	{
+		if (!std::isfinite(forwardBlend)) forwardBlend = 0;
+		float f = std::isfinite(forward) && forward >= 0.05f ? 1.0f : 0;
+		float k = std::isfinite(keySteer) ? Clamp(keySteer, -1, 1) : 0;
+		if (f >= 0.05f) forwardBlend = 1.0f;
+		else if (std::fabs(k) < 0.05f) forwardBlend = 0;
+		else {
+			float step = std::isfinite(dt) && dt > 0 ? dt * 4.0f : 1.0f;
+			forwardBlend = Approach(forwardBlend, 0, step);
+		}
+		return forwardBlend;
+	}
+
+	inline float ViewSteer(float viewYaw, float heading, float forward, float keySteer,
+		float coneDegrees, float& forwardBlend, float dt)
+	{
+		if (!std::isfinite(viewYaw) || !std::isfinite(heading)) return 0;
+		float f = StepViewForwardBlend(forwardBlend, forward, keySteer, dt);
+		float k = std::isfinite(keySteer) ? Clamp(keySteer, -1, 1) : 0;
+		if (f < 0.05f && std::fabs(k) < 0.05f) return 0;
+		float cone = std::isfinite(coneDegrees) && coneDegrees > 1.0f ? coneDegrees : 25.0f;
+		float error = WrapAngle(viewYaw + std::atan2(k, f) - heading);
+		return Clamp(error / (cone * 0.01745329251994329577f), -1, 1);
+	}
+
 	//the view drifts back behind the horse at this rate while the mouse rests, so a
 	//hard turn leaves it trailing by yaw rate over rate and the horse turns in frame
 	constexpr float kViewHoldSeconds = 0.6f;
@@ -414,7 +441,15 @@ namespace LivingMount
 			if (braking > 0) target = 0;
 			float accel = std::isfinite(params.acceleration) && params.acceleration > 0
 				? params.acceleration : 1.0f;
-			float step = accel * (1.0f + (kBrakeDecelerationScale - 1.0f) * braking) * frameTime;
+			float rateScale = 1.0f;
+			if (braking > 0.05f) {
+				bool hardStop = braking >= 0.9f && canterEnabled && state.speed > canterThreshold;
+				float maxBrakeScale = hardStop ? 3.6f : kBrakeDecelerationScale;
+				rateScale = 1.0f + (maxBrakeScale - 1.0f) * braking;
+			} else if (target == 0 && runEnabled && std::fabs(state.speed) > runThreshold) {
+				rateScale = 0.72f;
+			}
+			float step = accel * rateScale * frameTime;
 			state.speed = Approach(state.speed, target, step);
 		}
 		bool turnInPlace = std::fabs(state.speed) <= 0.5f
@@ -436,7 +471,10 @@ namespace LivingMount
 			float targetRate = Clamp(steerInput, -1, 1) * pivotRate;
 			bool building = std::fabs(targetRate) > std::fabs(state.yawRate)
 				&& targetRate * state.yawRate >= 0;
-			float slew = pivotRate * frameTime / (building ? attack : release);
+			bool reversing = targetRate * state.yawRate < 0;
+			float slewTime = building ? attack : reversing ? release * 0.5f
+														   : release;
+			float slew = pivotRate * frameTime / slewTime;
 			state.yawRate = Approach(state.yawRate, targetRate, slew);
 			state.heading = WrapAngle(state.heading
 				+ state.yawRate * degreesToRadians * frameTime);
@@ -460,9 +498,11 @@ namespace LivingMount
 				? Clamp(steerInput, -1, 1) * rateCap : 0;
 			bool building = std::fabs(targetRate) > std::fabs(state.yawRate)
 				&& targetRate * state.yawRate >= 0;
-			//the slew is a share of the gait's own cap, so a gallop takes the same
-			//seconds to reach its wide turn as a walk takes to reach its tight one
-			float slew = rateCap * frameTime / (building ? attack : release);
+			bool reversing = targetRate * state.yawRate < 0;
+			//the slew is a share of the gait's own cap; counter-steering reverses twice as fast
+			float slewTime = building ? attack : reversing ? release * 0.5f
+														   : release;
+			float slew = rateCap * frameTime / slewTime;
 			state.yawRate = Approach(state.yawRate, targetRate, slew);
 			if (std::isfinite(input.sweepYaw) && input.sweepYaw != 0)
 				state.yawRate = input.sweepYaw;

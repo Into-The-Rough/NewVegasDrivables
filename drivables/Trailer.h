@@ -25,6 +25,7 @@ namespace Drivables::Trailer
 	void Save(NVSESerializationInterface* ser);
 	void Load(NVSESerializationInterface* ser, UInt32 version, UInt32 length);
 	bool IsHitched(UInt32 refID);
+	bool UncouplePair(UInt32 refID, const char* reason);
 	//a trailer sits behind the driven car within hitching reach, for the hint card
 	bool NearTrailer();
 	//the car's command wheel drops the trailer where it stands

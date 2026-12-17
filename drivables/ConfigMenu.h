@@ -26,6 +26,7 @@ namespace Drivables::ConfigMenu
 	void Init(UInt32 toggleKey, float stickDeadzone);
 	void RequestOpen();
 	void RequestRaceSetup();
+	void RequestHorseRename(UInt32 refID);
 	bool UpdateInput();
 	void ProcessPending();
 	void QueueRender(bool loadingScreen);

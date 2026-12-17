@@ -100,7 +100,14 @@ namespace Drivables::RoadSupportRuntime
 					Log("hk: rejected parked height handoff, invalid ride %.1f/%.1f",
 						rideF, rideR);
 				}
+				float mountLift = 0;
 				if (planeValid) {
+					//rolling tyres measure from the hull origin, a floating mount is above both springs' travel
+					if (c.motorcycle && c.bicycle && c.supportRide && c.havokDrive && !c.hoverBike
+						&& !state.datum.settled && planeRide > c.travelF && planeRide > c.travelR) {
+						mountLift = planeRide;
+						planeRide = 0;
+					}
 					Log("sim: coupled ride plane %.1f from %.1f/%.1f", planeRide, rideF, rideR);
 					rideF = rideR = planeRide;
 				}
@@ -124,7 +131,7 @@ namespace Drivables::RoadSupportRuntime
 				else if (calibrationPitch < -0.80f) calibrationPitch = -0.80f;
 				if (calibrationRoll > 0.80f) calibrationRoll = 0.80f;
 				else if (calibrationRoll < -0.80f) calibrationRoll = -0.80f;
-				float hov = MountSuspension::RestHover(mount, veh, c, gc);
+				float hov = MountSuspension::RestHover(mount, veh, c, gc) - mountLift;
 				if (c.havokDrive) {
 					if (UsesSuspensionContactAuthority(c) || mount.restingWheelPose) mount.hkRigDrop = 0;
 					else {

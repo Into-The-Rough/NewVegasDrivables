@@ -180,17 +180,42 @@ int main(int argc,char** argv)
 {
 	std::setvbuf(stdout,nullptr,_IONBF,0);
 	assert(argc==2);
-	std::ifstream input(argv[1],std::ios::binary);
-	uint32_t n,t;NiBound bound;
-	input.read((char*)&n,4);input.read((char*)&t,4);input.read((char*)&bound,sizeof(bound));
-	auto base=NiTriShapeData::Create(n,Ni_Alloc<NiVector3>(n),Ni_Alloc<NiVector3>(n*3),nullptr,Ni_Alloc<NiPoint2>(n),t,Ni_Alloc<NiTriangle>(t),1,0x1000);
-	base->bounds=bound;
-	input.read((char*)base->vertices,n*sizeof(NiVector3));input.read((char*)base->normals,n*3*sizeof(NiVector3));
-	input.read((char*)base->triangles,t*sizeof(NiTriangle));assert(input);
-	std::memset(base->uvCoords,0,n*sizeof(NiPoint2));
+	const auto* profile = BodyDent::GetProfile(BodyDent::kPatrolProfile);
+	assert(profile && profile->count == 2);
+	auto readPart = [&](unsigned index) {
+		std::string stem = std::string(argv[1]) + "/" + profile->name + "-" + std::to_string(index);
+		std::ifstream input(stem + ".bin", std::ios::binary);
+		uint32_t n = 0, t = 0;
+		NiBound bound;
+		input.read((char*)&n, sizeof(n));
+		input.read((char*)&t, sizeof(t));
+		input.read((char*)&bound, sizeof(bound));
+		assert(input && n == profile->parts[index].vertices && t == profile->parts[index].triangles);
+		auto data = NiTriShapeData::Create(n, Ni_Alloc<NiVector3>(n), Ni_Alloc<NiVector3>(n * 3), nullptr,
+			Ni_Alloc<NiPoint2>(n), t, Ni_Alloc<NiTriangle>(t), 1, 0x1000);
+		data->bounds = bound;
+		input.read((char*)data->vertices, n * sizeof(NiVector3));
+		input.read((char*)data->normals, n * 3 * sizeof(NiVector3));
+		input.read((char*)data->triangles, t * sizeof(NiTriangle));
+		assert(input);
+		std::memset(data->uvCoords, 0, n * sizeof(NiPoint2));
+		return data;
+	};
+	auto base = readPart(0);
+	auto dirt = readPart(1);
+	unsigned n = base->numVertices;
 	{
-		NiNode first,second,reloaded;
-		first.shape.SetGeometryData(base);second.shape.SetGeometryData(base);reloaded.shape.SetGeometryData(base);
+		NiNode first, second, reloaded;
+		NiTriShape firstDirt, secondDirt, reloadedDirt;
+		auto bind = [&](NiNode& root, NiTriShape& layer) {
+			root.parts[profile->parts[0].name] = &root.shape;
+			root.parts[profile->parts[1].name] = &layer;
+			root.shape.SetGeometryData(base);
+			layer.SetGeometryData(dirt);
+		};
+		bind(first, firstDirt);
+		bind(second, secondDirt);
+		bind(reloaded, reloadedDirt);
 		TESObjectREFR ref;ref.refID=1;ref.root=&first;forms[1]=&ref;
 		using namespace Drivables::BodyDeformation;
 		uintptr_t otherBody=102;
@@ -212,18 +237,19 @@ int main(int argc,char** argv)
 		TESObjectREFR recycled;recycled.refID=ref.refID;recycled.root=&first;
 		assert(!HiddenHeadlamps(&recycled));
 		auto privateData=first.shape.geometryData;
-		assert(privateData!=base && second.shape.geometryData==base && models==2);
+		assert(firstDirt.geometryData != dirt && secondDirt.geometryData == dirt);
+		assert(privateData!=base && second.shape.geometryData==base && models==4);
 		assert(privateData->vertices!=base->vertices && privateData->normals!=base->normals && privateData->uvCoords!=base->uvCoords);
 		//a second panel dent publishes new private data and releases the first copy
-		now+=800;impact(175,-68,40,1,0);Update();assert(models==2 && first.shape.geometryData!=privateData);
-		Repair(ref.refID);assert(first.shape.geometryData==base && allocations==pristine && models==1);
+		now+=800;impact(175,-68,40,1,0);Update();assert(models==4 && first.shape.geometryData!=privateData);
+		Repair(ref.refID);assert(first.shape.geometryData==base && allocations==pristine && models==2);
 		assert(!HiddenHeadlamps(&ref) && hiddenLamps==0);
-		for(unsigned fail=1;fail<=4;++fail){failAllocation=fail;dent();assert(first.shape.geometryData==base && allocations==pristine);}failAllocation=0;
+		for(unsigned fail=1;fail<=8;++fail){failAllocation=fail;dent();assert(first.shape.geometryData==base && allocations==pristine);}failAllocation=0;
 		base->additionalData=base;dent();assert(first.shape.geometryData==base);base->additionalData=nullptr;
 		dent();assert(first.shape.geometryData!=base);ref.root=&reloaded;Repair(ref.refID);assert(reloaded.shape.geometryData==base);
-		first.shape.SetGeometryData(base);assert(models==1);
-		ref.root=&first;dent();assert(HiddenHeadlamps(&ref)==1);first.shape.SetGeometryData(base);assert(!HiddenHeadlamps(&ref));
-		Reset();assert(first.shape.geometryData==base && models==1 && hiddenLamps==0);
+		bind(first, firstDirt);assert(models==2);
+		ref.root=&first;dent();assert(HiddenHeadlamps(&ref)==1);bind(first, firstDirt);assert(!HiddenHeadlamps(&ref));
+		Reset();assert(first.shape.geometryData==base && models==2 && hiddenLamps==0);
 		dent();assert(first.shape.geometryData!=base);Reset();assert(first.shape.geometryData==base && allocations==pristine);
 		now+=800;impact(175,68,40,1,0);Reset();Update();assert(first.shape.geometryData==base);
 		now+=800;impact(175,68,40,1,0);ref.deleted=true;Update();ref.deleted=false;assert(first.shape.geometryData==base);
@@ -262,7 +288,7 @@ int main(int argc,char** argv)
 			}
 		}
 		assert(totalPeak>20 && totalPeak<=24);
-		Repair(1);assert(allocations==pristine && models==1);
+		Repair(1);assert(allocations==pristine && models==2);
 		struct Recorded {float x,y,z,nx,ny,speed,oldPeak;unsigned tick,other;};
 		const Recorded recorded[] = {
 			{186.3f,-61.7f,104,1,0,11.30f,3.71f,60998125,0x1C323A00},
@@ -302,32 +328,32 @@ int main(int argc,char** argv)
 		}
 		std::printf("recorded sequence total crush %.2f gu\n",totalPeak);
 		assert(totalPeak>20 && totalPeak<=24);
-		Repair(ref.refID);assert(allocations==pristine && models==1);
+		Repair(ref.refID);assert(allocations==pristine && models==2);
 		dent();auto carried=first.shape.geometryData;
 		Rebind(&ref);Update();assert(first.shape.geometryData==carried);
 		ref.root=&reloaded;assert(!HiddenHeadlamps(&ref));Rebind(&ref);Update();
-		assert(reloaded.shape.geometryData==carried && allocations==pristine+4 && models==2);
+		assert(reloaded.shape.geometryData==carried && allocations==pristine+8 && models==4);
 		assert(HiddenHeadlamps(&ref)==1 && hiddenLamps==1);
 		Repair(ref.refID);assert(reloaded.shape.geometryData==base && hiddenLamps==0 && !HiddenHeadlamps(&ref));
-		first.shape.SetGeometryData(base);ref.root=&first;assert(models==1);
+		bind(first, firstDirt);ref.root=&first;assert(models==2);
 		unsigned copiedVertices=0;float copiedPeak=0,copiedTotal=0;bool copiedLimited=false;
 		auto fresh=Build(base,base,BodyDent::Trial(0),copiedVertices,copiedPeak,copiedTotal,copiedLimited);
 		assert(fresh);reloaded.shape.SetGeometryData(fresh);
 		dent();carried=first.shape.geometryData;ref.root=&reloaded;Rebind(&ref);Update();
 		assert(reloaded.shape.geometryData==carried);
 		Repair(ref.refID);assert(reloaded.shape.geometryData==fresh);
-		first.shape.SetGeometryData(base);reloaded.shape.SetGeometryData(base);ref.root=&first;
+		bind(first, firstDirt);reloaded.shape.SetGeometryData(base);ref.root=&first;
 		dent();carried=first.shape.geometryData;assert(carried!=base);
 		auto different=Build(base,base,BodyDent::Trial(.5f),copiedVertices,copiedPeak,copiedTotal,copiedLimited);
 		assert(different);reloaded.shape.SetGeometryData(different);
 		ref.root=&reloaded;Rebind(&ref);Update();assert(reloaded.shape.geometryData==different);
 		Reset();assert(reloaded.shape.geometryData==different);
-		first.shape.SetGeometryData(base);reloaded.shape.SetGeometryData(base);ref.root=&first;
-		assert(models==1 && allocations==pristine);
+		bind(first, firstDirt);reloaded.shape.SetGeometryData(base);ref.root=&first;
+		assert(models==2 && allocations==pristine);
 		dent();assert(first.shape.geometryData!=base);ref.root=&reloaded;Rebind(&ref);Repair(ref.refID);Update();
-		assert(reloaded.shape.geometryData==base);first.shape.SetGeometryData(base);ref.root=&first;
+		assert(reloaded.shape.geometryData==base);bind(first, firstDirt);ref.root=&first;
 		dent();assert(first.shape.geometryData!=base);ref.root=&reloaded;reloaded.supported=false;Rebind(&ref);Update();
-		first.shape.SetGeometryData(base);assert(models==1 && allocations==pristine);
+		bind(first, firstDirt);assert(models==2 && allocations==pristine);
 		Rebind(&ref);Update();assert(reloaded.shape.geometryData==base);
 		reloaded.supported=true;ref.root=&first;
 		BodyDent::Field field=BodyDent::Trial(1);

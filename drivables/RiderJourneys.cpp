@@ -58,7 +58,7 @@ namespace Drivables::RiderJourneys
 		const char* loggedReason = nullptr;
 		float retry = 0, navigationLog = 0;
 		unsigned riderSignature = 0;
-		bool interrupted = false, expectedEnd = false;
+		bool interrupted = false, expectedEnd = false, restoreStops = false;
 		//blocked on this leg it has already turned for the stop it left
 		bool turnedBack = false;
 		//stopped where loaded ground ends, it waits there to be let go
@@ -390,16 +390,12 @@ namespace Drivables::RiderJourneys
 		s_loaded = true;
 		JourneyDetour::Reset();
 		JourneyPilot::Reset();
-		PlayerCharacter* player = PlayerCharacter::GetSingleton();
-		unsigned world = player && player->parentCell && player->parentCell->worldSpace ? player->parentCell->worldSpace->refID : 0;
 		for (Journey& j : s_journeys) {
 			j = {};
-			if (!JourneyLedger::Read(Index(j), j.trip)) { j.trip = {}; continue; }
-			if (!world) world = j.trip.world;
-		}
-		unsigned loadedWorld = JourneyContent::Load(world).world;
-		for (Journey& j : s_journeys) {
-			if (!JourneyLedger::Valid(j.trip)) continue;
+			if (!JourneyLedger::Read(Index(j), j.trip)) {
+				j.trip = {};
+				continue;
+			}
 			j.bike = JourneyPair::Capture(j.trip.vehicle, j.trip.vehicleBase);
 			j.rider = JourneyPair::Rider(j.trip.rider);
 			if (j.rider.base && j.rider.base != j.trip.riderBase) {
@@ -413,15 +409,7 @@ namespace Drivables::RiderJourneys
 				if (Rider(j)) TrafficLeftovers::Add(j.trip.rider, TrafficLeftovers::kLeftover, false, j.trip.vehicle);
 				continue;
 			}
-			//journeys in another world wait for the player to come back to it
-			if (j.trip.world != loadedWorld) continue;
-			if (!JourneyContent::Roads(j.trip.trip).valid || JourneyContent::Roads(j.trip.trip).quest != j.trip.quest) {
-				Log("journey: saved trip %u is not in the installed content", j.trip.trip);
-				j.trip.stage = Stage::Finished; Store(j);
-				continue;
-			}
-			if (!Bike(j) || !Rider(j)) Finish(j, "saved pair unavailable");
-			else if (!PlaceStops(j, Content(j))) Finish(j, "saved trip stops unavailable");
+			j.restoreStops = true;
 		}
 	}
 	bool Owns(unsigned vehicle) { return ByVehicle(vehicle) != nullptr; }
@@ -487,6 +475,7 @@ namespace Drivables::RiderJourneys
 	{
 		DriveActions out; out.analogueSteer = true; out.brake = 1;
 		Journey* found = vehicle ? ByVehicle(vehicle->refID) : nullptr;
+		if (found && (found->restoreStops || !InWorld(PlayerCharacter::GetSingleton(), found->trip.world))) return out;
 		if (found && Active(*found) && found->trip.stage == Stage::Parking && !found->trip.suspended && found->nudge > 0) {
 			found->nudge -= dt;
 			out.brake = 0;
@@ -1087,7 +1076,8 @@ namespace Drivables::RiderJourneys
 		JourneyDetour::Update(dt);
 		PlayerCharacter* player = PlayerCharacter::GetSingleton();
 		if (!player) return;
-		unsigned loadedWorld = JourneyContent::Load(0).world;
+		//the legacy catalogue reports the Mojave even when selected from another world
+		unsigned world = player->parentCell && player->parentCell->worldSpace ? player->parentCell->worldSpace->refID : 0;
 		GameTimeGlobals* time = GameTimeGlobals::Get();
 		double elapsed = time && time->daysPassed && time->timeScale
 			? s_clock.Step(dt, time->daysPassed->data, time->timeScale->data) : dt;
@@ -1096,9 +1086,26 @@ namespace Drivables::RiderJourneys
 		bool poll = s_poll <= 0;
 		if (poll) s_poll = .25f;
 		for (Journey& j : s_journeys) {
-			if (!Active(j) || j.trip.world != loadedWorld) continue;
-			JourneyContent::Catalogue line = JourneyContent::Load(0, j.trip.quest);
+			if (!Active(j) || j.trip.world != world) continue;
+			JourneyContent::Catalogue line = JourneyContent::Load(world, j.trip.quest);
+			unsigned generation = s_generation;
+			if (j.restoreStops) {
+				j.restoreStops = false;
+				const auto& content = Content(j);
+				if (!content.valid || content.quest != j.trip.quest || content.world != world) {
+					Log("journey: saved trip %u is not in the installed content", j.trip.trip);
+					j.trip.stage = Stage::Finished;
+					Store(j);
+					continue;
+				}
+				if (!Bike(j) || !Rider(j)) Finish(j, "saved pair unavailable");
+				else if (!PlaceStops(j, content) && generation == s_generation) Finish(j, "saved trip stops unavailable");
+				if (generation != s_generation) return;
+				if (!Active(j)) continue;
+				Log("journey: restored trip %u stage %u", j.trip.trip, unsigned(j.trip.stage));
+			}
 			UpdateOne(j, dt, elapsed, poll, player, line);
+			if (generation != s_generation) return;
 		}
 		if (poll) s_polled = 0;
 	}
@@ -1168,7 +1175,7 @@ namespace Drivables::RiderJourneys
 		const char* full = nullptr;
 		if (!development && !Room(&full)) return refuse(kCapacity, full);
 		if (!FreeSlot()) return refuse(kCapacity, "Every journey slot is taken.");
-		if (!Takes(vehicleBase)) return refuse(kTransient, "The selected vehicle is not a supported bicycle, motorcycle or horse.");
+		if (!Takes(vehicleBase)) return refuse(kTransient, "The selected vehicle is not a supported bicycle, motorcycle or mount.");
 		if (!RideShares::RideAllowed(vehicleBase->refID)) return refuse(kSession, "Its ride is turned off in the F10 ride mix.");
 		if (riderBase->typeID != kFormType_TESNPC && riderBase->typeID != kFormType_TESLevCharacter)
 			return refuse(kTransient, "The rider pool must supply an NPC or a leveled NPC list.");

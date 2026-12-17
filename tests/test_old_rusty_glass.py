@@ -82,6 +82,7 @@ struct NiAVObject {
     const char* GetName(){return name;}
 } root{"root",false,false,{},300},geometries[]={SHAPES};
 NiAVObject beam{"HeadlightConeL",false,false,{},1};
+NiAVObject tint{"KitTint_KitGlass_Left",false,false,{},1};
 bool syntheticResults=false;
 struct Triangle {unsigned shape;NiVector3 a,b,c;} triangles[]={TRIANGLES};
 constexpr unsigned kFormType_TESObjectREFR=1;
@@ -152,7 +153,7 @@ struct NiPick {
             if(nearest<1e20f)storage.push_back({&g,nearest});
         }
         if(syntheticResults){
-            storage.push_back({&beam,1});storage.push_back({nullptr,0});
+            storage.push_back({&tint,0.5f});storage.push_back({&beam,1});storage.push_back({nullptr,0});
             storage.push_back({&beam,std::numeric_limits<float>::quiet_NaN()});
         }
         for(auto& r:storage)results.push_back(&r);
@@ -184,16 +185,33 @@ void reset(){
 }
 Projectile shot(NiVector3 origin,NiVector3 contact){Projectile p;p.position=world(origin);p.vector104=world(contact)-p.position;return p;}
 int main(){
+    constexpr bool reachesRear=REACHES_REAR;
     for(float y:{0.f,1.5707963f,2.565634f})for(float t:{-.17f,0.f,.17f}){
         yaw=y;pitch=t;reset();auto p=shot({300,10,110},{188,10,110});
         impact(&p,world({188,10,110}));assert(shatters==1);
         impact(&p,world({188,10,110}));assert(shatters==1);
-        p=shot({300,10,110},{188,10,110});impact(&p,world({188,10,110}));assert(shatters==1);
+        //a fresh impact through the missing windscreen can reach the rear pane
+        expectedPanel=VehicleGlass::kRear;
+        p=shot({300,10,110},{188,10,110});impact(&p,world({188,10,110}));
+        assert(shatters==(reachesRear?2:1));
+        for(auto& g:geometries){
+            auto bit=VehicleGlass::BitForShape(g.name);
+            if(bit)assert(g.hidden==(bit==VehicleGlass::kPrimary||(reachesRear&&bit==VehicleGlass::kRear)));
+        }
+        p=shot({300,10,110},{188,10,110});impact(&p,world({188,10,110}));
+        assert(shatters==(reachesRear?2:1));
+        expectedPanel=VehicleGlass::kPrimary;
         reset();p=shot({300,10,110},{188,10,110});impact(&p,world({188,10,110}));assert(shatters==1);
     }
     yaw=pitch=0;
     reset();syntheticResults=true;auto beamShot=shot({300,10,110},{188,10,110});
     impact(&beamShot,world({188,10,110}));assert(shatters==1);
+    for(unsigned profile:{HighwaymanBonnet::kProfileLow,DeathCarBonnet::kProfileLow,CorvegaBonnet::kProfileLow,
+                          TruckBonnet::kProfileLow,TruckArmyBonnet::kProfileLow,TruckFireBonnet::kProfileLow}){
+        reset();syntheticResults=true;vehicle.profile=profile|0x2D000000;
+        auto coated=shot({300,10,110},{188,10,110});
+        impact(&coated,world({188,10,110}));assert(shatters==1);
+    }
     for(auto target:{NiVector3(115,25,96),NiVector3(65,10,94),NiVector3(-25,10,145),NiVector3(170,25,70)}){
         reset();auto p=shot(target+NiVector3(0,0,200),target);impact(&p,world(target));assert(shatters==0);
     }
@@ -218,6 +236,7 @@ int main(){
     puts("Old Rusty glass: shipped triangles, skin bounds, bonnet/roof occlusion, yaw/pitch, shatter/repair, effects and callback lifetime PASS");
 }
 '''
+    source=source.replace('REACHES_REAR', 'true' if args.vehicle in ('old_rusty_car','patrol_car') else 'false')
     if args.vehicle=='patrol_car':
         source=source.replace('VehicleGlass::kOldRustyProfile','VehicleGlass::kPatrolProfile').replace('Old Rusty glass','Patrol glass')
     if args.vehicle=='interceptor':

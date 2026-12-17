@@ -15,7 +15,7 @@ hints=flat('drivables/Hints.cpp')
 assert 'boolNoticeSeen(constchar*key){charpath[MAX_PATH];IniPath(path);returnGetPrivateProfileIntA("Notices",key,0,path)!=0;}' in hints
 assert 'WritePrivateProfileStringA("Notices",key,"1",path)' in hints
 menu=flat('drivables/ConfigMenu.cpp')
-assert '(Hints::ChoicePending()||HorseIntroduction::Pending()||Thunderdome::WelcomePending());' in menu
+assert '(Hints::ChoicePending()||HorseIntroduction::Pending()||Thunderdome::WelcomePending()||FeatureGuides::Pending());' in menu
 assert 'elseif(constchar*welcome=Thunderdome::OpenWelcome(s_usingPad)){s_notice.title="WELCOMETOTHETHUNDERDOME";s_notice.body=welcome;' in menu
 assert 's_notice.active=Thunderdome::WelcomeActive;' in menu
 assert 'Thunderdome::WelcomeEnded(end==NoticeEnd::Acknowledged,end==NoticeEnd::Postponed);' in menu

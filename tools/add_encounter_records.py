@@ -175,8 +175,8 @@ def compile_script(form_id, name, seed, refs, extra=()):
 
 #DATA: flags (start game enabled 0x01 | run after reset 0x10), priority, unused, delay seconds
 def quest(form_id, editor_id, full, script_id):
-	return record("QUST", form_id, editor_id, [textsub("EDID", editor_id), textsub("FULL", full),
-		formsub("SCRI", script_id), hexsub("DATA", struct.pack("<BBHf", 0x11, 50, 0, 1.0))])
+	return record("QUST", form_id, editor_id, [textsub("EDID", editor_id), formsub("SCRI", script_id),
+		textsub("FULL", full), hexsub("DATA", struct.pack("<BBHf", 0x11, 50, 0, 1.0))])
 
 
 def form_list(form_id, editor_id, entries):

@@ -18,6 +18,7 @@ end = sdk.index('};', start) + 2
 states = sdk[start:end]
 fixture = r'''
 #include <cassert>
+#include <cfloat>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -59,7 +60,25 @@ namespace VehicleHooks {
 bhkCharacterController* Move(Actor* actor,float dt,NiVector3* delta,UInt32 flags){return s_originalCreatureMove(actor,dt,delta,flags);}
 }
 namespace NativeTravellerFollow {bool Active(unsigned){return false;}bool Moving(unsigned){return false;}}
+namespace HorseLead {bool ApplyMove(Actor*,float,NiVector3*){return false;}}
+namespace CowboyLasso {bool ApplyHorseMove(Actor*,float,NiVector3*){return false;}}
 '''.replace('STATES', states)
+if not args.before:
+    motion = (ROOT / 'drivables/MountMotion.cpp').read_text()
+    fixture += r"""
+float s_heading = 0;
+unsigned repairs = 0;
+void Log(const char*, ...) {}
+void SetAngleZ(Actor* actor, float x, float y, float z)
+{
+ ++repairs;
+ actor->rotation = {x,y,z};
+}
+"""
+    if 'void RepairAiRotation(' in motion:
+        a = motion.index('void RepairAiRotation(')
+        b = motion.index('\n\t}', a) + 3
+        fixture += 'namespace MountMotion {\n' + motion[a:b] + '\n}\n'
 checks = r'''
 void Move(Actor& horse,float dt){originals=0;NiVector3 delta{7,8,9};auto* got=CreatureMoveHook(&horse,nullptr,dt,&delta,0x1234);assert(got==horse.controller&&originals==1&&receivedFlags==0x1234&&s_cur==&s_playerSession);}
 int main(){
@@ -79,6 +98,28 @@ int main(){
  s_cfg.mountSwimSpeed=120;
  horse.controller=nullptr;Move(horse,.016f);assert(received.z==0);horse.controller=&cc;
  selected=&ai;Move(horse,.016f);assert(received.z==0);
+#ifndef BEFORE
+ s_heading=1.25f;
+ s_moveWX=0; s_moveWY=120;
+ for(float bad:{NAN,INFINITY,-INFINITY,FLT_MAX}) {
+  unsigned start=repairs;
+  horse.rotation={0,0,bad};Move(horse,.016f);
+  assert(repairs==start+1&&horse.rotation.z==s_heading);
+  assert(std::fabs(received.x+120*std::sin(s_heading)*.016f)<.0001f);
+  assert(std::fabs(received.y-120*std::cos(s_heading)*.016f)<.0001f);
+  horse.rotation={bad,bad,.75f};Move(horse,.016f);
+  assert(repairs==start+2&&horse.rotation.x==0&&horse.rotation.y==0&&horse.rotation.z==.75f);
+  Move(horse,.016f);assert(repairs==start+2);
+ }
+ s_heading=NAN;horse.rotation.z=INFINITY;Move(horse,.016f);
+ assert(horse.rotation.z==0&&std::isfinite(received.x)&&std::isfinite(received.y));
+ unsigned count=repairs;
+ horse.rotation.x=NAN;selected=&s_playerSession;Move(horse,.016f);
+ car.cfg.livingMount=false;selected=&car;Move(horse,.016f);
+ caller=0;selected=&ai;Move(horse,.016f);caller=kRetAddr_EngineMoveCall;
+ assert(repairs==count&&std::isnan(horse.rotation.x));
+ horse.rotation={};
+#endif
  car.cfg.livingMount=false;selected=&car;Move(horse,.016f);assert(received.z==0);
  selected=&s_playerSession;s_cfg.livingMount=false;Move(horse,.016f);assert(received.z==0);s_cfg.livingMount=true;
  caller=0;Move(horse,.016f);assert(received.x==7&&received.y==8&&received.z==9);
@@ -91,7 +132,7 @@ int main(){
 with TemporaryDirectory(prefix='horse-swim-move-') as temp:
     temp = Path(temp)
     cpp = temp / 'test.cpp'
-    cpp.write_text(fixture + production + checks)
+    cpp.write_text(('#define BEFORE\n' if args.before else '') + fixture + production + checks)
     for flags in [['-O2'], ['-O1', '-g', '-fsanitize=address,undefined', '-fno-omit-frame-pointer', '-no-pie']]:
         exe = temp / 'test'
         subprocess.run(['g++', '-std=c++17', *flags, str(cpp), '-o', str(exe)], check=True)

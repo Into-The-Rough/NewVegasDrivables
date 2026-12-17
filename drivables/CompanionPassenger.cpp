@@ -24,6 +24,7 @@
 #include "drivables/SeatedBodyPolicy.h"
 #include "drivables/SeatFire.h"
 #include "drivables/SeatOccupancy.h"
+#include "drivables/CowboyLasso.h"
 #include "drivables/RiderFitness.h"
 #include "drivables/DoorAnimation.h"
 #include "drivables/DoorDamageRuntime.h"
@@ -178,6 +179,7 @@ namespace Drivables {
 		if (!SeatOccupancy::ReleaseVehicle(s_companionVehicleRefID, false)
 			|| !RideContinuation::Current(continuation)) return;
 		if (!vehicle) return;
+		if (CowboyLasso::HorseHasStowedCaptive(vehicle->refID)) return;
 		PlayerCharacter* pc = PlayerCharacter::GetSingleton();
 		if (!pc) return;
 		s_companionVehicleRefID = vehicle->refID;
@@ -232,6 +234,7 @@ namespace Drivables {
 		TESObjectREFR* vehicle = SeatOccupancy::ResolveVehicle(vehicleID);
 		if (!pc || !vehicle || SeatOccupancy::Suspended(vehicleID) || !s_playerSession.driving
 			|| s_playerSession.vehRefID != vehicle->refID || s_playerSession.transition.phase) return;
+		if (CowboyLasso::HorseHasStowedCaptive(vehicleID)) return;
 		float vx = s_playerSession.planarMotion.fvWX, vy = s_playerSession.planarMotion.fvWY;
 		if (!(vx * vx + vy * vy < kLateBoardSpeed * kLateBoardSpeed)) return;
 		UInt32 count = cfg.numCompanions < kPassengerCapacity ? cfg.numCompanions : kPassengerCapacity;

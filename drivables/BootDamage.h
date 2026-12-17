@@ -11,6 +11,11 @@ namespace Drivables::BootDamage
 	constexpr float kWindSpeed = 12;
 	constexpr float kWindDuration = 3.5f;
 	constexpr float kOpenAngle = 1.04719755f;
+	//metres a second: a lid lifted by hand drops shut on braking or a jolt this hard above this speed, or held in this wind
+	constexpr float kSlamSpeed = 3;
+	constexpr float kSlamBrake = 5;
+	constexpr float kSlamJolt = 25;
+	constexpr float kSlamWind = 1.5f;
 
 	inline bool Contact(const BootProfiles::Profile* profile, const BumperProfiles::Profile* bumpers,
 		const float* point, const float* outward,
@@ -59,6 +64,20 @@ namespace Drivables::BootDamage
 			target -= std::fmin(speed*.012f,.30f)*(.5f+.5f*std::sin(phase));
 		angle += (target-angle)*(1-std::exp(-dt/.16f));
 		return std::fabs(target-angle) < .001f ? target : angle;
+	}
+
+	inline bool Slams(float before, float speed, float liftBefore, float lift, float dt)
+	{
+		if (!std::isfinite(dt) || dt <= 0 || !std::isfinite(before) || !std::isfinite(speed)
+			|| !std::isfinite(liftBefore) || !std::isfinite(lift) || before < kSlamSpeed) return false;
+		return (before - speed) / dt >= kSlamBrake || std::fabs(lift - liftBefore) / dt >= kSlamJolt;
+	}
+
+	inline float Shut(float angle, float dt)
+	{
+		if (!std::isfinite(dt) || dt <= 0) return angle;
+		angle -= angle * (1 - std::exp(-std::fmin(dt, .1f) / .07f));
+		return angle < .01f ? 0 : angle;
 	}
 
 	inline float Wind(float timer, float speed, float dt)

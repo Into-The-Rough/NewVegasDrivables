@@ -1,4 +1,5 @@
 #pragma once
+#include "IdleQueue.h"
 
 #include "drivables/AiDriver.h"
 #include "drivables/DriverSeatScale.h"
@@ -23,6 +24,8 @@ namespace Drivables::SeatedBody {
 		UInt32 idleFormID = 0;
 		UInt32 seat = 0; //counted from 1
 		UInt32 idleRequests = 0;
+		IdleQueue::Request idle;
+		float startTime = 0;
 		float idleRetry = 0;
 		float playing = 0;
 		NiNode* root = nullptr;

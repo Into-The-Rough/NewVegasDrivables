@@ -313,6 +313,8 @@ namespace DrivingDynamics
 		float driveDirection = 0;
 		float paddle = 0; //0..1 reverse request carried by the feet instead of the engine
 		float gradeAcceleration = 0;
+		//body acceleration along forward that the solver did not command, read back from havok
+		float observedAccelerationLong = 0;
 		float externalAccelerationLong = 0;
 		float externalAccelerationLat = 0;
 		float normalAcceleration = 9.81f;
@@ -326,6 +328,7 @@ namespace DrivingDynamics
 		float tractionAid = 0;
 		//the grip use the lent governor holds a driven tyre at, a profile's own higher hold comes down to it by the share lent
 		float tractionAidSlipQ = 3.0f;
+		bool motorcycleAbs = false;
 		bool motorcycleDonutAllowed = false;
 		float motorcycleRiderCommand = 0;
 		float motorcycleLateralG = 0;
@@ -505,6 +508,8 @@ namespace DrivingDynamics
 		float motorcycleLeanTarget = 0;
 		float motorcycleThrottleScale = 1.0f;
 		float carTractionScale = 1.0f;
+		//slip velocity the traction control brake holds each rear tyre under, negative while it holds none
+		float tractionHold[kPatchCount] = {-1.0f, -1.0f, -1.0f, -1.0f};
 		float differentialTargetYaw = 0;
 		float differentialYawMoment = 0;
 		float heading = 0;
@@ -583,6 +588,20 @@ namespace DrivingDynamics
 		float previousThrottle = 0;
 		float kickdownIntent = 0;
 		float reverseGovernor = 0;
+		float pedal = 0; //driver throttle before the traction trims
+		float hiddenSample = 0;
+		float hiddenAccel = 0;
+		float hiddenAccelHeld = 0;
+		float cruiseLoad = 0;
+		float takenSpeed = 0;
+		float takenPedal = 0;
+		float easedPedal = 0;
+		float landedSpeed = 0;
+		float refusedLoad = 0;
+		float refusedPedal = 0;
+		std::uint32_t takenGear = 0;
+		std::uint32_t refusedGear = 0;
+		bool landing = false;
 		std::uint32_t gear = 1;
 		std::uint32_t pendingGear = 1;
 		std::uint32_t shiftFromGear = 1;
@@ -1947,13 +1966,19 @@ namespace DrivingDynamics
 		return std::fabs(OmegaToRPM(forward / wheelRadius * ratio));
 	}
 
-	//below this road speed the box drops back to first, where first idles with a margin
-	inline float CrawlSpeedFloor(const Parameters& p, float rearRadius)
+	//road speed where first idles with a margin, an upshift may land down to it
+	inline float LandingSpeedFloor(const Parameters& p, float rearRadius)
 	{
 		float firstRatio = p.gearRatio[0] * p.finalDrive;
 		if (!Finite(firstRatio) || firstRatio <= 0) return 1.25f;
 		float firstSpeed = RPMToOmega(p.shiftDownRPM * 1.05f) * rearRadius / firstRatio;
-		return Clamp(firstSpeed, 1.25f, 4.0f);
+		return Clamp(firstSpeed, 0.25f, 4.0f);
+	}
+
+	//below this road speed a settled gear drops back to first
+	inline float CrawlSpeedFloor(const Parameters& p, float rearRadius)
+	{
+		return (std::max)(LandingSpeedFloor(p, rearRadius), 1.25f);
 	}
 
 	inline float TractiveForceAtRPM(const Parameters& p, float rpm, float ratio,
@@ -2018,6 +2043,19 @@ namespace DrivingDynamics
 
 	//the clutch an upshift waits for
 	constexpr float kShiftClutchClosed = 0.85f;
+	constexpr float kShiftHandoverStart = 0.20f;
+	constexpr float kShiftHandoverSpan = 0.50f;
+	//share of an upshift the drive is out for
+	constexpr float kShiftDriveGap = kShiftHandoverStart + kShiftHandoverSpan * 0.5f;
+	constexpr float kLaunchClutchSpeed = 2.0f;
+	constexpr float kHiddenLoadTime = 0.35f;
+	constexpr float kHiddenLoadRelease = 1.5f;
+	//a taken gear stays under the crawl floor until it has lost this share of its landing speed
+	constexpr float kLandingKeep = 0.80f;
+	constexpr float kGearMemoryPedal = 0.10f;
+	constexpr float kGearMemoryEased = 0.05f;
+	constexpr float kGearMemoryPedalRise = 0.15f;
+	constexpr float kGearMemoryLoadDrop = 0.25f;
 
 	//mean acceleration gained over staying in gear until a kickdown has climbed back to the present gear
 	inline float KickdownGain(const State& state, const Parameters& p, float rearRadius, std::uint32_t lowerGear,
@@ -2061,7 +2099,7 @@ namespace DrivingDynamics
 			float limiter = p.engineMaxRPM * 0.965f * perRPM / ratio;
 			//the change up needs its own rpm and the next gear over the upshift floor, else the limiter dwell
 			float upshift = (std::max)(UpshiftRPM(p, ShiftLoad(throttle, load)) * perRPM / ratio,
-				UpshiftFloorRPM(p) * perRPM / TransmissionRatioForGear(p, gear + 1) + drag * p.shiftUpTime);
+				UpshiftFloorRPM(p) * perRPM / TransmissionRatioForGear(p, gear + 1) + drag * p.shiftUpTime * kShiftDriveGap);
 			float reach = (std::max)((std::min)(upshift, limiter), v);
 			float mid = (v + reach) * 0.5f;
 			float opposing = opposingForce + p.aeroDrag * (mid * mid - speed * speed);
@@ -2069,7 +2107,7 @@ namespace DrivingDynamics
 			if (accel <= 0) return -1.0e30f;
 			float held = dead + (reach - v) / accel + (upshift > limiter ? p.limiterShiftDwell : 0);
 			held = (std::max)(held, (std::max)(p.shiftCooldown, closing));
-			v = (std::min)(v + accel * (held - dead), limiter) - drag * p.shiftUpTime;
+			v = (std::min)(v + accel * (held - dead), limiter) - drag * p.shiftUpTime * kShiftDriveGap;
 			elapsed += held + p.shiftUpTime;
 		}
 		float mid = (speed + (std::max)(v, speed)) * 0.5f;
@@ -2169,6 +2207,41 @@ namespace DrivingDynamics
 		float lock = Clamp(preset.lowSpeedSteerDegrees, 10.0f, 42.0f)
 			* 0.0174532925f;
 		return control * lock;
+	}
+
+	constexpr float kReferenceWheelLoad = 1500.0f * 9.81f * 0.25f;
+	constexpr float kWheelInertiaPerLoad = 0.0075f; //kg m2 per newton carried past the reference and m2 of wheel radius
+
+	//unauthored running gear is the reference car's, grown with the weight a heavier vehicle puts on each wheel
+	inline void FitRunningGear(Parameters& p, float mass, bool tyre, bool crawlTyre, bool wheel)
+	{
+		float load = mass * 9.81f / (p.bicycle ? 2.0f : 4.0f);
+		if (load <= kReferenceWheelLoad) return;
+		if (tyre) p.longitudinalStiffness *= load / kReferenceWheelLoad;
+		if (crawlTyre) p.lowSpeedStiffness *= load / kReferenceWheelLoad;
+		if (!wheel) return;
+		float extra = kWheelInertiaPerLoad * (load - kReferenceWheelLoad);
+		p.wheelInertiaF += extra * p.wheelRadiusF * p.wheelRadiusF;
+		p.wheelInertiaR += extra * p.wheelRadiusR * p.wheelRadiusR;
+	}
+
+	//the traction control brake lets a rear tyre lead its partner's slip by its own slip target and no more,
+	//a tyre earns the launch allowance by the share of its standing weight it carries
+	inline void HoldRearTyres(State& state, float radius, float sense, float hold, float launch, float standingLoad)
+	{
+		float slip[2] = {};
+		float own[2] = {};
+		for (int side = 0; side < 2; side++) {
+			const ContactPatch& patch = state.patch[2 + side];
+			float lead = (patch.wheelOmega * radius - patch.velocityLong) * sense;
+			if (lead > 0) slip[side] = lead;
+			if (patch.slipGain <= 0 || patch.capacity <= 0) continue;
+			float share = standingLoad > 1.0f ? Clamp(patch.normalLoad / standingLoad, 0, 1) : 1.0f;
+			float grip = hold * patch.capacity / patch.slipGain;
+			own[side] = grip > launch * share ? grip : launch * share;
+		}
+		state.tractionHold[2] = slip[1] + own[0];
+		state.tractionHold[3] = slip[0] + own[1];
 	}
 
 	inline bool PatchActive(const Parameters& p, int wheel)
@@ -2910,6 +2983,28 @@ namespace DrivingDynamics
 
 	#include "AllWheelDrive.inl"
 
+	//filtered between shifts, the held value keeps the worst of the last moments for the upshift forecast
+	inline void ObserveHiddenLoad(State& state, float observed, float time)
+	{
+		state.hiddenSample = Finite(observed) ? Clamp(observed, -9.81f, 9.81f) : 0;
+		if (state.shiftTimer > 0) return;
+		state.hiddenAccel += (state.hiddenSample - state.hiddenAccel) * (1.0f - std::exp(-time / kHiddenLoadTime));
+		if (state.hiddenAccel < state.hiddenAccelHeld) state.hiddenAccelHeld = state.hiddenAccel;
+		else state.hiddenAccelHeld += (state.hiddenAccel - state.hiddenAccelHeld)
+			* (1.0f - std::exp(-time / kHiddenLoadRelease));
+	}
+
+	//a taken gear handed back slower than it was taken, with the pedal held, is refused until the load or pedal changes
+	inline void RememberFailedGear(State& state)
+	{
+		if (state.gear != state.takenGear || std::fabs(state.forward) >= state.takenSpeed
+			|| state.pedal <= kGearMemoryPedal || state.easedPedal < state.takenPedal - kGearMemoryEased)
+			return;
+		state.refusedGear = state.gear;
+		state.refusedLoad = state.cruiseLoad;
+		state.refusedPedal = state.pedal;
+	}
+
 	inline void PrepareDrivetrain(State& state, const Parameters& p, const FrameInput& input,
 		float step)
 	{
@@ -2935,6 +3030,7 @@ namespace DrivingDynamics
 		}
 		state.previousThrottle = currentThrottle;
 		state.previousBoost = input.boost;
+		if (state.pedal < state.easedPedal) state.easedPedal = state.pedal;
 		if (state.gear < 1) state.gear = 1;
 		else if (state.gear > count) state.gear = count;
 		bool directionBrake = false;
@@ -2947,6 +3043,7 @@ namespace DrivingDynamics
 			if (requested != state.direction && std::fabs(state.forward) < 1.25f) {
 				state.direction = requested;
 				state.gear = state.pendingGear = 1;
+				state.refusedGear = 0;
 				state.shiftFromGear = 1;
 				state.shiftTimer = p.shiftDownTime;
 				state.shiftDuration = p.shiftDownTime;
@@ -2964,7 +3061,16 @@ namespace DrivingDynamics
 			&& state.shiftTimer <= 0) {
 			float firstRatio = TransmissionRatioForGear(p, 1);
 			float firstSpeed = CrawlSpeedFloor(p, rearRadius);
-			if (std::fabs(state.forward) < firstSpeed) {
+			float speed = std::fabs(state.forward);
+			if (state.landing) {
+				if (state.gear != state.takenGear || speed > (std::max)(firstSpeed, state.takenSpeed))
+					state.landing = false;
+				else if (state.landedSpeed <= 0) state.landedSpeed = speed;
+				else if (speed < state.landedSpeed * kLandingKeep) state.landing = false;
+			}
+			if (state.landing) firstSpeed = (std::min)(firstSpeed, LandingSpeedFloor(p, rearRadius));
+			if (speed < firstSpeed) {
+				RememberFailedGear(state);
 				state.shiftFromGear = state.gear;
 				state.gear = state.pendingGear = 1;
 				state.shiftCooldown = p.shiftCooldown;
@@ -3000,12 +3106,13 @@ namespace DrivingDynamics
 			? 1.0f - state.shiftTimer / state.shiftDuration : 1.0f;
 		shiftProgress = Clamp(shiftProgress, 0, 1);
 		float shiftHandover = p.bicycle && !p.motorcycle && state.shiftTimer > 0
-			? 0 : Smooth((shiftProgress - 0.20f) / 0.50f);
+			? 0
+			: Smooth((shiftProgress - kShiftHandoverStart) / kShiftHandoverSpan);
 		float clutchTarget = directionBrake ? 0 : 1.0f;
 		if (state.shiftTimer > 0 || state.revMatching)
 			clutchTarget = state.shiftChanged && !revsLow ? shiftHandover : 0;
 		else if (p.directDrive) clutchTarget = 1.0f;
-		else if (!directionBrake && std::fabs(state.forward) < 2.0f) {
+		else if (!directionBrake && std::fabs(state.forward) < kLaunchClutchSpeed) {
 			if (input.throttle > 0.05f) {
 				if (p.bicycle)
 					clutchTarget = 1.0f;
@@ -3155,6 +3262,18 @@ namespace DrivingDynamics
 			lockTorque = Clamp(lockTorque, -lockLimit, lockLimit);
 			state.driveTorque[2] = state.axleTorque * 0.5f + lockTorque;
 			state.driveTorque[3] = state.axleTorque * 0.5f - lockTorque;
+			float sense = input.driveDirection < 0 ? -1.0f : 1.0f;
+			for (int w = 2; w < kPatchCount; w++) {
+				if (state.tractionHold[w] < 0) continue;
+				//the brake takes whatever would carry this tyre past its hold in the implicit wheel step
+				const ContactPatch& patch = state.patch[w];
+				float targetOmega = (sense * patch.velocityLong + state.tractionHold[w]) / rearRadius;
+				float held = sense * (patch.forceLong * rearRadius + patch.wheelOmega * p.wheelDamping)
+					+ (targetOmega - sense * patch.wheelOmega)
+						* (rearInertia / step + patch.longitudinalGain * rearRadius * rearRadius);
+				if (held < 0) held = 0;
+				if (sense * state.driveTorque[w] > held) state.driveTorque[w] = sense * held;
+			}
 		}
 
 		float reverseBrake = 0;
@@ -3214,30 +3333,40 @@ namespace DrivingDynamics
 			float rearSlip = p.bicycle ? std::fabs(state.patch[2].slipRatio)
 				: (std::fabs(state.patch[2].slipRatio)
 					+ std::fabs(state.patch[3].slipRatio)) * 0.5f;
-			float opposingForce = -input.gradeAcceleration * p.mass
+			float opposingForce = -(input.gradeAcceleration + state.hiddenAccel) * p.mass
 				+ p.rollingResistance * state.sumLoad
 				+ p.aeroDrag * state.forward * std::fabs(state.forward);
 			float kickdownRPM = KickdownRPM(p);
+			state.cruiseLoad = opposingForce / p.mass;
+			//the memory answers to the load and the pedal whatever the clutch is doing
+			if (state.refusedGear && (state.cruiseLoad < state.refusedLoad * (1.0f - kGearMemoryLoadDrop) || state.pedal < kGearMemoryPedal || state.pedal > state.refusedPedal + kGearMemoryPedalRise))
+				state.refusedGear = 0;
 
 			if (state.shiftTimer <= 0 && state.shiftCooldown <= 0
 				&& state.clutch > kShiftClutchClosed) {
 				if (state.gear < count) {
 					float nextRatio = p.gearRatio[state.gear] * p.finalDrive;
-					//the clutch is out for the shift and a grade slows the hull through it,
-					//so the next gear is judged at the speed left when the clutch comes
-					//back, and a shift that would land under the crawl floor is refused
-					float shiftLoss = opposingForce > 0 ? opposingForce / p.mass * p.shiftUpTime : 0;
-					float afterSpeed = std::fabs(state.forward) - shiftLoss;
+					//the drive is out for part of the shift and the load slows the hull through it,
+					//so the next gear is judged at the speed left when the drive comes
+					//back, and a shift that would land under first's own floor is refused
+					float upOpposing = opposingForce + (state.hiddenAccel - state.hiddenAccelHeld) * p.mass;
+					float speed = std::fabs(state.forward);
+					float shiftLoss = upOpposing > 0 ? upOpposing / p.mass * p.shiftUpTime * kShiftDriveGap : 0;
+					float afterSpeed = speed - shiftLoss;
 					if (afterSpeed < 0) afterSpeed = 0;
 					float nextRPM = RoadCoupledRPM(afterSpeed, rearRadius, nextRatio);
 					float nextForce = TractiveForceAtRPM(p, nextRPM, nextRatio,
 						throttle, input.boost);
 					state.nextGearRPM = nextRPM;
-					state.shiftForceMargin = nextForce - opposingForce;
-					bool holdsSpeed = p.directDrive || afterSpeed > CrawlSpeedFloor(p, rearRadius);
+					state.shiftForceMargin = nextForce - upOpposing;
+					//the forecast is good to the share of speed the shift costs, a miss inside it is tried and remembered
+					if (upOpposing > 0 && speed > 0.1f)
+						state.shiftForceMargin += upOpposing * Clamp(shiftLoss / speed, 0, 1);
+					bool holdsSpeed = p.directDrive || afterSpeed > LandingSpeedFloor(p, rearRadius);
 					bool nextSafe = nextRPM > UpshiftFloorRPM(p)
 						&& nextRPM < p.engineMaxRPM * 0.98f;
-					bool limiterNextSafe = nextRPM > p.shiftDownRPM
+					//a landing in the launch zone meets a slipping clutch, no rev floor applies to it
+					bool limiterNextSafe = (afterSpeed < kLaunchClutchSpeed || nextRPM > p.shiftDownRPM)
 						&& nextRPM < p.engineMaxRPM * 0.98f;
 					bool slipBlocked = rearSlip >= 0.35f;
 					bool normalShift = throttle > 0.10f && state.forward > 1.0f
@@ -3247,7 +3376,13 @@ namespace DrivingDynamics
 						&& state.shiftForceMargin > 0
 						&& state.limiterDwell >= p.limiterShiftDwell;
 					state.shiftSlipBlocked = normalShift && slipBlocked && !limiterEscape;
-					if ((normalShift && !slipBlocked) || limiterEscape) {
+					bool refused = state.refusedGear && state.gear + 1 >= state.refusedGear;
+					if (!refused && ((normalShift && !slipBlocked) || limiterEscape)) {
+						state.takenGear = state.gear + 1;
+						state.takenSpeed = speed;
+						state.takenPedal = state.easedPedal = state.pedal;
+						state.landing = true;
+						state.landedSpeed = 0;
 						std::uint32_t reason = limiterEscape ? kShiftLimiterEscape
 							: (requestedLoad < 0.50f ? kShiftLightLoad : kShiftFullLoad);
 						BeginShift(state, state.gear + 1, p.shiftUpTime,
@@ -3258,9 +3393,11 @@ namespace DrivingDynamics
 
 				if (state.shiftTimer <= 0 && state.gear > 1) {
 					if (p.bicycle && !p.motorcycle) {
-						if (roadRPM < p.shiftDownRPM)
+						if (roadRPM < p.shiftDownRPM) {
+							RememberFailedGear(state);
 							BeginShift(state, state.gear - 1, p.shiftDownTime,
 								kShiftLowRPM, p.shiftCooldown);
+						}
 					}
 					else {
 					float currentForce = TractiveForceAtRPM(p, roadRPM, ratio,
@@ -3294,7 +3431,7 @@ namespace DrivingDynamics
 							float candidateForce = TractiveForceAtRPM(p, candidateRPM,
 								candidateRatio, throttle, input.boost);
 							float gain = demand && candidateForce > currentForce * 1.08f
-									&& candidateForce > opposingForce
+									&& (candidateForce > opposingForce || currentForce < opposingForce)
 								? KickdownGain(state, p, rearRadius, candidate, throttle, input.boost, opposingForce)
 								: 0;
 							if (gain > 0 && gain >= bestGain) {
@@ -3324,6 +3461,7 @@ namespace DrivingDynamics
 					}
 					bool downshift = targetGear < state.gear;
 					if (downshift && rearSlip < 0.35f) {
+						if (!transientDemand) RememberFailedGear(state);
 						state.nextGearRPM = targetRPM;
 						state.shiftForceMargin = targetForce - opposingForce;
 						if (demandTarget) state.kickdownIntent = 0;
@@ -3339,13 +3477,21 @@ namespace DrivingDynamics
 		else state.limiterDwell = 0;
 	}
 
-	inline float PatchLongRoom(const ContactPatch& patch, float lateralGripScale, bool positive)
+	inline float PatchLongLimit(const ContactPatch& patch, float lateralGripScale)
 	{
 		if (!patch.supported || patch.capacity <= 0) return 0;
 		float lateralCapacity = patch.capacity * Clamp(lateralGripScale, 0.5f, 1.5f);
 		float lateralUtilization = patch.forceLat / lateralCapacity;
 		float square = 1.0f - lateralUtilization * lateralUtilization;
-		float limit = square > 0 ? patch.capacity * std::sqrt(square) : 0;
+		return square > 0 ? patch.capacity * std::sqrt(square) : 0;
+	}
+
+#include "MotorcycleBrakes.inl"
+
+	inline float PatchLongRoom(const ContactPatch& patch, float lateralGripScale, bool positive)
+	{
+		if (!patch.supported || patch.capacity <= 0) return 0;
+		float limit = PatchLongLimit(patch, lateralGripScale);
 		float room = positive ? limit - patch.forceLong : limit + patch.forceLong;
 		return room > 0 ? room : 0;
 	}
@@ -3470,6 +3616,8 @@ namespace DrivingDynamics
 		if (input.dt <= 0 || p.mass <= 0) return true;
 		float simTime = input.dt;
 		if (simTime > 0.0666667f) simTime = 0.0666667f;
+		state.pedal = Clamp(input.throttle, 0, 1);
+		ObserveHiddenLoad(state, input.observedAccelerationLong, simTime);
 		std::uint32_t substeps = (std::uint32_t)std::ceil(simTime * 120.0f - 0.000001f);
 		if (substeps < 1) substeps = 1;
 		else if (substeps > 8) substeps = 8;
@@ -3643,6 +3791,10 @@ namespace DrivingDynamics
 						if (!(target > 0)) continue;
 						if (sv > 0 && sv / target > excess) excess = sv / target;
 					}
+					if (p.tractionControl && !p.bicycle)
+						HoldRearTyres(state, radius, input.driveDirection < 0 ? -1.0f : 1.0f, hold, launch, rearReference);
+					else
+						state.tractionHold[2] = state.tractionHold[3] = -1.0f;
 					//proportional only: an integral term winds up on marginal grades where
 					//no scale reaches the target and the recovery troughs lose the hill
 					float want = excess > 1 ? 1 / excess : 1.0f;
@@ -3651,9 +3803,13 @@ namespace DrivingDynamics
 					state.carTractionScale = Clamp(state.carTractionScale, 0.12f, 1.0f);
 					drivetrainInput.throttle *= governed < 1 ? 1.0f + (state.carTractionScale - 1.0f) * governed
 															 : state.carTractionScale;
-				} else state.carTractionScale = 1.0f;
+				} else {
+					state.carTractionScale = 1.0f;
+					state.tractionHold[2] = state.tractionHold[3] = -1.0f;
+				}
 				if (state.donut.blend > 0) drivetrainInput.parkHold = false;
 				PrepareDrivetrain(state, p, drivetrainInput, step);
+				if (input.motorcycleAbs) BalanceMotorcycleBrakes(state, p, drivetrainInput);
 				if (state.donut.blend > 0) {
 					//move only the held handbrake torque; service braking remains authoritative
 					float transfer = Clamp(input.handbrake, 0, 1)*p.handbrakeTorque*state.donut.blend;

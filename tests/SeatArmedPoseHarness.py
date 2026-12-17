@@ -235,12 +235,12 @@ def wiring():
     drop = squash(block(body, 'static void DropParts(Pose& pose, Actor* actor, float ease)'))
     assert all(f'SeatArmedPose::Drop(pose.{p},actor,ease);' in drop for p in ('seatPart', 'armsPart'))
     end = squash(block(body, 'void End(Pose& pose, Actor* actor, bool living'))
-    assert end.index('DropParts(pose,actor,living?SeatArmedPose::kReleaseEase:0);') < end.index('IdleCleanup::StopOwned')
+    assert end.index('DropParts(pose,actor,living?SeatArmedPose::kReleaseEase:0);') < end.index('pose.idle.Stop(animData)')
     assert 'DropParts(pose,actor,0);' in squash(block(body, 'void Disarm(Pose& pose, Actor* actor)'))
     #once the seat part holds the body the seat clip waits out the whole time the gun is wanted or out
     idle = squash(block(body, 'static void MaintainIdle(Pose& pose'))
     assert 'boolgun=process->GetWantsWeaponOut()||process->IsWeaponOut();' in idle
-    assert 'if(!exposedRider&&(pose.seatPart.laid?gun||pose.player:changing)){IdleCleanup::StopOwned(animData,pose.idleFormID);' in idle
+    assert 'if(!exposedRider&&(pose.seatPart.laid?gun||pose.player:changing)){pose.idle.Stop(animData);' in idle
     assert 'readyLogged' not in body and 'armed, seat clip playing' not in body
     seats = squash(read('drivables/SeatOccupancy.cpp'))
     assert 'if(!state.corpse){state.corpse=true;SeatedBody::Disarm(BodyOf(state),actor);' in seats
@@ -258,7 +258,7 @@ def wiring():
     maintain = squash(block(rider, 'void MaintainSeatedRider(Actor* pc, float dt)'))
     assert maintain.index('KeepDriverSeatParts(pc,animData);') < maintain.index('SelectSteerIdle(pc,dt);')
     end = squash(block(rider, 'static void EndSeatedRider(Actor* pc, Actor* animated, bool restoreWeapon)'))
-    assert end.index('if(s_cur==&s_playerSession)DropDriverSeatParts(pc);') < end.index('IdleCleanup::StopOwned')
+    assert end.index('if(s_cur==&s_playerSession)DropDriverSeatParts(pc);') < end.index('s_cur->driverIdle.Stop(animData)')
     gun = squash(read('drivables/HorseGunPose.cpp'))
     assert 'boolRightArmRider(){returnUsesRightArmClips(s_mode)&&s_weaponID!=0;}' in gun
     project = read('DrivablesNVSE.vcxproj')

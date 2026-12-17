@@ -21,7 +21,7 @@ sampler+=block(module,'\tDriveActions PlayerDriveInput::Sample(').replace('const
 sampler+=block(source,'\tstatic DriveActions SampleDriveActions()')
 sampler=sampler.replace('MountInput::Pad()','&padFixture')
 actions=extract(core,'\tenum DriveInputSource', '\n}\n')
-allowed=extract(source,'\t\tinput.motorcycleDonutAllowed =','\n\t\tinput.loadTargetLong')
+allowed=extract(source,'\t\tbool riddenBike =','\n\t\tinput.loadTargetLong')
 stub=r"""
 #include <cassert>
 #include <cmath>
@@ -56,12 +56,12 @@ namespace RideControls {
 bool s_driving=true,s_aiDriving=false,s_airborne=false,s_rollover=false,s_impactBailoutPending=false,s_balanceBailoutPending=false;
 unsigned s_mountPhase=0;float s_speed=0;
 struct {bool active=false;} s_hkRollover;
-struct Session {bool passiveMotion=false,flightAuthority=false;struct {float speed=0;} planarMotion;} session;
+struct Session {struct {bool gestureArmed=false,raised=false,stoppie=false;} motorcyclePitch;bool passiveMotion=false,flightAuthority=false;struct {float speed=0;} planarMotion;} session;
 Session* s_cur=&session;
 struct OSInputGlobals {unsigned char currKeyStates[256];static OSInputGlobals* GetSingleton(){return nullptr;}};
 bool ConsoleIsOpen(){return false;}void Log(const char*,...){}
 """
-code=stub+actions+sampler+'\nDriveActions s_actions;\nbool Eligible(){DrivingDynamics::Parameters p;p.motorcycle=true;DrivingDynamics::FrameInput input;\n'+allowed+'\nreturn input.motorcycleDonutAllowed;}\n'
+code=stub+actions+sampler+'\nDriveActions s_actions;\nbool Eligible(bool abs=false){DrivingDynamics::Parameters p;p.motorcycle=true;DrivingDynamics::FrameInput input;\n'+allowed+'\nreturn abs ? input.motorcycleAbs : input.motorcycleDonutAllowed;}\n'
 code+=r"""
 int main(){
  keys[17]=keys[56]=keys[30]=true;
@@ -80,6 +80,11 @@ int main(){
  //a remapped keyboard handbrake reaches the same action
  s_cfg.keyHandbrake=20;keys[17]=keys[20]=true;assert(SampleDriveActions().handbrake==1);
  assert(Eligible());
+ s_actions.reverse=1;assert(Eligible(true));s_actions.reverse=0;
+ auto& pitch=session.motorcyclePitch;
+ for(bool* gate:{&pitch.gestureArmed,&pitch.raised,&pitch.stoppie,&s_aiDriving,&session.passiveMotion,&s_cfg.hoverBike}){
+  *gate=true;assert(!Eligible(true));*gate=false;
+ }
  bool* gates[]={&s_aiDriving,&s_airborne,&s_rollover,&s_hkRollover.active,&s_impactBailoutPending,
   &s_balanceBailoutPending,&session.passiveMotion,&session.flightAuthority,&s_cfg.hoverBike};
  for(auto gate:gates){*gate=true;assert(!Eligible());*gate=false;}

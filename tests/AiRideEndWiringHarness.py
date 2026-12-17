@@ -42,7 +42,7 @@ combat = traffic[traffic.index('if ((combat || leaves) && !car.stopRequested)'):
 combat = combat[:combat.index('continue;')]
 assert 'RequestRideDismount(car.vehID, RideStop::Reason::Urgent)' in combat and 'StopRideByVehicle' not in combat
 hit = block(source, 'void OnHitEvent(void* parameters)')
-assert hit.index('TrafficEvents::QueueHit(victim->refID)') < hit.index('HorseAppearance::IsBase')
+assert hit.index('TrafficEvents::QueueHit(victim->refID)') < hit.index('IsLivingMountActor(victim)')
 assert 'AiRideEnd::LendMountLifeStateForSave()' in block(source, 'void OnSaveGame()')
 
 #a seat body leaves however its driver went: the lost branch and the ride end share one release

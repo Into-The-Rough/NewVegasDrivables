@@ -64,6 +64,8 @@ namespace Access {
 }
 void Log(const char*, ...) {}
 struct State { UInt32 phase = 0, vehicleID = 0; } state;
+namespace HorseBoarding {void Reset(){}}
+namespace HorseJogLanding {void Reset(){}}
 void Begin(State&, TESObjectREFR*, bool, bool);
 '''
 
@@ -170,7 +172,10 @@ using UInt8 = unsigned char;
 struct NiVector3 { float x = 0, y = 0, z = 0; };
 void Log(const char*, ...) {}
 struct TESForm { UInt32 refID = 1; bool IsActor() { return true; } };
-struct TESObjectREFR : TESForm { TESForm* baseForm = this; };
+struct TESObjectREFR : TESForm { NiVector3 position{}; bool IsDeleted(){return false;} bool GetDisabled(){return false;} TESForm* baseForm = this; };
+using Actor=TESObjectREFR;
+unsigned movementStops=0;
+void StopLivingMountMovement(Actor*) { ++movementStops; }
 struct BaseProcess {
  bool out = false, wants = false;
  bool IsWeaponOut() { return out; }
@@ -198,18 +203,22 @@ namespace HorseMount {
 }
 namespace LivingMount { float WrapAngle(float a) { return std::remainder(a, 6.283185307f); } }
 namespace RideContinuation { int Capture(PlayerCharacter*) { return 0; } bool Current(int) { return true; } }
+namespace ExitClearance { bool clear = true; unsigned probes = 0; bool HorseLane(TESObjectREFR*,const NiVector3&,float,float){++probes;return clear;} }
 namespace AiRideEnd { float StandHeight(PlayerCharacter*, TESObjectREFR*, float, float, float z) { return z; } }
 void HolsterCarDriverWeapon(PlayerCharacter*) { assert(!"a horse never takes the car holster"); }
 void ClearWalkerVelocity(PlayerCharacter*) {}
 void SetPlayerControlFlags(PlayerCharacter*, unsigned) { ++flagWrites; }
-void CornerMessage(const char*) { assert(!"no refusal"); }
+unsigned refusals = 0;
+void CornerMessage(const char*) { ++refusals; }
 void SetAngleZ(PlayerCharacter* p, float x, float y, float z) { ++turns; p->rotation = { x, y, z }; }
 void TeleportActor(PlayerCharacter* p, NiVector3 to) { ++teleports; p->position = to; }
+namespace HorseWalkingCollision { unsigned target; unsigned ApproachHorse(){return target;} void SetApproachHorse(unsigned id) { target=id; } }
 namespace Drivables::RideTransition {
 struct State { unsigned phase = 0, vehicleID = 1; float timer = 0; bool acted = false; };
 bool approachRight = false, approachWalk = false, approachInPlace = false;
 float approachLastDistance = -1, approachStall = 0, approachYaw = 0;
 unsigned approachFlags = 0;
+bool approachHorseInput=false, approachHorseAlign=false, approachHorseStopped=false; NiVector3 approachHorseStart;
 NiVector3 approachFeet, approachRotation;
 constexpr float kMountApproachTurn = 7;
 bool IsCar(TESObjectREFR*) { return false; }
@@ -219,9 +228,10 @@ namespace Access { unsigned culls = 0; void CullPlayer(PlayerCharacter*, bool cu
 holster += '\n'.join(re.findall(r'\tconstexpr float k(?:Mount|CarTransition|Bicycle)Approach[^;]*;', entry)) + '\n'
 holster += block('void FinishApproach()') + '\n'
 holster += 'void Finish(State& s) { s.phase = 0; FinishApproach(); }\n'
+holster += block('static NiVector3 HorseApproachPoint(') + '\n'
 holster += block('static NiVector3 ApproachSpot(') + '\n'
 holster += block('void UpdateApproach(State& state, float dt)') + '\n'
-holster += 'bool walkUp = false;\nvoid Request(State& state, bool thirdPerson) {\nPlayerCharacter* pc = PlayerCharacter::GetSingleton();\nstate = {}; state.phase = 1; walkUp = false;\napproachInPlace = false;\n' + firstPerson + '\nwalkUp = true;\n}\n}\n'
+holster += 'bool walkUp = false;\nvoid Request(State& state, bool thirdPerson) {\nauto* veh=&horse;\nPlayerCharacter* pc = PlayerCharacter::GetSingleton();\nstate = {}; state.phase = 1; walkUp = false;\napproachInPlace = false;\n' + firstPerson + '\nwalkUp = true;\n}\n}\n'
 holster += r"""
 using namespace Drivables::RideTransition;
 PlayerCharacter* pc = PlayerCharacter::GetSingleton();
@@ -272,9 +282,30 @@ int main() {
   Request(s, false); assert(!walkUp && s.phase == 5);
   UpdateApproach(s, .02f); Finish(s);
   assert(!s.phase && !approachInPlace && !Access::culls);
-  s = {}; s.phase = 5; pc->position = { 48, 0, 0 }; approachWalk = true;
+  process.out = false; s = {}; s.phase = 5; approachHorseInput = true; pc->position = { 33, -11, 0 }; approachWalk = true;
   UpdateApproach(s, .02f);
-  assert(teleports && !Access::culls);
+  assert(!HorseWalkingCollision::target);
+  assert(!teleports && !Access::culls && pc->position.x == 33 && approachHorseAlign);
+  for(int i=0;i<60 && s.phase==5;++i) UpdateApproach(s, .02f);
+  assert(s.phase==1 && !teleports && !approachHorseInput && HorseWalkingCollision::target==s.vehicleID);
+  Finish(s);
+ }
+ {
+  State s; Reset(false, false); s.phase = 5;
+  approachHorseInput=true;
+  pc->position = {-10,0,0}; pc->rotation.z = 1.57f;
+  for(int i=0;i<60 && s.phase==5;++i) UpdateApproach(s,.02f);
+  assert(s.phase==0 && refusals==1 && !teleports && !approachWalk);
+  assert(!approachHorseInput && !HorseWalkingCollision::target);
+ }
+ {
+  State s; Reset(false, false); s.phase=5; approachHorseInput=true;
+  unsigned before=movementStops;
+  pc->position={-40,0,0}; UpdateApproach(s,.02f);
+  assert(before==movementStops && !HorseWalkingCollision::target);
+  pc->position={0,0,0}; UpdateApproach(s,.02f); UpdateApproach(s,.02f);
+  assert(movementStops==before+1 && !HorseWalkingCollision::target && approachHorseStopped);
+  Finish(s);
  }
  //third person keeps its walk up, with the holster asked for on the way
  {

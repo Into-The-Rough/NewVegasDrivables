@@ -160,7 +160,7 @@ namespace Drivables::WildHorses
 		}
 		float now = Days();
 		if (index < kHerdSlots && std::isfinite(now) && now >= 0) s_state.awaySince[Herd(index)] = now;
-		CornerMessage("Horse tamed. Ride it and use F10 > Horses to add it to your stable.");
+		CornerMessage("Horse tamed. Ride it and use F10 > Mounts to add it to your stable.");
 		Log("wild horses: tamed %08X profile %u", ref, previous.profile);
 	}
 	void Died(unsigned ref)

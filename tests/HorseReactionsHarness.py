@@ -19,11 +19,13 @@ fixture = r'''
 #include <string>
 #include <vector>
 #include "drivables/HorseReactions.h"
+#include "drivables/HorseLife.h"
 #include "drivables/HorseReactionPolicy.h"
 #include "drivables/HorseExperiencePolicy.h"
 #include "drivables/HorseAffinity.h"
 #include "drivables/HorseReactionAnimation.h"
 #include "drivables/HorseVoice.h"
+#include "drivables/MountNoun.h"
 #include "audio/ContextActionAudio.h"
 using UInt32 = unsigned;
 struct TESForm { unsigned refID = 1; bool IsActor() { return true; } };
@@ -38,6 +40,7 @@ struct Actor : TESForm {
 using Clip = Drivables::HorseReactionAnimation::Clip;
 using Lane = Drivables::HorseReactionAnimation::Lane;
 std::string lastFoley;
+unsigned foleyOwner = 0;
 unsigned cues = 0, foley = 0, rewards = 0, starts = 0, headAttempts = 0;
 float lastHeadPhase = -1;
 bool allowHead = true, allowGesture = true, freezeHead = false;
@@ -65,6 +68,7 @@ namespace Drivables {
         if (callback) callback(messages.back());
     }
     namespace HorseAppearance { bool IsBase(unsigned id) { return id == 1; } }
+    const char* MountNounOf(const void*) { return "horse"; }
     namespace HorseOwnership {
         HorseExperiencePolicy::State Experience(unsigned) { return HorseExperiencePolicy::Generate(1); }
     }
@@ -80,7 +84,7 @@ namespace Drivables {
     }
     namespace HorseVoice {
         bool Play(unsigned, const char*, float, Priority, float) { ++cues; Call(onVoice); return true; }
-        void Foley(unsigned, const char* path, float) { lastFoley=path; ++foley; Call(onFoley); }
+        void Foley(unsigned id, const char* path, float) { foleyOwner=id; lastFoley=path; ++foley; Call(onFoley); }
         void Update(float) {}
         void Reset() {}
     }
@@ -222,6 +226,41 @@ void Cooldown() {
     FeedbackAfter(before, "cooldown must explain rejected H");
     Tick(79); Check(HorseReactions::MovingPat(1, 2), "eight-second cooldown eventually admits another H");
 }
+void VoiceAndSpook() {
+    for(int side : {-1, 0, 1}) {
+        Fresh("gunshot spook maintains its source through calm");
+        HorseReactions::Frighten(1, 1, side);
+        HorseReactions::Frighten(1, 1, -side);
+        Check(HorseReactions::VoicePreferred(1, HorseMount::ride, false), "pending alarm offers verbal calm");
+        Check(HorseReactions::VoiceCalm(1,2), "panic accepts calming before its clip starts");
+        Check(foleyOwner==2 && foley==1 && lastFoley.find("soothe.wav") != std::string::npos, "rider gives vocal cue immediately");
+        Check(!HorseReactions::VoiceCalm(1,2), "one press applies one dose");
+        Tick(3);
+        Check(FirstHead() == (side<0?SpookLeft:side>0?SpookRight:SpookFront), "source direction survives burst");
+        Check(cues==1 && rewards==0 && !HorseMovingCare::requests, "original alarm sounds without awarding a pat");
+    }
+    Fresh("alarm while already playing"); HorseReactions::Frighten(1, 1); Tick(4);
+    Check(HorseReactions::VoicePreferred(1,HorseMount::ride,false) && HorseReactions::VoiceCalm(1,2), "active alarm accepts voice");
+    Check(HorseReactionAnimation::Progress(1, Head)>=0, "calming preserves active flinch ownership");
+    for(unsigned gait=0; gait<HorseLife::GaitCount; ++gait) {
+        Fresh("fast gait voice"); HorseMount::ride.gait=gait;
+        Check(HorseReactions::VoicePreferred(1,HorseMount::ride,false)==(gait>=HorseLife::Gallop && gait<=HorseLife::SprintRight), "visible pat remains available during canter/trot");
+    }
+    for(auto block : {HorseMount::CareBlock::Weapon, HorseMount::CareBlock::FirstPerson}) {
+        Fresh("occupied hands or first-person voice"); HorseMount::ride.careBlock=block; HorseMount::ride.still=true;
+        Check(HorseReactions::VoicePreferred(1,HorseMount::ride,false) && HorseReactions::VoiceCalm(1,2), "voice works standing with weapon or in first person");
+        Check(starts==0 && foley==1 && !HorseMovingCare::requests, "no pose or perspective request");
+    }
+    Fresh("shortening a bolting rear"); HorseMount::ride.safe=false;
+    Check(!HorseReactions::VoiceCalm(1,2) && !HorseReactions::VoiceCalm(1,3,true) && HorseReactions::VoiceCalm(1,2,true), "only the confirmed bolting rider may speak through a rear");
+    Fresh("startle preempts a soft horse gesture"); HorseReactions::Touch(1); Tick(2);
+    HorseReactions::Frighten(1,1,1); Tick(2);
+    Check(started.back()==SpookRight, "startle can ease out a long friendly cue before the response deadline");
+    Fresh("bolt reentrancy"); onFoley=[] { HorseReactions::Reset(); };
+    Check(!HorseReactions::VoiceCalm(1,2), "reset during sound invalidates bolt adjustment");
+    Fresh("rider changed during voice"); onFoley=[] { HorseMount::ride.rider=3; };
+    Check(!HorseReactions::VoiceCalm(1,2), "replacement rider cannot receive the previous bolt adjustment");
+}
 void HardBlocks() {
     for (auto block : {HorseMount::CareBlock::Unsafe, HorseMount::CareBlock::Weapon, HorseMount::CareBlock::FirstPerson}) {
         Fresh("hard admission block"); HorseMount::ride.careBlock = block;
@@ -257,11 +296,11 @@ void AlarmPriority() {
     Fresh("alarm displaces pending reassurance"); allowHead = false; Accepted(); Tick(3);
     auto before = messages.size(); HorseReactions::Frighten(1, 1); allowHead = true; Tick(40); NoRequest();
     FeedbackAfter(before, "alarm displacement must explain interrupted reassurance");
-    Check(FirstHead() == AlarmRide, "alarm must retain pending priority");
+    Check(FirstHead() == SpookFront, "alarm must retain pending priority");
     Fresh("alarm displaces active reassurance"); Accepted(); Tick(8); HorseReactions::Frighten(1, 1); Tick(40); NoRequest();
     Fresh("existing pending alarm rejects care"); HorseReactions::Frighten(1, 1);
     Check(!HorseReactions::MovingPat(1, 2), "care must not replace an existing alarm");
-    Tick(40); Check(rewards == 0 && FirstHead() == AlarmRide, "existing alarm remains intact");
+    Tick(40); Check(rewards == 0 && FirstHead() == SpookFront, "existing alarm remains intact");
 }
 void CallbackResets() {
     Fresh("reset during accepted feedback"); onMessage = [](const std::string&) { HorseReactions::Reset(); };
@@ -372,7 +411,19 @@ void ReciprocalCare() {
     Check(FirstHead() == MountedRelax && headAttempts == 1, "stage changes must not restart the response mid-cue");
 }
 int main() {
-    BasicResponse(); OrdinaryRiding(); Pending(); Cooldown(); HardBlocks();
+    TESForm creature;
+    horse.baseForm = &creature;
+    for (unsigned id : {1u, 2u, 3u, 4u}) {
+        creature.refID = id;
+        Fresh("horse-only spook");
+        assert(HorseReactions::Resolve(1) == (id == 1 ? &horse : nullptr));
+        HorseReactions::Frighten(1, 1, -1);
+        Tick(10);
+        if (id == 1) Check(starts && cues, "a horse still reacts");
+        else Check(!starts && !cues, "other creatures must not play horse clips or calls");
+    }
+    horse.baseForm = &horse;
+    BasicResponse(); VoiceAndSpook(); OrdinaryRiding(); Pending(); Cooldown(); HardBlocks();
     ObservedPlayback(); AlarmPriority(); CallbackResets(); VisiblePat(); SocialQuiet(); ReciprocalCare();
     std::printf("PASS: %u checks for observable reassurance, bounded admission, horse-clock completion, safety, pause and callback resets\n", checks);
 }

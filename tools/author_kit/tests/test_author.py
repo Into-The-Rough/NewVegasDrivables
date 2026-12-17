@@ -89,6 +89,9 @@ class AuthorTests(unittest.TestCase):
         self.assertIn('fPassenger3CreatureFwdOffset', extracted['keys'])
         self.assertNotIn('bWorldPlacements', extracted['keys'])
         self.assertNotIn('iSpeedUnits', extracted['keys'])
+        transition = schema.extract_features(schema.FEATURE_SOURCE)['sections']['Transition']
+        self.assertEqual({'sMountPath', 'sDismountPath'}, {key for key in transition if key.endswith('Path')})
+        self.assertEqual(json.loads(schema.FEATURE_SNAPSHOT.read_text()), schema.extract_features(schema.FEATURE_SOURCE))
 
     def test_reserved_namespaces(self):
         for namespace in ('drivables', 'legacy.example'):

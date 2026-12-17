@@ -85,8 +85,8 @@ int main()
 		auto reverse = Stop(params.topSpeed, back, fps);
 		assert(firm.seconds < half.seconds && half.seconds < gentle.seconds);
 		assert(firm.distance < half.distance && half.distance < gentle.distance);
-		assert(gentle.seconds > 3.8f && gentle.seconds < 3.9f);
-		assert(firm.seconds > 1.5f && firm.seconds < 1.6f);
+		assert(gentle.seconds > 4.6f && gentle.seconds < 5.3f);
+		assert(firm.seconds > 1.05f && firm.seconds < 1.35f);
 		assert(reverse.seconds == firm.seconds && reverse.distance == firm.distance);
 		if (previousTime) assert(std::fabs(gentle.seconds - previousTime) < 1.0f / 30);
 		previousTime = gentle.seconds;

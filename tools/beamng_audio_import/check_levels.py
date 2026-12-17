@@ -139,6 +139,15 @@ def inverse_map_rpm(profile, source_rpm):
         return source_rpm
     source_idle, source_redline, physical_idle, physical_redline = values
     ratio = (source_rpm - source_idle) / (source_redline - source_idle)
+    if profile.settings.get("fMidrangeLift", 0) and .2 < ratio < 1:
+        low, high = physical_idle, physical_redline
+        for _ in range(32):
+            mid = (low + high) / 2
+            if map_source_rpm(profile, mid) < source_rpm:
+                low = mid
+            else:
+                high = mid
+        return (low + high) / 2
     return physical_idle + ratio * (physical_redline - physical_idle)
 
 
@@ -290,6 +299,9 @@ def map_source_rpm(profile, rpm):
         return rpm
     source_idle, source_redline, physical_idle, physical_redline = values
     ratio = (rpm - physical_idle) / (physical_redline - physical_idle)
+    if .2 < ratio < 1:
+        x = (ratio - .2) / .8
+        ratio += profile.settings.get("fMidrangeLift", 0) * (4 * x * (1 - x)) ** 2
     return source_idle + ratio * (source_redline - source_idle)
 
 
@@ -301,6 +313,11 @@ def bank_voices(profile, bank, rpm):
     minimum = profile.settings.get("fPitchMinimum", 0.75)
     maximum = profile.settings.get("fPitchMaximum", 1.35)
     lower, upper, blend = select_nodes(nodes, rpm)
+    rise = profile.settings.get("fPitchRise", 0)
+    if rise:
+        start = profile.settings.get("fPitchRiseStartRPM", 0)
+        t = min(1, max(0, (rpm - start) / (profile.settings["fPitchRiseEndRPM"] - start)))
+        rpm *= 1 + rise * t * t * (3 - 2*t)
     if lower is upper:
         return [(lower.path, lower.gain, pitch_ratio(rpm, lower.rpm, minimum, maximum))]
     if profile.settings.get("sNodeBlend") == "switch":

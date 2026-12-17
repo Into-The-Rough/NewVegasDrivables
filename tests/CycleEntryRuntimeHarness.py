@@ -53,7 +53,7 @@ struct BipedAnim {
 };
 struct Actor {NiNode* root=nullptr;NiNode* GetRefNiNode(){return root;}};
 struct PlayerCharacter:Actor {
- NiNode* node1stPerson=nullptr;BipedAnim* bipedAnims=nullptr;BipedAnim* bipedAnims1stPerson=nullptr;
+ bool thirdPerson=true;bool IsThirdPerson(){return thirdPerson;}NiNode* node1stPerson=nullptr;BipedAnim* bipedAnims=nullptr;BipedAnim* bipedAnims1stPerson=nullptr;
  static PlayerCharacter* GetSingleton(){static PlayerCharacter p;return &p;}
 };
 namespace CycleAnim {bool active=true;CycleTransition::State state;bool Active(){return active;}const auto& Transition(){return state;}}
@@ -75,7 +75,21 @@ bool weaponHidden=false;NiNode* SetBicycleWeaponCulled(PlayerCharacter*,bool hid
 pose += function('drivables/VehicleNodes.cpp', 'WorldDeltaToLocal')
 pose += function('drivables/RiderAnim.cpp', 'SetBicycleFirstPersonVisible') + '}\n'
 source = (ROOT / 'drivables/CycleMountEntry.cpp').read_text()
+anchor = (ROOT / 'drivables/MountEntryAnchor.h').read_text()
+pose += anchor[anchor.index('namespace Drivables {'):]
 pose += source[source.index('namespace Drivables::CycleMountEntry'):]
+pose += r"""
+namespace HorseEntryTest {
+struct Rider { bool player=true; float mountHold=1.5f; bool hitActive=false,deathActive=false,suspended=false,mountClipRunning=false,poseEverActive=false; unsigned mountClip=0; NiAVObject* visualPivot=nullptr; };
+Drivables::MountEntryAnchor s_entryAnchor;
+constexpr unsigned kClipCount=1;
+int s_forms[1]{};
+float clipPhase=-1;
+int BodyAnimData(Rider&,Actor*){return 0;}
+float OwnedPhase(int,int){return clipPhase;}
+namespace LivingMount {float Clamp(float x,float lo,float hi){return std::fmax(lo,std::fmin(x,hi));}}
+"""
+pose += function('drivables/HorseMount.cpp', 'ApplyMountEntryAnchor') + '}\n'
 pose += r'''
 int main(){
  using namespace Drivables;using namespace CycleMountEntry;
@@ -87,6 +101,31 @@ int main(){
  auto reset=[&](){CycleAnim::active=true;CycleAnim::state={CycleTransition::kMount};pc->root=&root;root.pelvis=&pelvis;
  pelvis.m_transformWorld.translate=start;pivot.m_transformLocal.translate={};Begin(pc);};
  auto frame=[&](){pivot.m_transformLocal.translate={};pelvis.m_transformWorld.translate=evaluated;Apply(pc,&root,&pivot);};
+ {
+  using namespace HorseEntryTest;
+  Rider rider; rider.visualPivot=&pivot;
+  for(float side : {-1.f,1.f}) {
+   NiVector3 standing={side*51.f,2.f,55.f};
+   pelvis.m_transformWorld.translate=standing;s_entryAnchor.Capture(&root);
+   float xs[]={1.2f,2.7f,15.7f,37.f,39.f,44.f};
+   float zs[]={102.6f,100.4f,84.4f,58.9f,58.0f,64.0f};
+   float phases[]={-1.f,0.f,.008f,.016f,.04f,.13f};
+   for(unsigned i=0;i<6;++i) {
+    clipPhase=phases[i];evaluated={side*xs[i],2.f,zs[i]};
+    for(int pass=0;pass<2;++pass){
+     pivot.m_transformLocal.translate={};pelvis.m_transformWorld.translate=evaluated;
+     rider.mountClipRunning=rider.poseEverActive=i==5 && pass==1;
+     assert(ApplyMountEntryAnchor(rider,pc,&root));
+     auto at=pelvis.m_transformWorld.translate;
+     assert(side*at.x>=39.f && at.z<=64.1f);
+     if(i<=1)Near(at,standing);
+     if(i==5)Near(at,evaluated);
+    }
+   }
+  }
+  assert(!s_entryAnchor.scene);
+  evaluated=target;
+ }
  for(float hz:{30.f,60.f,144.f}){
   reset();
   for(int i=0;i<20;++i){frame();Near(pelvis.m_transformWorld.translate,start);}
@@ -119,7 +158,10 @@ int main(){
 
 approach = common + r'''
 struct TESForm {UInt32 refID=1;bool IsActor(){return true;}};
-struct TESObjectREFR:TESForm {TESForm* baseForm=this;};
+struct TESObjectREFR:TESForm {NiVector3 position{}; bool IsDeleted(){return false;} bool GetDisabled(){return false;} TESForm* baseForm=this;};
+using Actor=TESObjectREFR;
+unsigned movementStops=0;
+void StopLivingMountMovement(Actor*) { ++movementStops; }
 struct BaseProcess {bool IsWeaponOut(){return false;}bool GetWantsWeaponOut(){return false;}};
 struct PlayerCharacter {NiVector3 position,rotation;BaseProcess* baseProcess=nullptr;static PlayerCharacter* GetSingleton(){static PlayerCharacter p;return &p;}};
 struct Config {bool bicycle=true;} config;
@@ -130,6 +172,7 @@ namespace CycleBoarding {bool Available(TESObjectREFR*){return bike;}bool Approa
 namespace HorseMount {bool MountGroundPoint(TESObjectREFR*,Config&,bool,NiVector3& p,float& y){p={};y=0;return true;}}
 namespace LivingMount {float WrapAngle(float a){return std::remainder(a,6.283185307f);}}
 namespace RideContinuation {int Capture(PlayerCharacter*){return 0;}bool Current(int){return current;}}
+namespace ExitClearance { bool clear = true; unsigned probes = 0; bool HorseLane(TESObjectREFR*,const NiVector3&,float,float){++probes;return clear;} }
 namespace AiRideEnd {float StandHeight(PlayerCharacter*,TESObjectREFR*,float,float,float z){return z;}}
 void HolsterCarDriverWeapon(PlayerCharacter*){}void ClearWalkerVelocity(PlayerCharacter*){}
 void SetPlayerControlFlags(PlayerCharacter*,unsigned){}void CornerMessage(const char*){++refusals;}
@@ -138,7 +181,9 @@ void TeleportActor(PlayerCharacter* p,NiVector3 to){++teleports;p->position=to;}
 namespace Drivables::RideTransition {
 struct State {unsigned phase=5,vehicleID=1;float timer=0;bool acted=false;};
 bool approachRight=false,approachWalk=true,approachInPlace=false;float approachLastDistance=-1,approachStall=0,approachYaw=0;
-unsigned approachFlags=0;NiVector3 approachFeet,approachRotation;
+unsigned approachFlags=0;bool approachHorseInput=false, approachHorseAlign=false, approachHorseStopped=false; NiVector3 approachHorseStart;
+NiVector3 approachFeet,approachRotation;
+namespace HorseWalkingCollision {unsigned target=0; unsigned ApproachHorse(){return target;} void SetApproachHorse(unsigned id){target=id;}}
 namespace Access {void CullPlayer(PlayerCharacter*,bool){}}
 constexpr float kMountApproachTurn=4;
 bool IsCar(TESObjectREFR*){return car;}
@@ -147,6 +192,7 @@ void Finish(State& s){s.phase=0;}
 '''
 entry = (ROOT / 'drivables/RideEntry.cpp').read_text()
 approach += '\n'.join(re.findall(r'\tconstexpr float k(?:Mount|CarTransition|Bicycle)Approach[^;]*;', entry))
+approach += function('drivables/RideEntry.cpp', 'HorseApproachPoint')
 approach += function('drivables/RideEntry.cpp', 'ApproachSpot')
 approach += function('drivables/RideEntry.cpp', 'UpdateApproach') + '}\n'
 approach += r'''
@@ -177,7 +223,13 @@ int main(){
  bike=false;car=true;reset(13);s={};UpdateApproach(s,.02f);assert(s.phase==5&&approachWalk);
  reset(11);s={};UpdateApproach(s,.02f);assert(s.phase==1&&teleports==2);
  reset(35);s={};for(int i=0;i<60&&s.phase==5;++i)UpdateApproach(s,.02f);assert(s.phase==1&&teleports==2);
- car=false;reset(5);s={};UpdateApproach(s,.02f);assert(s.phase==1&&teleports==2);
+ car=false;reset(5);pc->position.y=-20;approachHorseInput=true;s={};UpdateApproach(s,.02f);assert(s.phase==1&&!teleports&&pc->position.x==5);
+ for(bool clear:{true,false}){
+  reset(14);s={};pc->position.y=-20;approachHorseInput=true;approachHorseAlign=false;approachStall=.46f;approachLastDistance=14;
+  ExitClearance::clear=clear;ExitClearance::probes=0;UpdateApproach(s,.02f);
+  assert(s.phase==(clear?1u:0u)&&!teleports&&refusals==unsigned(!clear)&&ExitClearance::probes==1);
+ }
+ approachHorseInput=false;
  bike=true;current=false;reset(15);s={};UpdateApproach(s,.02f);assert(s.phase==5&&!teleports);
  puts("PASS entry approach: reported 13/14/15-unit stalls, earlier arrival, no bicycle snap, obstruction refusal, car/horse preservation and holster cancellation");
 }

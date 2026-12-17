@@ -16,6 +16,7 @@
 #include "drivables/OneBody.h"
 #include "drivables/HudApi.h"
 #include "drivables/VehicleProfiles.h"
+#include "drivables/MountNoun.h"
 #include "drivables/RideControls.h"
 #include "drivables/RideApi.h"
 #include "drivables/HorseOwnership.h"
@@ -141,7 +142,8 @@ namespace Drivables::TrailerHitching {
 			//told once as it backs up to the poles, again after it has ridden clear
 			if (behind < 0 && bestDist < kHitchShowRadius && s_refusedTrailer != best.ref->refID) {
 				s_refusedTrailer = best.ref->refID;
-				CornerMessage("Only a horse from your stable will take a cart.");
+				char refusal[96];
+				CornerMessage(MountNoun::Expand("Only a {mount} from your stable will take a cart.", MountNounOf(tug.ref), refusal));
 				Log("trailer: cart %08X refused, mount %08X is in no stable", best.ref->refID, tug.ref->refID);
 			}
 			if (bestDist > kHintRadius) s_refusedTrailer = 0;

@@ -32,6 +32,7 @@ fixture = r'''
 #include <cstdio>
 #include <cstdlib>
 using UInt32 = unsigned int;
+namespace HungParts { bool armed=false; bool Armed(UInt32) { return armed; } bool Toggle(UInt32, bool pressed) { return pressed; } }
 struct Config { bool driveByWeapons=true,livingMount=false,bicycle=false; UInt32 weaponLow=0,keyWeaponToggle=34; } s_cfg;
 enum { kFormType_TESObjectARMO = 0x18, kFormType_TESObjectWEAP = 0x28 };
 struct TESForm { bool allowed=true; unsigned typeID=kFormType_TESObjectWEAP; } weapon;
@@ -159,6 +160,7 @@ int main(){
  Reset();s_cfg.weaponLow=1;Step(true);Check(!s_dbDrawn&&player.writes==0,"configured vehicle gun retains left-click ownership");
  s_cfg.livingMount=true;Step(false);Step(true);Check(!s_dbDrawn,"exposed rider does not override a configured vehicle gun");
  toggle=true;Step(false);Check(s_dbDrawn,"explicit G toggle remains available on an armed vehicle");
+ Reset();HungParts::armed=true;Step(true);Check(!s_dbDrawn&&player.writes==0&&!refusals,"fitted gun part retains left-click ownership");HungParts::armed=false;
  Reset();s_mountPhase=1;Step(true);s_mountPhase=0;Step(true);
  Check(!s_dbDrawn,"mounting click is consumed through the transition");
  Step(false);Step(true);Check(s_dbDrawn,"fresh click after mounting draws");

@@ -50,6 +50,7 @@
 #include "camera/DrivingCameraClearance.h"
 #include "drivables/Rotorcraft.h"
 #include "drivables/Balloon.h"
+#include "drivables/HangGlider.h"
 
 namespace FlightShadow
 {
@@ -671,6 +672,7 @@ namespace FlightShadow
 				if (publishDue && st.admitted) CheckPublication(*b, proxy[i], snap[i], cmd, dt, publishReserve);
 			}
 			if (Drivables::IsBalloon(b->cfg)) Drivables::Balloon::Command(*b, snap[i], cmd, dt);
+			if (Drivables::IsHangGlider(b->cfg)) Drivables::HangGlider::Command(*b, snap[i], cmd, dt);
 			//with rigid flight on the command is banked for the follower's apply
 			//pass, otherwise it is diagnostic only
 			b->flightCmd = cmd;

@@ -105,10 +105,107 @@ static int RunBootLifecycle(unsigned profile, const char* name)
 	return 0;
 }
 
+static int RunHandLid()
+{
+	using namespace Drivables;
+	using namespace Boots;
+	const float metre = 70 * HavokBody::kVelScale;
+	body.motion.linVelocity = {0, 0, 0};
+	body.motion.angVelocity = {0, 0, 0};
+	body.motion.type = 2;
+	Fixture car(1, 0xB03);
+	NiAVObject lid;
+	lid.name = "HighwaymanBoot";
+	car.root.child[0] = &lid;
+	Fixture bare(2, 0xAFB);
+	assert(LidState(&bare.ref) == Lid::None && !SetOpen(&bare.ref, true) && !Reachable(&bare.ref));
+	assert(LidState(&car.ref) == Lid::Shut && !Reachable(&car.ref) && SetOpen(&car.ref, false) && !Find(1));
+	assert(SetOpen(&car.ref, true) && LidState(&car.ref) == Lid::Open && !Reachable(&car.ref));
+	for (unsigned i = 0; i < 100; ++i) Update(1.f / 60);
+	assert(Find(1)->angle == BootDamage::kOpenAngle && Reachable(&car.ref) && lid.LocalRotate().cr[0][2] > 0);
+	unsigned ids[4];
+	assert(Opened(ids, 4) == 1 && ids[0] == 1);
+	NVSESerializationInterface ser;
+	Save(&ser);
+	Reset();
+	Update(.1f);
+	Load(&ser, 2, ser.bytes.size());
+	assert(!Find(1) && lid.LocalRotate().cr[0][2] == 0);
+	SetOpen(&car.ref, true);
+	for (unsigned i = 0; i < 100; ++i) Update(1.f / 60);
+	assert(SetOpen(&car.ref, false) && LidState(&car.ref) == Lid::Shut);
+	Update(1.f / 60);
+	assert(Find(1)->angle > 0 && Find(1)->angle < BootDamage::kOpenAngle);
+	for (unsigned i = 0; i < 100; ++i) Update(1.f / 60);
+	assert(!Find(1) && lid.LocalRotate().cr[0][2] == 0 && !TakeSlam());
+	SetOpen(&car.ref, true);
+	body.motion.linVelocity = {10 * metre, 0, 0};
+	float minimum = 10, maximum = 0;
+	for (unsigned i = 0; i < 100; ++i) {
+		Update(.02f);
+		if (i > 50) {
+			minimum = fminf(minimum, Find(1)->angle);
+			maximum = fmaxf(maximum, Find(1)->angle);
+		}
+	}
+	assert(maximum - minimum > .05f && Find(1)->open);
+	body.motion.linVelocity = {9.95f * metre, 0, 0};
+	Update(.02f);
+	assert(Find(1)->open);
+	body.motion.linVelocity = {8 * metre, 0, 0};
+	Update(.02f);
+	assert(!Find(1)->open && TakeSlam() == 1 && !TakeSlam() && LidState(&car.ref) == Lid::Shut);
+	for (unsigned i = 0; i < 100; ++i) Update(.02f);
+	assert(!Find(1));
+	SetOpen(&car.ref, true);
+	for (unsigned i = 0; i < 20; ++i) Update(.02f);
+	body.motion.linVelocity = {8 * metre, 0, metre};
+	Update(.02f);
+	assert(!Find(1)->open && TakeSlam() == 1);
+	body.motion.linVelocity = {2 * metre, 0, 0};
+	for (unsigned i = 0; i < 100; ++i) Update(.02f);
+	SetOpen(&car.ref, true);
+	Update(.02f);
+	body.motion.linVelocity = {0, 0, 0};
+	Update(.02f);
+	assert(Find(1)->open);
+	body.motion.linVelocity = {14 * metre, 0, 0};
+	Update(.02f);
+	for (unsigned i = 0; i < 70; ++i) Update(.02f);
+	assert(Find(1)->open);
+	for (unsigned i = 0; i < 10; ++i) Update(.02f);
+	assert(!Find(1)->open && TakeSlam() == 1);
+	body.motion.linVelocity = {0, 0, 0};
+	for (unsigned i = 0; i < 100; ++i) Update(.02f);
+	assert(!Find(1));
+	BumperContact::Binding binding;
+	binding.refID = 1;
+	Hit(binding, 24);
+	SetOpen(&car.ref, true);
+	for (unsigned i = 0; i < 100; ++i) Update(.02f);
+	SetOpen(&car.ref, false);
+	for (unsigned i = 0; i < 100; ++i) Update(.02f);
+	assert(Find(1) && Find(1)->damage == 24 && Find(1)->angle == 0);
+	SetOpen(&car.ref, true);
+	Hit(binding, 60);
+	assert(LidState(&car.ref) == Lid::Hanging && !SetOpen(&car.ref, false) && Reachable(&car.ref));
+	Repair(&car.ref);
+	assert(LidState(&car.ref) == Lid::Shut && !Find(1));
+	config.hoodDamage = false;
+	SetOpen(&car.ref, true);
+	for (unsigned i = 0; i < 100; ++i) Update(.02f);
+	assert(Reachable(&car.ref) && lid.LocalRotate().cr[0][2] > 0);
+	config.hoodDamage = true;
+	Repair(&car.ref);
+	puts("hand lid PASS: lift, reach, shut, loads shut, bounce, brake and jolt and wind slam, gentle slowing holds, damage kept, hanging lid stays up, no damage setting");
+	return 0;
+}
+
 int main()
 {
 	using namespace Drivables;
 	for (const auto& p : BootProfiles::kProfiles) RunBootLifecycle(p.profileLow,p.node);
+	RunHandLid();
 	Fixture highwayman(1,0xB03),rusty(2,0xAF3),corvega(3,0xAFB),missing(4,0xAF3),hotrod(5,0xADF);
 	highwayman.front.name="HighwaymanBoot";rusty.front.name="OldRustyBoot";corvega.front.name="OldRustyBoot";
 	hotrod.front.name="HotrodBoot";

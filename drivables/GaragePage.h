@@ -27,12 +27,31 @@ namespace Drivables::GaragePage
 		bool canSpawn = false;
 		const char* spawnLabel = "SPAWN";
 		bool canRecover = false;
+		//the player sits in a car with parts made for it
+		bool canKit = false;
+		//the selected row is a ride the player owns
+		bool canManage = false;
 		const char* status = nullptr;
 		const char* search = "";
 		bool searchFocused = false;
 	};
 
-	enum class Action : UInt8 { None, Select, Family, Scroll, Spawn, Recover, Tuning, Showroom, Close, FocusSearch, ClearSearch, Stable };
+	enum class Action : UInt8 {
+		None,
+		Select,
+		Family,
+		Scroll,
+		Spawn,
+		Recover,
+		Tuning,
+		Showroom,
+		Close,
+		FocusSearch,
+		ClearSearch,
+		Stable,
+		Kit,
+		Manage
+	};
 
 	struct Result
 	{

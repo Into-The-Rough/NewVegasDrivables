@@ -15,7 +15,10 @@ feelers.
   Actor offset rechecked in PC `0x8B39F0`; +0x1B0 is the
   immobile-creature field, not the mover pointer.
 - `PathManager` singleton via 0x47D0B0, `BuildPath(NiPointer<PathingRequest>, NiPointer<ActorPathingMessageQueue>, bool)`
-  = 0x6EB9D0, asynchronous, result arrives through the queue.
+  = 0x6EB9D0. The deferred branch submits through 0x6EAC70. The inline
+  branch runs 0x6D0900 and invokes the recipient's virtual method at +0x04
+  on success or failure before returning. A caller must allow for synchronous
+  delivery even when the actor consumes its queue later.
 - `PathingRequest` (0xB0 bytes, ctor 0x6E2420, dtor 0x6E2620): +0x0C start PathingLocation,
   +0x34 dest PathingLocation, +0x5C ActorData, +0x68 actorRadius, +0x74 targetRadius,
   +0x9D bCanSwim, +0x9E bCanFly, +0x9B bAllowIncompletePath, +0xA2 bCurvedPath.
@@ -47,13 +50,22 @@ feelers.
   GetCurrentlyReanimating (+0x6FC). A restrained mount passes, a seated driver
   (sit state) does not. The published mode 0x9DDC00 runs on every path, forced wins.
 
-## Synchronous planner
+## Synchronous pathing distance
 
-JIP's `Actor::GetPathingDistance` wraps it:
+JIP's `Actor::GetPathingDistance` calls the five-argument cdecl wrapper
+0x6D4EB0. It creates a result and calls
 `bool 0x6D4D20(PathingLocation* from, PathingLocation* to, PathResult* out, int flags, float param, ActorData*, int)`
-cdecl, main thread, takes the pathing lock inside (0x6F33B0 / 0x6F3460), runs the
-navmesh A* (0x6F34E0 on the search object). `PathResult` is 56 bytes on the stack,
-ctor 0x6F48B0, dtor 0x6F4930: +0x00 BSSimpleArray (empty on failure), +0x10
+with flags zero. PC IDA shows 0x6F33B0 constructs `TeleportDoorSearch`
+over `AStarSearch<ParentSpaceNode, TeleportLink>` (base constructor 0x6F3BD0).
+0x6F34E0 runs the search and 0x6F3460 destroys the object on both exits.
+This pair supplies no evidence of locking or worker-thread safety.
+
+The wrapper measures a successful result with 0x6F49C0, which can use direct
+endpoint distance when the link array is empty. The distance therefore cannot
+establish a clear path around an obstacle within one space.
+
+`PathResult` is 56 bytes on the stack, ctor 0x6F48B0, dtor 0x6F4930.
+It contains +0x00 BSSimpleArray (empty on failure), +0x10
 BSSimpleArray of 16 byte nodes { void* obj, NiPoint3 pos } (pos at node +4, count at
 +0x18, data at +0x14), +0x20 start point, +0x2C end point. Length 0x6F49C0 walks
 the nodes. The Pathfind.cpp line marker is 1410.

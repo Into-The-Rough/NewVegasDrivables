@@ -6,6 +6,8 @@
 #include "PuncturedTyre.h"
 #include "MotorcycleContact.h"
 #include "WheelClearanceQueries.h"
+#include "VehicleAddonParts.h"
+#include "OneBody.h"
 #include "../dynamics/HavokBody.h"
 #include "../dynamics/TyreDeformation.h"
 #include <cmath>
@@ -27,6 +29,15 @@ namespace Drivables::WheelPose
 		m[3] = 0; m[4] = 1.0f; m[5] = 0;
 		m[6] = -2.0f * w * y; m[7] = 0; m[8] = 1.0f - 2.0f * y * y;
 		UpdateSceneObject(bone);
+	}
+
+	//positive steer is a right turn, axis 0 matches 0xA59540(-angle, 0, 0)
+	static void TurnSteeringWheel(TESObjectREFR* veh, UInt8* root, float steer)
+	{
+		if (!veh->baseForm) return;
+		const UInt32 profile = OneBody::ProfileFormForRef(veh);
+		if (const auto* wheel = VehicleAddonParts::SteeringWheel(profile ? profile : veh->baseForm->refID))
+			SetNodeAxisRot(root, wheel->node, 0, steer * wheel->lockDegrees * 0.01745329252f);
 	}
 
 	UInt8* Node(const Config& config, const float* deflate, UInt8* root, const char* name, float spinAng, float travel)
@@ -71,6 +82,7 @@ namespace Drivables::WheelPose
 		state.steerVis += delta;
 		UInt8* root = GetVehicleNode(veh);
 		if (!root) return;
+		TurnSteeringWheel(veh, root, state.steerVis);
 		if (config.nodeWheels) {
 			float ang = -state.steerVis * config.wheelSteerScale * 0.5236f;	//30 degree visual lock
 			SetNodeAxisRot(root, "SteerFR", 2, ang);

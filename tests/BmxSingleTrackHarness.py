@@ -83,6 +83,8 @@ source = r'''
 #include "dynamics/CompliantSuspension.h"
 #include "dynamics/CompliantTyre.h"
 #include "dynamics/RoadHandling.h"
+#include "dynamics/EasyRoads.h"
+#include "drivables/HullStrikes.h"
 #include "dynamics/MotorcycleRoadRecovery.h"
 #include "dynamics/RestingSuspension.h"
 #include "dynamics/SuspensionContactShadow.h"
@@ -146,11 +148,13 @@ static TESObjectREFR vehicle;
 namespace Drivables {
  namespace SupportEnergyDiagnostics { void Observe(Part) {} void TraceWheel(const Wheel&) {} }
  namespace LooseBodies { bool SeeThrough(UInt8*,TESObjectREFR*) { return false; } }
- Config s_cfg;
+ Config s_cfg,s_cfgGlobal;
+ namespace HullStrikes { bool Eligible(const Config& c) {return !c.bicycle&&!c.motorcycle;} }
+ namespace EasyBikes { bool hold=false,active=false; bool Hold() {return hold;} bool Active() {return active;} UInt32 Preset(const Config& c) {return c.handlingPreset;} }
  namespace RideControls {enum class Action {Jump}; bool jump=false; bool Held(Action) {return jump;}}
  struct Session {
   bool flightAuthority=false,passiveMotion=false;
-  struct {bool raised=false,stoppie=false,backHeld=false,leanBack=false,gestureArmed=false;}motorcyclePitch;
+  struct {bool raised=false,stoppie=false,backHeld=false,leanBack=false,gestureArmed=false;}motorcyclePitch;struct {bool air=false;float remaining=0;}motorcycleLanding;
   struct {float speed=400;}planarMotion;
   SuspensionSprings::State springs;
  };
@@ -591,6 +595,28 @@ static void CheckStandstillVerticalStallAndSim() {
     roll+=rollRate/fps;
    }
    assert(std::fabs(roll)<.01f && std::fabs(rollRate)<.01f);
+  }
+ }
+ //a mount above the road can miss every visual probe while both rolling tyres carry the bike
+ for(const char* name:{"Vehicle4","Vehicle52","Vehicle53"}) {
+  const auto& moto=FindProfile(name);
+  for(int fps:{30,75,144}) for(float initial:{-.025f,.025f}) {
+   float roll=initial,rate=0;
+   ResetBike(moto,DrivingDynamics::kHandlingSim,0,0,0,0,0,roll);
+   s_cur->planarMotion.speed=840.f;
+   for(int step=0;step<fps*3;++step) {
+    SetRotation(0,0,roll);SetWorldPos(0,0,0);
+    rigid.motion.linVelocity={840.f*kHavokPerGameVel*s_hkImpScale,0,0,0};
+    rigid.motion.angVelocity={rate,0,0,0};
+    for(float& support:s_cur->springs.fWheelSupport) support=0;
+    ++frame;SupportRide::Apply(&vehicle,1.f/fps,moto.front,moto.rear,moto.half);
+    HkBalanceMotorcycle(1.f/fps);
+    SupportRide::PublishEvidence(s_cur->springs);
+    rate=rigid.motion.angVelocity.x;
+    roll+=rate/fps;
+    assert(std::fabs(roll)<.05f);
+   }
+   assert(std::fabs(roll)<.002f && std::fabs(rate)<.005f);
   }
  }
  //7d: pin Sim motorcycle strength=2.0 (matching Balanced, stronger than 1.0) and verify 20 m/s tipping vs upright hold

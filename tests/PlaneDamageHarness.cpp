@@ -95,6 +95,7 @@ namespace Drivables {
 	TESForm* LookupForm(UInt32 id){auto it=refs.find((unsigned)id);return it==refs.end()?nullptr:it->second;}
 	void Log(const char*,...){}void CornerMessage(const char*){}
 	UInt8* HkResolveBody(TESObjectREFR* ref,UInt8**,NiAVObject** root){if(!ref)return nullptr;*root=ref->root;return (UInt8*)ref->body;}
+	UInt32 BuiltinVehicleLow(UInt32 formID) { return formID < 0x1000000 ? formID : 0; }
 	namespace OneBody {
 		bool IsHull(UInt32 id){return refs.count((unsigned)id)!=0;}
 		unsigned ProfileFormForRef(TESObjectREFR*){return 0xC1B;}

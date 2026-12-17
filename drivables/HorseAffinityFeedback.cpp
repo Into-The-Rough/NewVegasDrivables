@@ -4,6 +4,9 @@
 #include "HorseAffinityFeedback.h"
 #include "HorseAffinityFeedbackPolicy.h"
 #include "HorseOwnership.h"
+#include "VehicleProfiles.h"
+#include "MountNoun.h"
+#include "SceneApi.h"
 #include "Config.h"
 #include "ConfigMenu.h"
 #include "HorseCommandMenu.h"
@@ -58,7 +61,7 @@ namespace Drivables::HorseAffinityFeedback
 	}
 	static void Settings()
 	{
-		Mode mode = s_cfgGlobal.horseAffinity && s_cfgGlobal.horseAffinityFeedback <= Full
+		Mode mode = s_cfgGlobal.ridePopups && s_cfgGlobal.horseAffinity && s_cfgGlobal.horseAffinityFeedback <= Full
 			? static_cast<Mode>(s_cfgGlobal.horseAffinityFeedback) : Off;
 		if (mode != s_mode || s_milestones != s_cfgGlobal.horseAffinityMilestones) {
 			Reset(); s_mode = mode; s_milestones = s_cfgGlobal.horseAffinityMilestones;
@@ -79,7 +82,11 @@ namespace Drivables::HorseAffinityFeedback
 		if (!known || !info.stabled || info.dead) { Forget(notice.horse); return false; }
 		Card card;
 		card.serial = serial; card.milestone = notice.milestone;
-		strncpy_s(card.name, info.name.displayName[0] ? info.name.displayName : "Horse", _TRUNCATE);
+		if (info.name.displayName[0]) strncpy_s(card.name, info.name.displayName, _TRUNCATE);
+		else {
+			TESForm* form = LookupForm(notice.horse);
+			MountNoun::Expand("{Mount}", MountNounOf(form && form->GetIsReference() ? (TESObjectREFR*)form : nullptr), card.name);
+		}
 		const char* stage = HorseAffinityPolicy::Label(notice.stage);
 		if (notice.milestone) {
 			strncpy_s(card.title, stage, _TRUNCATE); _strupr_s(card.title);
@@ -105,7 +112,7 @@ namespace Drivables::HorseAffinityFeedback
 			s_rendered.exchange(0);
 			return;
 		}
-		bool show = allowed && s_mode != Off && Allowed() && !Showtime::HasCard() && !Hints::HasCard();
+		bool show = allowed && s_mode != Off && Allowed() && !Showtime::HasCard() && !Hints::HasPriorityAlert();
 		auto cue = s_state.Tick(dt, HorseOwnership::AffinityClock(), show, s_rendered.exchange(0));
 		if (s_state.visible && s_card.serial != s_state.serial && !Describe()) { Publish({}); return; }
 		if (s_state.visible) {

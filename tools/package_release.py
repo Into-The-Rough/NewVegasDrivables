@@ -6,6 +6,7 @@ usage: python3 tools/package_release.py [--label NAME] [--out DIR] [--no-build] 
 One zip whose root is the game's Data folder, with a manifest and a sha1 of its contents beside it.
 """
 import argparse
+import configparser
 import hashlib
 import re
 import subprocess
@@ -32,7 +33,18 @@ SOURCE_NOTES = {
     "assets/source/wheel-lowpoly/LICENSE.md": "Wheel Lowpoly",
 }
 BICYCLE = "assets/game/rusty-bicycle/"
+KITS = "config/NewVegasDrivablesKits.ini"
+RAIL_FILES = (
+    "config/drivables/rails/WastelandNV_trains.ini",
+    "config/drivables/rails/WastelandNV_rail_graph.txt",
+    *(f"meshes/drivables/train/{name}.nif" for name in ("boxcar", "flatbed", "handcar", "locomotive")),
+    *(f"sound/fx/drivables/train/{name}.wav" for name in (
+        "airbrake_hiss_loop", "airhorn_rs3l", "diesel_idle_loop", "handcar_clack", "rail_clack_loop", "station_bell")),
+    *(f"textures/drivables/train/streamliner/{name}{suffix}.dds" for suffix in ("", "_n") for name in (
+        "flatbed_oak", "flatbed_steel", "streamliner_carpet", "streamliner_ext", "streamliner_int", "streamliner_leather")),
+)
 REQUIRED = (
+    KITS,
     "New Vegas Drivables.esm",
     "config/NewVegasDrivables.ini",
     "config/NewVegasDrivablesAudio.ini",
@@ -139,9 +151,15 @@ def plan():
     problems = []
     #the post-build copies the bicycle folder first and the mod folder over it
     sources = tracked("mod", "config", "dist/New Vegas Drivables.esm", *SOURCE_NOTES) + tracked(BICYCLE)
+    #the development tree can carry these approved assets before the source copy
+    path = "mod/" + KITS
+    if path not in sources and (ROOT / path).is_file():
+        sources.append(path)
     for source in sources:
         target = package_path(source)
         if not target or developer_file(target) or target.startswith("NVSE/"):
+            continue
+        if target in RAIL_FILES or "/drivables/train/" in target.lower() or "/drivables/rails/" in target.lower():
             continue
         if target.lower().endswith(".md"):
             problems.append("markdown file would ship: " + source)
@@ -159,6 +177,20 @@ def plan():
     for needed in REQUIRED:
         if needed not in staged:
             problems.append("required file missing: " + needed)
+    if KITS in staged:
+        catalogue = configparser.ConfigParser(interpolation=None)
+        try:
+            catalogue.read(ROOT / staged[KITS], encoding="utf-8-sig")
+            if not catalogue.sections():
+                problems.append("empty kit catalogue")
+            for section in catalogue.sections():
+                row = catalogue[section]
+                for part in row["sParts"].split(","):
+                    model = f"meshes/drivables/kits/{row['sKit']}/{part.strip()}.nif"
+                    if model.lower() not in files:
+                        problems.append(f"{section} missing kit model {model}")
+        except (configparser.Error, KeyError, UnicodeError) as error:
+            problems.append(f"invalid kit catalogue {error}")
     for target, source in staged.items():
         if target.startswith("docs/licenses/"):
             text = (ROOT / source).read_text(encoding="utf-8", errors="replace")
@@ -177,8 +209,8 @@ def build(out):
     command = [MSBUILD, subprocess.check_output(["wslpath", "-w", str(ROOT / "DrivablesNVSE.vcxproj")], text=True).strip(),
                "-p:Configuration=Release", "-p:Platform=Win32", "-p:DrivablesMode=production",
                "-p:OutDir=" + windows(build_dir / "out"), "-p:IntDir=" + windows(build_dir / "obj"),
-               "-p:PostBuildEventUseInBuild=false", "-verbosity:minimal"]
-    subprocess.run(command, cwd=ROOT, check=True)
+               "-verbosity:minimal"]
+    subprocess.run(command, cwd=ROOT, check=True, stdin=subprocess.DEVNULL)
     return build_dir / "out" / "NewVegasDrivables.dll", build_dir / "out" / "NewVegasDrivables.pdb"
 
 

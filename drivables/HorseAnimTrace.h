@@ -84,8 +84,22 @@ namespace HorseAnimTrace
 		Motion motion;
 		Rein reins[2];
 		Point neck, head;
+		double intervalMs, updateMs, laneMs, blockerMs, cameraElapsed;
+		unsigned cameraCalls, cameraFlags;
+		std::uintptr_t cameraToken;
+		Point camera;
+		float cameraRotation[9];
 	};
 
+	class UpdateScope {
+		unsigned pass;
+	public:
+		UpdateScope();
+		~UpdateScope();
+	};
+
+	void Reset(const char* reason);
+	void RecordCamera(Frame& frame, unsigned flags);
 	void Tick(bool wanted, bool playing, unsigned horse, float gameDt);
 	Frame* Current();
 	Frame* Current(unsigned horse);

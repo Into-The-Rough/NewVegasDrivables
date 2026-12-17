@@ -13,6 +13,9 @@
 #include "HorseOwnershipPolicy.h"
 #include "NativeOwnership.h"
 #include "HorseAppearance.h"
+#include "VehicleProfiles.h"
+#include "InventoryPayment.h"
+#include "MountNoun.h"
 #include "RideApi.h"
 #include "SceneApi.h"
 #include "Log.h"
@@ -40,6 +43,7 @@ namespace Drivables::HorseOwnership
 	{
 		kTheftMount,
 		kTheftStable,
+		kBuyBrahmin,
 	};
 
 	struct TheftPrompt
@@ -109,9 +113,8 @@ namespace Drivables::HorseOwnership
 
 	static bool IsHorse(TESObjectREFR* horse)
 	{
-		return horse && horse->GetIsReference() && horse->IsActor()
-			&& !horse->IsDeleted() && horse->baseForm
-			&& HorseAppearance::IsBase(horse->baseForm->refID);
+		return horse && horse->GetIsReference() && !horse->IsDeleted()
+			&& IsLivingMountActor(horse);
 	}
 
 	static TESObjectREFR* ResolveHorse(UInt32 refID)
@@ -162,7 +165,18 @@ namespace Drivables::HorseOwnership
 		if (!horse || !player || horse->IsDeleted()) return kStableInvalid;
 		if (horse->GetDead()) return kStableDead;
 		if (WildHorses::Untamed(horse->refID)) return kStableInvalid;
-		if (GetPlayerVehicle() != horse->refID) return kStableNotRiding;
+		bool riding = GetPlayerVehicle() == horse->refID;
+		if (!riding) {
+			if (RideDriverForVehicle(horse->refID) != 0) return kStableNotRiding;
+			TESObjectCELL* playerCell = player->parentCell;
+			TESObjectCELL* horseCell = horse->parentCell;
+			bool sameSpace = playerCell && horseCell && (playerCell == horseCell || (!playerCell->IsInterior() && !horseCell->IsInterior() && playerCell->worldSpace == horseCell->worldSpace));
+			if (!sameSpace) return kStableNotRiding;
+			float dx = horse->position.x - player->position.x;
+			float dy = horse->position.y - player->position.y;
+			float dz = horse->position.z - player->position.z;
+			if (dx * dx + dy * dy + dz * dz > 320.0f * 320.0f) return kStableNotRiding;
+		}
 		if (horse->IsInCombat(false) || horse->GetCombatTarget() == player)
 			return kStableHostile;
 		return kStableAdded;
@@ -176,10 +190,60 @@ namespace Drivables::HorseOwnership
 		info.refID = horse->refID;
 		info.baseFormID = horse->baseForm ? horse->baseForm->refID : 0;
 		const char* baseName = horse->baseForm ? horse->baseForm->GetName() : nullptr;
-		strncpy_s(info.baseName, baseName && baseName[0] ? baseName : "Horse", _TRUNCATE);
+		if (baseName && baseName[0]) strncpy_s(info.baseName, baseName, _TRUNCATE);
+		else MountNoun::Expand("{Mount}", MountNounOf(horse), info.baseName);
 		if (entry) strncpy_s(info.customName, entry->customName, _TRUNCATE);
 		strncpy_s(info.displayName,
 			info.customName[0] ? info.customName : info.baseName, _TRUNCATE);
+	}
+
+	static bool ClaimMount(UInt32 refID, const HorseExperiencePolicy::State& traits, const char* name, UInt32 sellerID);
+
+	enum class FirstRide {
+		Ready,
+		NeedsSurvival,
+		OfferPurchase
+	};
+	constexpr int kBrahminPrice = 1500;
+
+	static FirstRide Access(TESObjectREFR* horse)
+	{
+		if (!horse) return FirstRide::Ready;
+		constexpr UInt32 kGoodsprings = 0xE86, kJacobstown = 0xE87, kNovac = 0xE88, kTradingPost = 0xE89;
+		UInt32 id = BuiltinVehicleLow(horse->refID);
+		bool bighorner = id == kGoodsprings || id == kJacobstown;
+		if (!bighorner && id != kNovac && id != kTradingPost) return FirstRide::Ready;
+		if (s_state.Find(horse->refID)) return FirstRide::Ready;
+		if (!bighorner) return Classify(horse) == HorseOwnershipPolicy::kSteal ? FirstRide::OfferPurchase : FirstRide::Ready;
+		if (NativeOwner(horse)) return FirstRide::Ready;
+		auto* player = PlayerCharacter::GetSingleton();
+		float skill = player ? player->avOwner.GetActorValue(kAVCode_Survival) : 0;
+		return skill >= 40 ? FirstRide::Ready : FirstRide::NeedsSurvival;
+	}
+
+	static void PurchaseBrahmin(TESObjectREFR* horse, UInt32 sellerID)
+	{
+		VehicleReference mount(horse), buyer(PlayerCharacter::GetSingleton());
+		auto available = [&]() {
+			auto* ref = mount.Get();
+			auto* owner = NativeOwner(ref);
+			return owner && owner->refID == sellerID && !ref->GetDisabled() && buyer.Get() && buyer.Get() == PlayerCharacter::GetSingleton()
+				&& Access(ref) == FirstRide::OfferPurchase && s_state.Size() < kMaxSavedHorses
+				&& StableCandidate((Actor*)ref) == kStableAdded;
+		};
+		if (!available()) {
+			CornerMessage("Purchase cancelled. Check the Brahmin again.");
+			return;
+		}
+		constexpr UInt32 kCaps = 0xF;
+		InventoryPayment caps{kCaps, kBrahminPrice};
+		bool paid = caps.Take(buyer);
+		if (!paid || !available() || !ClaimMount(mount.id, HorseExperiencePolicy::Generate(mount.id), nullptr, sellerID)) {
+			caps.Restore(buyer);
+			if (buyer.Get()) CornerMessage(paid ? "Purchase cancelled." : "You need 1500 caps.");
+			return;
+		}
+		if (mount.Get() && buyer.Get()) CornerMessage("Pack Brahmin purchased. Activate to ride.");
 	}
 
 	static bool OpenTheftPrompt(TESObjectREFR* horse, TheftPurpose purpose)
@@ -188,24 +252,33 @@ namespace Drivables::HorseOwnership
 			|| MessageMenu::Get()) return false;
 		TESForm* owner = NativeOwner(horse);
 		PlayerCharacter* player = PlayerCharacter::GetSingleton();
-		if (!owner || !player) return false;
+		bool buying = purpose == kBuyBrahmin;
+		if (!player || !owner) return false;
 		typedef bool(__cdecl* ShowMessageBoxFn)(const char*, UInt32, UInt32, void*,
 			UInt32, UInt32, float, float, ...);
 		s_theftPrompt.horseRefID = horse->refID;
 		s_theftPrompt.ownerID = owner->refID;
 		s_theftPrompt.button = kPendingButton;
 		s_theftPrompt.purpose = purpose;
-		if (purpose == kTheftMount) s_theftPrompt.takeover = HorseTakeover::CaptureApproval(horse);
+		if (purpose == kTheftMount || buying) s_theftPrompt.takeover = HorseTakeover::CaptureApproval(horse);
 		*(UInt32*)kMessageBoxScriptRefID = player->refID;
 		*(UInt8*)kMessageBoxButton = kPendingButton;
+		//the game's own steal question names a horse, any other mount asks in its own word
+		const char* noun = MountNounOf(horse);
+		char question[64];
 		bool opened = ((ShowMessageBoxFn)0x703E80)(
-			SettingText(kSettingStealHorse, "Do you want to steal this horse?"),
+			buying                                   ? "This Pack Brahmin belongs to someone else."
+				: !strcmp(noun, MountNoun::kDefault) ? SettingText(kSettingStealHorse, "Do you want to steal this horse?")
+													 : MountNoun::Expand("Do you want to steal this {mount}?", noun, question),
 			0, 0, (void*)TheftMessageCallback, 0, 0x17, 0.0f, 0.0f,
-			SettingText(kSettingYes, "Yes"), SettingText(kSettingNo, "No"), nullptr);
+			buying ? "Buy (1500 caps)" : SettingText(kSettingYes, "Yes"),
+			buying ? "Steal" : SettingText(kSettingNo, "No"), buying ? "Cancel" : nullptr, nullptr);
+		Log("horse owner: %s prompt %08X owner %08X result %u",
+			buying ? "buy" : purpose == kTheftStable ? "stable"
+													 : "mount",
+			s_theftPrompt.horseRefID,
+			s_theftPrompt.ownerID, opened ? 1 : 0);
 		if (!opened) s_theftPrompt = TheftPrompt();
-		Log("horse owner: %s theft prompt %08X owner %08X result %u",
-			purpose == kTheftStable ? "stable" : "mount", horse->refID,
-			owner->refID, opened ? 1 : 0);
 		return opened;
 	}
 
@@ -256,8 +329,11 @@ namespace Drivables::HorseOwnership
 	{
 		if (!IsHorse(horse)) return normalPrompt;
 		if (WildHorses::Untamed(horse->refID)) return ((Actor*)horse)->GetDead() ? "Search" : "Inspect / Tame";
-		if (Classify(horse) == HorseOwnershipPolicy::kSteal) return "Steal";
-		return s_state.IsStabled(horse->refID) ? "Ride (Hold for Commands)" : normalPrompt;
+		auto access = Access(horse);
+		if (access == FirstRide::NeedsSurvival) return "Tame (Survival 40)";
+		if (access == FirstRide::OfferPurchase) return "Buy (1500 caps) / Steal";
+		if (Classify(horse) == HorseOwnershipPolicy::kSteal) return "Steal (Hold for Commands)";
+		return "Ride (Hold for Commands)";
 	}
 
 	const char* CustomName(TESObjectREFR* horse)
@@ -290,10 +366,10 @@ namespace Drivables::HorseOwnership
 		if (horse) FillNameInfo(horse, entry, info.name);
 		else {
 			info.name.refID = refID;
-			strcpy_s(info.name.baseName, "Horse");
+			strcpy_s(info.name.baseName, "Mount");
 			strncpy_s(info.name.customName, entry->customName, _TRUNCATE);
 			strncpy_s(info.name.displayName,
-				entry->customName[0] ? entry->customName : "Horse", _TRUNCATE);
+				entry->customName[0] ? entry->customName : "Mount", _TRUNCATE);
 		}
 		info.experience = Experience(refID);
 		info.affinity = HorseAffinity::Describe(AffinityView(refID));
@@ -390,6 +466,15 @@ namespace Drivables::HorseOwnership
 	{
 		if (IsHorse(horse) && WildHorses::Activate((Actor*)horse)) return false;
 		horse = ResolveHorse(horse ? horse->refID : 0);
+		auto access = Access(horse);
+		if (access == FirstRide::NeedsSurvival) {
+			CornerMessage("You need Survival 40 to tame this Bighorner.");
+			return false;
+		}
+		if (access == FirstRide::OfferPurchase) {
+			OpenTheftPrompt(horse, kBuyBrahmin);
+			return false;
+		}
 		if (!horse || Classify(horse) != HorseOwnershipPolicy::kSteal) return horse != nullptr;
 		auto takeover = HorseTakeover::CaptureApproval(horse);
 		if (takeover.rider && takeover.riderIdentity) {
@@ -417,13 +502,22 @@ namespace Drivables::HorseOwnership
 		if (!s_theftPrompt.horseRefID || s_theftPrompt.button == kPendingButton) return;
 		TheftPrompt prompt = s_theftPrompt;
 		s_theftPrompt = TheftPrompt();
-		if (prompt.button != 0) {
+		bool sale = prompt.purpose == kBuyBrahmin;
+		if (prompt.button != 0 && !(sale && prompt.button == 1)) {
 			Log("horse owner: theft cancelled %08X button %u",
 				prompt.horseRefID, prompt.button);
 			return;
 		}
 		TESObjectREFR* horse = ResolveHorse(prompt.horseRefID);
 		TESForm* owner = NativeOwner(horse);
+		if (sale) {
+			if (!owner || owner->refID != prompt.ownerID || horse->GetDisabled()
+				|| Access(horse) != FirstRide::OfferPurchase || StableCandidate((Actor*)horse) != kStableAdded) return;
+			if (prompt.button == 0) {
+				PurchaseBrahmin(horse, prompt.ownerID);
+				return;
+			}
+		}
 		PlayerCharacter* player = PlayerCharacter::GetSingleton();
 		HorseOwnershipPolicy::Interaction interaction = Classify(horse);
 		bool stillValid = horse && player && (interaction != HorseOwnershipPolicy::kSteal
@@ -440,8 +534,10 @@ namespace Drivables::HorseOwnership
 				snprintf(message, sizeof(message), "%s added to your stable.",
 					DisplayName(horse));
 				CornerMessage(message);
+			} else {
+				char message[64];
+				CornerMessage(MountNoun::Expand("That {mount} could not be added to your stable.", MountNounOf(horse), message));
 			}
-			else CornerMessage("That horse could not be added to your stable.");
 			Log("horse stable: theft completion %08X result %u",
 				prompt.horseRefID, (UInt32)result);
 			return;
@@ -470,7 +566,7 @@ namespace Drivables::HorseOwnership
 
 	static void EquipPersonalTack(TESObjectREFR* horse)
 	{
-		if (!horse || HorseAppearance::SetTack(horse, true)) return;
+		if (!horse || !HorseAppearance::HasTack(horse) || HorseAppearance::SetTack(horse, true)) return;
 		Log("horse owner: could not equip tack on %08X", horse->refID);
 	}
 
@@ -494,6 +590,7 @@ namespace Drivables::HorseOwnership
 	{
 		StableResult candidate = StableCandidate(horse);
 		if (candidate != kStableAdded) return candidate;
+		if (Access(horse) != FirstRide::Ready) return kStableInvalid;
 		UInt32 refID = horse->refID;
 		if (s_state.IsStabled(refID)) return kStableAlreadyRegistered;
 		const HorseOwnershipPolicy::Entry* known = s_state.Find(refID);
@@ -615,12 +712,19 @@ namespace Drivables::HorseOwnership
 
 	bool ClaimTamed(UInt32 refID, const HorseExperiencePolicy::State& traits, const char* name)
 	{
+		return ClaimMount(refID, traits, name, 0);
+	}
+
+	static bool ClaimMount(UInt32 refID, const HorseExperiencePolicy::State& traits, const char* name, UInt32 sellerID)
+	{
 		auto* horse = ResolveHorse(refID);
 		auto* player = PlayerCharacter::GetSingleton();
 		if (!horse || !player || ((Actor*)horse)->GetDead() || horse->GetDisabled()
 			|| !HorseExperiencePolicy::Valid(traits) || s_state.Find(refID)) return false;
 		TESForm* owner = horse->GetOwner();
-		if (owner && !NativeOwnership::IsPersonal(owner, player)) return false;
+		if (sellerID) {
+			if (!owner || owner->refID != sellerID) return false;
+		} else if (owner && !NativeOwnership::IsPersonal(owner, player)) return false;
 		s_state.RecordOwned(refID);
 		s_state.SetExperience(refID, traits);
 		if (name) s_state.SetCustomName(refID, name);
@@ -764,7 +868,7 @@ namespace Drivables::HorseOwnership
 	//the horse sandbox package can condition itself out while ridden
 	static bool RidingCondition(TESObjectREFR* subject)
 	{
-		if (subject && subject->baseForm && HorseAppearance::IsBase(subject->baseForm->refID)) {
+		if (subject && IsLivingMountActor(subject)) {
 			bool ridden = RideVehicleRidden(subject->refID);
 			//one line per horse per state, so a run shows the package asking
 			static UInt32 s_lastHorse = 0;

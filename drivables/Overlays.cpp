@@ -9,8 +9,12 @@
 #include "HordeBoundary.h"
 #include "HordeHudTrace.h"
 #include "Balloon.h"
+#include "HangGlider.h"
 #include "SeatGauge.h"
 #include "TrafficDraw.h"
+#if DRIVABLES_RAIL
+#include "TrainHud.h"
+#endif
 
 #include <algorithm>
 #include <cfloat>
@@ -173,8 +177,12 @@ namespace Drivables::Overlays
 		frame.hordeShown = HordeChallenge::Active();
 		if (frame.hordeShown) frame.horde = HordeChallenge::Current();
 		frame.balloonShown = Balloon::GaugeVisible();
+		frame.gliderShown = HangGlider::GaugeVisible();
 		frame.seatShown = SeatGauge::Visible();
 		frame.trafficShown = TrafficDraw::Enabled();
+#if DRIVABLES_RAIL
+		frame.trainShown = TrainHud::Visible();
+#endif
 		return frame;
 	}
 
@@ -195,8 +203,12 @@ namespace Drivables::Overlays
 		}
 		if (frame.sightShown) SightView::Draw(draw, display);
 		if (frame.balloonShown) Balloon::DrawGauge(draw, display);
+		if (frame.gliderShown) HangGlider::DrawGauge(draw, display);
 		if (frame.seatShown) SeatGauge::Draw(draw, display);
 		if (frame.trafficShown) TrafficDraw::Draw(draw, display);
+#if DRIVABLES_RAIL
+		if (frame.trainShown) TrainHud::Draw(draw, display);
+#endif
 		if (frame.standingsShown) RaceStandings::Draw(draw, display, frame.standings, pad);
 		if (frame.hintShown) DrawHintCard(draw, display, frame.hint, frame.hint.pad, slot++);
 		for (unsigned i = 0; i < frame.alertCount; i++) DrawHintCard(draw, display, frame.alerts[i], frame.alerts[i].pad, slot++);

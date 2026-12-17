@@ -39,7 +39,7 @@ namespace Drivables
 	{
 		AiVehiclePolicy::VehicleKind kind = AiVehicleKind(veh);
 		bool alive = AiVehicleAlive(veh);
-		if (!alive) return false;
+		if (!alive || !veh->parentCell->IsAttached()) return false;
 		//a rig waits for its trailer to be laid on the hitch, it never starts off stretched
 		return AiVehiclePolicy::PendingReady(kind, true, GetVehicleNode(veh) != nullptr,
 				   kind != AiVehiclePolicy::kOneBodyHull
@@ -51,6 +51,7 @@ namespace Drivables
 	{
 		if (!veh) return "no reference";
 		if (!veh->parentCell) return "no cell";
+		if (!veh->parentCell->IsAttached()) return "cell not attached";
 		if (veh->GetDisabled()) return "disabled";
 		if (!AiVehicleAlive(veh)) return "not alive";
 		if (!GetVehicleNode(veh)) return veh->GetRefNiNode() ? "no vehicle node in its model" : "its model is not loaded";
@@ -67,7 +68,8 @@ namespace Drivables
 		TESForm* form = LookupForm(driverID);
 		Actor* driver = form && form->IsActor() ? (Actor*)form : nullptr;
 		if (!driver || driver->IsDeleted() || driver->GetDisabled()
-			|| !driver->parentCell || driver->GetDead() || driver->GetHasKnockedState() || !driver->baseProcess)
+			|| !driver->parentCell || !driver->parentCell->IsAttached()
+			|| driver->GetDead() || driver->GetHasKnockedState() || !driver->baseProcess)
 			return false;
 		//getanimdata returns process +0x1c0 or null; it does not load the skeleton
 		AnimData* animData = driver->baseProcess->GetAnimData();

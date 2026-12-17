@@ -27,6 +27,7 @@ def block(s,m):
 tree=ast.parse((ROOT/'tests/HorseRiderEndLifetimeHarness.py').read_text())
 BASE=ast.literal_eval(next(n.value for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='PREFIX' for t in n.targets)))
 COMMON=BASE[:BASE.index('using namespace HorseMount;')]
+COMMON='namespace Drivables::HorseExitLeanTrace { void Clip(const char*){} }\n'+COMMON
 COMMON=COMMON.replace('#include <cassert>', '#include <cassert>\n#include <atomic>')
 COMMON=COMMON.replace('struct NiControllerSequence{','struct NiControllerSequence{enum{kSequence_Movement=0};enum{kCycle_Loop,kCycle_Reverse,kCycle_Clamp};float lastScaledTime=0,beginKeyTime=0,endKeyTime=1;float weight=1,startTime=0,endTime=0;UInt32 cycleType=kCycle_Loop;float frequency=1;')
 COMMON=COMMON.replace('class TESIdleForm:public TESForm{};','class TESIdleForm:public TESForm{public:struct{unsigned groupFlags=7;}data;struct{struct{const char*m_data="fixture.kf";}nifPath;}anim;};')
@@ -38,7 +39,8 @@ COMMON=COMMON.replace('class Actor:public TESObjectREFR', 'using MiddleHighProce
 COMMON=COMMON.replace('class BaseProcess{public:', 'class BaseProcess;void TraceGetter(BaseProcess*);\nclass BaseProcess{public:').replace('AnimData*GetAnimData(){return data;}', 'AnimData*GetAnimData(){TraceGetter(this);return data;}')
 COMMON=COMMON.replace('#include "drivables/HorseSlope.h"','#include "drivables/HorseSlope.h"\n#include "drivables/LivingMount.h"\n#include "drivables/HorseMount.h"\n#include "drivables/HorseRearJump.h"\n#include "drivables/HorseRearJumpAssets.h"')
 COMMON=COMMON.replace('struct Bank{bool driving', 'struct Bank{struct{float steer=0,throttle=0;}actions;struct{float speed=3;}planarMotion;struct{float yawRate=4;}mountMotion;bool driving')
-COMMON=COMMON.replace('bool mountRiderAnim=true;', 'bool mountRiderAnim=true,mountRiderPhaseCarry=true,mountRearJump=false,mountContinuousCanter=false;')
+COMMON=COMMON.replace('bool mountRiderAnim=true;', 'bool mountRiderAnim=true,mountRiderPhaseCarry=true,mountRearJump=false,mountContinuousCanter=false,horseAppearance=true,livingMount=true;')
+COMMON=COMMON.replace(' struct Bank{', ' namespace MountAbility{template<class C> bool HorseBody(const C& c){return c.livingMount&&c.horseAppearance;}template<class C> bool SaddleGun(const C& c){return HorseBody(c);}template<class C> bool Care(const C& c){return HorseBody(c);}}\n struct Bank{',1)
 COMMON=COMMON.replace('class BaseProcess{public:', 'struct bhkCharacterController{struct{unsigned hkState=0;}chrContext;};namespace hkpCharacterState{enum{kState_OnGround=0};}\nclass BaseProcess{public:bhkCharacterController*GetCharacterController(){static bhkCharacterController c;return &c;}')
 COMMON=COMMON.replace('bool IsDeleted(){return deleted;}', 'bool inWater=false;bool GetDead(){return false;}bool GetHasKnockedState(){return false;}bool IsDeleted(){return deleted;}')
 COMMON=COMMON.replace('TOKEN\n}', '''bool s_dbSwing=false;
@@ -52,6 +54,19 @@ void PlayAttachedVehicleSound(const char*){Event("attached sound");}
 TOKEN
 }''')
 COMMON=COMMON.replace('namespace HorseAnimTrace{void End(const char*){Event("trace end");}}', '''namespace HorseAnimTrace{struct Frame{int control=0;float driveDt=0,speed=0,yawRate=0;unsigned group=0,action=0,desiredClip=0;bool grounded=false,airborne=false,controllerValid=false,takeoff=false;struct{float keySteer=0,throttle=0,slopePitch=0,slopeRoll=0;}steering;}frame;Frame*Current(){Event("trace current");return &frame;}void End(const char*){Event("trace end");}}''')
+COMMON=COMMON.replace('namespace HorseMount{\nTYPES','''namespace IdleQueue{
+bool Live(AnimData*d,Actor*a){return d&&a&&d->actor==a&&d->nSceneRoot&&!d->byte0CD;}
+bool Available(AnimData*d,Actor*a){return Live(d,a)&&!d->queuedIdleAnim;}
+bool Playing(AnimData*d,const TESIdleForm*f){return d&&d->idleAnim&&d->idleAnim->idleForm==f&&d->idleAnim->agSequence;}
+bool Request::Bind(AnimData*){return false;}
+bool Request::Observe(AnimData*,float,bool){return true;}
+bool Request::Ready(AnimData*d,Actor*a)const{return Available(d,a);}
+bool Request::Submit(AnimData*d,TESIdleForm*f,bool){assert(!d->queuedIdleAnim);d->PlayIdle(f);return true;}
+bool Record::Matches(const AnimIdle*live)const{return live&&live==idle&&live->idleForm==form;}
+void Request::Withdraw(AnimData*d){assert(queued.Matches(d->queuedIdleAnim));d->queuedIdleAnim=nullptr;}
+}
+namespace HorseMount{
+TYPES''')
 COMMON=COMMON.replace('HELPERS', '''static bool HorseWasMoving(Actor*){return false;}
 static bool s_deathBuildAttempted=true,s_deathBuildOk=true;
 static bool BuildDeathForms(){Event("build death forms");return true;}
@@ -72,6 +87,11 @@ COMMON=COMMON.replace('namespace HorseMount{\nTYPES','unsigned GetTickCount(){re
 COMMON=COMMON.replace('namespace HorseMount{\nTYPES', '''#include "drivables/HorsePivotTrace.h"
 namespace HorsePivotTrace {Snapshot Capture(AnimData*,TESIdleForm*,bool){return {};}void Observe(State&,const Frame&,bool){}}
 namespace HorsePivotNative {bool Active(AnimData*,bool){assert(false);return false;}bool Ready(AnimData*){assert(false);return false;}}
+namespace HorseAnimClock {
+void SeedPhase(NiControllerSequence*,float,float){}
+void SeedJump(BSAnimGroupSequence*,float,float){}
+float JumpFlightRate(BSAnimGroupSequence*,BSAnimGroupSequence*,float){return 1;}
+}
 namespace HorseMotion {bool Prepared(Actor*,unsigned){assert(false);return false;}unsigned GaitForGroup(unsigned){assert(false);return 0;}bool Ready(){assert(false);return false;}unsigned StraightGroup(unsigned){assert(false);return 0;}}
 namespace Drivables::Hints {void Used(const char*){}}
 namespace HorseMount{
@@ -86,15 +106,16 @@ DRIVER=DRIVER.replace('RELOAD\n','')
 DRIVER=DRIVER.replace('using namespace HorseMount;using namespace Drivables;', 'using namespace HorseMount;using namespace Drivables;\nbool traceGetters=false;std::vector<char>getterOrder;void TraceGetter(BaseProcess*p){if(traceGetters)getterOrder.push_back(p==&riderProcess?\'R\':p==&horseProcess?\'H\':\'X\');}')
 DRIVER=DRIVER.replace('return route==2||route==3?s_ai[0]:s_player;', 'return route==8||route==9||route==11?s_ai[0]:s_player;')
 DRIVER=DRIVER.replace('if(route==3){s_ai[1].active=true;s_ai[1].horseRefID=77;s_ai[1].riderRefID=20;}','')
-DRIVER=DRIVER.replace('uintptr_t NativeAddress(uintptr_t address){assert(address==0x498910);return(uintptr_t)&NativeStop;}', '''void __fastcall NativePlay(AnimData*d EDX,TESIdleForm*f,Actor*a,unsigned flags,unsigned priority){assert(d->actor==a&&flags==(f->data.groupFlags&0x3F)&&priority==3);Event(d->actor==&rider?"rider play":"horse play");}
+DRIVER=DRIVER.replace('uintptr_t NativeAddress(uintptr_t address){assert(address==0x498910);return(uintptr_t)&NativeStop;}', '''bool replaceRoot=false;unsigned plays=0;void __fastcall NativePlay(AnimData*d EDX,TESIdleForm*f,Actor*a,unsigned flags,unsigned priority){assert(d->actor==a&&flags==(f->data.groupFlags&0x3F)&&priority==3);++plays;if(replaceRoot&&d==&riderData)horseData.nSceneRoot=nullptr;Event(d->actor==&rider?"rider play":"horse play");}
 uintptr_t NativeAddress(uintptr_t address){if(address==0x497F20)return(uintptr_t)&NativePlay;assert(address==0x498910);return(uintptr_t)&NativeStop;}''')
 
 MAIN=r'''
+TESIdleForm deathRider,deathHorse;
 Signals signals={LivingMount::kIdleGroup,1,false,true,true,false,true,false,0,0,false};bool answer=false;
 void Setup(unsigned which,unsigned mode=0){unsigned branch=which==1||which==3||which==6||which==8?1:which==2?2:0;Reset(branch,which);
  auto&r=Selected();r.hitActive=branch==1;r.hitClip=branch==1?0:kNoHitClip;r.hitElapsed=8;r.action.id=branch==0?kJumpCanter:kActionCount;r.actionStopping=branch==0;r.actionStopRetry=0;r.actionStopElapsed=3;r.action.elapsed=1;r.actionClearFrames=0;r.pendingAction=kActionCount;r.idleSeconds=7;r.pat.active=false;
  s_actionRiderForms[kJumpCanter]=&actionRider;s_actionHorseForms[kJumpCanter]=&actionHorse;
- s_deathBuildAttempted=s_deathBuildOk=true;for(unsigned i=0;i<kDeathClipCount;++i){s_deathRiderForms[i]=&seat;s_deathHorseForms[i]=&plainHorse;}
+ s_deathBuildAttempted=s_deathBuildOk=true;for(unsigned i=0;i<kDeathClipCount;++i){s_deathRiderForms[i]=&deathRider;s_deathHorseForms[i]=&deathHorse;}
  if(which==0)r.hitActive=false;if(which==1){r.action.id=kActionCount;r.hitActive=true;}if(which==2){r.action.id=kActionCount;r.hitActive=false;}
  if(which==10||which==11){s_cur->cfg.mountRiderAnim=false;}
  if(mode==1)veto=true;if(mode==2)riderSequence.state=horseSequence.state=NiControllerSequence::kState_EaseIn;if(mode==3)riderSequence.state=horseSequence.state=NiControllerSequence::kState_TransDest;
@@ -139,7 +160,7 @@ def make(old):
     helpers='\n'.join(block(source,x) for x in symbols)
     if not old:
         helpers+='\n'+'\n'.join(re.search(x,source)[0] for x in [r'constexpr float kReloadSeatReleaseMax = [^;]+;',r'static UInt32 s_reloadSeatLogFrame = [^;]+;'])
-        helpers+='\n'+'\n'.join(block(source,x) for x in ['static bool NativeReloadAction(','static void EndReloadHold(','static float AdvanceSeatTime('])
+        helpers+='\n'+'\n'.join(block(source,x) for x in ['static bool IsBoardingClip(', 'static bool NativeReloadAction(','static void EndReloadHold(','static float AdvanceSeatTime('])
     helpers+='\n'+block(source,'struct PairContinuation')+';\n'+block(source,'static PairContinuation CapturePair(AnimData*')
     if not old:helpers+='\n'+block(source,'static PairContinuation CapturePair(Actor*')
     if not old:
@@ -148,7 +169,41 @@ def make(old):
     deactivate=block(source,'static void DeactivateRiderSequences(');assert deactivate.count('0x4EFDC0')==1
     helpers+='\n'+deactivate.replace('0x4EFDC0','(uintptr_t)&NativeDeactivate')
     helpers+='\n'+'\n'.join(block(source,x) for x in ['static bool EndRider(Rider& r, Actor* rider)\n','static void UpdateRider(','static Rider* AiRider(','void Update(PlayerCharacter* pc,','void AiUpdate(unsigned index,','bool ReleaseJumpForFall('])
-    return output.replace('HELPERS',helpers)+DRIVER+MAIN
+    queues = r"""
+void Queues(){
+ for(bool ai:{false,true})for(bool own:{false,true}){
+  Setup(ai?9:7);auto&r=Selected();plays=0;
+  ResetActionState(r);r.mountHold=r.swingHold=r.dismountHold=0;r.suspended=r.hitActive=r.deathActive=false;
+  r.current=&seat;r.currentClip=kIdle;r.requests=1;r.retry=.25f;r.seenActive=r.poseEverActive=false;
+  riderData.idleAnim=nullptr;riderData.queuedIdleAnim=&queuedRider;queuedRider.idleForm=own?&seat:&foreign;
+  for(unsigned frame=0;frame<60;++frame)UpdateRider(r,&rider,&horse,signals,.016f);
+  assert(!plays&&r.requests==1&&riderData.queuedIdleAnim==&queuedRider);
+  riderData.queuedIdleAnim=nullptr;
+  for(unsigned frame=0;frame<20;++frame)UpdateRider(r,&rider,&horse,signals,.016f);
+  assert(plays==1&&r.requests==2);
+ }
+ for(bool riderFirst:{false,true}){
+  Setup(0);auto&r=Selected();plays=0;
+  auto& lag=riderFirst?horseData:riderData;
+  auto* pending=riderFirst?&queuedHorse:&queuedRider;
+  lag.idleAnim=nullptr;lag.queuedIdleAnim=pending;
+  for(unsigned frame=0;frame<60;++frame)assert(!RequestActionPair(r,&riderData,&horseData,kJumpCanter));
+  assert(!plays&&lag.queuedIdleAnim==pending);
+  pending->idleForm=riderFirst?&actionHorse:&actionRider;
+  assert(!RequestActionPair(r,&riderData,&horseData,kJumpCanter)&&!plays);
+  lag.queuedIdleAnim=nullptr;
+  assert(RequestActionPair(r,&riderData,&horseData,kJumpCanter)&&plays==1);
+ }
+ for(bool hit:{false,true}){
+  Setup(0);auto&r=Selected();plays=0;replaceRoot=true;
+  r.hitActive=r.deathActive=true;r.hitClip=r.deathClip=0;
+  if(hit)RequestHitPair(r,&riderData,&horseData,0);else RequestDeathPair(r,&riderData,&horseData,0);
+  assert(plays==1);replaceRoot=false;
+ }
+}
+"""
+    main = MAIN if old else MAIN.replace('int main(',queues+'int main(').replace('assert(argc==2);','assert(argc==2);if(!strcmp(argv[1],"queues")){Queues();return 0;}')
+    return output.replace('HELPERS',helpers)+DRIVER+main
 
 def win(path):return subprocess.check_output(['wslpath','-w',str(path)],text=True).strip()
 def build(cpp,exe,flags):
@@ -163,6 +218,7 @@ for name,flags in modes:
     exes=[]
     for label in ['baseline','candidate']:
         exe=WORK/(label+'_'+name+('.exe' if args.native else ''));build(WORK/(label+'.cpp'),exe,flags);exes.append(exe)
+    subprocess.run([str(exes[1]),"queues"],check=True)
     valid=[subprocess.check_output([str(exe),'valid'],text=True) for exe in exes]
     assert valid[0]==valid[1],''.join(difflib.unified_diff(valid[0].splitlines(True),valid[1].splitlines(True)))
     (WORK/(name+'_valid.txt')).write_text(valid[1])

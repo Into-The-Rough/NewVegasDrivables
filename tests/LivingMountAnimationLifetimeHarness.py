@@ -61,7 +61,7 @@ void Log(const char*,...){}
 UInt32 PresentedGroup(Actor*,UInt32 group){return group;}
 bool IsMountWalkEndClip(UInt8 c){return c==HorseMount::kSoloWalkEndLeft||c==HorseMount::kSoloWalkEndRight;}
 }
-namespace HorseAnimClock {void SeedPhase(BSAnimGroupSequence* s,float p,float c){if(mutated)++seedWrites;s->lastScaledTime=p;s->offset=-c;}}
+namespace HorseAnimClock {void SeedPhase(BSAnimGroupSequence* s,float p,float c){if(mutated)++seedWrites;s->lastScaledTime=p;s->offset=-c;} void DriveLoop(const BSAnimGroupSequence*){}}
 namespace Drivables {
 '''+token+r'''
 void Interrupt(){
@@ -138,13 +138,8 @@ void* __fastcall PlayGroup(AnimData*,void*,UInt32 group,UInt32 mode,UInt32 a,UIn
 void* PlayGroup(AnimData*,UInt32 group,UInt32 mode,UInt32 a,UInt32 b)
 #endif
 {assert(mode==1&&a==UInt32(-1)&&b==UInt32(-1));++nativeCalls;if(nativeAccepts){animation.animSequence[1]=&sequence;animation.animGroupIDs[1]=unsigned(group);}Interrupt();return nativeAccepts?&sequence:nullptr;}
-#ifdef _MSC_VER
-void __fastcall QueueAction(Actor*,void*,UInt32,void*)
-#else
-void QueueAction(Actor*,UInt32,void*)
-#endif
-{if(mutated)++lateNative;}
-const std::uintptr_t kAddr_GetGroupIDVariant=(std::uintptr_t)&Variant,kAddr_AnimDataPlayGroup=(std::uintptr_t)&PlayGroup,kAddr_QueueAnimAction=(std::uintptr_t)&QueueAction;
+void QueueAnimAction(Actor*,int,BSAnimGroupSequence*){if(mutated)++lateNative;}
+const std::uintptr_t kAddr_GetGroupIDVariant=(std::uintptr_t)&Variant,kAddr_AnimDataPlayGroup=(std::uintptr_t)&PlayGroup;
 constexpr UInt32 kAnimAction_Force_Script_Anim=0xE;
 #ifndef _MSC_VER
 constexpr int _TRUNCATE=-1;

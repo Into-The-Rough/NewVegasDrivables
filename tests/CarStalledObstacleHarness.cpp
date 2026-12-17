@@ -14,13 +14,49 @@ static Nav::Hit Query(void*,const Nav::Path& p,unsigned)
             return {p.distances[n-1],blocker.id,PathStop::World,true};
     return {p.length,0,PathStop::Clear,true};
 }
+static void CheckLaneGuards(const Car& car)
+{
+	const float limit = track.halfWidth - std::hypot(car.halfWidth, car.halfLength) - Nav::kRailTrackingMargin;
+	struct Scenario {
+		Nav::Hit obstruction;
+		bool triedEdge = false;
+	};
+	for (Nav::Hit hit : {Nav::Hit{500, blocker.id, PathStop::World, true},
+		Nav::Hit{500, blocker.id, PathStop::World, false},
+		Nav::Hit{500, blocker.id, PathStop::Vehicle, true},
+		Nav::Hit{500, 0, PathStop::World, true}}) {
+		Scenario scenario{hit};
+		Nav::Access a;
+		a.ready = a.plan = a.priority = true;
+		a.context = &scenario;
+		a.query = [](void* context, const Nav::Path& path, unsigned) {
+			auto& test = *static_cast<Scenario*>(context);
+			if (std::fabs(path.lane) <= path.poses[0].halfWidth) return test.obstruction;
+			test.triedEdge = true;
+			return Nav::Hit{path.length * .9f, 0, PathStop::Unknown, false};
+		};
+		Nav::State state;
+		Driver driver;
+		Nav::Drive(track, state, driver, car, nullptr, 0, .02f, a);
+		assert(scenario.triedEdge == (hit.complete && hit.id && hit.stop == PathStop::World));
+		assert(std::fabs(state.path.lane) <= limit);
+	}
+}
+
 static Track Load(const char* path)
 {
-    Track t{}; FILE* f=fopen(path,"r"); char line[512]; unsigned n=0,e=0;
+    Track t{};
+	FILE* f = fopen(path, "r");
+	assert(f);
+	char line[512];
+	unsigned n = 0, e = 0;
     while (fgets(line,sizeof line,f)) { float a,b,c;
         if (sscanf(line,"track %u %f %f",&e,&t.length,&t.halfWidth)==3) continue;
         if (sscanf(line,"point %f %f %f",&a,&b,&c)==3 && n<kMaxPoints) t.points[n++]={a,b,c}; }
-    fclose(f); t.count=n; return t;
+    fclose(f);
+	assert(n && n == e);
+	t.count = n;
+	return t;
 }
 int main(int argc,char** argv)
 {
@@ -36,6 +72,7 @@ int main(int argc,char** argv)
     car.heading=std::atan2(s.forward.x,s.forward.y); car.speed=12; car.present=true; car.id=1;
     car.topSpeed=33.04f; car.braking=5; car.wheelbase=210; car.steerLock=.42f;
     car.halfWidth=93; car.halfLength=190.2f; car.cornerAcceleration=7.65f;
+	CheckLaneGuards(car);
     Nav::State state; Driver driver; float dt=.02f, rack=0; bool hit=false;
     for (float t=0;t<25;t+=dt) {
         Nav::Access a; a.query=Query; a.ready=a.plan=a.priority=true; a.time=t; a.mass=1200; a.driveForce=3600;
@@ -46,6 +83,9 @@ int main(int argc,char** argv)
         car.speed-=(car.speed>0?1:-1)*(std::min)(std::fabs(car.speed),cmd.brake*5*dt);
         car=ArcStep(car,rack,car.speed*kUnits*dt); car.rack=rack;
         auto p=Project(track,car.p,car.distance); car.distance=p.distance; car.lateral=p.lateral;
+		float yaw = Angle(car.heading - std::atan2(p.forward.x, p.forward.y));
+		float width = std::fabs(std::cos(yaw)) * car.halfWidth + std::fabs(std::sin(yaw)) * car.halfLength;
+		assert(std::fabs(car.lateral) + width <= track.halfWidth);
         if (BodyGap(car,blocker)<-8) hit=true;
         if (std::fmod(t,2.5f)<dt)
             printf("t %5.1f dist %6.0f lat %7.1f speed %6.2f lane %7.1f passID %04X room %6.0f\n",

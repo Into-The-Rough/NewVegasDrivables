@@ -30,5 +30,7 @@ namespace HorseGunPose
 	bool OwnsRightArm();
 	//a gun is out on a rider whose body keeps its own clip under the posed right arm
 	bool RightArmRider();
+	//mounted one-handed pistol keeps the left arm on the seat clip holding the left rein
+	bool HoldsLeftRein();
 	bool Apply(PlayerCharacter* pc);
 }

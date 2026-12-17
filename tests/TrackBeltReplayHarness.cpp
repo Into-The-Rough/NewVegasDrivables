@@ -503,6 +503,7 @@ struct Case {
 	float parkAtX = 0;
 	//units the hull starts above where it rests, so a station meets a rock from above rather than buried in it
 	float lift = 0;
+	float upshiftDeceleration = 0;
 };
 
 struct Result {
@@ -514,6 +515,7 @@ struct Result {
 	int feature = -1;
 	float featureX = 0, featureZ = 0, featureShare = 0;
 	float frontDrive = 0, rearDrive = 0;
+	unsigned gear = 1, crawlReturns = 0;
 	//furthest progress, when it was reached, and the shares of the weight while the hull stood on the face
 	float best = -1e9f, bestTime = 0;
 	float faceTime = 0, faceSpring = 0, faceStop = 0, faceBelt = 0, faceHull = 0, faceFrontU = 0, faceRearU = 0;
@@ -677,6 +679,9 @@ static Result Replay(const Profile& profile, const Case& test, bool trace, std::
 			}
 			PreparePatchContacts(input, setup, {wheelHit, grounded, wheelSupport, load, legacy, mu, length, lastLength});
 			StepPatchFrame(state, p, input);
+			if (result.gear == 2 && state.gear == 1 && state.shiftReason == kShiftCrawl)
+				result.crawlReturns++;
+			result.gear = state.gear;
 			lastFx = state.contactAccelerationLong;
 			float command = state.forward;
 			if (prevValid) record.drain = (prevCommand - seed) * direction;
@@ -684,6 +689,8 @@ static Result Replay(const Profile& profile, const Case& test, bool trace, std::
 			prevCommand = command;
 			prevValid = true;
 			body.vx += command - seed;
+			if (test.upshiftDeceleration > 0 && state.shiftTimer > 0 && state.shiftFromGear == 1 && state.pendingGear == 2)
+				body.vx -= test.upshiftDeceleration * dt;
 			for (int w = 0; w < kPatchCount; w++)
 				(w < 2 ? result.frontDrive : result.rearDrive) += state.patch[w].forceLong * direction * dt;
 		}
@@ -1112,9 +1119,6 @@ static std::string Verdict(const Result& r)
 	return r.feature == kBelly ? "stalls:belly" : "stalls:none";
 }
 
-//today's model, only patches 2 and 3 carry drive
-constexpr bool kFrontPatchesDriven = false;
-
 //without the belt stops the hull's 0.15 slides over the crest, a grippier contact high-centres the belly
 //on it, a bank steeper than the hull's end bevel stops the nose or tail at its toe. with them the belt
 //carries the belly over the crest at any grip, the hull's nose and tail still meet a bank steeper than
@@ -1296,10 +1300,9 @@ static void Baseline(const Profile& profile)
 	bool frontDriven = frontDrive > rearDrive * 0.02f;
 	std::printf("front patches driven: %s (front %.0f N s, rear %.0f N s along the drive)\n", frontDriven ? "yes" : "no",
 		frontDrive, rearDrive);
-	if (frontDriven != kFrontPatchesDriven) {
+	if (!frontDriven || rearDrive <= 0) {
 		failures++;
-		std::printf("FAIL: front patches driven %s, expected %s\n", frontDriven ? "yes" : "no",
-			kFrontPatchesDriven ? "yes" : "no");
+		std::printf("FAIL: the Pershing must drive both ends of the tracks\n");
 	}
 	if (!matches) {
 		failures++;
@@ -1313,6 +1316,19 @@ static void Suite(const Profile& profile)
 {
 	Profile axle = profile;
 	axle.axleColumn = true;
+	bool tank = !std::strcmp(profile.name, "Vehicle39") || !std::strcmp(profile.name, "Vehicle41");
+	if (tank || !std::strcmp(profile.name, "Vehicle42")) {
+		float angle = !std::strcmp(profile.name, "Vehicle41") ? 5.0f : 10.0f;
+		Case launch{angle, 0, 0, 1.0f, kClimb, 0, "", "", kIncline, 12.0f};
+		//havok drains speed outside the gearbox, here 0.5 m/s over the 0.2 s shift
+		launch.upshiftDeceleration = 2.5f;
+		Result climb = Run(profile, launch, false);
+		std::printf("standing start at %.0f degrees: gear %u, %u crawl returns\n", angle, climb.gear, climb.crawlReturns);
+		if (climb.gear < 3 || climb.crawlReturns > 1) {
+			failures++;
+			std::printf("FAIL: %s must reach third without repeatedly falling back to first\n", profile.name);
+		}
+	}
 	std::printf("level ground, the support column against the axle column:\n");
 	{
 		Case drive{0, 0, 0, 1.00f, kClimb, 10, "", "", kFlat, 12};
@@ -1322,6 +1338,10 @@ static void Suite(const Profile& profile)
 		for (const Case* test : {&drive, &park}) {
 			std::vector<Frame> a, b;
 			Result before = Run(axle, *test, false, &a), after = Run(profile, *test, false, &b);
+			if (test->drive && !(after.frontDrive > 0 && after.rearDrive > 0)) {
+				failures++;
+				std::printf("FAIL: expected drive at both ends, front %.0f rear %.0f N s\n", after.frontDrive, after.rearDrive);
+			}
 			float length = 0, height = 0, pitch = 0, spring = 0, peak = 0;
 			for (std::size_t i = 0; i < a.size() && i < b.size(); i++) {
 				length = std::fmax(length, std::fmax(std::fabs(a[i].x - b[i].x), std::fmax(std::fabs(a[i].frontU - b[i].frontU), std::fabs(a[i].rearU - b[i].rearU))));
@@ -1431,8 +1451,10 @@ static void Suite(const Profile& profile)
 	}
 	std::printf("met at a held speed, flat ground into a lead slope and a sharp fold into a face 600 high:\n");
 	FaceHeader();
-	bool tank = !std::strcmp(profile.name, "Vehicle39") || !std::strcmp(profile.name, "Vehicle41");
-	int stalled = 0;
+	Profile control = axle;
+	control.c.allWheelDrive = false;
+	control.p = Drivables::BuildDynamicsParameters(control.c);
+	int stalled = 0, controlStalls = 0;
 	for (float lead : {15.0f, 25.0f})
 		for (float face : {38.0f, 42.0f, 45.0f, 48.0f, 50.0f})
 			for (float speed : {2.0f, 4.0f}) {
@@ -1443,13 +1465,15 @@ static void Suite(const Profile& profile)
 				FaceRow("support", test, after);
 				if (face > 45.0f) continue;
 				stalled += Rank(before) < 2;
+				if (tank) controlStalls += Rank(Run(control, test, false)) < 2;
 				if (tank ? Rank(after) < 2 : Rank(after) < Rank(before)) {
 					failures++;
 					std::printf("FAIL: the support column %s on a %.0f degree face\n", tank ? "does not cross" : "does worse than the axle column", face);
 				}
 			}
 	std::printf("faces to 45 degrees the axle column fails to cross: %d\n", stalled);
-	if (tank && !stalled) {
+	if (tank) std::printf("faces to 45 degrees the rear-drive control fails to cross: %d\n", controlStalls);
+	if (tank && !controlStalls) {
 		failures++;
 		std::printf("FAIL: the axle column no longer reproduces the in-game stall on a steep face\n");
 	}

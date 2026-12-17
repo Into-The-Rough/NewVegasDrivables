@@ -14,6 +14,7 @@ from pyffi.formats.nif import NifFormat
 import build_vehicle_door_props as props
 from build_vehicle_onebody import load
 from validate_car_door_repairs import validate
+from fit_stock_glass import CARS
 from split_truck_doors import prop_name, dust_twins
 
 
@@ -40,9 +41,15 @@ def check_props(vehicle):
         names = {prop_name(vehicle, door, s.name.decode()): s for s in pieces}
         assert set(actual) == set(names) | {t.name.decode() for t, _ in twins}, (vehicle, door, sorted(actual))
         glass = [s for s in actual.values() if b'Glass' in s.name]
-        assert len(glass) == (1 if vehicle == 'corvega' else 0)
-        if glass:
-            assert glass[0].data.num_triangles == 17, 'detached window incomplete'
+        assert len(glass) == 1, (vehicle, door, 'detached window count')
+        if vehicle == 'highwayman':
+            pane = 'HighwaymanGlassRight' if side else 'HighwaymanGlassLeft'
+            assert glass[0].name.decode() == f'{pane}_{door}'
+        if vehicle in CARS:
+            pane = 'KitGlass_Right' if side else 'KitGlass_Left'
+            assert glass[0].name.decode() == f'{pane}_{door}'
+        else:
+            assert glass[0].data.num_triangles == {'corvega': 17, 'highwayman': 408}[vehicle], 'detached window incomplete'
         for key, expected in names.items():
             found = actual[key]
             assert found.skin_instance is None and found.flags == expected.flags
@@ -105,4 +112,6 @@ if __name__ == '__main__':
     for vehicle in ('highwayman', 'corvega'):
         validate(vehicle)
         metadata[vehicle] = check_props(vehicle)
+    for vehicle in CARS:
+        check_props(vehicle)
     scoped_header(metadata)

@@ -16,6 +16,7 @@ namespace Drivables::AwardNotification {
 	bool CurrentCard(Card& card);
 	bool HasCard();
 	void Rendered(uint64_t serial);
+	bool DismissIfDisabled();
 	void Draw(ImDrawList* draw, const ImVec2& display, const Card& card, bool pad);
 	void Reset();
 }

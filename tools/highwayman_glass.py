@@ -9,7 +9,8 @@ from pyffi.formats.nif import NifFormat as N
 ROOT = Path(__file__).resolve().parents[1]
 AUTHORING = ROOT/'assets/source/highwayman-glass'
 LAYOUT = Path(__file__).with_name('highwayman_glass_layout.json')
-MODELS = ('highwayman.nif', 'highwayman_onebody.nif', 'highwayman_hulk.nif')
+#the driven car's panes come from build_highwayman_panes
+MODELS = ('highwayman.nif', 'highwayman_hulk.nif')
 PREFIX = b'textures\\drivables\\'
 
 

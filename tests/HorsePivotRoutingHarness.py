@@ -25,7 +25,8 @@ struct Idle {TESIdleForm* idleForm;};
 struct AnimData {bool active=false;Idle*idleAnim=nullptr,*queuedIdleAnim=nullptr;};
 constexpr unsigned kPivotLeft=6,kPivotRight=7,kRearJumpReady=8,kRearJump=9,kActionCount=10;
 constexpr unsigned kNoClip=~0u,kIdle=0;
-struct Rider {HorseAction::State action;bool player=false,actionStopping=false,pendingGrounded=false,seenActive=false,carryPending=false,carryVerify=false;unsigned pendingAction=kActionCount,actionClearFrames=0,currentClip=0,requests=0,actionSerial=0;float pivotRate=0,actionStopElapsed=0,actionStopRetry=0,retry=0;void*current=nullptr;const char*tag="test",*actionStopReason=nullptr;};
+namespace IdleQueue {constexpr float kPatience=2.5f;}
+struct Rider {struct {void Bind(AnimData*){} struct{Idle*record;TESIdleForm*form;}queued;}gait;HorseAction::State action;bool player=false,actionStopping=false,pendingGrounded=false,seenActive=false,carryPending=false,carryVerify=false;unsigned pendingAction=kActionCount,actionClearFrames=0,currentClip=0,requests=0,actionSerial=0;float pivotRate=0,actionStopElapsed=0,actionStopRetry=0,retry=0;void*current=nullptr;const char*tag="test",*actionStopReason=nullptr;};
 struct Signals {float pivot=0;bool locomotionRequested=false,soloBusy=false,grounded=true,airborne=false,canRear=true,controllerValid=true;};
 unsigned starts=0,stops=0;
 void BeginActionStop(Rider&r,const char*){r.actionStopping=true;++stops;}
@@ -45,7 +46,7 @@ bool RearJumpSupported(const Rider&,TESObjectREFR*){return false;}
 bool EmptyIdleSlots(AnimData*data){return data&&!data->idleAnim&&!data->queuedIdleAnim;}
 HorseRearJump::Window RearJumpWindow(){return {HorseRearJumpAssets::windowBegin,HorseRearJumpAssets::windowEnd,HorseRearJumpAssets::maximumPhaseDifference,HorseRearJumpAssets::maximumReleaseDelay};}
 void Log(const char*,...){}
-void Route(Rider&r,const Signals&signals){void*rider=nullptr,*horse=nullptr;ROUTING}
+void Route(Rider&r,const Signals&signals){void*rider=nullptr,*horse=nullptr;Continuation continuation;ROUTING}
 COMPLETION
 bool Waiting(Rider&r,bool horse,bool body){AnimData h{horse},b{body,&seated};return UpdateActionStop(r,nullptr,nullptr,&b,&h,.016f);}
 int main(){

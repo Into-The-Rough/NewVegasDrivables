@@ -49,7 +49,11 @@ namespace Drivables {
 	TESForm* LookupForm(UInt32 id) { auto it = forms.find(id); return it == forms.end() ? nullptr : it->second; }
 	template <class... A> void Log(const char*, A...) {}
 	UInt8* GetCharCtrl(Actor*) { return nullptr; }
-	void ForgetVehicleRef(UInt32 id) { Event("forget", id); }
+	TESForm* replacement = nullptr;
+	void ForgetVehicleRef(UInt32 id) {
+		Event("forget", id);
+		if (replacement) forms[id] = replacement;
+	}
 	namespace MountProxyPair { void Unbind(UInt32) {} }
 	void CombatSurrogateDeletionSubmitted(const CombatSurrogatePolicy::Identity&) {}
 	bool InConversationWith(Actor*) { return false; }
@@ -64,13 +68,24 @@ using namespace Drivables;
 int main() {
 	TESForm base; base.refID = 0xA0; Process process;
 	TESObjectREFR crate; crate.refID = 0xFF000001; crate.flags = 0x400;
+	forms[crate.refID] = &crate;
 	assert(SafeDeleteSpawnedRef(&crate) && crate.deleted && events[1] == "persist:4278190081");
 	events.clear(); TESObjectREFR plain; plain.refID = 0xFF000002;
+	forms[plain.refID] = &plain;
 	assert(SafeDeleteSpawnedRef(&plain) && plain.deleted && events.size() == 2);
 	events.clear(); TESObjectREFR bike; bike.refID = 0xFF000005;
+	forms[bike.refID] = &bike;
 	RetainForRetirement(&bike); RetainForRetirement(&bike);
 	assert(bike.IsPersistent() && events.size() == 1 && events[0] == "retain:4278190085");
 	assert(SafeDeleteSpawnedRef(&bike) && bike.deleted && !bike.IsPersistent() && events[2] == "persist:4278190085");
+
+	TESObjectREFR swapped;
+	swapped.refID = 0xFF000006;
+	swapped.flags = 0x400;
+	forms[swapped.refID] = &swapped;
+	replacement = &base;
+	assert(!SafeDeleteSpawnedRef(&swapped) && !swapped.deleted && swapped.IsPersistent());
+	replacement = nullptr;
 
 	Actor horse; horse.refID = 0xFF000003; horse.actor = true; horse.flags = 0x400; horse.baseForm = &base; horse.baseProcess = &process;
 	forms[horse.refID] = &horse; events.clear();

@@ -1,6 +1,12 @@
 #pragma once
 
+namespace Drivables {
+	struct Config;
+}
+
 namespace Drivables::HullStrikes {
+	//rides that balance, float or fly answer to their own models
+	bool Eligible(const Config& c);
 	void Limit();
 	void Sample();
 

@@ -1,4 +1,5 @@
 #define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
 #include <windows.h>
 #include <cassert>
 #include <cstdint>
@@ -7,11 +8,12 @@
 #include <initializer_list>
 #include <cstdarg>
 
-using UInt8 = std::uint8_t;
+#include "drivables/Config.h"
+
 using SInt8 = std::int8_t;
 using UInt16 = std::uint16_t;
-using UInt32 = std::uint32_t;
-using SInt32 = std::int32_t;
+using Drivables::Config;
+static Config road;
 constexpr UInt32 kVtbl_hkNormalTriangleShape = 0x10C74EC;
 constexpr UInt32 kVtbl_hkpTriangleShape = 0x10C749C;
 constexpr UInt32 kVtbl_hkpTriSampledHeightFieldBvTreeShape = 0x10CE404;
@@ -147,10 +149,10 @@ static std::uintptr_t __cdecl Original(const Input* input, void* entry, Agent* a
         std::memcpy(triangleBefore, saved, sizeof(saved));
     }
     if (resetting) Reset();
-    if (changedBody) Bind(replacement);
-    //the native solver owns this flag; the wrapper must preserve its write
-    agent->flags = expected ? kNativeWelded : 0;
-    return 0xABC00000u + Site;
+	if (changedBody) Bind(replacement, road, true);
+	//the native solver owns this flag; the wrapper must preserve its write
+	agent->flags = expected ? kNativeWelded : 0;
+	return 0xABC00000u + Site;
 }
 static const Process originals[] = {Original<0>, Original<1>, Original<2>};
 
@@ -188,10 +190,11 @@ struct Fixture {
         leaf = {reinterpret_cast<hkpShape*>(triangle), 0xAB000000, nullptr, &parent};
         carChild = {nullptr, 0, nullptr, &car.cdBody};
         input.head = reverse ? Input{{&leaf, &carChild}} : Input{{&carChild, &leaf}};
-        Bind(&car);
-    }
-    void Run(unsigned site, bool supply, bool recurse = false) {
-        expected = supply;
+		Bind(&car, road, true);
+	}
+	void Run(unsigned site, bool supply, bool recurse = false)
+	{
+		expected = supply;
         expectedWord = *reinterpret_cast<UInt32*>(triangle) == kVtbl_hkpTriangleShape
             ? 0x3DEF : records[leaf.shapeKey & kTriangleKeyMask].welding;
         expectedInput = &input.head;
@@ -217,7 +220,7 @@ struct Fixture {
         agent.flags = before.agent.flags;
         assert(!std::memcmp(this, &before, sizeof(before)));
         ++cases;
-    }
+	}
 };
 
 static void PrepareInstall() {
@@ -226,9 +229,23 @@ static void PrepareInstall() {
 }
 
 int main() {
-    assert(VirtualAlloc(reinterpret_cast<void*>(0xD40000), 0x70000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
-    assert(VirtualAlloc(reinterpret_cast<void*>(0x10C0000), 0x20000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
-    assert(VirtualAlloc(reinterpret_cast<void*>(0xDD0000), 0x10000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+	road.havokDrive = 1;
+	road.supportRide = 1;
+	auto legacy = road;
+	legacy.supportRide = 0;
+	auto native = legacy;
+	native.nativeTyreCollision = true;
+	auto motorcycle = road;
+	motorcycle.bicycle = 1;
+	motorcycle.motorcycle = 1;
+	auto pedal = legacy;
+	pedal.bicycle = 1;
+	pedal.humanPowered = 1;
+	auto tracked = legacy;
+	tracked.differentialSteering = 1;
+	assert(VirtualAlloc(reinterpret_cast<void*>(0xD40000), 0x70000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+	assert(VirtualAlloc(reinterpret_cast<void*>(0x10C0000), 0x20000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE));
+	assert(VirtualAlloc(reinterpret_cast<void*>(0xDD0000), 0x10000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
     *reinterpret_cast<UInt8*>(0xDDE880) = 0xE9;
     *reinterpret_cast<UInt32*>(0xDDE881) = reinterpret_cast<UInt32>(TerrainWelding) - 0xDDE885;
     for (auto vtable : {kVtbl_hkPackedNiTriStripsShape, kVtbl_hkpMoppBvTreeShape, kVtbl_hkScaledMoppBvTreeShape})
@@ -255,10 +272,10 @@ int main() {
             Fixture f(reverse, mopp);
             switch (bad) {
                 case 0: Reset(); break;
-                case 1: Bind(&f.other); break;
-                case 2: f.ground.motion.type = 4; break;
-                case 3: f.ground.cdBody.collisionType = 2; break;
-                case 4: f.ground.cdBody.ownerOffset = -8; break;
+				case 1: Bind(&f.other, road, true); break;
+				case 2: f.ground.motion.type = 4; break;
+				case 3: f.ground.cdBody.collisionType = 2; break;
+				case 4: f.ground.cdBody.ownerOffset = -8; break;
                 case 5: f.leaf.shape = nullptr; break;
                 case 6: *reinterpret_cast<UInt32*>(f.triangle) = 0; break;
                 case 7: f.parent.shape = nullptr; break;
@@ -274,10 +291,14 @@ int main() {
         Fixture f(reverse, mopp);
         f.leaf.shapeKey = 0xCD000001; f.Run(site, true);
         resetting = true; f.Run(site, true); resetting = false; f.Run(site, false);
-        Bind(&f.car); replacement = &f.other;
-        changedBody = true; f.Run(site, true); changedBody = false; f.Run(site, false);
-    }
-    for (unsigned site = 0; site < 3; ++site)
+		Bind(&f.car, road, true);
+		replacement = &f.other;
+		changedBody = true;
+		f.Run(site, true);
+		changedBody = false;
+		f.Run(site, false);
+	}
+	for (unsigned site = 0; site < 3; ++site)
     for (bool reverse : {false, true}) {
         for (unsigned bad = 0; bad < 8; ++bad) {
             Fixture f(reverse, kVtbl_hkpTriSampledHeightFieldBvTreeShape);
@@ -285,30 +306,80 @@ int main() {
             //terrain keys use all 32 bits; the packed mesh mask must never apply
             f.leaf.shapeKey = terrainKey = 0x013E0041;
             terrainParent = &f.mopp;
-            Bind(&f.car, true);
-            terrainResult = 0;
-            switch (bad) {
-                case 1: Bind(&f.car); break;
-                case 2: Bind(&f.other, true); break;
-                case 3: f.ground.motion.type = 4; break;
-                case 4: f.mopp.vtable = kVtbl_hkpMoppBvTreeShape; break;
-                case 5: f.leaf.parent = nullptr; break;
+			Bind(&f.car, native, false);
+			terrainResult = 0;
+			switch (bad) {
+				case 1: Bind(nullptr, native, false); break;
+				case 2: Bind(&f.other, native, false); break;
+				case 3: f.ground.motion.type = 4; break;
+				case 4: f.mopp.vtable = kVtbl_hkpMoppBvTreeShape; break;
+				case 5: f.leaf.parent = nullptr; break;
                 case 6: terrainResult = 1; break;
                 case 7: Reset(); break;
-            }
-            const auto beforeTerrain = terrainCalls;
+			}
+			const auto beforeTerrain = terrainCalls;
             f.Run(site, bad == 0, bad == 0);
             assert(terrainCalls - beforeTerrain == (bad == 0 ? 2u : bad == 6 ? 1u : 0u));
             if (!bad) {
                 resetting = true; f.Run(site, true); resetting = false; f.Run(site, false);
-                Bind(&f.car, true); replacement = &f.other;
-                changedBody = true; f.Run(site, true); changedBody = false; f.Run(site, false);
-            }
-        }
+				Bind(&f.car, native, false);
+				replacement = &f.other;
+				changedBody = true;
+				f.Run(site, true);
+				changedBody = false;
+				f.Run(site, false);
+			}
+		}
     }
     assert(s_terrainSupplied == 24 && s_terrainWelded == 24);
-    const auto beforeLogs = logs;
-    assert(s_pairs == s_supplied + s_noTriangle + s_noContainer + s_noData);
+	for (unsigned site = 0; site < 3; ++site)
+		for (bool reverse : {false, true}) {
+			Fixture f(reverse, kVtbl_hkpTriSampledHeightFieldBvTreeShape);
+			*reinterpret_cast<UInt32*>(f.triangle) = kVtbl_hkpTriangleShape;
+			f.leaf.shapeKey = terrainKey = 0x013E0041;
+			terrainParent = &f.mopp;
+			for (const auto* profile : {&road, &motorcycle, &pedal, &tracked, &legacy}) {
+				const auto& cfg = *profile;
+				Bind(&f.car, cfg, cfg.supportRide != 0);
+				const auto beforeTerrain = terrainCalls;
+				terrainResult = 0;
+				f.Run(site, true, true);
+				terrainResult = 1;
+				f.Run(site, false);
+				terrainResult = 0;
+				f.ground.motion.type = 2;
+				f.Run(site, false);
+				f.ground.motion.type = 5;
+				Bind(&f.other, cfg, cfg.supportRide != 0);
+				f.Run(site, false);
+				assert(terrainCalls == beforeTerrain + 3);
+			}
+			for (auto flag : {&Config::boat, &Config::fixedWing, &Config::hoverBike, &Config::hopper, &Config::livingMount}) {
+				auto cfg = road;
+				cfg.*flag = 1;
+				Bind(&f.car, road, true);
+				Bind(&f.car, cfg, true);
+				f.Run(site, false);
+			}
+			auto cfg = road;
+			cfg.trailer = true;
+			Bind(&f.car, cfg, false);
+			f.Run(site, false);
+			cfg = road;
+			cfg.havokDrive = 0;
+			Bind(&f.car, cfg, true);
+			f.Run(site, false);
+			Fixture mesh(reverse, kVtbl_hkpMoppBvTreeShape);
+			Bind(&mesh.car, native, false);
+			mesh.Run(site, true);
+			Bind(&mesh.car, legacy, false);
+			mesh.Run(site, false);
+			Bind(&mesh.car, road, true);
+			mesh.Run(site, true);
+		}
+	assert(s_terrainSupplied == 84 && s_terrainWelded == 84);
+	const auto beforeLogs = logs;
+	assert(s_pairs == s_supplied + s_noTriangle + s_noContainer + s_noData);
     clockValue = 1000; Update(); assert(logs == beforeLogs + 1);
     assert(!s_pairs && !s_supplied && !s_welded);
     assert(!s_noTriangle && !s_noContainer && !s_noData);

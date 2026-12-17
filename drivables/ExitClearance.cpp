@@ -20,6 +20,7 @@ namespace Drivables::ExitClearance {
 		const Ride& ride;
 		UInt32 filter;
 		bool complete = true;
+		bool ignoreActors = true;
 
 		//actors never count, the ride and its stand-in only when asked to, a wall or a heap always does
 		bool Hit(const NiVector3& from, const NiVector3& to, bool throughRide, float& fraction, TESObjectREFR** owner = nullptr)
@@ -27,7 +28,7 @@ namespace Drivables::ExitClearance {
 			bool done = false;
 			fraction = 1.0f;
 			UInt32 rideID = throughRide ? ride.ref->refID : 0, proxyID = throughRide ? ride.proxyID : 0;
-			bool hit = SceneQueries::ProbeRay(RideNavigationAccess::RayContext(), {from, to, filter, true, rideID, proxyID, true},
+			bool hit = SceneQueries::ProbeRay(RideNavigationAccess::RayContext(), {from, to, filter, true, rideID, proxyID, ignoreActors},
 				{&fraction, nullptr, owner, nullptr, nullptr, nullptr, &done});
 			if (!done) complete = false;
 			return done && hit && std::isfinite(fraction);
@@ -56,6 +57,23 @@ namespace Drivables::ExitClearance {
 		if (!probe.complete || !ground) return false;
 		bool roof = probe.Hit({spot.x, spot.y, groundZ + Policy::kRoofStart}, {spot.x, spot.y, groundZ + Policy::kHeadroom}, true, fraction);
 		return probe.complete && Policy::StandingRoom(ground, groundZ, bottom, roof, stand);
+	}
+
+	bool HorseLane(TESObjectREFR* horse, const NiVector3& feet, float yaw, float advance)
+	{
+		auto* player = PlayerCharacter::GetSingleton();
+		if (!horse || !player || !horse->parentCell || horse->parentCell != player->parentCell) return false;
+		Ride ride{horse, player->refID, yaw};
+		Probe probe{ride, VehicleFilterInfo(player, LAYER_CAMERAPICK), true, false};
+		NiVector3 end = feet;
+		end.x += std::sin(yaw) * advance;
+		end.y += std::cos(yaw) * advance;
+		NiVector3 mid = {(feet.x + end.x) * .5f, (feet.y + end.y) * .5f, feet.z};
+		float stand = 0, middle = 0, ahead = 0;
+		return PathClear(probe, horse->position, feet) && PathClear(probe, feet, end)
+			&& Column(probe, feet, horse->position.z, stand) && Column(probe, end, horse->position.z, ahead)
+			&& Column(probe, mid, horse->position.z, middle) && std::fabs(middle - stand) <= 18.f
+			&& std::fabs(ahead - middle) <= 18.f && std::fabs(stand - ahead) <= 28.f && std::fabs(stand - Policy::kStandLift - feet.z) <= 32.f;
 	}
 
 	//on top only stands on the ride itself, never on a roof or branch over it

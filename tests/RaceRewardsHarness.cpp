@@ -146,8 +146,23 @@ namespace MenuFixture
 	};
 	static std::vector<Row> s_vehicleRows(1);
 	static bool s_spawnPending, s_blockMouseRelease, s_blockEscapeRelease, s_blockPadRelease, s_quietClose;
-	static UInt32 s_pendingSpawnFormID, s_pendingSpawnRefID, s_selectedVehicle;
+	static UInt32 s_pendingSpawnFormID, s_pendingSpawnRefID, s_pendingDeliveryFee, s_selectedVehicle;
 	static char s_status[128], s_pendingSpawnName[64];
+	namespace VehicleGarage {
+		bool Parked(UInt32)
+		{
+			assert(false);
+			return false;
+		}
+	}
+	namespace GarageManage {
+		bool OfferDelivery(UInt32, UInt32, const char*, UInt32) { assert(false); return false; }
+		UInt32 Deliver(UInt32 base, UInt32 ref, UInt32 fee, const char** failure)
+		{
+			assert(!ref && !fee);
+			return GarageAccess::Deliver(base, ref, failure);
+		}
+	}
 	static void Refresh()
 	{
 		const char* refusal = R::Refusal(kBase);

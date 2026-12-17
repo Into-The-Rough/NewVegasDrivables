@@ -13,6 +13,7 @@ namespace Drivables
 	void ResetHorseCommandRuntime();
 	void ProcessHorseCommandAction(InterfaceManager* ui);
 	bool QueueHorseCommandActivation(Actor* horse);
+	bool OpenMountedHorseCommandMenu(Actor* horse);
 	void UpdatePendingHorseActivation(InterfaceManager* ui);
 	UInt32 HorseFollowRefID();
 	UInt32 HorseFeedingRefID();

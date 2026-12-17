@@ -12,6 +12,7 @@ namespace Drivables::RoadInstrumentPolicy
 		unsigned units = DashboardPolicy::kMph;
 		Mark marks[16] = {};
 		unsigned markCount = 0;
+		bool slide = false;
 	};
 	struct Rig {
 		const char* label;
@@ -27,6 +28,7 @@ namespace Drivables::RoadInstrumentPolicy
 #include "LightBikeInstrumentRig.inl"
 	};
 	struct Needles {
+		//a slide dial's angle is its parent-space x position
 		float angle[kMaxDials] = {};
 		bool visible[kMaxDials] = {};
 	};
@@ -55,7 +57,11 @@ namespace Drivables::RoadInstrumentPolicy
 			if (!dial.node) continue;
 			const float value = dial.reading == kSpeed ? DashboardPolicy::DisplaySpeed(speed, dial.units) : readings[dial.reading];
 			result.visible[i] = std::isfinite(value);
-			if (result.visible[i]) result.angle[i] = CalibratedAngle(dial, value);
+			if (!result.visible[i]) continue;
+			if (dial.slide) {
+				const float fraction = value / dial.maximum;
+				result.angle[i] = dial.start + dial.sweep * (fraction < 0 ? 0 : (fraction > 1 ? 1 : fraction));
+			} else result.angle[i] = CalibratedAngle(dial, value);
 		}
 		return result;
 	}

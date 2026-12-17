@@ -16,6 +16,7 @@ prefix=r'''
 using UInt32=unsigned;
 namespace Drivables {
 struct Config {bool car=true,livingMount=false;};
+struct {bool rememberVehiclePOV=false;} s_cfgGlobal;
 struct Session {bool driving=true;unsigned vehRefID=42;struct {unsigned phase=0;} transition;Config cfg;} s_playerSession, other;
 Session* s_cur=&other;
 struct BankScope{Session* before;BankScope(Session* s):before(s_cur){s_cur=s;}~BankScope(){s_cur=before;}};
@@ -49,7 +50,8 @@ namespace CameraLookDiagnostics {unsigned ticks=0;void Tick(UInt32,bool){++ticks
 namespace DrivingFov {void HandBack(PlayerCharacter*,float,bool){}}
 namespace FovProbe {void Tick(PlayerCharacter*,float){}}
 unsigned GetTickCount(){return 4321;}
-namespace RideViews {unsigned rested=0,restedAt=0;void Tick(unsigned now){++rested;restedAt=now;}
+namespace RideViews {int saved=-1;void RememberPov(bool third){saved=third;}
+ unsigned rested=0,restedAt=0;void Tick(unsigned now){++rested;restedAt=now;}
  bool Cycles(const Config&){return false;}bool FramesHull(const Config& c){return !c.livingMount;}bool Step(const Config&,int){return false;}void EnterFromFirst(const Config&){}bool Advance(const Config&){return false;}const char* Name(const Config&){return "";}}
 namespace ChaseOrbit {bool HasBounds(UInt32){return true;}}
 void StepRideView(PlayerCharacter* pc,bool tap,int wheel);
@@ -77,23 +79,42 @@ void Run(){
  }
  ui.currentMode=2;assert(!RideCameraInputOwner());ui.currentMode=1;
  RideControls::tap=true;UpdateRideCameraInput();assert(!player.byte64C&&player.calls==1);
+ assert(RideViews::saved==-1);
+ s_cfgGlobal.rememberVehiclePOV=true;
  UpdateRideCameraInput();assert(player.calls==1);
  RideControls::tap=true;UpdateRideCameraInput();assert(player.byte64C&&player.calls==2);
+ assert(RideViews::saved==1);
  assert(!strcmp(Hints::learned,"any.camera"));
  assert(RequestPlayerRecovery(42)&&recoveries==1&&s_cur==&other);
  assert(!RequestPlayerRecovery(43)&&recoveries==1);
- s_playerSession.transition.phase=1;assert(!RequestPlayerRecovery(42));s_playerSession.transition.phase=0;
+ s_playerSession.transition.phase=1;assert(!RequestPlayerRecovery(42));
+ s_playerSession.cfg.livingMount=true;assert(RideCameraInputOwner()==42);
+ //POV toggle works during a third-person horse climb even while the climb camera transition is active
+ s_cameraTransition.active=true;assert(RideCameraInputOwner()==42);
+ bool beforePov=player.byte64C;unsigned beforeCalls=player.calls;
+ RideControls::tap=true;UpdateRideCameraInput();
+ assert(player.byte64C!=beforePov&&player.calls==beforeCalls+1&&!s_cameraTransition.active);
+ assert(RideViews::saved==0);
+ s_playerSession.transition.phase=6;s_cameraTransition.active=true;assert(RideCameraInputOwner()==42);
+ s_cameraTransition.active=false;
+ s_playerSession.transition.phase=2;assert(!RideCameraInputOwner());
+ s_playerSession.cfg.livingMount=false;s_playerSession.transition.phase=0;
  s_playerSession.cfg.car=false;assert(!PlayerRecoveryVehicle());s_playerSession.cfg.car=true;
  s_playerSession.driving=false;assert(!RideCameraInputOwner()&&!RequestPlayerRecovery(42));
  chute=true;RideControls::ride=RideControls::Ride::Parachute;
  assert(RideCameraInputOwner()==20);RideControls::tap=true;UpdateRideCameraInput();
- assert(!strcmp(Hints::learned,"chute.camera"));
+ assert(!strcmp(Hints::learned,"chute.camera")&&RideViews::saved==0);
  puts("production camera: gates, requested POV, one-shot tap, chute and recovery owner/bank validation PASS");
 }
 }
 int main(){Drivables::Run();}
 '''
 with TemporaryDirectory() as folder:
+    ride_transition = (root / 'drivables/RideTransition.cpp').read_text()
+    assert 'glides off the horse' not in ride_transition
+    core_text = (root / 'Drivables.cpp').read_text()
+    commit_exit = block('Drivables.cpp', '\t\tvoid CommitExit(')
+    assert 'StandingExitYaw()' not in commit_exit and 'SetAngleZ(pc, livePitch, 0, liveYaw)' in commit_exit
     cpp=Path(folder)/'camera-input.cpp';cpp.write_text('#include <initializer_list>\n'+prefix+body+tests)
     exe=Path(folder)/'camera-input'
     subprocess.run(['g++','-std=c++17','-O1','-g','-fsanitize=address,undefined','-I',str(root),str(cpp),'-o',str(exe)],check=True)

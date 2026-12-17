@@ -50,6 +50,7 @@ Session* s_cur=&player;
 struct { bool active=false; } s_bailoutCoastPending;
 Config s_cfg;
 bool s_aiDriving=false, s_engineOn=true;
+namespace EasyBikes { bool easy=false; bool Thrown(float strength) { return !easy && strength >= 0.25f; } }
 float s_mountSettle=0;
 #define s_impactBailoutPending (s_cur->pending)
 HavokBody::PhysicalRolloverState s_hkRollover;
@@ -154,6 +155,9 @@ int main() {
   assert(RespondToDrivingImpact(&vehicle,.53f)); assert(player.pending);
   FilterPending(); assert(player.pending);
  }
+ //easy roads: the hardest impact leaves an easy bike's rider in the seat
+ Reset(); s_cfg.hoverBike=0; EasyBikes::easy=true; assert(RespondToDrivingImpact(&vehicle,1.0f)); assert(!player.pending);
+ EasyBikes::easy=false;
  Reset(); player.flightAuthority=false; s_hoverGlide.controllerBypass=true;
  assert(AbsorbsLanding()); //legacy hover traversal protection remains
  Reset(); s_cfg.hoverBike=0; s_cfg.motorcycle=0; s_cfg.bicycle=0;

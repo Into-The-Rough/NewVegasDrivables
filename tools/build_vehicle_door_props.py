@@ -39,7 +39,7 @@ SPECS = {
 	"truck_fire": {"profile": 0x000CFC, "props": (0x000D16, 0x000D17), "mass": 85.0},
 	"highwayman": {"profile": 0x000B03, "props": (0x000B43, 0x000B44), "mass": 50.0},
 	"death_car": {"profile": 0x000B17, "props": (0x000B45, 0x000B46), "mass": 50.0},
-	"patrol_car": {"profile": 0x000B10, "props": (0x000B9B, 0), "mass": 45.0},
+	"patrol_car": {"profile": 0x000B10, "props": (0x000B9B, 0x000BAA), "mass": 45.0},
 }
 
 

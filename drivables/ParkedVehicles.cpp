@@ -57,6 +57,7 @@
 #include "drivables/VehicleRecovery.h"
 #include "dynamics/TyreDeformation.h"
 #include "drivables/Balloon.h"
+#include "drivables/HangGlider.h"
 #include "drivables/OneBody.h"
 #include "drivables/WorldClock.h"
 
@@ -2051,7 +2052,7 @@ namespace Drivables
 			TESObjectREFR* veh = actor ? actor
 				: (form && form->typeID == kFormType_TESObjectREFR
 					? (TESObjectREFR*)form : nullptr);
-			if (!veh || !veh->parentCell) {
+			if (!veh || !veh->parentCell || !veh->parentCell->IsAttached()) {
 				FinishUnoccupiedCoastSlot(slot, "vehicle unloaded", false);
 				continue;
 			}
@@ -2098,14 +2099,16 @@ namespace Drivables
 			//each step, so the sink is dictated on both the body and the sim mirrors,
 			//ground contact then feeds the normal impact and settle paths
 			float driftX = s_cur->planarMotion.fvWX, driftY = s_cur->planarMotion.fvWY, driftZ = s_fVertVel;
-			if (IsBalloon(s_cfg) && Balloon::Coast(vehRefID, s_cfg, s_airborne, dt, driftX, driftY, driftZ)) {
-				//nobody on the burner, the envelope cools and the wind carries it
+			if ((IsBalloon(s_cfg) && Balloon::Coast(vehRefID, s_cfg, s_airborne, dt, driftX, driftY, driftZ))
+				|| (IsHangGlider(s_cfg) && HangGlider::Coast(vehRefID, s_cfg, s_airborne, dt, driftX, driftY, driftZ))) {
+				//unpiloted balloon cools and drifts, unpiloted hang glider glides gently down
 				float driftScale = kHavokPerGameVel * 70.0f * s_hkImpScale;
 				s_cur->planarMotion.fvWX = driftX;
 				s_cur->planarMotion.fvWY = driftY;
 				s_fVertVel = driftZ;
+				float grav = IsHangGlider(s_cfg) ? GliderDynamics::kGravity : BalloonDynamics::kGravity;
 				hkVector4 drift(driftX * driftScale, driftY * driftScale,
-					(driftZ + BalloonDynamics::kGravity * dt) * driftScale, 0);
+					(driftZ + grav * dt) * driftScale, 0);
 				body->motion.SetLinearVelocity(&drift);
 				slot.state.liftLoss = 0;
 			} else if (s_cfg.hoverBike && !UsesHoverBikeThrusters(s_cfg) && s_airborne) {

@@ -23,6 +23,8 @@ def function(name, prefix, arguments=r"[^;{}]*"):
 
 fixture = r'''
 #include "drivables/CycleAnim.h"
+#include "src/BuildMode.h"
+#include <chrono>
 #include "tests/CycleClockFixture.h"
 #include <cassert>
 #include <cstdio>
@@ -32,17 +34,18 @@ using UInt32=unsigned;using UInt8=unsigned char;
 struct TESIdleForm {unsigned refID=0;struct {struct {const char* m_data=nullptr;}nifPath;}anim;};
 struct NiControllerSequence {enum {kState_Inactive,kState_Animating,kState_EaseIn,kState_EaseOut,kState_TransSource,kState_TransDest};};
 struct BSAnimGroupSequence:NiControllerSequence {const char* sequenceName=nullptr;unsigned state=NiControllerSequence::kState_Animating;float lastScaledTime=0,weight=1,lastTime=0,frequency=1;};
-struct AnimIdle {TESIdleForm* idleForm=nullptr;BSAnimGroupSequence* agSequence=nullptr;};
+struct AnimIdle {TESIdleForm* idleForm=nullptr;BSAnimGroupSequence* agSequence=nullptr;unsigned unk08=0,unk10=0;};
 struct AnimData {
  enum {kSequence_SpecialIdle=7};
  void* nSceneRoot=this;void* controllerMngr=this;AnimIdle* idleAnim=nullptr;AnimIdle* queuedIdleAnim=nullptr;
  BSAnimGroupSequence* animSequence[8]={};TESIdleForm* request=nullptr;unsigned plays=0,stops=0,blends=0;struct Actor* actor=nullptr;
+ unsigned byte0CD=0;void* object12C=nullptr;void* object130=nullptr;unsigned cancels=0;
  void PlayIdle(TESIdleForm* form){request=form;++plays;}
  void BlendSequence(unsigned){++blends;}
  void StopIdle(){idleAnim=nullptr;queuedIdleAnim=nullptr;++stops;}
 };
 struct BaseProcess {AnimData* data=nullptr;AnimData* GetAnimData(){return data;}};
-struct Actor {BaseProcess* baseProcess=nullptr;unsigned refID=1;};
+struct Actor {BaseProcess* baseProcess=nullptr;unsigned refID=1;bool registered=true;};
 namespace Drivables::Dynamite {bool busy=false;bool Busy(unsigned){return busy;}}
 struct PlayerCharacter:Actor {AnimData* animData1stPerson=nullptr;static PlayerCharacter* GetSingleton();};
 PlayerCharacter player;
@@ -50,10 +53,14 @@ PlayerCharacter* PlayerCharacter::GetSingleton(){return &player;}
 #include "drivables/RideContinuation.h"
 namespace Drivables::RideContinuation {
 Token Capture(Actor* actor,AnimData* data,bool firstPerson){Token t;t.actor=actor;t.process=actor?actor->baseProcess:nullptr;t.animation=data;t.firstPerson=firstPerson;return t;}
-bool Current(const Token& t){return !t.actor||(t.actor->baseProcess==t.process&&(!t.animation||(t.process&&t.actor->baseProcess->GetAnimData()==t.animation)));}
+bool Current(const Token& t){return !t.actor||(t.actor->registered&&t.actor->baseProcess==t.process&&(!t.animation||(t.process&&t.actor->baseProcess->GetAnimData()==t.animation)));}
 }
-template<class R> R ThisCall(unsigned address,AnimData* data,AnimIdle** slot){assert(address==0x498670 && slot==&data->queuedIdleAnim);*slot=nullptr;return R();}
-template<class R> R ThisCall(unsigned address,AnimData* data,bool clearQueue,bool force){assert(address==0x498910 && !clearQueue);data->idleAnim=nullptr;++data->stops;return R();}
+template<class R> R ThisCall(unsigned address,AnimData* data){
+ assert(address==0x498F80 && !data->queuedIdleAnim && data->idleAnim && !data->idleAnim->agSequence);
+ return data->idleAnim->unk08!=3;
+}
+template<class R> R ThisCall(unsigned address,AnimData* data,AnimIdle** slot){assert(address==0x498670 && slot==&data->queuedIdleAnim);*slot=nullptr;++data->cancels;return R();}
+template<class R> R ThisCall(unsigned address,AnimData* data,bool clearQueue,bool force){assert(address==0x498910 && !clearQueue);data->idleAnim=data->queuedIdleAnim;data->queuedIdleAnim=nullptr;++data->stops;return R();}
 IDLE_CLEANUP
 template<class... A>void Log(const char*,A...){}
 namespace CycleAnim {using namespace CyclePolicy;
@@ -66,6 +73,7 @@ production = "\n".join((
     function("KickSide", "int"),
     selection,
     function("BodyAnimData", "static AnimData\\*"),
+    source[source.index("static bool Pending("):source.index("static void Play(")],
     function("Play", "static void"),
     function("Release", "static void"),
     function("KickSequence", "static BSAnimGroupSequence\\*"),
@@ -81,7 +89,7 @@ int main(){
  using namespace CycleAnim;using namespace CyclePolicy;
  TESIdleForm forms[kEntryCount],foreign;
  for(unsigned i=0;i<kEntryCount;++i){s_forms[i]=&forms[i];forms[i].anim.nifPath.m_data=kEntries[i].path;}
- AnimData data;BaseProcess process;process.data=&data;Actor npc;npc.baseProcess=&process;
+ AnimData data;BaseProcess process;process.data=&data;Actor npc;npc.baseProcess=&process;data.actor=&npc;
  AnimIdle idle,queued;BSAnimGroupSequence sequence;
  data.idleAnim=&idle;data.animSequence[7]=&sequence;idle.agSequence=&sequence;
  for(int side:{-1,1})for(bool sprinting:{false,true}){
@@ -144,8 +152,9 @@ int main(){
   Signals sig;sig.speedMS=6;sig.topSpeedMS=8;sig.sprint=false;
   unsigned before=data.plays;
   Update(r,&npc,sig,dt);
-  assert(r.machine.state==kSRide && r.machine.stateTime==0 && data.plays>before);
-  assert(data.request==r.current && r.current!=sprint && r.currentLoop);
+  assert(r.machine.state==kSRide && r.machine.stateTime==0 && r.current!=sprint && r.currentLoop);
+  if(seen)assert(data.plays==before+1 && data.request==r.current);
+  else assert(data.plays==before && idle.idleForm==r.current && !r.requests);
   idle.idleForm=r.current;before=data.plays;
   for(unsigned i=0;i<100;++i)Update(r,&npc,sig,dt);
   assert(r.machine.state==kSRide && data.plays==before);

@@ -2746,14 +2746,14 @@ namespace Drivables::Racing {
 			r.remountUntil = s_time + (r.car.mount ? RaceMount::kRemountSeconds : RaceCycle::kRemountSeconds);
 			r.mounted = false;
 			s_hudTime = 0;
-			CornerMessage(r.car.mount ? "Get back on your horse within 25 seconds to continue."
+			CornerMessage(r.car.mount ? "Get back on your mount within 25 seconds to continue."
 									  : "Get back on your bicycle within 25 seconds to continue.");
 			Log("race remount: %s off %08X at %.2f deadline %.2f", r.name, r.vehicle, s_time, r.remountUntil);
 		}
 		if (!index && r.remountUntil > 0 && s_time >= r.remountUntil) {
 			Fail(r, "Did not remount within 25 seconds");
 			s_hudTime = 0;
-			CornerMessage(r.car.mount ? "DNF: you did not get back on your horse in time."
+			CornerMessage(r.car.mount ? "DNF: you did not get back on your mount in time."
 									  : "DNF: you did not get back on your bicycle in time.");
 			return true;
 		}
@@ -2955,7 +2955,7 @@ namespace Drivables::Racing {
 				if (Score(s_track, s_racers[i].progress) > Score(s_track, s_racers[0].progress)) ++place;
 			std::snprintf(line, sizeof line, "FINISHED %u / %u  |  You may exit your vehicle", place, s_entrants);
 		} else if (s_racers[0].remountUntil > 0)
-			std::snprintf(line, sizeof line, "GET BACK ON YOUR %s  |  %.0f s", s_racers[0].car.mount ? "HORSE" : "BICYCLE",
+			std::snprintf(line, sizeof line, "GET BACK ON YOUR %s  |  %.0f s", s_racers[0].car.mount ? "MOUNT" : "BICYCLE",
 				std::ceil((std::max)(0.0f, s_racers[0].remountUntil - s_time)));
 		else {
 			unsigned place = 1;
@@ -2980,7 +2980,7 @@ namespace Drivables::Racing {
 		} else if (s_phase == Idle) std::snprintf(line, sizeof line, "Activate the race board to choose vehicles and laps\nSaved car: %s  |  Catch-up %s  |  Road loading %s",
 			kPlayerCars[s_playerCar].name, s_catchup ? "ON" : "OFF", s_loadRoad ? "ON" : "OFF");
 		else if (s_phase == Preparing) std::snprintf(line, sizeof line, "Driving %s", s_racers[0].carName);
-		else if (s_phase == Countdown) strcpy_s(line, s_racers[0].car.mount ? "Wait for GO  |  No weapons or servicing  |  Off your horse: 25 s to remount" : s_racers[0].car.cycle ? "Wait for GO  |  No weapons or servicing  |  Off your bicycle: 25 s to get back on"
+		else if (s_phase == Countdown) strcpy_s(line, s_racers[0].car.mount ? "Wait for GO  |  No weapons or servicing  |  Off your mount: 25 s to remount" : s_racers[0].car.cycle ? "Wait for GO  |  No weapons or servicing  |  Off your bicycle: 25 s to get back on"
 																																													: "Wait for GO  |  No weapons, vehicle swaps or servicing  |  Exit = DNF");
 		else if (s_phase == Running && s_time < 2) strcpy_s(line, "GO!");
 		else if (s_phase == Running && s_racers[0].car.cycle) {

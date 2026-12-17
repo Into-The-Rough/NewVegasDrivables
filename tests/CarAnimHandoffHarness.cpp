@@ -10,6 +10,12 @@
 #include "IdleCleanupFixture.h"
 #include "../drivables/CarAnimAddonAssets.h"
 #include <IdleCleanupImplementation.inc>
+#include "../drivables/IdleQueue.h"
+#include "../src/BuildMode.h"
+#include <cmath>
+#include <chrono>
+void Log(const char*, ...) {}
+#include <IdleQueueImplementation.inc>
 
 namespace CarAnimAssets {
 	static Driver driver;

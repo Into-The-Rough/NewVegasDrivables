@@ -101,6 +101,28 @@ namespace NativeUI {
 	void Button(ImDrawList*, const Canvas&, float, float, float, float, const char* label, bool, bool) { buttons.emplace_back(label); }
 }
 
+namespace FeatureGuides {
+	struct Card {
+		const char* title;
+		const char* text;
+	};
+	static bool showing, read, postponed;
+	const Card* Open(bool, bool)
+	{
+		static Card card{"WINGSUIT", "Jump from a ledge."};
+		showing = true;
+		return &card;
+	}
+	bool Active() { return showing; }
+	void Dismiss(bool ack, bool later)
+	{
+		if (!showing) return;
+		showing = false;
+		read = ack;
+		postponed = later;
+	}
+}
+
 namespace HorseIntroduction {
 	enum class Reason {
 		Acknowledged,
@@ -164,6 +186,15 @@ namespace HordeChallenge {
 
 static bool s_raceAfterChoice = false, s_hordeAfterChoice = false, s_raceStartPending = false;
 
+#include "../drivables/MountNoun.h"
+namespace MountNoun = Drivables::MountNoun;
+static unsigned GetPlayerVehicle() { return 1; }
+static const char* noun = "horse";
+static const char* MountNounOf(unsigned ride)
+{
+	assert(ride == 1);
+	return noun;
+}
 #include "Choice.inc"
 
 static OSInputGlobals input;
@@ -204,6 +235,10 @@ static void Frame(bool toggle = false)
 
 int main()
 {
+	noun = "brahmin";
+	Reset(true);
+	assert(titles[0] == "BRAHMIN STEERING");
+	noun = "horse";
 	Reset(true);
 	assert(titles[0] == "HORSE STEERING" && buttons == std::vector<std::string>{"CONTINUE"});
 	assert(footer.find("F8") != std::string::npos && footer.find("Esc shows this again next ride") != std::string::npos
@@ -286,6 +321,22 @@ int main()
 	back = true;
 	Frame();
 	assert(postponed == 1 && chosen == -1 && !s_open);
+	Reset(false);
+	FeatureNotice(false);
+	titles.clear();
+	DrawChoice(nullptr, {1600, 1000});
+	assert(titles[0] == "WINGSUIT" && panelHeight == 540 && footer.find("Guides") != std::string::npos);
+	s_keys[kKeyEnter] = 1;
+	Frame();
+	assert(!FeatureGuides::read && s_open);
+	s_keys[kKeyEnter] = 0;
+	Frame();
+	assert(!s_open && FeatureGuides::read);
+	Reset(false);
+	FeatureNotice(true);
+	back = true;
+	Frame();
+	assert(s_open && !s_choiceOpen && claimed && FeatureGuides::postponed);
 	//the arena's welcome is the same card with its own words, remembered only when it is acknowledged
 	Reset(false, true);
 	assert(titles[0] == "WELCOME TO THE THUNDERDOME" && buttons == std::vector<std::string>{"CONTINUE"} && panelHeight > 340);

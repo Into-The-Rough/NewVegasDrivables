@@ -79,7 +79,7 @@ constexpr float kEyeFollowRate = 1.2f;
 struct Armed {{
 \tUInt32 frame = 0, vehicle = 1, ride = 1;
 \tbool valid = true, sighting = false, exposedRider = true, hopper = false;
-\tbool steadyChase = false, livingMount = false, airborne = false;
+\tbool steadyChase = false, livingMount = false, airborne = false, holdHorseEye = false;
 \tfloat pivotAbove = 30.0f, aimHeight = 0.5f, heightOffset = 0, dt = 1.0f / 60.0f;
 }} s_armed;
 struct Bounds {{
@@ -95,6 +95,7 @@ static float s_horseEyeOverFeet = 0;
 static UInt32 s_horseEyeRide = 0, s_horseEyeFrame = 0;
 static float s_headZ = 56.0f;
 static bool s_headValid = true, s_pivotLogged = true;
+static struct {{ float hull[3] = {{}}, frameZ = 0; }} s_plan;
 static UInt32 s_anchorVehicle = 0;
 static UInt32 DrivablesFrame() {{ return 1; }}
 static NiAVObject* FramedRoot() {{ return &s_root; }}
@@ -104,6 +105,8 @@ static bool HeadHeight(const NiMatrix33&, const NiVector3&, float& z) {{ z = 56.
 static bool RiderEye(NiVector3&) {{ return false; }}
 static TESForm* LookupForm(UInt32) {{ return nullptr; }}
 
+constexpr float kRiderAnchorRadius = 512.f;
+{block(orbit, 'static bool NearRider(')}
 {eye_alpha}
 {hull_frame}
 {framed_pivot}

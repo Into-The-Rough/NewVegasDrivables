@@ -86,7 +86,13 @@ namespace SteadyChasePolicy {
 		else if (off < -reach) t.settled = target - reach;
 	}
 
-	inline Vec StepPivot(PivotState& s, uint32_t owner, uint32_t frame, const Vec& target, float dt, bool airborne)
+	enum class Axes {
+		All,
+		Height
+	};
+
+	inline Vec StepPivot(PivotState& s, uint32_t owner, uint32_t frame, const Vec& target, float dt, bool airborne,
+		Axes axes = Axes::All)
 	{
 		if (!Finite(target)) return s.primed && Finite(s.output) ? s.output : target;
 		if (s.primed && s.owner == owner && s.frame == frame) return s.output;
@@ -109,21 +115,24 @@ namespace SteadyChasePolicy {
 		int steps = (int)std::ceil(dt / kSubStep);
 		float h = dt / steps;
 		float zFreq = airborne ? kAirVerticalFrequency : kVerticalFrequency;
-		float settle = 1.0f - std::exp(-h / kSettle);
+		float settle = axes == Axes::All ? 1.0f - std::exp(-h / kSettle) : 0;
 		float zSlopeAlpha = 1.0f - std::exp(-zFreq * h);
 		for (int i = 1; i <= steps; i++) {
-			float f0 = (float)(i - 1) / steps, f1 = (float)i / steps;
-			Advance(s.x, s.target.x + dx * f0, kPlanarFrequency, settle, h);
-			Hold(s.x, s.target.x + dx * f1, kPlanarReach);
-			Advance(s.y, s.target.y + dy * f0, kPlanarFrequency, settle, h);
-			Hold(s.y, s.target.y + dy * f1, kPlanarReach);
+			float f1 = (float)i / steps;
+			if (axes == Axes::All) {
+				float f0 = (float)(i - 1) / steps;
+				Advance(s.x, s.target.x + dx * f0, kPlanarFrequency, settle, h);
+				Hold(s.x, s.target.x + dx * f1, kPlanarReach);
+				Advance(s.y, s.target.y + dy * f0, kPlanarFrequency, settle, h);
+				Hold(s.y, s.target.y + dy * f1, kPlanarReach);
+			}
 			AdvanceVertical(s.z, s.zSlopeRef, s.target.z + dz * f1, zFreq, zSlopeAlpha, h);
 			Hold(s.z, s.target.z + dz * f1, kVerticalReach);
 		}
 		s.owner = owner;
 		s.frame = frame;
 		s.target = target;
-		s.output = {s.x.settled, s.y.settled, s.z.settled};
+		s.output = axes == Axes::All ? Vec{s.x.settled, s.y.settled, s.z.settled} : Vec{target.x, target.y, s.z.settled};
 		return s.output;
 	}
 

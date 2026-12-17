@@ -14,6 +14,7 @@
 #include "drivables/SupportRide.h"
 #include "drivables/Log.h"
 #include "drivables/Hints.h"
+#include "src/FeatureGuides.h"
 #include "dynamics/DeckSlope.h"
 #include "dynamics/DeckOllie.h"
 #include <cmath>
@@ -116,6 +117,7 @@ namespace Drivables::DeckSlopeRuntime {
 		in.grounded = !s_airborne || !s_cfg.deckPropulsion;
 		in.blocked = DeckGrindRuntime::Active() || s_cur->deckRide.flipTime > 0 || s_cur->deckRide.manualTime > 0
 			|| s_cur->cyclePresentation.wheelieTime > 0;
+		if (s_cfg.deckPropulsion) FeatureGuides::ObserveRamp(in);
 		//the left side is column 1, a turn about it by the right hand drops the nose
 		float pitchUp = -(angular.x * rotation.cr[1][0] + angular.y * rotation.cr[1][1] + angular.z * rotation.cr[1][2]);
 		s_pitchUp += (pitchUp - s_pitchUp) * (1.0f - expf(-dt / kPitchSmoothSeconds));

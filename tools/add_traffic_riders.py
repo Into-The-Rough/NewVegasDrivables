@@ -35,10 +35,14 @@ def apply(manifest):
 				struct.pack_into("<H", data, 22, flags & ~(USE_FACTIONS | USE_PACKAGES | USE_SCRIPT))
 				sub["hex"] = data.hex()
 		#keep vanilla faces, outfits and stats, supply civilian factions and local packages
-		npc["subrecords"] += [records.hexsub(kind, data) for kind, data in neutral if kind == "SNAM"]
+		snams = [records.hexsub(kind, data) for kind, data in neutral if kind == "SNAM"]
 		if name == "DrvTrafficGhoul":
-			npc["subrecords"].append(records.hexsub("SNAM", struct.pack("<IB3x", vanilla["ghoulfaction"][1], 0)))
-		npc["subrecords"] += [records.hexsub(kind, data) for kind, data in neutral if kind == "PKID"]
+			snams.append(records.hexsub("SNAM", struct.pack("<IB3x", vanilla["ghoulfaction"][1], 0)))
+		pkids = [records.hexsub(kind, data) for kind, data in neutral if kind == "PKID"]
+		acbs_idx = next(i for i, s in enumerate(npc["subrecords"]) if s["type"] == "ACBS")
+		npc["subrecords"][acbs_idx + 1:acbs_idx + 1] = snams
+		aidt_idx = next(i for i, s in enumerate(npc["subrecords"]) if s["type"] == "AIDT")
+		npc["subrecords"][aidt_idx + 1:aidt_idx + 1] = pkids
 		old = next((r for r in npcs if r.get("editor_id") == name), None)
 		if old is None:
 			npcs.append(npc)

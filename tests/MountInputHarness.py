@@ -86,6 +86,7 @@ OSInputGlobals* inputPtr=&input;
 OSInputGlobals* OSInputGlobals::GetSingleton(){return inputPtr;}
 struct InterfaceManager {unsigned currentMode=1; static InterfaceManager* GetSingleton();} ui;
 InterfaceManager* InterfaceManager::GetSingleton(){return &ui;}
+struct DialogMenu {static inline bool open=false;static bool Get(){return open;}};
 bool console=false,config=false;
 unsigned rawKeyReads=0,rawMouseReads=0,rawControlReads=0,rawPadReads=0;
 namespace Drivables::RideControls {
@@ -155,6 +156,10 @@ int main() {
   assert(ControlState(eCtrlID_ReadyItem,kKeyState_Pressed)==(poll==0));
   assert(ControlState(eCtrlID_ReadyItem,kKeyState_Held));
  }
+ DialogMenu::open=true;pad.wButtons=kXboxMask_BUTTON_X;CaptureInput();
+ assert(pad.wButtons==kXboxMask_BUTTON_X&&!Pad(false)->wButtons);
+ assert(!ControlState(eCtrlID_ReadyItem,kKeyState_Held));
+ DialogMenu::open=false;
  ui.currentMode=2;pad.wButtons=kXboxMask_BUTTON_X;CaptureInput();
  assert(pad.wButtons==kXboxMask_BUTTON_X&&!Pad(false)->wButtons);
  assert(!ControlState(eCtrlID_ReadyItem,kKeyState_Held));

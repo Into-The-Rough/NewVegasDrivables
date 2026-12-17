@@ -3,6 +3,8 @@
 #include "nvse/GameUI.h"
 #include "internal/xinput.h"
 #include "RideControls.h"
+#include "PlayerDriveInput.h"
+#include "dynamics/MotorcycleAirControl.h"
 #include "BoardShortcut.h"
 #include "Config.h"
 #include "ConfigMenu.h"
@@ -12,16 +14,22 @@
 #include "RideViewPolicy.h"
 #include "RideCameraInput.h"
 #include "InputDevicePolicy.h"
+#if DRIVABLES_RAIL
+#include "TrainCab.h"
+#endif
+#include "MountAbility.h"
+#include "HorseRiderTrace.h"
 #include <cstring>
 #include <vector>
 
-namespace Drivables { void SuppressMappedControlDevices(OSInputGlobals*, ControlCode, bool, bool, bool); }
+namespace Drivables {
+	void SuppressMappedControlDevices(OSInputGlobals*, ControlCode, bool, bool, bool);
+}
 namespace Drivables {
 	extern Config s_cfgGlobal;
 }
 
-namespace Drivables::RideControls
-{
+namespace Drivables::RideControls {
 	constexpr UInt32 kCurrentPad = 0x11F35A8;
 	constexpr UInt32 kPreviousPad = 0x11F35B8;
 	//set each poll when XInputGetState(0) succeeds and the controller is enabled
@@ -30,8 +38,7 @@ namespace Drivables::RideControls
 	//PlayerCharacter::Update sets it at 0x942b38 while a vats request waits for the player, Revert clears it at 0x95ca93
 	constexpr UInt32 kVatsWaiting = 0x11E0780;
 
-	struct Snapshot
-	{
+	struct Snapshot {
 		UInt8 keys[256]{};
 		UInt8 mouse[8]{};
 		UInt8 keyBinds[MAX_CONTROL_BIND]{}, mouseBinds[MAX_CONTROL_BIND]{}, padBinds[MAX_CONTROL_BIND]{};
@@ -40,6 +47,7 @@ namespace Drivables::RideControls
 		PadState pad{};
 		XINPUT_GAMEPAD_EX rawPad{};
 		bool live = false, padConnected = false;
+		bool dialogue = false;
 	};
 
 	static Snapshot s_now, s_before;
@@ -53,10 +61,15 @@ namespace Drivables::RideControls
 	static bool DeviceDown(unsigned code) { return s_deviceKeys && s_deviceKeys[code * 7]; }
 	static Ride s_ride = Ride::OnFoot;
 	static Mode s_mode = Mode::Riding;
+	static bool s_rideWeaponsOut = false;
 	static Layout s_layout = DefaultLayout(Ride::OnFoot, Mode::Riding);
+	static Layout s_kitLayout;
+	//actions the ridden mount cannot do, off the layout so nothing names them and their keys stay the game's
+	static uint64_t s_absent = 0;
 	static Binding s_keys[kActionCount];
 	static bool s_held[kActionCount], s_wasHeld[kActionCount], s_padHeld[kActionCount], s_keyHeld[kActionCount];
 	static bool s_killCamSwallow = false;
+	static bool s_swallowActivate = false;
 	static float s_killCamPrev = 0;
 	static bool s_padLast = false;
 	static UInt32 s_padDownSince[kActionCount];
@@ -108,7 +121,8 @@ namespace Drivables::RideControls
 	static bool InputOpen()
 	{
 		InterfaceManager* ui = InterfaceManager::GetSingleton();
-		return ui && ui->currentMode == kGameMode && !ConsoleIsOpen() && !ConfigMenu::IsOpen();
+		return ui && ui->currentMode == kGameMode && !ConsoleIsOpen() && !ConfigMenu::IsOpen()
+			&& (s_ride != Ride::Horse || !DialogMenu::Get());
 	}
 
 	static bool SkateboardInputOpen()
@@ -123,6 +137,34 @@ namespace Drivables::RideControls
 	//every ride but the parachute steps its chase views on the wheel
 	static bool WheelOwned() { return s_ride != Ride::OnFoot && s_ride != Ride::Parachute; }
 	static uint16_t s_chordSwallow = 0; //bits swallowed by a chord until its buttons release
+
+	static void CapturePad()
+	{
+		const auto* stored = (const XINPUT_GAMEPAD_EX*)kCurrentPad;
+		s_now.padConnected = *(const UInt8*)kPadReady != 0;
+		bool horse = s_ride == Ride::Horse;
+		s_now.dialogue = horse && (DialogMenu::Get() || (s_before.dialogue && !InputOpen()));
+		XINPUT_GAMEPAD_EX raw;
+		if (!s_now.padConnected) s_now.rawPad = {};
+		else s_now.rawPad = PadOwnership::RawPad(raw) ? raw : *stored;
+		const auto& pad = s_now.rawPad;
+		s_now.pad.buttons = pad.wButtons;
+		s_now.pad.leftTrigger = pad.bLeftTrigger;
+		s_now.pad.rightTrigger = pad.bRightTrigger;
+		s_now.pad.leftX = pad.sThumbLX;
+		s_now.pad.leftY = pad.sThumbLY;
+		if (horse && s_before.dialogue && !s_now.dialogue) {
+			for (unsigned i = 0; i < kActionCount; i++)
+				if (!IsMove((Action)i) && PadSideHeld(s_before, s_layout.pad[i])) s_padLatched[i] = true;
+		}
+#if defined(DRIVABLES_BUILD_MODE) && DRIVABLES_BUILD_MODE == 0
+		if (horse && (s_now.dialogue || s_before.dialogue))
+			HorseRiderTrace::Dialogue(s_now.dialogue, s_now.dialogue != s_before.dialogue, s_now.padConnected, s_before.padConnected);
+#else
+		if (horse && s_now.dialogue != s_before.dialogue)
+			Log("mount dialogue: open %u pad ready %u previous %u", s_now.dialogue, s_now.padConnected, s_before.padConnected);
+#endif
+	}
 
 	void Capture(OSInputGlobals* input)
 	{
@@ -149,19 +191,8 @@ namespace Drivables::RideControls
 		memcpy(s_now.padBinds, input->controllerBinds, sizeof(s_now.padBinds));
 		s_now.swapMouse = input->ltrtButtonState != 0;
 		s_now.wheel = input->currMouseWheelScroll;
-		//with pad ownership live the engine copy lacks the buttons a ride consumes,
-		//the hooked get-state keeps the untouched state for Drivables
-		const XINPUT_GAMEPAD_EX* pad = (const XINPUT_GAMEPAD_EX*)kCurrentPad;
-		XINPUT_GAMEPAD_EX raw;
-		s_now.padConnected = *(const UInt8*)kPadReady != 0;
-		if (!s_now.padConnected) s_now.rawPad = XINPUT_GAMEPAD_EX{};
-		else s_now.rawPad = PadOwnership::RawPad(raw) ? raw : *pad;
-		pad = &s_now.rawPad;
-		s_now.pad.buttons = pad->wButtons;
-		s_now.pad.leftTrigger = pad->bLeftTrigger;
-		s_now.pad.rightTrigger = pad->bRightTrigger;
-		s_now.pad.leftX = pad->sThumbLX;
-		s_now.pad.leftY = pad->sThumbLY;
+		CapturePad();
+		const auto* pad = &s_now.rawPad;
 		s_now.live = true;
 		static InputDevicePolicy::State activity;
 		InputDevicePolicy::Update(activity, s_now.keys, s_now.mouse,
@@ -195,10 +226,13 @@ namespace Drivables::RideControls
 				Log("ride controls: pad chord opens the settings menu");
 				ConfigMenu::RequestOpen();
 			}
-		}
-		else if (s_ride == Ride::OnFoot && InputOpen()) ChordOnFoot(both);
+		} else if (s_ride == Ride::OnFoot && InputOpen()) ChordOnFoot(both);
 		else s_chordSwallow = 0;
+#if DRIVABLES_RAIL
+		const auto used = BoardShortcut::Poll(SkateboardInputOpen() && !TrainCab::OwnsInput() && !both
+#else
 		const auto used = BoardShortcut::Poll(SkateboardInputOpen() && !both
+#endif
 				&& !KeyDown(s_now, s_cfgGlobal.keyConfigMenu),
 			input->currKeyStates, s_now.pad,
 			s_cfgGlobal.keyConfigMenu, s_cfgGlobal.padConfigMenu);
@@ -246,7 +280,11 @@ namespace Drivables::RideControls
 	//edges off re-reads what is down against a new layout without making a press
 	static void Evaluate(bool edges)
 	{
+#if DRIVABLES_RAIL
+		bool open = InputOpen() && !(s_ride == Ride::OnFoot && TrainCab::OwnsInput());
+#else
 		bool open = InputOpen();
+#endif
 		UInt32 now = GetTickCount();
 		UInt32 rideOwner = open ? RideCameraInputOwner() : 0;
 		UInt32 owner = s_now.padConnected ? rideOwner : 0;
@@ -270,16 +308,14 @@ namespace Drivables::RideControls
 			s_wasHeld[i] = s_held[i];
 			bool present = s_layout.present[i];
 			bool key = present && open && KeySideHeld(s_now, s_keys[i]);
-			bool pad = present && open && (IsMove((Action)i) ? MovePadHeld(s_ride, s_now.pad, (Action)i)
-				: PadSideHeld(s_now, s_layout.pad[i]));
+			bool pad = present && open && (IsMove((Action)i) ? MovePadHeld(s_ride, s_now.pad, (Action)i) : PadSideHeld(s_now, s_layout.pad[i]));
 			if (pad && !s_padRaw[i]) s_padDownSince[i] = now;
 			s_padRaw[i] = pad;
 			if ((Action)i == Action::Camera) pad = gesture == RideViewPolicy::Gesture::Camera;
 			else if ((Action)i == Action::Recover) {
 				pad = padShared ? gesture == RideViewPolicy::Gesture::Recover
 								: pad && now - s_padDownSince[i] >= RideViewPolicy::kRecoveryHoldMs;
-			}
-			else if (s_layout.hold[i]) pad = HoldSatisfied(pad, s_padDownSince[i], now);
+			} else if (s_layout.hold[i]) pad = HoldSatisfied(pad, s_padDownSince[i], now);
 			if (!s_padRaw[i]) s_padLatched[i] = false;
 			else if (s_padLatched[i]) pad = false;
 			s_padHeld[i] = pad;
@@ -294,10 +330,22 @@ namespace Drivables::RideControls
 		}
 	}
 
+	void SwallowActivate() { s_swallowActivate = true; }
+
 	//a game control whose key or pad button a Drivables action owns in this
 	//ride must not also act, unless that control is the action's own binding
 	void Suppress(OSInputGlobals* input)
 	{
+		if (s_swallowActivate) {
+			bool held = input && s_now.live && InputOpen()
+				&& (KeySideHeld(s_now, {Source::Control, kActivate})
+					|| PadSideHeld(s_now, {Source::Control, kActivate}));
+			if (held) SuppressMappedControlDevices(input, (ControlCode)kActivate, true, true, true);
+			else s_swallowActivate = false;
+		}
+#if DRIVABLES_RAIL
+		if (input && InputOpen()) TrainCab::SuppressInput(input);
+#endif
 		if (!input || s_ride == Ride::OnFoot || !s_now.live || !InputOpen()) return;
 		bool keyBound[MAX_CONTROL_BIND] = {}, padBound[MAX_CONTROL_BIND] = {};
 		bool keyOwned[256] = {};
@@ -337,10 +385,13 @@ namespace Drivables::RideControls
 	{
 		BoardShortcut::Reset();
 		//capture precedes the menu; discard its clicks from both gameplay snapshots too
-		for (Snapshot* snap : {&s_now,&s_before}) {
-			if (keyboard) memset(snap->keys,0,sizeof snap->keys);
-			if (mouse) { memset(snap->mouse,0,sizeof snap->mouse); snap->wheel=0; }
-			if (pad) snap->pad={};
+		for (Snapshot* snap : {&s_now, &s_before}) {
+			if (keyboard) memset(snap->keys, 0, sizeof snap->keys);
+			if (mouse) {
+				memset(snap->mouse, 0, sizeof snap->mouse);
+				snap->wheel = 0;
+			}
+			if (pad) snap->pad = {};
 		}
 		Evaluate(false);
 		CancelCameraInput();
@@ -350,6 +401,7 @@ namespace Drivables::RideControls
 	{
 		if (c.industrialMachine) return Ride::Industrial;
 		if (IsBalloon(c)) return Ride::Balloon;
+		if (IsHangGlider(c)) return Ride::Glider;
 		return ClassifyRide(c.livingMount != 0, c.fixedWing != 0, c.boat != 0,
 			IsVtolAircraft(c), c.hoverBike != 0, c.hopper != 0,
 			c.deckPropulsion != 0, c.motorcycle != 0, IsPedalBike(c), c.tracked != 0);
@@ -403,6 +455,30 @@ namespace Drivables::RideControls
 		return layout;
 	}
 
+	static uint64_t MountAbsent(Ride ride, const Config& mount)
+	{
+		if (ride != Ride::Horse) return 0;
+		return (MountAbility::Horn(mount) ? 0 : 1ull << (unsigned)Action::Horn)
+			| (MountAbility::Jump(mount) ? 0 : 1ull << (unsigned)Action::Jump)
+			| (MountAbility::Footwork(mount) ? 0 : 1ull << (unsigned)Action::Footwork);
+	}
+
+	static Layout RideLayout()
+	{
+		Layout layout = BuildLayout(s_ride, s_mode);
+		if (s_ride == Ride::Car) {
+			//kit cards cover readying in riding mode and firing in drawn mode
+			s_kitLayout = s_mode == Mode::WeaponDrawn ? layout : BuildLayout(s_ride, Mode::WeaponDrawn);
+			const Layout& riding = s_mode == Mode::Riding ? layout : BuildLayout(s_ride, Mode::Riding);
+			unsigned toggle = (unsigned)Action::WeaponToggle;
+			s_kitLayout.pad[toggle] = riding.pad[toggle];
+			s_kitLayout.present[toggle] = riding.present[toggle];
+		}
+		for (unsigned i = 0; i < kActionCount; i++)
+			if (s_absent & (1ull << i)) layout.present[i] = false;
+		return layout;
+	}
+
 	static void IniPath(const char* file, char (&path)[MAX_PATH])
 	{
 		GetModuleFileNameA(nullptr, path, sizeof(path));
@@ -427,8 +503,7 @@ namespace Drivables::RideControls
 				for (PadOverride& existing : list)
 					if (existing.ride == entry.ride && existing.action == entry.action) existing.ride = Ride::Count;
 				list.push_back(entry);
-			}
-			else Log("ride controls: [Pad] %s=%s in %s not understood", line, equals + 1, file);
+			} else Log("ride controls: [Pad] %s=%s in %s not understood", line, equals + 1, file);
 		}
 	}
 
@@ -439,7 +514,7 @@ namespace Drivables::RideControls
 		s_userOverrides.clear();
 		ReadPadSection("NewVegasDrivables.ini", s_baseOverrides);
 		ReadPadSection("NewVegasDrivables_settings.ini", s_userOverrides);
-		s_layout = BuildLayout(s_ride, s_mode);
+		s_layout = RideLayout();
 		CancelCameraInput();
 		Log("ride controls: %u base and %u user pad override(s)",
 			(unsigned)s_baseOverrides.size(), (unsigned)s_userOverrides.size());
@@ -587,7 +662,7 @@ namespace Drivables::RideControls
 			if (reason) snprintf(reason, reasonSize, "COULD NOT SAVE PAD BINDINGS");
 			return false;
 		}
-		s_layout = BuildLayout(s_ride, s_mode);
+		s_layout = RideLayout();
 		CancelCameraInput();
 		return true;
 	}
@@ -597,7 +672,7 @@ namespace Drivables::RideControls
 		if (ride == Ride::OnFoot) BoardShortcut::Clear(false, true);
 		for (PadOverride& entry : s_userOverrides)
 			if (entry.ride == ride) entry.ride = Ride::Count;
-		s_layout = BuildLayout(s_ride, s_mode);
+		s_layout = RideLayout();
 		CancelCameraInput();
 	}
 
@@ -643,9 +718,12 @@ namespace Drivables::RideControls
 
 	void SetContext(Ride ride, Mode mode, const Config& config, const Config& global)
 	{
+		if (s_rideWeaponsOut && ride != Ride::OnFoot) mode = Mode::WeaponDrawn;
 		for (unsigned i = 0; i < kActionCount; i++) s_keys[i] = DefaultKey((Action)i);
 		s_keys[(unsigned)Action::Handbrake] = FromKey((UInt8)config.keyHandbrake);
 		s_keys[(unsigned)Action::Boost] = FromKey((UInt8)config.keyBoost);
+		s_keys[(unsigned)Action::AirLeanForward] = FromKey((UInt8)global.keyAirLeanForward);
+		s_keys[(unsigned)Action::AirLeanBack] = FromKey((UInt8)global.keyAirLeanBack);
 		s_keys[(unsigned)Action::Horn] = FromKey((UInt8)config.keyHorn);
 		s_keys[(unsigned)Action::Lights] = FromKey((UInt8)config.keyLights);
 		s_keys[(unsigned)Action::RadioPower] = FromKey((UInt8)config.keyRadioToggle);
@@ -667,12 +745,14 @@ namespace Drivables::RideControls
 		s_keys[(unsigned)Action::TrimIn] = FromKey((UInt8)global.keyTrimIn);
 		s_keys[(unsigned)Action::TrimOut] = FromKey((UInt8)global.keyTrimOut);
 		s_keys[(unsigned)Action::TrimReset] = FromKey((UInt8)global.keyTrimReset);
-		if (ride == s_ride && mode == s_mode) return;
+		uint64_t absent = MountAbsent(ride, config);
+		if (ride == s_ride && mode == s_mode && absent == s_absent) return;
 		BoardShortcut::Reset();
 		CancelCameraInput();
 		s_ride = ride;
 		s_mode = mode;
-		s_layout = BuildLayout(ride, mode);
+		s_absent = absent;
+		s_layout = RideLayout();
 		for (unsigned i = 0; i < kActionCount; i++)
 			s_padLatched[i] = !IsMove((Action)i) && PadSideHeld(s_now, s_layout.pad[i]);
 		if (ride == Ride::OnFoot || !s_now.live) return;
@@ -685,6 +765,8 @@ namespace Drivables::RideControls
 		}
 		Log("ride controls: %s reads the game's key/mouse binds%s, pad %u", kRideNames[(unsigned)ride], binds, s_now.padConnected);
 	}
+
+	void SetRideWeaponsOut(bool out) { s_rideWeaponsOut = out; }
 
 	void CancelCameraInput()
 	{
@@ -733,6 +815,8 @@ namespace Drivables::RideControls
 
 	void EnterRide(Ride ride, const Config& profile, const Config& global)
 	{
+		s_now.dialogue = false;
+		if (ride != Ride::OnFoot) s_swallowActivate = false;
 		SetContext(ride, Mode::Riding, profile, global);
 		if (s_now.live) Evaluate(false);
 	}
@@ -768,16 +852,39 @@ namespace Drivables::RideControls
 		return ActionPadCode(s_layout, action, binds);
 	}
 
+	uint8_t KitPadCode(Action action)
+	{
+		if (s_ride != Ride::Car) return kPadNone;
+		OSInputGlobals* input = OSInputGlobals::GetSingleton();
+		return ActionPadCode(s_kitLayout, action, input ? input->controllerBinds : nullptr);
+	}
+
 	uint64_t PresentMask()
 	{
 		uint64_t mask = 0;
-		for (unsigned i = 0; i < kActionCount; i++) if (s_layout.present[i]) mask |= 1ull << i;
+		for (unsigned i = 0; i < kActionCount; i++)
+			if (s_layout.present[i]) mask |= 1ull << i;
 		return mask;
 	}
 
 	bool PadHeldAction(Action action) { return action < Action::Count && s_padHeld[(unsigned)action]; }
 	bool PadUsedLast() { return s_padLast; }
 	bool KeyboardHeld(Action action) { return action < Action::Count && s_keyHeld[(unsigned)action]; }
+
+	float MotorcycleAirLean(bool& boostReleased)
+	{
+		UInt8 boost = KeyFor(Action::Boost);
+		if (!KeyDown(s_now, boost)) boostReleased = true;
+		auto leaning = [&](Action action) {
+			return KeyboardHeld(action) && (boostReleased || KeyFor(action) != boost);
+		};
+		bool forward = leaning(Action::AirLeanForward);
+		bool back = leaning(Action::AirLeanBack);
+		if (forward || back) return MotorcycleAirControl::Command(forward, back);
+		if (!PadHeldAction(Action::AirLeanForward) && !PadHeldAction(Action::AirLeanBack)) return 0;
+		int stick = s_now.pad.leftY;
+		return ShapePadAxis(stick / (stick < 0 ? 32768.0f : 32767.0f));
+	}
 
 	bool KeyHeldRaw(unsigned key)
 	{
@@ -837,40 +944,55 @@ namespace Drivables::RideControls
 	{
 		bool held = ControlHeld(control, false), before = ControlHeld(control, true);
 		switch (state) {
-		case kKeyState_Held: return held;
-		case kKeyState_Pressed: return held && !before;
-		case kKeyState_Depressed: return !held && before;
-		case kKeyState_Changed: return held != before;
-		default: return false;
+			case kKeyState_Held: return held;
+			case kKeyState_Pressed: return held && !before;
+			case kKeyState_Depressed: return !held && before;
+			case kKeyState_Changed: return held != before;
+			default: return false;
+		}
+	}
+
+	bool ControlRawDown(OSInputGlobals* input, unsigned control)
+	{
+		if (!input || control >= MAX_CONTROL_BIND || !InputOpen()) return false;
+		UInt8 key = input->keyBinds[control];
+		if (key != 0xFF && (DeviceDown(key) || input->currKeyStates[key] != 0)) return true;
+		UInt8 mouse = input->mouseBinds[control];
+		if (mouse < 8) {
+			UInt8 mapped = (mouse < 2 && input->ltrtButtonState) ? (1 - mouse) : mouse;
+			if (DeviceDown(256u + mapped) || input->currButtonStates[mapped] != 0) return true;
+		}
+		return s_now.live && PadSideHeld(s_now, PadControl((UInt8)control));
+	}
+
+	void SuppressControlRaw(OSInputGlobals* input, unsigned control)
+	{
+		if (!input || control >= MAX_CONTROL_BIND || !s_deviceKeys) return;
+		UInt8 key = input->keyBinds[control];
+		if (key != 0xFF) {
+			//clear raw/game/inserted/tap bytes only, leaving DIHookControl disable flags (+5/+6) intact
+			s_deviceKeys[key * 7] = 0;
+			s_deviceKeys[key * 7 + 1] = 0;
+			s_deviceKeys[key * 7 + 2] = 0;
+			s_deviceKeys[key * 7 + 4] = 0;
+		}
+		UInt8 mouse = input->mouseBinds[control];
+		if (mouse < 8) {
+			UInt8 mapped = (mouse < 2 && input->ltrtButtonState) ? (1 - mouse) : mouse;
+			s_deviceKeys[(256u + mapped) * 7] = 0;
+			s_deviceKeys[(256u + mapped) * 7 + 1] = 0;
+			s_deviceKeys[(256u + mapped) * 7 + 2] = 0;
+			s_deviceKeys[(256u + mapped) * 7 + 4] = 0;
 		}
 	}
 
 	bool GrabRawDown(OSInputGlobals* input)
 	{
-		if (!input || !InputOpen()) return false;
-		UInt8 key = input->keyBinds[eCtrlID_Grab];
-		if (key != 0xFF && (DeviceDown(key) || input->currKeyStates[key] != 0)) return true;
-		UInt8 mouse = input->mouseBinds[eCtrlID_Grab];
-		if (mouse < 8) {
-			UInt8 mapped = (mouse < 2 && input->ltrtButtonState) ? (1 - mouse) : mouse;
-			if (DeviceDown(256u + mapped) || input->currButtonStates[mapped] != 0) return true;
-		}
-		return s_now.live && PadSideHeld(s_now, PadControl((UInt8)eCtrlID_Grab));
+		return ControlRawDown(input, eCtrlID_Grab);
 	}
 
 	void SuppressGrabRaw(OSInputGlobals* input)
 	{
-		if (!input || !s_deviceKeys) return;
-		UInt8 key = input->keyBinds[eCtrlID_Grab];
-		if (key != 0xFF) {
-			s_deviceKeys[key * 7] = 0;
-			s_deviceKeys[key * 7 + 1] = 0;
-		}
-		UInt8 mouse = input->mouseBinds[eCtrlID_Grab];
-		if (mouse < 8) {
-			UInt8 mapped = (mouse < 2 && input->ltrtButtonState) ? (1 - mouse) : mouse;
-			s_deviceKeys[(256u + mapped) * 7] = 0;
-			s_deviceKeys[(256u + mapped) * 7 + 1] = 0;
-		}
+		SuppressControlRaw(input, eCtrlID_Grab);
 	}
 }

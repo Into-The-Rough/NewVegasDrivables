@@ -268,6 +268,12 @@ namespace Drivables::Trailer
 		return true;
 	}
 
+	bool UncouplePair(UInt32 refID, const char* reason)
+	{
+		int32_t index = s_pairs.Find(refID);
+		return index >= 0 && Uncouple(s_pairs.entries[index].tug, reason);
+	}
+
 	static Actor* HoldActor(UInt32 refID)
 	{
 		TESForm* form = refID ? LookupForm(refID) : nullptr;

@@ -40,9 +40,9 @@ int main()
 
 	//horses only: wild horses, carts and feed, nobody on the roads, no hostile encounters, vehicles, fuel or deliveries
 	Content horses = Applied(shipped, kPresets[1]);
-	assert(!strcmp(kPresets[1].name, "HORSES ONLY"));
+	assert(!strcmp(kPresets[1].name, "MOUNTS ONLY"));
 	assert(horses.traffic == kTrafficOff && !horses.journeys && !horses.travellers);
-	assert(horses.wildHorses && horses.cartsOn == 2 && !horses.finds && !horses.sites && horses.feed);
+	assert(horses.mountsOnly && horses.wildHorses && horses.cartsOn == 2 && !horses.finds && !horses.sites && horses.feed);
 	assert(horses.hostile == kHostileNone && horses.fuelOn == 0 && !horses.deliveries);
 	//the single vehicle choices are left as they were for the day the master comes back on
 	assert(horses.findsOn == 40);
@@ -65,6 +65,9 @@ int main()
 	for (unsigned i = 0; i < kPresetCount; ++i) {
 		Content base = Applied(shipped, kPresets[i]);
 		Content changed = base;
+		changed.mountsOnly = !changed.mountsOnly;
+		assert(Current(changed) == kCustom);
+		changed = base;
 		changed.wildHorses = !changed.wildHorses;
 		assert(Current(changed) == kCustom);
 		changed = base;
@@ -105,12 +108,12 @@ int main()
 page = (root / "drivables" / "WorldPage.cpp").read_text(encoding="utf-8")
 menu = (root / "drivables" / "ConfigMenu.cpp").read_text(encoding="utf-8")
 #the page finds its switches by ini key, each one must be a row of the menu's table
-for key in ("bWildHorses", "bWorldPlacements", "bWorldSites", "bWorldVehicleSpawning", "bHorseFeedDrops", "bVendorJerryCans",
+for key in ("bWildHorses", "bWorldPlacements", "bWorldMountsOnly", "bWorldSites", "bWorldVehicleSpawning", "bHorseFeedDrops", "bVendorJerryCans",
             "bVendorCoolant", "bCoolantLoot", "bJerrycanLoot"):
     assert f'"{key}"' in page, key
     assert f'"{key}")' in menu, key
 #the tab is in the menu, GARAGE and RACING stay tabs whatever the preset, and the page it replaced is not a tab of its own
-assert '"GARAGE", "WORLD", "SETTINGS", "CONTROLS", "HORSES", "RACING"' in menu
+assert '"GARAGE", "WORLD", "SETTINGS", "CONTROLS", "MOUNTS", "RACING"' in menu
 assert "kSectionTravellers" not in menu
 
 with TemporaryDirectory() as directory:

@@ -41,6 +41,7 @@ namespace Drivables::DrivingCameraMotion
 		float seatLift = 0;
 		bool shoulderWritten = false;
 		bool lookBack = false;
+		float lookBackBlend = 0;
 		float airYaw = 0;
 		bool airTracking = false;
 		float bodyHeading = 0;
@@ -94,7 +95,7 @@ namespace Drivables::DrivingCameraMotion
 	void SeatPlaced(float seatLift);
 	void FollowMount(PlayerCharacter* player, const Config& config, float heading,
 		float dt, bool freeLook, bool lookKey, bool viewSteer, bool viewAims);
-	void MountBoom(const Config& config, float dt, float seatHeight, bool firstPerson, bool airborne = false);
+	void MountBoom(const Config& config, float dt, float seatHeight, bool firstPerson, bool airborne = false, bool steppingOff = false);
 	void InitializeMount(PlayerCharacter* player, const Config& config, float heading);
 	void ResetFollow();
 	void ResetInitialization();

@@ -21,6 +21,7 @@ fn_body = extract(source, 'bool BuildVehicleServiceSnapshot(')
 prefix = r'''
 #include <cassert>
 #include <cmath>
+#include <cfloat>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -99,14 +100,28 @@ namespace WorldDistributionPolicy {
 namespace VehicleRepairTools {
     void Count(TESObjectREFR*, const Config&, SInt32& cargo, SInt32& player) { cargo = 0; player = 0; }
 }
-namespace Boots { UInt8 DamageState(UInt32) { return 0; } }
+static bool g_lid = false, g_storage = false;
+namespace Boots {
+    UInt8 DamageState(UInt32) { return 0; }
+    enum class Lid : unsigned char { None, Shut, Open, Hanging, Gone };
+    Lid LidState(TESObjectREFR*) { return g_lid ? Lid::Shut : Lid::None; }
+}
 const char* FormFullName(TESForm* f) { return f ? f->fullNameResult : nullptr; }
 TESForm* LookupForm(UInt32 id) { return id && id == g_part.refID ? &g_part : nullptr; }
 bool IsVehicleLocked(UInt32) { return g_locked; }
 SInt32 RefItemCount(TESObjectREFR*, TESForm*) { return g_heldCount; }
 VehicleServicePolicy::VehicleClass VehicleClassFor(const Config&) { return VehicleServicePolicy::kRoadVehicle; }
-bool HasVehicleStorage(const Config&) { return false; }
-bool VehicleCargoWeight(TESObjectREFR*, float&) { return false; }
+bool HasVehicleStorage(const Config&) { return g_storage; }
+struct ExtraContainerChanges {
+    struct Data {
+        float totalWgCurrent = -1, actual = 0;
+        unsigned queries = 0;
+        double GetInventoryWeight() { ++queries; return totalWgCurrent = actual; }
+    };
+};
+static ExtraContainerChanges::Data cargo;
+static auto kAddr_GetInvChanges(TESObjectREFR* ref) { return ref ? &cargo : nullptr; }
+#define __cdecl
 float VehicleBaseHealth(TESObjectREFR*) { return 100.0f; }
 float VehicleCurrentHealth(TESObjectREFR*) { return 100.0f; }
 VehicleServicePolicy::RefuelQuote BuildVehicleRefuelQuote(TESObjectREFR*, const Config&) { return {}; }
@@ -123,6 +138,17 @@ footer = r'''
 }
 int main() {
     using namespace Drivables;
+    float weight = 0;
+    cargo.actual = 1400;
+    assert(!SaddlebagWeight(nullptr, weight));
+    assert(SaddlebagWeight(&g_vehicle, weight) && weight == 1400);
+    for (int i=0; i<1000; ++i) assert(SaddlebagWeight(&g_vehicle, weight) && weight == 1400);
+    assert(cargo.queries == 1);
+    cargo.actual = 2800;
+    cargo.totalWgCurrent = -1;
+    assert(SaddlebagWeight(&g_vehicle, weight) && weight == 2800 && cargo.queries == 2);
+    cargo.actual = 0;
+    assert(VehicleCargoWeight(&g_vehicle, weight) && weight == 0 && cargo.queries == 3);
     g_base.refID = 0x100;
     g_base.getNameResult = "";
     g_base.fullNameResult = "Flatbed Truck";
@@ -173,6 +199,14 @@ int main() {
     assert(BuildVehicleServiceSnapshot(&g_vehicle, cfg, snap));
     assert(std::strcmp(snap.restoration, "Component: 0/1 (consumed) (missing)\nRepair 50: met") == 0);
 
+    // A car with a boot lid is loaded at the lid, the menu offers storage only where there is none.
+    assert(!snap.storageAvailable);
+    g_storage = true;
+    assert(BuildVehicleServiceSnapshot(&g_vehicle, cfg, snap) && snap.storageAvailable);
+    g_lid = true;
+    assert(BuildVehicleServiceSnapshot(&g_vehicle, cfg, snap) && !snap.storageAvailable);
+    g_lid = g_storage = false;
+
     // Base form without FULL name falls through to ref GetName, then "Vehicle".
     g_base.fullNameResult = nullptr;
     assert(BuildVehicleServiceSnapshot(&g_vehicle, cfg, snap));
@@ -189,7 +223,8 @@ int main() {
 
 with tempfile.TemporaryDirectory(prefix='veh-snapshot-') as tmp:
     cpp = Path(tmp) / 'harness.cpp'
-    cpp.write_text(prefix + fn_body + footer)
+    weights = source[source.index('static bool CargoWeight('):source.index('VehicleServicePolicy::RefuelQuote BuildVehicleRefuelQuote(')]
+    cpp.write_text(prefix + weights + fn_body + footer)
     for flags in (['-O2'], ['-O1', '-g', '-fsanitize=address,undefined', '-fno-omit-frame-pointer', '-no-pie']):
         exe = Path(tmp) / 'harness'
         subprocess.run(['g++', '-std=c++17', *flags, '-Wall', '-Wextra', '-Werror',

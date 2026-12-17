@@ -112,6 +112,8 @@ namespace Drivables
 	float VehicleFuel(UInt32 vehRefID);
 	bool SetVehicleFuel(UInt32 vehRefID, float value);
 	UInt32 SpawnVehicle(UInt32 baseFormID, TESObjectREFR* at);
+	//zero offsets at the player search for clear ground ahead, other anchors keep their location
+	UInt32 SpawnVehicleBeside(UInt32 baseFormID, TESObjectREFR* at, float ahead, float right);
 	bool MountPlayerOn(UInt32 vehRefID);
 	bool MountRacePlayer(UInt32 vehRefID);
 	bool DismountPlayer();

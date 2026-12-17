@@ -42,6 +42,29 @@ def rules():
 	assert tool.limit_of("interface/drivables/horsewheel/a.dds") is None
 
 
+def vehicle_atlases():
+	meshes = ROOT / 'mod/meshes/drivables'
+	def bound(model, path, width, height, fmt):
+		assert tool.limit_of(path) == width
+		data = (tool.TEXTURES / path).read_bytes()
+		assert tool.read_header(data) == (width, height, width.bit_length(), fmt, 0), path
+		size = sum(tool.level_bytes(max(width >> i, 1), max(height >> i, 1), tool.BLOCK_BYTES[fmt])
+			for i in range(width.bit_length()))
+		assert len(data) == tool.HEADER + size, path
+		assert ('textures/' + path).replace('/', '\\').encode() in (meshes / model).read_bytes().lower(), model
+
+	for variant in ('onebody', 'brotherhood', 'legion', 'ncr', 'wreck'):
+		name = 'hang_glider_sail' + ('' if variant in ('onebody', 'wreck') else '_' + variant)
+		model = f'hang_glider/hang_glider_{variant}.nif'
+		bound(model, f'drivables/{name}.dds', 2048, 1024, b'DXT1')
+		bound(model, f'drivables/{name}_n.dds', 2048, 1024, b'DXT5')
+	bound('tandem/tandem_onebody.nif', 'drivables/tandem/tandem_d.dds', 2048, 2048, b'DXT1')
+	for path in ('hang_glider_steel.dds', 'hang_glider_sail_other.dds', 'tandem/tandem_n.dds', 'highwayman_body_d.dds'):
+		assert tool.limit_of('drivables/' + path) == 1024
+	for panel in ("1", "2", "3", "body", "clean_2", "clean_3", "clean_body"):
+		assert tool.limit_of(f'drivables/highwayman_{panel}_n.dds') == 1024
+
+
 def cutting():
 	source = dds(4096, 4096, 13)
 	cut = tool.capped(source, 1024)
@@ -72,6 +95,7 @@ def shipped():
 
 def main():
 	rules()
+	vehicle_atlases()
 	cutting()
 	shipped()
 	print("texture sizes: rules, mip cutting and every shipped texture within its limit passed")

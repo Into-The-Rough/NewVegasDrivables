@@ -96,6 +96,28 @@ namespace Drivables::VehicleDelivery
 		return true;
 	}
 
+	bool FindSpawnAhead(PlayerCharacter* pc, TESForm* base, NiVector3& point, float& pitch, float& roll)
+	{
+		if (!pc || !pc->parentCell || !base || !base->IsBoundObject()) return false;
+		const Config* profile = ProfileForForm(base->refID);
+		if (!profile) return false;
+		float reach = BaseFootprint(base).radius + kPlayerClearance;
+		float heading = pc->rotation.z;
+		point = pc->position;
+		point.x += std::sin(heading) * reach;
+		point.y += std::cos(heading) * reach;
+		if (!std::isfinite(point.x) || !std::isfinite(point.y) || !std::isfinite(point.z)) return false;
+		if (profile->boat) {
+			float water = 0, floor = 0;
+			if (SceneQueries::ProbeWaterHeight(point, pc->parentCell, water) && std::isfinite(water)
+				&& RecoveryFloorAt(pc, point.x, point.y, point.z, &floor) && water > floor) {
+				point.z = water + kDropHeight;
+				return true;
+			}
+		}
+		return ClearGround(pc, base, *profile, point, heading, kSearchRadius, reach - 1.0f, &pitch, &roll, nullptr);
+	}
+
 	static UInt32 Create(UInt32 baseFormID, const char** failure, bool debug)
 	{
 		static bool creating = false;

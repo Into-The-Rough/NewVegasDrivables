@@ -10,6 +10,7 @@ source = source.replace('*(UInt8*)0x118C6F0', 'menusEnabled')
 fixture = r'''
 #include "drivables/HorseAffinityFeedback.h"
 #include "drivables/HorseAffinityFeedbackPolicy.h"
+#include "drivables/MountNoun.h"
 #include <atomic>
 #include <cassert>
 #include <cstdio>
@@ -47,11 +48,14 @@ std::vector<std::string> sounds;
 unsigned names=0;
 float lastVolume=0;
 namespace Drivables {
-struct Config {bool horseAffinity=true,horseAffinityMilestones=true,horseAffinityReducedMotion=false;unsigned horseAffinityFeedback=2;float horseAffinityVolume=.8f;} s_cfgGlobal;
+struct Config {bool ridePopups=true,horseAffinity=true,horseAffinityMilestones=true,horseAffinityReducedMotion=false;unsigned horseAffinityFeedback=2;float horseAffinityVolume=.8f;} s_cfgGlobal;
 namespace ConfigMenu {bool IsOpen(){return config;}}
 namespace HorseCommandMenu {bool IsOpen(){return wheel;}}
 namespace Showtime {bool HasCard(){return showtime;}}
-namespace Hints {bool HasCard(){return hints;}}
+namespace Hints {bool HasPriorityAlert(){return hints;}}
+struct TESForm{bool GetIsReference(){return true;}};struct TESObjectREFR:TESForm{};
+TESForm* LookupForm(unsigned){return nullptr;}
+const char* MountNounOf(TESObjectREFR*){return "horse";}
 namespace HorseOwnership {
 HorseAffinityPolicy::Clock clock=0;
 struct StableHorseInfo {struct {char displayName[64]={};}name;bool stabled=true,dead=false;};
@@ -101,6 +105,10 @@ int main(){
  Fresh();s_cfgGlobal.horseAffinityFeedback=1;Gain();Update(.1f,true);assert(!CurrentCard(card));
  Gain(1,true);Update(.1f,true);card=Read();Rendered(card.serial);s_cfgGlobal.horseAffinityFeedback=0;Update(.1f,true);assert(sounds.empty()&&!CurrentCard(card));
  s_cfgGlobal.horseAffinityFeedback=2;Update(.1f,true);assert(!CurrentCard(card));
+ Fresh();Gain();Update(.1f,true);card=Read();Rendered(card.serial);
+ s_cfgGlobal.ridePopups=false;Update(.1f,true);Gain(2,true);assert(!CurrentCard(card)&&sounds.empty());
+ s_cfgGlobal.ridePopups=true;Update(.1f,true);assert(!CurrentCard(card)&&sounds.empty());
+ Gain(3,true);Update(.1f,true);assert(std::string(Read().name)=="HORSE 3");
  Fresh();Gain(99);Update(.1f,true);assert(!CurrentCard(card)&&sounds.empty());
  puts("affinity feedback runtime: render-gated audio, copied names, reset/reentry, 11 native hide states, overlay arbitration, mute and settings passed");
 }

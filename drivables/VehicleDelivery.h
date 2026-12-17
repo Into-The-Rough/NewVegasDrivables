@@ -11,6 +11,7 @@ namespace Drivables::VehicleDelivery
 	bool Retrieve(UInt32 refID, const char*& failure);
 	//radius of the base's authored footprint around its datum
 	float FootprintRadius(TESForm* base);
+	bool FindSpawnAhead(PlayerCharacter* pc, TESForm* base, NiVector3& point, float& pitch, float& roll);
 	//the rest height over a floor, the authored bound below the datum plus the drop, a
 	//spawned hull also counts its collision shape below the datum
 	float RestZ(TESForm* base, const Config& profile, float floor, TESObjectREFR* hull = nullptr);

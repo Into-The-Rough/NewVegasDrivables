@@ -1,7 +1,9 @@
 #include "VehicleAddonRegistry.h"
+#include "VehicleAddonDefaults.h"
 #include "VehicleAddonAudio.h"
 #include "Log.h"
 #include "CarAnim.h"
+#include "RoadInstrumentPolicy.h"
 #include <cctype>
 #include <algorithm>
 #include <map>
@@ -45,6 +47,8 @@ namespace Drivables::VehicleAddons
 			Append(target.bonnets, source.bonnets); Append(target.boots, source.boots);
 			Append(target.doors, source.doors); Append(target.bumpers, source.bumpers);
 			Append(target.glass, source.glass); Append(target.rearLamps, source.rearLamps);
+			Append(target.steeringWheels, source.steeringWheels);
+			Append(target.gauges, source.gauges);
 		}
 
 		void Report(const VehiclePacks::Diagnostic& error)
@@ -129,13 +133,16 @@ namespace Drivables::VehicleAddons
 				if (!Build(vehicle, global, declaredResolve, profile.formID, profile.authored, errors)) {
 					for (const auto& error : errors) Report(error);
 					reject("invalid vehicle definition");
+				} else {
+					for (const auto& field : vehicle.fields)
+						if (Defaults::IsKey(field.key)) profile.ownDefaults.push_back(field.key);
+					candidate.profiles.push_back(std::move(profile));
 				}
-				else candidate.profiles.push_back(std::move(profile));
 			}
 			candidates.push_back(std::move(candidate));
 		}
 		struct PartGroup {
-			unsigned bonnet = 0, boot = 0, doors = 0, bumpers = 0, glass = 0, lamps = 0;
+			unsigned bonnet = 0, boot = 0, doors = 0, bumpers = 0, glass = 0, lamps = 0, steeringWheels = 0, gauges = 0;
 		};
 		std::map<std::string, PartGroup> groups;
 		struct PropOwner { size_t pack; std::string marker, kind; bool container; };
@@ -164,6 +171,14 @@ namespace Drivables::VehicleAddons
 			for (const auto& part : candidate.features.bumpers) { owned(part); groups[part.parts].bumpers |= 1u << part.slot; prop(part, "bumper", false); }
 			for (const auto& part : candidate.features.glass) { owned(part); ++groups[part.parts].glass; }
 			for (const auto& part : candidate.features.rearLamps) { owned(part); groups[part.parts].lamps |= 1u << part.slot; }
+			for (const auto& part : candidate.features.steeringWheels) {
+				owned(part);
+				++groups[part.parts].steeringWheels;
+			}
+			for (const auto& part : candidate.features.gauges) {
+				owned(part);
+				++groups[part.parts].gauges;
+			}
 			for (const auto& part : candidate.features.bumpers)
 				if (groups[part.parts].bumpers == 2) fail(part.source, "iSlot", "bumper slots must start at zero");
 			for (const auto& part : candidate.features.rearLamps)
@@ -219,12 +234,14 @@ namespace Drivables::VehicleAddons
 				if (c.bumperDamage && !group.bumpers) fail("bBumperDamage", "bumper definition required");
 				if (c.glassShatter && !group.glass && !group.lamps) fail("bGlassShatter", "glass or rear-lamp definition required");
 				if (c.animatedDoors && !*c.transitionPack) fail("bAnimatedDoors", "transition pack required");
-				if (group.bonnet > 1 || group.boot > 1 || group.glass > 16) fail("sParts", "parts capacity exceeded");
-				if (CarAnim::BuiltinTransitionDoors(c.transitionPack) & ~group.doors)
+				if (group.bonnet > 1 || group.boot > 1 || group.glass > 16 || group.steeringWheels > 1
+					|| group.gauges > RoadInstrumentPolicy::kMaxDials) fail("sParts", "parts capacity exceeded");
+				//a transition's clip opens the driver's door, the ride's other doors are its own parts
+				if (CarAnim::BuiltinTransitionClipDoor(c.transitionPack) & ~group.doors)
 					fail("sTransitionPack", "transition requests a door absent from the parts set");
 				for (const auto& other : candidates) for (const auto& transition : other.features.transitions)
-					if (transition.id == c.transitionPack && (transition.authoredDoors & ~group.doors))
-						fail("sTransitionPack", "transition requests a door absent from the parts set");
+						if (transition.id == c.transitionPack && transition.requiresDriverDoor && !(group.doors & 1))
+							fail("sTransitionPack", "transition requests a door absent from the parts set");
 			}
 		}
 		unsigned drivers = 0, transitions = 0;

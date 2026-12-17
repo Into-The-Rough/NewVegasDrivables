@@ -1,6 +1,7 @@
 #pragma once
 #include "Config.h"
 #include "LivingMount.h"
+#include "HorseHardStop.h"
 
 class Actor;
 
@@ -18,6 +19,8 @@ namespace Drivables::MountMotion
 		bool galloping = false;
 		float yawRate = 0;
 		int steerSide = 0;
+		float viewForwardBlend = 0;
+		HorseHardStop::State hardStop;
 	};
 
 	struct Plan
@@ -47,6 +50,7 @@ namespace Drivables::MountMotion
 	void CapWalkStart(LivingMount::Input& command, bool starting, float timer, const Config& config);
 	LivingMount::Output Advance(State& state, Plan& plan, const LivingMount::Input& command,
 		Outputs out, Actor* mount, const Config& config, bool swimming, float dt, bool footwork = false);
+	void RepairAiRotation(Actor* mount, float heading);
 	void ResetGaits(State& state, UInt8 group);
 	void ResetTurn(State& state);
 	void Stop(State& state);

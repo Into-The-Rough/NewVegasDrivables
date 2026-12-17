@@ -225,16 +225,16 @@
 															"unknown": 0,
 															"subrecords": [
 																{
-																	"type": "DATA",
-																	"hex": "76e98e460467d8c5415c93440f7d2fbe1d4b8f3d18bb8540"
-																},
-																{
 																	"type": "NAME",
 																	"hex": "490d0002"
 																},
 																{
 																	"type": "XESP",
 																	"hex": "0108000301000000"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "76e98e460467d8c5415c93440f7d2fbe1d4b8f3d18bb8540"
 																}
 															]
 														},
@@ -251,12 +251,12 @@
 																	"hex": "be670e00"
 																},
 																{
-																	"type": "DATA",
-																	"hex": "c2ac8e461ecdd8c597fc9344e87c2fbe5f4b8f3d79a6c240"
-																},
-																{
 																	"type": "XESP",
 																	"hex": "0108000301000000"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "c2ac8e461ecdd8c597fc9344e87c2fbe5f4b8f3d79a6c240"
 																}
 															]
 														},
@@ -319,20 +319,20 @@
 															"unknown": 0,
 															"subrecords": [
 																{
-																	"type": "XSCL",
-																	"hex": "9a99193f"
-																},
-																{
-																	"type": "DATA",
-																	"hex": "856e57c683ae9fc6439ffe440327c54000000000dd357a3e"
-																},
-																{
 																	"type": "NAME",
 																	"hex": "490d0002"
 																},
 																{
 																	"type": "XESP",
 																	"hex": "0308000301000000"
+																},
+																{
+																	"type": "XSCL",
+																	"hex": "9a99193f"
+																},
+																{
+																	"type": "DATA",
+																	"hex": "856e57c683ae9fc6439ffe440327c54000000000dd357a3e"
 																}
 															]
 														},
@@ -349,16 +349,16 @@
 																	"hex": "be670e00"
 																},
 																{
+																	"type": "XESP",
+																	"hex": "0308000301000000"
+																},
+																{
 																	"type": "XSCL",
 																	"hex": "9a99193f"
 																},
 																{
 																	"type": "DATA",
 																	"hex": "445457c61cab9fc6c10bff442e78b8bd0547df3d5579b83d"
-																},
-																{
-																	"type": "XESP",
-																	"hex": "0308000301000000"
 																}
 															]
 														}
@@ -375,5 +375,5 @@
 			]
 		}
 	],
-	"expected_sha256": "5587e99b27aea8d363504eca38d33ae689117f32397f0374c28cb9760f64756c"
+	"expected_sha256": "4542d1d75eaac43d686d263df0ad73fcb96cca631ee8b095f9c900798f388f60"
 }

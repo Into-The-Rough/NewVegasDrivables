@@ -424,7 +424,7 @@ int main()
 	bool ordered = true, gentle = true;
 	for (int i = 1; i <= 30; i++) {
 		out = LivingMount::Step(reversing, turning, steerLeft, 91.875f, 0.05f);
-		if (std::fabs(reversing.yawRate - previousRate) > walkRate * 0.05f / 0.5f + 0.01f)
+		if (std::fabs(reversing.yawRate - previousRate) > walkRate * 0.05f / 0.25f + 0.01f)
 			gentle = false;
 		previousRate = reversing.yawRate;
 		if (out.animationGroup == LivingMount::kRightGroup) {
@@ -441,11 +441,11 @@ int main()
 		else ordered = false;
 		if (!settled && Near(reversing.yawRate, -walkRate, 0.01f)) settled = i;
 	}
-	Check(rightFrames >= 1 && straightFrames >= 3 && leftFrame > 0 && ordered,
+	Check(rightFrames >= 1 && straightFrames >= 2 && leftFrame > 0 && ordered,
 		"a full reversal plays right, straight, then left as the yaw rate swings through zero");
-	Check(gentle, "no frame of the reversal moves the yaw rate faster than the release slew");
-	Check(settled > 0 && settled * 0.05f >= 1.0f && settled * 0.05f <= 0.8f + 0.5f + 0.06f,
-		"the reversal takes the release and attack times together, not a snap");
+	Check(gentle, "no frame of the reversal moves the yaw rate faster than the counter-steer slew");
+	Check(settled > 0 && settled * 0.05f >= 0.9f && settled * 0.05f <= 0.8f + 0.25f + 0.06f,
+		"the reversal takes the counter-steer release and attack times together, not a snap");
 	LivingMount::State nudge = { 100.0f, 0, false, false, false, 0, 0 };
 	LivingMount::Input slight = { 0, 0, 0, 0.45f, false, true };
 	for (int i = 0; i < 10; i++) out = LivingMount::Step(nudge, turning, slight, 91.875f, 0.1f);
@@ -818,5 +818,28 @@ int main()
 		"invalid horse stamina fails open without suppressing sprint");
 	Check(!resting.initialized,
 		"invalid stamina input clears runtime pool initialization");
+
+	//diagonal W+D forward release ramps steer smoothly instead of jumping 0 -> 1 in one update
+	{
+		float forwardBlend = 0;
+		const float dt = 1.0f / 60.0f;
+		const float diagHeading = 0.78539816f;
+		float aligned = LivingMount::ViewSteer(0, diagHeading, 1.0f, 1.0f, 35.0f, forwardBlend, dt);
+		Check(Near(aligned, 0.0f) && Near(forwardBlend, 1.0f),
+			"aligned W+D diagonal holds zero steer error");
+		float firstRelease = LivingMount::ViewSteer(0, diagHeading, 0.0f, 1.0f, 35.0f, forwardBlend, dt);
+		Check(firstRelease > 0.01f && firstRelease < 0.15f,
+			"releasing forward during W+D ramps steer smoothly on the first frame");
+		float lastSteer = firstRelease;
+		for (int i = 0; i < 20; ++i)
+			lastSteer = LivingMount::ViewSteer(0, diagHeading, 0.0f, 1.0f, 35.0f, forwardBlend, dt);
+		Check(Near(lastSteer, 1.0f) && Near(forwardBlend, 0.0f),
+			"sustained lateral input completes the turn after forward release");
+		//gamepad trigger depth still leaves stick angle invariant
+		float trigLow = LivingMount::ViewSteer(0, 0, 0.10f, 0.5f, 35.0f, forwardBlend, dt);
+		float trigFull = LivingMount::ViewSteer(0, 0, 1.00f, 0.5f, 35.0f, forwardBlend, dt);
+		Check(Near(trigLow, trigFull),
+			"blended view steer keeps gamepad trigger depth invariant");
+	}
 	return failures ? 1 : 0;
 }

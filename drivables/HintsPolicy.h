@@ -39,6 +39,7 @@ namespace Drivables::HintsPolicy
 		LoaderTravel,
 		LoaderWork,
 		LoaderBlocked,
+		CrusherBed,
 		ViewSteer,
 		GaitChanged,
 		Halted,
@@ -59,6 +60,12 @@ namespace Drivables::HintsPolicy
 		WhipAir,
 		FuelLow,
 		FeedRail,
+		KitGuns,
+		KitFlames,
+		KitCannon,
+		KitBoostFire,
+		KitSpikes,
+		KitBlades,
 		Count
 	};
 
@@ -68,6 +75,17 @@ namespace Drivables::HintsPolicy
 
 	//a scope is a Ride value or one of these groups
 	constexpr uint8_t kAnyRide = 100, kAircraft = 101, kRacing = 102, kCarRace = 103;
+
+	//what a card teaches the mount in hand to do, the card shows only on a mount that can
+	enum MountNeed : uint8_t {
+		kNeedCare = 1,
+		kNeedKick = 2,
+		kNeedRear = 4,
+		kNeedJump = 8,
+		kNeedGaitLadder = 16,
+		kNeedBond = 32,
+		kNeedHornClip = 64
+	};
 
 	struct Hint
 	{
@@ -83,6 +101,8 @@ namespace Drivables::HintsPolicy
 		const char* padText = nullptr;
 		bool keyboard = false;	//what it teaches reads the keyboard only
 		bool always = false; //shows with the tips off as well: controls nothing else on screen names
+		uint8_t mount = 0;
+		uint8_t lacks = 0; //shows only on a mount without these
 	};
 
 	constexpr Action kEvent = Action::Count;
@@ -97,22 +117,29 @@ namespace Drivables::HintsPolicy
 		{"any.fire", kAnyRide, Kind::Situation, State::WeaponOut, "{Fire} Fire. {Aim} Aim. Hold {Reload} to holster.", Action::Fire, false},
 		{"any.load", kAnyRide, Kind::Situation, State::Loaded, "Carrying too much slows you down. Not for you? Switch off Rider load in {Menu} Settings, Driving, then APPLY.", kEvent, false},
 		{"any.hurt", kAnyRide, Kind::Situation, State::Hurt, "Crippled limbs make riding harder. Not for you? Switch off Rider injuries in {Menu} Settings, Damage, then APPLY.", kEvent, false},
-		{"foot.stimpak", R(Ride::OnFoot), Kind::Situation, State::HorseLame, "Your horse has hurt a leg. Got a Stimpak? Face the horse, hold {Exit} and pick Stimpak.", kEvent, false},
-		{"foot.whistle", R(Ride::OnFoot), Kind::Situation, State::HorseElsewhere, "Hold {HorseCare} to call your horse.", kEvent, false},
-		{"horse.commands", R(Ride::OnFoot), Kind::Situation, State::HorseBeside, "Tap {Activate} to ride your horse. Hold {Activate} for commands.", kEvent, false},
-		{"foot.pet", R(Ride::OnFoot), Kind::Comfort, State::HorseBeside, "Hold {HorseCare} to give your horse a pat.", kEvent, false},
+		{"foot.stimpak", R(Ride::OnFoot), Kind::Situation, State::HorseLame, "Your {mount} has hurt a leg. Got a Stimpak? Face the {mount}, hold {Exit} and pick Stimpak.", kEvent, false},
+		{"foot.whistle", R(Ride::OnFoot), Kind::Situation, State::HorseElsewhere, "Hold {HorseCare} to call your {mount}.", kEvent, false},
+		{"horse.commands", R(Ride::OnFoot), Kind::Situation, State::HorseBeside, "Tap {Activate} to ride your {mount}. Hold {Activate} for commands.", kEvent, false},
+		{"foot.pet", R(Ride::OnFoot), Kind::Comfort, State::HorseBeside, "Hold {HorseCare} to give your {mount} a pat.", kEvent, false, false, 0, nullptr, false, false, kNeedCare},
 		{"seat.flight", R(Ride::OnFoot), Kind::Situation, State::PassengerPilot, "Your pilot takes orders. {Forward} / {Back} for faster or slower, {Left} / {Right} for lower or higher. {Sneak} to change the plan.", kEvent, false, false, 0, "Your pilot takes orders. Left stick forward / back for faster or slower, left / right for lower or higher. {Sneak} to change the plan.", false, true},
 		{"seat.pace", R(Ride::OnFoot), Kind::Basic, State::PassengerDriver, "{Forward} tells your driver to speed up, {Back} to ease off. Keep easing off and they'll stop.", kEvent, false, false, 0, "Push the left stick forward to tell your driver to speed up, pull it back to ease off. Keep easing off and they'll stop.", false, true},
 		{"seat.guns", R(Ride::OnFoot), Kind::Situation, State::PassengerGuns, "Mouse wheel swaps guns.", kEvent, false, false, 0, "D-pad left or right swaps guns.", false, true},
 		{"seat.thermal", R(Ride::OnFoot), Kind::Situation, State::PassengerThermal, "Tap {Ready} for thermal.", kEvent, false},
 		{"seat.leave", R(Ride::OnFoot), Kind::Basic, State::Passenger, "{Activate} Get out. Leaving a moving ride hurts.", kEvent, false},
 		{"seat.killcam", R(Ride::OnFoot), Kind::Situation, State::PassengerKillCam, "{Activate} Skip the kill cam. You stay in your seat.", kEvent, false, true, 0, nullptr, false, true},
+		{"crusher.exit", kAnyRide, Kind::Situation, State::CrusherBed, "{Exit} Get out, empty the boot and use the crusher controls.", kEvent, false, true},
 		{"industrial.drive", R(Ride::Industrial), Kind::Basic, State::OnRide, "{MoveForward} / {MoveBack} Drive. {MoveLeft} / {MoveRight} Steer.", Action::MoveForward, false},
 		{"cleaner.brush", R(Ride::Industrial), Kind::Situation, State::Cleaner, "{Work} Sweeper on or off. It hoovers up small junk, up to 100 lb.", kEvent, false, true},
 		{"loader.travel", R(Ride::Industrial), Kind::Situation, State::LoaderTravel, "Stop, then press {Work} to use the bucket.", kEvent, false, true},
 		{"loader.boom", R(Ride::Industrial), Kind::Situation, State::LoaderWork, "{MoveForward} Raise the bucket arm. {MoveBack} Lower it. {MoveLeft} / {MoveRight} Turn the cab.", kEvent, false, true},
 		{"loader.bucket", R(Ride::Industrial), Kind::Situation, State::LoaderWork, "Raise the arm a touch, then {Jump} tips the bucket and {Crouch} levels it. {Work} to drive off with the bucket where it is.", kEvent, false, true},
 		{"loader.blocked", R(Ride::Industrial), Kind::Situation, State::LoaderBlocked, "Can't switch to driving just now. {Work} to carry on with the bucket.", kEvent, false, true},
+		{"kit.guns", R(Ride::Car), Kind::Situation, State::KitGuns, "Hold {Aim} to swivel the guns. Press {Fire} to shoot.", Action::Fire, true, false, 0, "{WeaponToggle} Ready the guns. Hold {Aim} to swivel and press {Fire} to shoot.", false, true},
+		{"kit.flames", R(Ride::Car), Kind::Situation, State::KitFlames, "Hold {Fire} to light the flame throwers. They don't reach far, so get in close.", Action::Fire, true, false, 0, "{WeaponToggle} Bring out the flame throwers, then hold {Fire}. They don't reach far, so get in close.", false, true},
+		{"kit.cannon", R(Ride::Car), Kind::Situation, State::KitCannon, "Hold {Aim} to swivel the cannon. Press {Fire} to shoot, then give it time to reload.", Action::Fire, true, false, 0, "{WeaponToggle} Ready the cannon. Hold {Aim} to swivel and press {Fire} to shoot.", false, true},
+		{"kit.boostfire", R(Ride::Car), Kind::Situation, State::KitBoostFire, "Some of this car's weapons go off by themselves whenever you hit {Boost}. Change which in {Menu} Garage, Customise.", Action::Boost, true, false, 0, nullptr, false, true},
+		{"kit.spikes", R(Ride::Car), Kind::Situation, State::KitSpikes, "Drive the spikes into people. They get gored, lose limbs and can stay stuck on until you stop.", kEvent, false},
+		{"kit.blades", R(Ride::Car), Kind::Situation, State::KitBlades, "The blades at the wheels cut down anyone you pass close by at speed. Aim to just miss.", kEvent, false},
 		{"car.drive", R(Ride::Car), Kind::Basic, State::OnRide, "{MoveForward} Accelerate. {MoveBack} Brake / reverse. {MoveLeft} / {MoveRight} Steer.", Action::MoveForward, false},
 		{"car.handbrake", R(Ride::Car), Kind::Comfort, State::Moving, "{Handbrake} Yank the handbrake.", Action::Handbrake, false},
 		{"car.boost", R(Ride::Car), Kind::Comfort, State::Moving, "{Boost} Hit the boost.", Action::Boost, false},
@@ -122,7 +149,7 @@ namespace Drivables::HintsPolicy
 		{"boat.horn", R(Ride::Boat), Kind::Basic, State::Moving, "{Horn} {@Horn}", Action::Horn, false},
 		{"industrial.horn", R(Ride::Industrial), Kind::Basic, State::Moving, "{Horn} {@Horn}", Action::Horn, false},
 		{"boat.drive", R(Ride::Boat), Kind::Basic, State::OnRide, "{MoveForward} / {MoveBack} Throttle and reverse. {MoveLeft} / {MoveRight} Steer.", Action::MoveForward, false},
-		{"any.fuel", kAnyRide, Kind::Situation, State::FuelLow, "Running low. Carry Jerry Cans, cells or Reactor Coolant and pick Refuel on the service wheel.", kEvent, false},
+		{"any.fuel", kAnyRide, Kind::Situation, State::FuelLow, "Running low. Carry Jerry Cans, cells or Reactor Coolant and pick Refuel on the service wheel.", kEvent, false, false, 1},
 		{"any.save", kAnyRide, Kind::Comfort, State::Stopped, "Saves made while riding load you straight back in the seat.", kEvent, false},
 		{"car.radio", R(Ride::Car), Kind::Comfort, State::Moving, "{RadioPower} Radio. {RadioNext} Next station.", Action::RadioPower, false},
 		{"car.service", R(Ride::Car), Kind::Situation, State::AfterRide, "Stand behind the car and press {Exit} to open Service.", kEvent, false},
@@ -134,7 +161,7 @@ namespace Drivables::HintsPolicy
 		{"moto.stoppie", R(Ride::Motorbike), Kind::Trick, State::Moving, "Off the throttle at speed, tap {MoveBack} then quickly hold it for a stoppie.", kEvent, false},
 		{"moto.burnout", R(Ride::Motorbike), Kind::Trick, State::Stopped, "While stopped, hold {MoveForward} + {Handbrake} to do a burnout.", kEvent, false},
 		{"moto.boost", R(Ride::Motorbike), Kind::Comfort, State::Moving, "{Boost} Hit the boost.", Action::Boost, false},
-		{"moto.pitch", R(Ride::Motorbike), Kind::Situation, State::InAir, "In the air, {MoveForward} / {MoveBack} tip the nose down or up.", Action::MoveForward, true},
+		{"moto.pitch", R(Ride::Motorbike), Kind::Situation, State::InAir, "In the air, {AirLeanForward} tips the nose down. {AirLeanBack} lifts it.", Action::AirLeanForward, true},
 		{"moto.whip", R(Ride::Motorbike), Kind::Trick, State::WhipAir, "In the air, {MoveLeft} / {MoveRight} whip the tail out. Straighten up before you land.", kEvent, false},
 		{"bike.sprint", R(Ride::Bicycle), Kind::Basic, State::Moving, "{Boost} Sprint. Uses AP.", Action::Boost, false},
 		{"bike.wheelie", R(Ride::Bicycle), Kind::Trick, State::Moving, "Hold {Jump} to do a wheelie.", kEvent, false},
@@ -154,27 +181,29 @@ namespace Drivables::HintsPolicy
 		{"hop.charge", R(Ride::Hopper), Kind::Trick, State::Moving, "Hold {Jump} to charge a jump. Release to jump.", kEvent, false},
 		{"horse.ghoul", R(Ride::Horse), Kind::Situation, State::GhoulHorse, "Ghoul horses never spook and take more punishment than living ones. Most aren't the quickest.", kEvent, false, false, 1},
 		{"horse.ride", R(Ride::Horse), Kind::Basic, State::OnRide, "{MoveForward} Go. {MoveBack} Slow down / reverse. {MoveLeft} / {MoveRight} Steer.", Action::MoveForward, false},
-		{"horse.viewsteer", R(Ride::Horse), Kind::Basic, State::ViewSteer, "Your horse goes where you look. Hold {FreeLook} to look about without turning. Not keen? Switch off Horse view steering in {Menu} Settings, Horses, then APPLY.", Action::FreeLook, false},
-		{"horse.gait", R(Ride::Horse), Kind::Basic, State::OnRide, "Tap {Boost} to go up a pace. Let go of {MoveForward} and tap {MoveBack} to drop one.", Action::Boost, false},
-		{"horse.pace", R(Ride::Horse), Kind::Situation, State::GaitChanged, "Ease off {MoveForward} and tap {MoveBack} to slow your horse. Hold it to stop.", Action::MoveBack, false},
-		{"horse.tired", R(Ride::Horse), Kind::Situation, State::HorseTired, "Your horse is blown. Let go of {Boost} and {MoveForward}, then tap {MoveBack} to slow down and let it get its wind back.", Action::MoveBack, false},
+		{"horse.viewsteer", R(Ride::Horse), Kind::Basic, State::ViewSteer, "Your {mount} goes where you look. Hold {FreeLook} to look about without turning. Not keen? Switch off Mount view steering in {Menu} Settings, Mounts, then APPLY.", Action::FreeLook, false},
+		{"horse.gait", R(Ride::Horse), Kind::Basic, State::OnRide, "Tap {Boost} to go up a pace. Let go of {MoveForward} and tap {MoveBack} to drop one.", Action::Boost, false, false, 0, nullptr, false, false, kNeedGaitLadder},
+		{"horse.pace", R(Ride::Horse), Kind::Situation, State::GaitChanged, "Ease off {MoveForward} and tap {MoveBack} to slow your {mount}. Hold it to stop.", Action::MoveBack, false, false, 0, nullptr, false, false, kNeedGaitLadder},
+		{"horse.tired", R(Ride::Horse), Kind::Situation, State::HorseTired, "Your {mount} is blown. Let go of {Boost} and {MoveForward}, then tap {MoveBack} to slow down and let it get its wind back.", Action::MoveBack, false},
 		{"horse.door", R(Ride::Horse), Kind::Situation, State::NearDoor, "Face the door and press {Exit} to ride through.", kEvent, false},
 		{"horse.weapon", R(Ride::Horse), Kind::Situation, State::WeaponOut, "Weapon drawn: {MoveLeft} / {MoveRight} steer. Use the mouse to aim.", kEvent, false, false, 0, "Weapon drawn: left stick steers. Right stick aims."},
 		{"horse.stop", R(Ride::Horse), Kind::Comfort, State::Moving, "{Handbrake} Stop", Action::Handbrake, false},
-		{"horse.pat", R(Ride::Horse), Kind::Trick, State::OnRide, "{HorseCare} Give your horse a pat to settle it.", Action::HorseCare, false},
+		{"horse.pat", R(Ride::Horse), Kind::Trick, State::OnRide, "{HorseCare} Give your {mount} a pat to settle it.", Action::HorseCare, false, false, 0, nullptr, false, false, kNeedCare},
 		{"horse.sprint", R(Ride::Horse), Kind::Comfort, State::Moving, "Hold {Boost} to sprint.", kEvent, false},
 		{"horse.backup", R(Ride::Horse), Kind::Comfort, State::Halted, "While stopped, hold {MoveBack} to back up.", Action::MoveBack, true},
-		{"horse.jump", R(Ride::Horse), Kind::Comfort, State::Moving, "{Jump} Jump", Action::Jump, false},
+		{"horse.jump", R(Ride::Horse), Kind::Comfort, State::Moving, "{Jump} Jump", Action::Jump, false, false, 0, nullptr, false, false, kNeedJump},
 		{"horse.look", R(Ride::Horse), Kind::Comfort, State::Stopped, "Hold {FreeLook} to look around.", Action::FreeLook, false},
-		{"horse.rear", R(Ride::Horse), Kind::Trick, State::Stopped, "While stopped, press {Boost} + {MoveBack} to rear up.", kEvent, false},
-		{"horse.kick", R(Ride::Horse), Kind::Trick, State::Fighting, "{Horn} Kick, at a walk or standing. {MoveForward} strikes in front, {MoveLeft} / {MoveRight} kick out behind on that side.", kEvent, false},
-		{"horse.tether", R(Ride::Horse), Kind::Situation, State::NearPost, "Near the post, press {Exit} to tether your horse.", kEvent, false},
-		{"horse.feed", R(Ride::Horse), Kind::Situation, State::FeedRail, "Horse Feed lies by this rail. Pick it up, then hold {Activate} on your horse and pick Feed.", kEvent, false},
-		{"horse.bond", R(Ride::Horse), Kind::Comfort, State::AfterRide, "Ride, pat and feed your horse to build its bond.", kEvent, false},
-		{"horse.stable", R(Ride::Horse), Kind::Situation, State::UnstabledHorse, "Want this horse to come when you whistle? While you're on it, open {Menu} and pick Add ridden horse.", kEvent, false},
-		{"horse.name", R(Ride::Horse), Kind::Situation, State::HorseUnnamed, "Your horse knows you now. Open {Menu}, choose Horses, then Rename to give it a name.", kEvent, false, false, 3, nullptr, true},
-		{"horse.harness", R(Ride::Horse), Kind::Situation, State::TrailerNear, "Back your horse in between the two poles on the front of the cart to hitch it up.", kEvent, false, true},
-		{"horse.unharness", R(Ride::Horse), Kind::Situation, State::TrailerHitched, "Dismount. Face your horse, hold {Exit}, then choose Unharness Cart.", kEvent, false, true},
+		{"horse.rear", R(Ride::Horse), Kind::Trick, State::Stopped, "While stopped, press {Boost} + {MoveBack} to rear up.", kEvent, false, false, 0, nullptr, false, false, kNeedRear},
+		{"horse.kick", R(Ride::Horse), Kind::Trick, State::Fighting, "{Horn} Kick, at a walk or standing. {MoveForward} strikes in front, {MoveLeft} / {MoveRight} kick out behind on that side.", kEvent, false, false, 0, nullptr, false, false, kNeedKick, kNeedHornClip},
+		{"mount.horn", R(Ride::Horse), Kind::Trick, State::Fighting, "{Horn} {@Horn}, at a walk or standing.", kEvent, false, false, 0, nullptr, false, false, kNeedHornClip},
+		{"horse.tether", R(Ride::Horse), Kind::Situation, State::NearPost, "Near the post, press {Exit} to tether your {mount}.", kEvent, false},
+		{"horse.feed", R(Ride::Horse), Kind::Situation, State::FeedRail, "Livestock Feed lies by this rail. Pick it up, then hold {Activate} on your {mount} and pick Feed.", kEvent, false},
+		{"horse.bond", R(Ride::Horse), Kind::Comfort, State::AfterRide, "Ride, pat and feed your {mount} to build its bond.", kEvent, false, false, 0, nullptr, false, false, kNeedBond | kNeedCare},
+		{"mount.bond", R(Ride::Horse), Kind::Comfort, State::AfterRide, "Feed your {mount} to build its bond.", kEvent, false, false, 0, nullptr, false, false, kNeedBond, kNeedCare},
+		{"horse.stable", R(Ride::Horse), Kind::Situation, State::UnstabledHorse, "Want this {mount} to come when you whistle? While you're on it, open {Menu} and pick Add ridden mount.", kEvent, false},
+		{"horse.name", R(Ride::Horse), Kind::Situation, State::HorseUnnamed, "Your {mount} knows you now. Open {Menu}, choose Mounts, then Rename to give it a name.", kEvent, false, false, 3, nullptr, true},
+		{"horse.harness", R(Ride::Horse), Kind::Situation, State::TrailerNear, "Back your {mount} in between the two poles on the front of the cart to hitch it up.", kEvent, false, true},
+		{"horse.unharness", R(Ride::Horse), Kind::Situation, State::TrailerHitched, "Dismount. Face your {mount}, hold {Exit}, then choose Unharness Cart.", kEvent, false, true},
 		{"hover.drive", R(Ride::Hoverbike), Kind::Basic, State::OnRide, "{MoveForward} Accelerate. {MoveBack} Brake / reverse. {MoveLeft} / {MoveRight} Steer.", Action::MoveForward, false},
 		{"hover.repulsor", R(Ride::Hoverbike), Kind::Trick, State::Moving, "{Horn} Shove nearby people and creatures away. They won't thank you for it.", kEvent, false},
 		{"hover.hop", R(Ride::Hoverbike), Kind::Comfort, State::Moving, "{Jump} Hop", Action::Jump, false},
@@ -194,6 +223,8 @@ namespace Drivables::HintsPolicy
 		{"vb.gun", R(Ride::Vertibird), Kind::Comfort, State::Fighting, "{Fire} Fire the nose gun.", Action::Fire, false},
 		{"vb.payload", R(Ride::Vertibird), Kind::Trick, State::InAir, "{Payload} Fire whatever you've loaded: missiles, rockets or the nuke.", Action::Payload, false},
 		{"vb.map", R(Ride::Vertibird), Kind::Comfort, State::InAir, "{Map} Map", Action::Map, false},
+		{"glider.launch", R(Ride::Glider), Kind::Basic, State::OnRide, "Hold {Jump} to launch or climb. Circle in rising air for extra lift.", Action::Jump, false},
+		{"glider.brake", R(Ride::Glider), Kind::Basic, State::InAir, "Hold {Crouch} for the air brake. Pull back gently to land.", Action::Crouch, false},
 		{"balloon.burner", R(Ride::Balloon), Kind::Basic, State::OnRide, "Hold {Jump} to heat the balloon and climb. Heat takes time to build.", Action::Jump, false},
 		{"balloon.fuel", R(Ride::Balloon), Kind::Basic, State::OnRide, "The burner runs on Flamer Fuel. Top it up from Service, round the back of the basket.", kEvent, false},
 		{"balloon.vent", R(Ride::Balloon), Kind::Basic, State::InAir, "Hold {Crouch} to release hot air and descend.", Action::Crouch, false},
@@ -213,7 +244,7 @@ namespace Drivables::HintsPolicy
 		{"plane.reload", R(Ride::Plane), Kind::Situation, State::Stopped, "{Payload} Load the mini-nukes you're carrying into the rack. It takes 12.", Action::Payload, true},
 		{"plane.bomb", R(Ride::Plane), Kind::Trick, State::InAir, "{Payload} Drop bomb", Action::Payload, false},
 		{"plane.stunts", R(Ride::Plane), Kind::Trick, State::InAir, "Double-tap {MoveForward} to loop, {MoveBack} for an Immelmann, {MoveLeft} / {MoveRight} to barrel roll.", kEvent, false, false, 0, "Hold the left stick left or right to roll. Pull back at speed to loop."},
-		{"air.bailout", kAircraft, Kind::Situation, State::Bailout, "{Exit} Bail out with a parachute.", Action::Exit, true},
+		{"air.bailout", kAircraft, Kind::Situation, State::Bailout, "{Exit} Bail out with a parachute.", kEvent, false, true},
 		{"air.missile", kAircraft, Kind::Situation, State::MissileInbound, "Incoming missile! {Flare} Deploy flares.", kEvent, false, true},
 		{"air.misscam", kAircraft, Kind::Situation, State::MissileCamera, "{Jump} Skip the missile camera", kEvent, false, true},
 		{"air.lead", kAircraft, Kind::Situation, State::GunLead, "Put the gun crosshair on the small circle. Guided missiles go for whatever's in the bracket.", kEvent, false},
@@ -266,11 +297,12 @@ namespace Drivables::HintsPolicy
 		return mask;
 	}
 
-	//the four moves name the ride's drive axes, null when the pad has no button for the action
 	inline const char* PadLabel(Ride ride, Action action, uint8_t code)
 	{
 		using namespace RideControls;
 		if (IsMove(action)) {
+			if (action == Action::AirLeanForward) return "LEFT STICK UP";
+			if (action == Action::AirLeanBack) return "LEFT STICK DOWN";
 			bool triggers = TriggersDrive(ride);
 			if (triggers && action == Action::MoveForward) return "RT";
 			if (triggers && action == Action::MoveBack) return "LT";
@@ -297,17 +329,28 @@ namespace Drivables::HintsPolicy
 
 	struct Settings
 	{
-		float cardSeconds = 20.0f;
+		float cardSeconds = 8.0f;
 		unsigned maxShows = 2;
 		bool repeatCards = true;
 	};
+
+	inline float CardSeconds(const Hint& hint, const Settings& settings)
+	{
+		float limit = hint.kind == Kind::Situation ? 5.0f : 8.0f;
+		return settings.cardSeconds < limit ? settings.cardSeconds : limit;
+	}
+
+	inline bool FuelLow(float fraction, float previous)
+	{
+		//a partial refill can leave the tank below a quarter
+		return fraction < 0.25f && fraction <= previous;
+	}
 
 	constexpr float kSettleSeconds = 3.0f;
 	constexpr float kGapSeconds = 1.5f;
 	constexpr float kTickSeconds = 1.0f;
 	constexpr float kFadeSeconds = 0.3f;
 	//a repeating card is an alert: it lives while its state holds, at least this long, in its own stacked slot
-	constexpr float kAlertMinSeconds = 3.0f;
 	constexpr unsigned kAlertSlots = 2;
 
 	enum class HintMode : int8_t { Unasked = -1, Off = 0, On = 1 };
@@ -325,9 +368,11 @@ namespace Drivables::HintsPolicy
 		Ride lastRide = Ride::OnFoot;
 		uint64_t states = 0;
 		bool calm = false;
+		bool feedback = false;
 		bool nuclearRack = false;
 		bool pad = false, aerobatics = false;
-		uint64_t available = 0;
+		uint64_t available = 0, kitAvailable = 0;
+		uint8_t mountAbilities = 0;
 		bool pressed[RideControls::kActionCount] = {};
 	};
 
@@ -343,9 +388,7 @@ namespace Drivables::HintsPolicy
 		bool shownThisRide[kHintCount] = {};
 		uint64_t needs[2][kHintCount] = {};
 		bool prepared = false;
-		bool alertOn[kHintCount] = {};
 		float alertAge[kHintCount] = {};
-		float alertOut[kHintCount] = {};
 	};
 
 	inline bool ScopeMatches(uint8_t scope, Ride ride, uint64_t states)
@@ -357,10 +400,17 @@ namespace Drivables::HintsPolicy
 		return scope == (uint8_t)ride;
 	}
 
+	inline bool MountMatches(const Hint& hint, uint8_t abilities)
+	{
+		return !(hint.mount & ~abilities) && !(hint.lacks & abilities);
+	}
+
 	//an after-ride hint belongs to the ride just left, and only ever shows on foot
 	inline bool HintMatches(const Hint& hint, const Frame& frame)
 	{
-		if (hint.state == State::Cockpit && !(frame.states & Bit(State::Cockpit))) return false;
+		if (hint.state == State::Stopped && hint.learn == Action::Exit && (frame.states & Bit(State::CrusherBed))) return false;
+		if ((hint.state == State::Cockpit || hint.state == State::FuelLow) && !(frame.states & Bit(hint.state))) return false;
+		if (!MountMatches(hint, frame.mountAbilities)) return false;
 		if (!std::strcmp(hint.id, "plane.stunts") && !frame.aerobatics) return false;
 		if (!std::strcmp(hint.id, "plane.reload")
 			&& (!frame.nuclearRack || (frame.states & Bit(State::InAir)))) return false;
@@ -371,10 +421,16 @@ namespace Drivables::HintsPolicy
 		return ScopeMatches(hint.scope, frame.ride, frame.states);
 	}
 
+	inline bool KitBindings(State state)
+	{
+		return state == State::KitGuns || state == State::KitFlames || state == State::KitCannon;
+	}
+
 	inline bool Available(const Runtime& runtime, const Frame& frame, unsigned i)
 	{
 		uint64_t needs = runtime.prepared ? runtime.needs[frame.pad][i] : TextActions(Text(kHints[i], frame.pad));
-		return (needs & ~frame.available) == 0;
+		uint64_t available = frame.pad && KitBindings(kHints[i].state) ? frame.kitAvailable : frame.available;
+		return (needs & ~available) == 0;
 	}
 
 	inline bool Eligible(const Runtime& runtime, const Progress& progress, const Settings& settings,
@@ -450,6 +506,54 @@ namespace Drivables::HintsPolicy
 		return changed;
 	}
 
+	inline bool TimedAlert(State state)
+	{
+		return state == State::TrailerNear || state == State::TrailerHitched || state == State::TyreFlat
+			|| state == State::Cleaner || state == State::LoaderTravel;
+	}
+
+	inline bool PriorityAlert(State state)
+	{
+		return state == State::TyreFlat || state == State::CrusherBed || state == State::LoaderBlocked
+			|| state == State::Bailout || state == State::MissileInbound;
+	}
+
+	inline void Alerts(Runtime& runtime, const Progress& progress, const Settings& settings, const Frame& frame, float dt, Output& out)
+	{
+		unsigned priority = 0;
+		for (unsigned i = 0; i < kHintCount; ++i) {
+			const Hint& hint = kHints[i];
+			if (!hint.repeat) continue;
+			if (!(frame.states & Bit(hint.state)) || !HintMatches(hint, frame)) {
+				runtime.alertAge[i] = 0;
+				continue;
+			}
+			bool urgent = PriorityAlert(hint.state);
+			if (!frame.calm || !settings.repeatCards || (progress.mode != HintMode::On && !hint.always)
+				|| (progress.learned[i] && hint.state != State::Bailout) || !Available(runtime, frame, i) || (!urgent && frame.feedback)) continue;
+			if (TimedAlert(hint.state) && runtime.alertAge[i] >= CardSeconds(hint, settings)) continue;
+			//insert urgent notices before instructions, keeping catalogue order within each group
+			unsigned slot = urgent ? priority : out.alertCount;
+			if (slot >= kAlertSlots) continue;
+			if (out.alertCount < kAlertSlots) ++out.alertCount;
+			for (unsigned j = out.alertCount - 1; j > slot; --j) out.alerts[j] = out.alerts[j - 1];
+			out.alerts[slot] = (int)i;
+			if (urgent) ++priority;
+		}
+		//only age instructions that made it onto the HUD
+		for (unsigned slot = 0; slot < out.alertCount; ++slot) {
+			int i = out.alerts[slot];
+			float& age = runtime.alertAge[i];
+			age += dt;
+			float alpha = age / kFadeSeconds;
+			if (TimedAlert(kHints[i].state)) {
+				float fade = (CardSeconds(kHints[i], settings) - age) / kFadeSeconds;
+				if (fade < alpha) alpha = fade;
+			}
+			out.alertAlpha[slot] = alpha < 0 ? 0 : alpha > 1 ? 1 : alpha;
+		}
+	}
+
 	inline Output Update(Runtime& runtime, Progress& progress, const Settings& settings,
 		const Frame& frame, float dt)
 	{
@@ -465,6 +569,7 @@ namespace Drivables::HintsPolicy
 			runtime.ride = frame.ride;
 			runtime.settle = 0;
 			memset(runtime.shownThisRide, 0, sizeof(runtime.shownThisRide));
+			memset(runtime.alertAge, 0, sizeof(runtime.alertAge));
 			if (runtime.card >= 0 && !runtime.ticked && !HintMatches(kHints[runtime.card], frame)) runtime.card = -1;
 		}
 		runtime.settle += dt;
@@ -477,22 +582,27 @@ namespace Drivables::HintsPolicy
 			if (MarkLearned(progress, runtime, i)) out.dirty = out.learnedNow = true;
 		}
 
+		Alerts(runtime, progress, settings, frame, dt, out);
+		bool covered = frame.feedback || out.alertCount != 0;
 		if (runtime.card >= 0) {
-			if (!Available(runtime, frame, runtime.card) || !HintMatches(kHints[runtime.card], frame)) {
+			const Hint& hint = kHints[runtime.card];
+			bool expired = !runtime.ticked && hint.state != State::OnRide && hint.state != State::Moving
+				&& !(frame.states & Bit(hint.state));
+			if (expired || !Available(runtime, frame, runtime.card) || !HintMatches(hint, frame)) {
 				runtime.card = -1;
 				runtime.gap = kGapSeconds;
 			} else if (runtime.ticked) {
 				runtime.tickAge += dt;
 				if (runtime.tickAge >= kTickSeconds) { runtime.card = -1; runtime.gap = kGapSeconds; }
 			} else {
-				runtime.age += dt;
-				bool keep = frame.calm && runtime.age < settings.cardSeconds && HintMatches(kHints[runtime.card], frame);
+				if (!covered) runtime.age += dt;
+				bool keep = frame.calm && runtime.age < CardSeconds(hint, settings);
 				if (!keep) { runtime.card = -1; runtime.gap = kGapSeconds; }
 			}
 		}
 		else if (runtime.gap > 0) runtime.gap -= dt;
 
-		if (runtime.card < 0 && runtime.gap <= 0 && frame.calm && runtime.settle >= kSettleSeconds) {
+		if (!covered && runtime.card < 0 && runtime.gap <= 0 && frame.calm && runtime.settle >= kSettleSeconds) {
 			int next = Pick(runtime, progress, settings, frame, progress.mode == HintMode::On);
 			if (next >= 0) {
 				runtime.card = next;
@@ -505,40 +615,12 @@ namespace Drivables::HintsPolicy
 			}
 		}
 
-		//alerts run beside the card: on while their state holds, off after a fade
-		for (unsigned i = 0; i < kHintCount; i++) {
-			const Hint& hint = kHints[i];
-			if (!hint.repeat) continue;
-			bool available = Available(runtime, frame, i);
-			bool want = settings.repeatCards && (progress.mode == HintMode::On || hint.always) && frame.calm && !progress.learned[i]
-				&& HintMatches(hint, frame) && (frame.states & Bit(hint.state))
-				&& available;
-			if (want) {
-				if (!runtime.alertOn[i]) { runtime.alertOn[i] = true; runtime.alertAge[i] = 0; }
-				runtime.alertAge[i] += dt;
-				runtime.alertOut[i] = 0;
-			} else if (runtime.alertOn[i] && (!available || hint.scope == R(Ride::Industrial))) {
-				runtime.alertOn[i] = false;
-			} else if (runtime.alertOn[i]) {
-				if (runtime.alertAge[i] < kAlertMinSeconds && !progress.learned[i]) runtime.alertAge[i] += dt;
-				else {
-					runtime.alertOut[i] += dt;
-					if (runtime.alertOut[i] >= kFadeSeconds) runtime.alertOn[i] = false;
-				}
-			}
-			if (runtime.alertOn[i] && out.alertCount < kAlertSlots) {
-				float in = runtime.alertAge[i] / kFadeSeconds;
-				float alpha = (in > 1 ? 1 : in) * (1 - runtime.alertOut[i] / kFadeSeconds);
-				out.alerts[out.alertCount] = (int)i;
-				out.alertAlpha[out.alertCount] = alpha < 0 ? 0 : alpha;
-				out.alertCount++;
-			}
-		}
+		if (covered) return out;
 		out.card = runtime.card;
 		out.ticked = runtime.ticked;
 		if (runtime.card >= 0) {
 			float in = runtime.age / kFadeSeconds;
-			float remaining = runtime.ticked ? kTickSeconds - runtime.tickAge : settings.cardSeconds - runtime.age;
+			float remaining = runtime.ticked ? kTickSeconds - runtime.tickAge : CardSeconds(kHints[runtime.card], settings) - runtime.age;
 			float outFade = remaining / kFadeSeconds;
 			float alpha = in < outFade ? in : outFade;
 			out.alpha = alpha < 0 ? 0 : alpha > 1 ? 1 : alpha;

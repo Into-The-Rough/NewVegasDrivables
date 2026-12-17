@@ -42,6 +42,7 @@ namespace Drivables {
 	void HkDespawnProxy(bool settlePlayerHull = false);
 	bool HkReleaseDriverFilter();
 	bool HkFramePrep(TESObjectREFR* veh, float dt);
+	float HkDriveDrain(float seedFwd, float seedLeft);
 	void HkApplyDriveDeltas(float newFwd, float newLeft, float newYaw,
 		float seedFwd, float seedLeft, float seedYaw, float headingDelta);
 	bool HkSetVerticalVelocity(float metresPerSecond);

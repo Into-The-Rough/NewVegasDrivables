@@ -30,6 +30,23 @@ static bool Near(float a, float b, float tol = 0.0001f)
 int main()
 {
 	Config global, ride;
+	Check(!ride.engineInertia && !ApplyKey(global, "fEngineInertia", "0.16", false)
+			&& ConfigValueValid("fEngineInertia", "0.16") && ApplyKey(ride, "fEngineInertia", "0.16", true)
+			&& Near(ride.engineInertia, 0.16f),
+		"flywheel inertia is a profile override");
+	for (const char* invalid : {"-1", "0.009", "10.1", "nan", "inf", "0.16kg", ""}) {
+		Check(!ConfigValueValid("fEngineInertia", invalid) && !ApplyKey(ride, "fEngineInertia", invalid, true)
+				&& Near(ride.engineInertia, 0.16f),
+			"invalid inertia preserves the configured flywheel");
+	}
+	Check(ConfigValueValid("fEngineInertia", "0") && ApplyKey(ride, "fEngineInertia", "0", true)
+			&& !ride.engineInertia,
+		"zero restores automatic engine inertia");
+	Check(Near(global.lassoQuestBreakFreeSeconds, 75) && ApplyKey(global, "fLassoBreakFreeSeconds", "0", false)
+			&& ApplyKey(global, "fLassoQuestBreakFreeSeconds", "45", false) && Near(global.lassoQuestBreakFreeSeconds, 45)
+			&& !ApplyKey(global, "fLassoQuestBreakFreeSeconds", "0", false) && !ApplyKey(global, "fLassoQuestBreakFreeSeconds", "3601", false)
+			&& !ApplyKey(ride, "fLassoQuestBreakFreeSeconds", "45", true) && Near(global.lassoBreakFreeSeconds, 0),
+		"quest escape remains independent of ordinary break-free");
 	Check(Near(ride.hullBurnRate, 0.03f) && ConfigValueValid("fHullBurnRate", "0.005")
 			&& ApplyKey(ride, "fHullBurnRate", "0.005", true) && Near(ride.hullBurnRate, 0.005f),
 		"armoured hulls override the standard fire drain");
@@ -45,6 +62,16 @@ int main()
 				&& ApplyKey(edge, "fHullBurnRate", "1", true) && Near(edge.hullBurnRate, 1.0f),
 			"any fire drain above zero up to the whole hull is accepted");
 	}
+	Check(global.ridePopups == 1 && ApplyKey(global, "bRidePopups", "0", false)
+			&& global.ridePopups == 0 && global.stuntXP == 1, "ride popups default on and rewards have their own switch");
+	Check(!ApplyKey(global, "bRidePopups", "2", false) && !ApplyKey(global, "bRidePopups", "on", false)
+			&& !ApplyKey(global, "bRidePopups", "1", true) && global.ridePopups == 0,
+		"invalid and per-vehicle settings preserve the global popup preference");
+	ApplyLivePresentationConfig(ride, global);
+	Check(ride.ridePopups == 0 && ride.stuntXP == 1, "a current rider can hide popups and keep stunt rewards");
+	Check(ApplyKey(global, "bRidePopups", "1", false), "ride popups can be enabled again");
+	ApplyLivePresentationConfig(ride, global);
+	Check(ride.ridePopups == 1, "enabling popups takes effect during the ride");
 	Check(!global.fitShortDriver && ApplyKey(global, "bFitShortDriver", "1", false)
 			&& global.fitShortDriver,
 		"short driver fit is opt-in");
@@ -89,6 +116,12 @@ int main()
 	Check(ApplyKey(placement, "bWorldFighterJet", "0", false) && !placement.worldFighterJet && placement.worldB29, "jet switch is its own");
 	Check(!ApplyKey(placement, "bWorldKhanScramblers", "2", false) && !ApplyKey(placement, "bWorldFighterJet", "1", true), "scrambler and jet keys reject invalid booleans and vehicle sections");
 	Check(ApplyKey(placement, "bWorldHovercraft", "0", false) && !placement.worldHovercraft && placement.worldBoat && !ApplyKey(placement, "bWorldHovercraft", "1", true), "hovercraft switch is its own and global only");
+	Check(placement.worldFusionFlea && ApplyKey(placement, "bWorldFusionFlea", "0", false) && !placement.worldFusionFlea
+			&& !ApplyKey(placement, "bWorldFusionFlea", "1", true) && placement.worldTandem188,
+		"REPCONN Flea is an independent global find");
+	Check(!placement.worldMountsOnly && ApplyKey(placement, "bWorldMountsOnly", "1", false) && placement.worldMountsOnly
+			&& !ApplyKey(placement, "bWorldMountsOnly", "0", true),
+		"the mounts override is global and off by default");
 	Check(ApplyKey(placement, "bWorldTandem188", "0", false) && !placement.worldTandem188 && placement.worldBicycle && placement.worldBicycleMcCarran && !ApplyKey(placement, "bWorldTandem188", "1", true), "188 tandem switch is its own and global only");
 	Check(placement.worldVehicleSpawning, "world spawning defaults on");
 	Check(ApplyKey(placement, "bWorldVehicleSpawning", "0", false) && !placement.worldVehicleSpawning
@@ -227,6 +260,13 @@ int main()
 	}
 	{
 		Config c;
+		Check(c.keyAirLeanForward == 42 && c.keyAirLeanBack == 29, "motorcycle air lean defaults to left shift and left ctrl");
+		Check(ApplyKey(c, "iKeyAirLeanBack", "47", false) && ApplyKey(c, "iKeyAirLeanForward", "0", false)
+				&& c.keyAirLeanBack == 47 && c.keyAirLeanForward == 0,
+			"air lean keys can be rebound and unbound independently");
+		Check(!ApplyKey(c, "iKeyAirLeanBack", "25x", false) && !ApplyKey(c, "iKeyAirLeanBack", "256", false)
+				&& !ApplyKey(c, "iKeyAirLeanForward", "25", true) && c.keyAirLeanBack == 47 && c.keyAirLeanForward == 0,
+			"invalid or per-vehicle air bindings preserve the global settings");
 		Check(c.keyBoost == 42, "boost defaults to left shift without a game Run binding");
 		Check(ApplyKey(c, "iKeyBoost", "42", false) && c.keyBoost == 42, "saved boost key loads");
 		Check(ApplyKey(c, "iKeyBoost", "0x36", false) && c.keyBoost == 54, "boost key can be rebound");
@@ -555,6 +595,13 @@ int main()
 			&& !ApplyKey(c, "fMissileCameraChance", "1.1", false)
 			&& !ApplyKey(c, "fMissileCameraChance", "nan", false)
 			&& c.missileCameraChance == 1, "invalid chance retains the last valid setting");
+		Check(c.rememberVehiclePOV == 0 && ApplyKey(c, "bRememberVehiclePOV", "1", false)
+				&& c.rememberVehiclePOV == 1, "remembering the riding POV is opt-in");
+		Check(!ApplyKey(c, "bRememberVehiclePOV", "0", true)
+				&& !ApplyKey(c, "bRememberVehiclePOV", "2", false) && c.rememberVehiclePOV == 1,
+			"vehicle overrides and invalid values preserve the POV preference");
+		Check(ApplyKey(c, "bRememberVehiclePOV", "0", false) && c.rememberVehiclePOV == 0,
+			"remembering the riding POV can be switched off");
 		Check(ApplyKey(c, "iCameraMotion", "2", false) && c.cameraMotion == 2,
 			"global camera motion mode parses");
 		Check(ApplyKey(c, "bCameraDirector", "0", false)
@@ -592,6 +639,7 @@ int main()
 		loaded.speedUnits = 1;
 		loaded.roadDashboardMode = 2;
 		loaded.cameraMotion = 2;
+		loaded.rememberVehiclePOV = 1;
 		loaded.cameraDirectorEnabled = 0;
 		loaded.cameraRoadShakeEnabled = 0;
 		loaded.cameraImpactEffectsEnabled = 0;
@@ -623,6 +671,7 @@ int main()
 			&& mounted.cameraRoadShakeEnabled == 0
 			&& mounted.cameraImpactEffectsEnabled == 0
 			&& mounted.cameraDynamicFovEnabled == 0 && mounted.cameraRollEnabled == 0
+			&& mounted.rememberVehiclePOV == 1
 			&& mounted.cameraJumpSlowmoEnabled == 0,
 			"camera and dashboard policy hot reload into a mounted vehicle");
 		Check(Near(mounted.speedFov, 21.0f) && Near(mounted.camPullback, 0.45f)
@@ -965,6 +1014,9 @@ int main()
 	{
 		Config c;
 		Check(IsMotorized(c) && !IsPedalBike(c), "a default profile is motorised");
+		Config glider;
+		glider.hangGlider = glider.motorcycle = 1;
+		Check(!IsMotorized(glider) && !HasHeadlights(glider), "gliders do not inherit a motorcycle engine or lights");
 		Config compact;
 		compact.dynamicsFrontDistance = 10.0f;
 		compact.dynamicsRearDistance = 10.0f;

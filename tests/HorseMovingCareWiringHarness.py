@@ -46,6 +46,7 @@ support = support.replace('void Update(){Care::Update(Frame());}', 'void Update(
 
 stubs = r'''
 #include "drivables/HorseLife.h"
+#include "drivables/HorseHardStop.h"
 #include "drivables/HorseAnimTrace.h"
 namespace HorseAnimTrace {Frame* Current(){return nullptr;}}
 using UInt8=unsigned char;
@@ -55,14 +56,16 @@ static bool armed=false,tack=true,inertiaEligible=false,lifeEligible=false,reins
 static bool lifeActive=true;static float lifeFade=0;
 static HorseMotionPolicy::Curve curve;
 namespace Drivables {
- struct Config {bool mountContinuousCanter=true,mountRiderPhaseCarry=true,mountLife=true,mountRiderInertia=true;};
+ struct Config {float topSpeed=710,mountRunThreshold=105;bool mountContinuousCanter=true,mountRiderPhaseCarry=true,mountLife=true,mountRiderInertia=true;};
  struct Session {
   Config cfg;
+  struct { HorseHardStop::State hardStop; } mountMotion;
   struct {bool initialized=true;float current=100;} livingMountStamina;
   struct {unsigned livingMountSolo=0;} mountSolo;
   struct {float speed=336;} planarMotion;
   struct {bool livingMountSwimming=false;} mountSwimming;
  } session;
+ static Session& s_playerSession=session;
  static Session* s_cur=&session;
  static struct {bool horseHoofDust=false;float horseWetHoofSeconds=1,horseWaterStepGain=1;} s_cfgGlobal;
  constexpr float kHorseStaminaCapacity=100;
@@ -70,6 +73,7 @@ namespace Drivables {
  namespace HorseAppearance {bool TackVisible(TESObjectREFR*){return tack;}}
  namespace HorseHitLayer {bool Playing(unsigned){return false;}}
 }
+namespace HorseGunPose {bool HoldsLeftRein(){return false;}}
 namespace HorseAction {bool Active(bool value){return value;}}
 namespace HorseMotion {
  static Frame lastFrame{};
@@ -92,22 +96,40 @@ namespace HorseLife {
  }
 }
 namespace HorseRiderTrace {void Eligibility(unsigned,bool,bool){}}
-namespace HorseInertia {void Update(unsigned,Actor*,TESObjectREFR*,AnimData*,float,bool eligible){inertiaEligible=eligible;}}
+namespace HorseInertia {
+ @MODE@
+ @STRIDE@
+ static Mode mode;
+ static bool cantering;
+ static Stride lastStride;
+ //the historical caller used a single eligibility flag
+ void Update(unsigned,Actor*,TESObjectREFR*,AnimData*,float,bool eligible){inertiaEligible=eligible;}
+ void Update(unsigned,Actor*,TESObjectREFR*,AnimData*,float,Mode value,Stride stride){lastStride=stride;cantering=stride.gait>=HorseLife::Canter&&stride.gait<=HorseLife::CanterRight;mode=value;inertiaEligible=value!=Mode::Off;}
+}
+namespace Drivables::MountAbility {
+ bool horseBody=true;
+ bool HorseBody(const Config&){return horseBody;}
+}
 namespace HorseReins {
  struct Frame {Actor* horse;Actor* rider;AnimData* mount;AnimData* body;bool enabled,active,held;};
  void Update(unsigned,const Frame& frame){reinsHeld=frame.held;}
 }
-namespace HorseHoofContact {struct Settings{float wetSeconds,waterGain;};void Update(unsigned,Actor*,Actor*,bool,float,Settings={}){}}
+namespace HorseHoofContact {struct Settings{float wetSeconds,waterGain;};void Update(unsigned,Actor*,Actor*,bool,float,Settings={},bool=false){}}
 namespace HorseMount {
 struct Rider {
+ void* current=nullptr;
  bool player=true,active=true,suspended=false,deathActive=false,hitActive=false,seenActive=true;
  bool carryPending=false,carryVerify=false,weaponTransition=false,action=false,poseEverActive=true,actionStopping=false;
- bool reinsInHand=false;
+ bool reinsInHand=false,reinsFittedVisible=false;
+ unsigned reinMask=0;float reinDt=0,reinSag=0,brakePose=0;
  unsigned pendingAction=0;
  struct {bool active=false;} pat;
  float mountHold=0,dismountHold=0,swingHold=0;
  unsigned slot=0,currentClip=0,horseRefID=1,riderRefID=2;
 };
+float OwnedPhase(AnimData*,void*){return .375f;}
+static bool ownsLoop=true;
+bool IsSeatLoop(void*){return ownsLoop;}
 static void* s_soloForms[64]={};
 static void* s_forms[64]={};
 AnimData* BodyAnimData(const Rider&,Actor* actor){return actor->baseProcess->GetAnimData();}
@@ -204,9 +226,54 @@ int main(int argc,char**){
   pair.Update();
   Require(HorseMotion::lastFrame.eligible&&HorseMotion::lastFrame.moving,"verified terrain preserves bend");
   Tick(pair,60);
-  Require(!Care::OwnsPose(1,2)&&!lifeEligible&&!inertiaEligible,"terrain does not enable grounded care or inertia");
+  Require(!Care::OwnsPose(1,2)&&!lifeEligible&&HorseInertia::mode==HorseInertia::Mode::Air,"terrain releases care and only allows existing momentum to coast");
   signals.terrainSupported=false;pair.Update();
   Require(!HorseMotion::lastFrame.moving,"unsupported air releases bend");
+ }
+ {
+  Pair pair(14);Setup(pair);tickDelta=1.f/75;
+  using Mode=HorseInertia::Mode;
+  pair.Update();Require(HorseInertia::cantering,"canter drives rider flex");
+  mounted.currentClip=HorseMount::kWalk;
+  Drivables::session.planarMotion.speed=93;
+  pair.Update();Require(HorseInertia::lastStride.phase==.375f&&HorseInertia::lastStride.speed==93,"walk uses owned seat phase");
+  mounted.currentClip=HorseMount::kTrot;
+  pair.Update();Require(HorseInertia::lastStride.phase==.375f,"trot uses owned seat phase");
+  mounted.carryPending=true;
+  pair.Update();Require(HorseInertia::lastStride.phase<0,"no shift before phase handoff");
+  mounted.carryPending=false;
+  Drivables::session.planarMotion.speed=336;
+  mounted.currentClip=HorseMount::kSprint;pair.Update();
+  Require(!HorseInertia::cantering,"sprint already has spine articulation");
+  mounted.currentClip=HorseMount::kCanter;
+  Drivables::MountAbility::horseBody=false;pair.Update();
+  Require(!HorseInertia::cantering,"other mounts keep their own motion");
+  Drivables::MountAbility::horseBody=true;
+  mounted.carryPending=true;pair.Update();
+  Require(!lifeEligible&&HorseInertia::mode==Mode::Blend,"keep inertia isolated from pending phase carry");
+  mounted.carryPending=false;mounted.carryVerify=true;pair.Update();
+  Require(!lifeEligible&&HorseInertia::mode==Mode::Blend,"preserve motion through phase verification");
+  signals.soloBusy=true;
+  Drivables::session.mountSolo.livingMountSolo=HorseMount::kSoloWalkEndRight;
+  pair.Update();Require(HorseInertia::mode==Mode::Blend,"walk stop keeps the pending seat blend");
+  signals.animationGroup=LivingMount::kIdleGroup;mounted.currentClip=HorseMount::kIdle;
+  mounted.carryVerify=false;pair.Update();
+  Require(!lifeEligible&&HorseInertia::mode==Mode::Blend,"last hoof plant lets braking pitch settle into idle");
+  signals.rear=true;pair.Update();Require(!inertiaEligible,"rear suppresses the walk handoff");
+  signals.rear=false;mounted.carryVerify=true;mounted.currentClip=HorseMount::kCanter;
+  signals.animationGroup=LivingMount::kDodgeForwardGroup;
+  Drivables::session.mountSolo.livingMountSolo=HorseMount::kSoloWalkLeft135;
+  pair.Update();Require(!inertiaEligible,"solo turn owns the pose");
+  signals.soloBusy=false;
+  HorseMount::ownsLoop=false;pair.Update();
+  Require(!inertiaEligible,"foreign idle refuses momentum");
+  HorseMount::ownsLoop=true;Drivables::MountAbility::horseBody=false;pair.Update();
+  Require(!inertiaEligible,"other mounts keep existing readiness rules");
+  Drivables::MountAbility::horseBody=true;signals.grounded=false;signals.airborne=true;signals.jumpTakeoff=true;pair.Update();
+  Require(!inertiaEligible,"authored takeoff owns the rider");
+  signals.jumpTakeoff=false;pair.Update();
+  Require(!lifeEligible&&HorseInertia::mode==Mode::Air,"unsupported air coasts without starting life overlays");
+  armed=true;pair.Update();Require(!inertiaEligible,"armed rider yields during air");
  }
  for(unsigned warmup=0;warmup<4;++warmup){
   Pair pair(14);Setup(pair);tickDelta=1.f/60;IdleAnim horseIdle;
@@ -308,7 +375,7 @@ def translation_unit(caller):
                     + block(header, 'struct Signals', True)
                     + block(header, 'enum SoloClip : unsigned', True)
                     + block(mount, 'static unsigned LifeGait(') + block(mount, 'static UInt8 ClipForGroup(') + legacy)
-    return (fixture + care + support + stubs + declarations
+    return (fixture + care + support + stubs.replace('@MODE@', block((ROOT/'drivables/HorseInertia.h').read_text(),'enum class Mode',True)).replace('@STRIDE@',block((ROOT/'drivables/HorseInertia.h').read_text(),'struct Stride',True)) + declarations
             + block(caller, 'static void UpdateMotion(') + '\n}\n' + tests.replace('@REINS@', reins))
 
 

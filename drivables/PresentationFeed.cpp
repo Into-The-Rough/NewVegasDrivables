@@ -11,9 +11,12 @@
 #include "CoreState.h"
 #include "RideControls.h"
 #include "Hints.h"
+#include "AwardNotification.h"
+#include "HorseAffinityFeedback.h"
 #include "PilotAim.h"
 #include "PlayerSeat.h"
 #include "../src/HorseIntroduction.h"
+#include "../src/FeatureGuides.h"
 #include "MissileCamera.h"
 #include "MissileWarning.h"
 #include "ThermalView.h"
@@ -34,6 +37,7 @@
 #include "DashboardAccess.h"
 #include "DrivingWeapons.h"
 #include "HeadlightRuntime.h"
+#include "HungParts.h"
 #include "ParachuteRuntime.h"
 #include "Plane.h"
 #include "RaceDynamite.h"
@@ -50,10 +54,25 @@
 #include "HorseGaitPolicy.h"
 #include "HorseStaminaRuntime.h"
 #include "DeckGrindRuntime.h"
+#include "HintsPolicy.h"
+#include "MountAbility.h"
+#include "VehicleProfiles.h"
 
 namespace Drivables::PresentationFeed {
 	constexpr float kWhistleHintDistance = 300.0f;
 	constexpr float kHorseTiredFraction = 0.5f;
+
+	static void MountInHand(Hints::Inputs& in, const Config* mount)
+	{
+		if (!mount || !mount->livingMount) return;
+		using namespace HintsPolicy;
+		strncpy_s(in.mountNoun, MountAbility::Noun(mount), _TRUNCATE);
+		in.mountAbilities = (MountAbility::Care(*mount) ? kNeedCare : 0) | (MountAbility::Kick(*mount) ? kNeedKick : 0)
+			| (MountAbility::Rear(*mount) ? kNeedRear : 0) | (MountAbility::Jump(*mount) ? kNeedJump : 0)
+			| (HorseGaitPolicy::Enabled(*mount, s_cfgGlobal.horseGaitLadder) ? kNeedGaitLadder : 0)
+			| (MountAbility::Bond(*mount) ? kNeedBond : 0) | (MountAbility::HornClip(*mount) ? kNeedHornClip : 0);
+		if (MountAbility::HornClip(*mount)) strncpy_s(in.mountHorn, mount->mountHornLabel, _TRUNCATE);
+	}
 
 	void Update(float dt, InterfaceManager* ui)
 	{
@@ -98,6 +117,7 @@ namespace Drivables::PresentationFeed {
 		in.nearPost = s_nearPost;
 		in.nearDoor = s_nearDoor;
 		if (horse) {
+			MountInHand(in, &config);
 			in.horseRefID = veh->refID;
 			in.horseUnstabled = !HorseOwnership::IsStabled(veh->refID);
 			in.horseUnnamed = HorseOwnership::AwaitsName(veh->refID);
@@ -111,8 +131,11 @@ namespace Drivables::PresentationFeed {
 		}
 		in.feedRail = in.nearPost && in.horseTired && s_cfgGlobal.horseFeedDrops;
 		//the balloon burns Flamer Fuel, its own tip covers it
-		in.fuelLow = riding && veh && config.fuelOn && config.fuelCap > 0 && ride != RideControls::Ride::Balloon
-			&& DashboardAccess::Fuel(veh->refID, config) / config.fuelCap < 0.25f;
+		static float s_previousFuel = 1.0f;
+		float fuel = riding && veh && config.fuelOn && config.fuelCap > 0 && ride != RideControls::Ride::Balloon
+			? DashboardAccess::Fuel(veh->refID, config) / config.fuelCap : 1.0f;
+		in.fuelLow = HintsPolicy::FuelLow(fuel, s_previousFuel);
+		s_previousFuel = fuel;
 		static float s_fitnessTimer = 0;
 		static bool s_loaded = false, s_hurt = false;
 		s_fitnessTimer -= dt;
@@ -127,6 +150,13 @@ namespace Drivables::PresentationFeed {
 		in.hurt = s_hurt;
 		in.missileInbound = riding && MissileWarning::Inbound();
 		in.tyreFlat = riding && FlatTyreFeel::Flat(player.tyreDeflate);
+		unsigned kit = riding ? HungParts::Wears(player.vehRefID) : 0;
+		in.kitGuns = (kit & HungParts::kFiresGuns) != 0;
+		in.kitFlames = (kit & HungParts::kFiresFlames) != 0;
+		in.kitCannon = (kit & HungParts::kFiresCannon) != 0;
+		in.kitBoostFire = (kit & HungParts::kFiresOnBoost) != 0;
+		in.kitSpikes = (kit & HungParts::kGores) != 0;
+		in.kitBlades = (kit & HungParts::kSlices) != 0;
 		using Guide = IndustrialControls::Guide;
 		Guide guide = IndustrialControls::CurrentGuide(veh ? veh->refID : 0);
 		in.cleaner = guide == Guide::Cleaner;
@@ -150,6 +180,7 @@ namespace Drivables::PresentationFeed {
 		if (!riding) {
 			TESForm* form = LookupForm(HorseOwnership::ActiveHorseRefID());
 			Actor* horse = form && form->IsActor() ? (Actor*)form : nullptr;
+			if (horse) MountInHand(in, ProfileForVehicle(horse));
 			if (horse && !horse->GetDead()) {
 				bool loaded = horse->parentCell && horse->GetRefNiNode() && pc->parentCell;
 				float dx = horse->position.x - pc->position.x, dy = horse->position.y - pc->position.y;
@@ -208,6 +239,8 @@ namespace Drivables::PresentationFeed {
 		s_sprintHeld = riding && ride == RideControls::Ride::Horse && RideControls::Held(Action::Boost) ? s_sprintHeld + dt : 0;
 		if (s_sprintHeld > 0.5f) Hints::Used("horse.sprint");
 		if (!riding && HorseWhistleRefID()) Hints::Used("foot.whistle");
+		in.crusherBed = riding && FeatureGuides::CrusherReminder(player.vehRefID);
+		in.feedback = s_cfgGlobal.ridePopups && (AwardNotification::HasCard() || HorseAffinityFeedback::HasCard());
 		Hints::Update(in, dt);
 		Showtime::Inputs show;
 		show.riding = riding;
@@ -281,6 +314,8 @@ namespace Drivables::PresentationFeed {
 		BalloonField::Update(field, dt);
 		StuntDiagnostics::Update(dt);
 		HorseIntroduction::Update(in, dt);
+		if (pc == PlayerCharacter::GetSingleton())
+			FeatureGuides::Update(in, pc, riding ? player.vehRefID : 0, config.partsProfile, dt);
 	}
 
 }

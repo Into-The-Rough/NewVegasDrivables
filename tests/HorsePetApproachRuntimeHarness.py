@@ -39,6 +39,8 @@ void SetAngleZ(PlayerCharacter* p,float x,float y,float z){
 unsigned attention=0, completed=0;
 namespace HorseReactions {void Touch(unsigned id){assert(id==horse.refID);++attention;}}
 using RootMotionFn=bool(*)(UInt8*,NiVector3*,Actor*,unsigned,unsigned);
+namespace HorseLead { void LimitPlayerStep(Actor*,NiVector3*){} }
+namespace CowboyLasso { void LimitPlayerStep(Actor*,NiVector3*){} }
 bool mounted=false,s_riderRootMotionLogged=false;
 struct {bool bicycle=false,riderViewModel=false;} s_cfg;
 namespace HorseMount {bool Active(){return mounted;}}

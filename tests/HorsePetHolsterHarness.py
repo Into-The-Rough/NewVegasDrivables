@@ -35,7 +35,10 @@ fixture = r'''
 #include "drivables/HorsePetApproach.h"
 #include "drivables/HorseAffinity.h"
 #include "drivables/HorseCoat.h"
+#include "drivables/MountNoun.h"
 namespace HorseAffinity = Drivables::HorseAffinity;
+namespace MountNoun = Drivables::MountNoun;
+const char* MountNounOf(const void*){return "horse";}
 namespace HorseCoat = Drivables::HorseCoat;
 using UInt32 = unsigned int;
 struct NiVector3 {

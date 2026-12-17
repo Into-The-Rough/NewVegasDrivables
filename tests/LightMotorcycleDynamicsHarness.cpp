@@ -2,8 +2,11 @@
 #include "FleetCalibration.cpp"
 #undef main
 #include <cassert>
+#include <limits>
+#include "BalancedMotorcycle.h"
 #include "../drivables/ConfigDocument.h"
 #include "../drivables/ProfileConfig.h"
+#include "../dynamics/PatchDynamicsStep.h"
 #include "../dynamics/RiderFitnessPolicy.h"
 
 namespace Drivables::RiderFitness {
@@ -11,12 +14,71 @@ namespace Drivables::RiderFitness {
 	void ScaleDynamics(Parameters& parameters, const ::RiderFitness::Factors& factors);
 }
 
-static float Sixty(const Parameters& parameters, float friction)
+static float PartThrottleDistance(const Parameters& p, float grip, float pedal, bool measured,
+	float slope = 0, bool wet = false)
 {
-	for (float time = .1f; time < 20; time += .1f) {
-		if (RunDrive(parameters, friction, false, 0, time).speed >= 26.8224f) return time;
+	State state;
+	Reset(state, p);
+	float grade = slope * 0.0174532925f;
+	float gravity = -9.81f * std::sin(grade);
+	FrameInput input;
+	input.dt = 1.0f / 75;
+	input.integrate = input.drivetrain = input.engineOn = input.positivePowerAllowed = true;
+	input.throttle = pedal;
+	input.driveDirection = 1;
+	input.normalAcceleration = 9.81f * std::cos(grade);
+	input.tractionAid = wet ? 1.0f : 0;
+	input.tractionAidSlipQ = 1;
+	input.motorcycleTractionControl = p.motorcycle ? 1.0f : 0;
+	SetSupport(input, p, grip * (1 - 0.30f * input.tractionAid));
+	input.suspensionLoadMeasured = input.suspensionLoadAuthority = measured;
+	for (float& load : input.suspensionLoad) load = p.mass * input.normalAcceleration * 0.25f;
+	float distance = 0;
+	for (int frame = 0; frame < 30 * 75; frame++) {
+		input.loadTargetLong = state.contactAccelerationLong;
+		auto step = StepPatchFrame(state, p, input);
+		assert(step.valid);
+		input.observedAccelerationLong = gravity;
+		state.forward += input.observedAccelerationLong * input.dt;
+		distance += state.forward * input.dt;
 	}
-	return 20;
+	return distance;
+}
+
+static void CheckFlywheel(Drivables::Config config)
+{
+	auto tuned = Drivables::BuildDynamicsParameters(config);
+	assert(config.engineInertia > 0 && tuned.engineInertia == config.engineInertia);
+	config.engineInertia = 0;
+	auto original = Drivables::BuildDynamicsParameters(config);
+	assert(tuned.engineTorque == original.engineTorque && original.engineTorque == config.engineTorque);
+	assert(std::fabs(original.engineInertia - (0.32f + original.engineTorque * 0.0002f)) < 0.0001f);
+	for (float invalid : {std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN(), -1.0f}) {
+		config.engineInertia = invalid;
+		assert(Drivables::BuildDynamicsParameters(config).engineInertia == original.engineInertia);
+	}
+	float grip = config.gripHard;
+	bool measured = config.supportRide && config.havokDrive && !config.nativeTyreCollision;
+	auto before = RunDrive(original, grip, false, 0, 90, measured);
+	auto after = RunDrive(tuned, grip, false, 0, 90, measured);
+	assert(!before.bad && !after.bad && after.shifts == after.gear - 1);
+	assert(after.gear == before.gear && after.gear >= (tuned.motorcycle ? 6u : 5u));
+	assert(after.longestUpshift < before.longestUpshift * 0.90f);
+	assert(std::fabs(after.speed / before.speed - 1) < 0.005f);
+	assert(before.timeTo60Mph > 0 && after.timeTo60Mph > 0);
+	assert(std::fabs(after.timeTo60Mph - before.timeTo60Mph) < 0.65f);
+	std::cout << tuned.engineTorque << " Nm, 0-60 mph " << before.timeTo60Mph << " -> " << after.timeTo60Mph
+			  << " s, longest upshift " << before.longestUpshift << " -> " << after.longestUpshift << " s\n";
+	auto climb = RunDrive(tuned, grip, false, 0.2618f, 20, measured);
+	auto prior = RunDrive(original, grip, false, 0.2618f, 20, measured);
+	assert(!climb.bad && !prior.bad && climb.distance > prior.distance * 0.98f);
+	if (tuned.motorcycle) {
+		float level = PartThrottleDistance(original, grip, 0.4f, measured);
+		assert(level > 100 && PartThrottleDistance(tuned, grip, 0.4f, measured) > level * 0.95f);
+	} else {
+		assert(PartThrottleDistance(tuned, grip, 0.6f, measured, 10, true) > 55);
+		assert(PartThrottleDistance(tuned, grip, 0.7f, measured, 12, true) > 120);
+	}
 }
 
 int main()
@@ -29,18 +91,23 @@ int main()
 	document.ApplyGlobals(global);
 	std::map<std::string, Drivables::Config> loaded;
 	for (const auto& raw : document.rawVehicles) {
-		if (raw.section != "Vehicle4" && raw.section != "Vehicle52" && raw.section != "Vehicle53") continue;
+		if (raw.section != "Vehicle4" && raw.section != "Vehicle33"
+			&& raw.section != "Vehicle52" && raw.section != "Vehicle53") continue;
 		auto config = document.AuthoredProfile(raw, global);
 		loaded[raw.section] = Drivables::FinishLoadedProfile(raw.section.c_str(), config);
 	}
 	assert(!document.unknown && !document.invalid);
+	for (const char* section : {"Vehicle4", "Vehicle33", "Vehicle52", "Vehicle53"})
+		CheckFlywheel(loaded.at(section));
 	const auto old = std::find_if(profiles.begin(), profiles.end(), [](const auto& profile) {
 		return profile.section == "Vehicle4";
 	});
 	assert(old != profiles.end());
 	const auto& oldConfig = loaded.at("Vehicle4");
 	auto oldParameters = Drivables::BuildDynamicsParameters(oldConfig);
-	float baseline = Sixty(oldParameters, oldConfig.gripHard);
+	BalancedMotorcycle::Check(oldParameters, oldConfig.gripHard);
+	float baseline = RunDrive(oldParameters, oldConfig.gripHard, false, 0, 20).timeTo60Mph;
+	assert(baseline > 0);
 	auto baselineTurn = RunMotorcycleTurn(*old, oldParameters, oldConfig.gripHard, false, 15);
 	unsigned checked = 0;
 	for (const auto& profile : profiles) {
@@ -48,10 +115,11 @@ int main()
 		const auto& config = loaded.at(profile.section);
 		auto parameters = Drivables::BuildDynamicsParameters(config);
 		float grip = config.gripHard;
+		BalancedMotorcycle::Check(parameters, grip);
 		assert(!config.numCompanions && !config.boostOn && config.cargoLimit == 5);
 		assert(Drivables::HasVehicleStorage(config));
-		float sixty = Sixty(parameters, grip);
 		auto top = RunDrive(parameters, grip, false, 0, 90);
+		float sixty = top.timeTo60Mph;
 		auto turn = RunMotorcycleTurn(profile, parameters, grip, false, 15);
 		for (float load : {0.0f, 100.0f, 250.0f, 350.0f, 500.0f, 1000.0f, 2000.0f}) {
 			::RiderFitness::Body body;
@@ -65,11 +133,11 @@ int main()
 			auto launch = RunDrive(loadedParameters, grip, false, 0, 10);
 			assert(launch.bad == 0);
 			if (load <= 350) {
-				assert(Sixty(loadedParameters, grip) < baseline);
+				assert(launch.timeTo60Mph > 0 && launch.timeTo60Mph < baseline);
 				assert(launch.speed > 26.8224f);
 			}
 		}
-		assert(sixty < baseline && top.speed > 40 && top.speed < 54);
+		assert(sixty > 0 && sixty < baseline && top.speed > 40 && top.speed < 54);
 		assert(top.bad == 0 && turn.bad == 0 && turn.finalYaw < .01f && turn.finalLeft < .1f);
 		assert(turn.yawAtRelease > baselineTurn.yawAtRelease * 1.4f && turn.peakYawAfterRelease < 1);
 		assert(top.cruiseLimiterFraction < .05f);

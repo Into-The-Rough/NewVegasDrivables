@@ -267,10 +267,11 @@ namespace VehicleAudio
 				m_submissions++;
 			}
 			float gain = voice.gain * loopGain;
+			//a queued voice still at zero starts on the mixer's own fade
+			if (entry.arrivalRamp == 0 && voice.gain == 0) entry.arrivalRamp = 1;
 			if (entry.arrivalRamp < 1.0f) {
 				gain *= entry.arrivalRamp;
-				entry.arrivalRamp = fminf(1.0f,
-					entry.arrivalRamp + (kArrivalRampSeconds > 0 ? dt / kArrivalRampSeconds : 1.0f));
+				entry.arrivalRamp = fminf(1.0f, entry.arrivalRamp + fminf(kMaxFadeStep, dt / kArrivalRampSeconds));
 			}
 			if (entry.fresh && gain > kAudibleCutGain) m_audibleStarts++;
 			entry.fresh = false;

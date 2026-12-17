@@ -2296,6 +2296,68 @@ static bool ClutchDipGate()
 	return pass;
 }
 
+static bool BikeShiftGate(const Profile& profile, int hz, float entry, float target, float landing)
+{
+	Mixer mixer;
+	mixer.Begin(&profile, false);
+	Frame frame;
+	Controls controls = Steady(entry, 1.0f / hz);
+	for (int i = 0; i < hz; ++i) mixer.Update(controls, frame);
+
+	controls.sourceGear = 1;
+	controls.pendingGear = 2;
+	controls.shiftDuration = 0.16f;
+	controls.shiftTargetRPM = target;
+	float previous = mixer.SmoothedRPM();
+	for (int i = 0; i * controls.dt < controls.shiftDuration; ++i) {
+		controls.shiftStarted = i == 0;
+		controls.shiftActive = true;
+		controls.shiftTargetValid = i > 0;
+		controls.shiftProgress = i * controls.dt / controls.shiftDuration;
+		controls.rpm = entry + (landing - entry) * controls.shiftProgress;
+		mixer.Update(controls, frame);
+		if (mixer.SmoothedRPM() > previous + 0.1f || mixer.SmoothedRPM() < MapSourceRPM(profile, landing)) return false;
+		previous = mixer.SmoothedRPM();
+	}
+	controls.shiftActive = false;
+	controls.shiftProgress = 1;
+	controls.rpm = landing;
+	mixer.Update(controls, frame);
+	return Near(mixer.SmoothedRPM(), MapSourceRPM(profile, landing), 0.1f);
+}
+
+static bool ShortStarterGate(const Profile& profile, int hz, int queueFrames)
+{
+	Mixer mixer;
+	mixer.Begin(&profile, false, true);
+	Frame frame;
+	Controls controls;
+	controls.dt = 1.0f / hz;
+	controls.rpmValid = false;
+	float previous = 0;
+	bool overlapped = false;
+	for (int i = 0; i < 2 * hz; ++i) {
+		float elapsed = i * controls.dt;
+		float played = (i - queueFrames) * controls.dt;
+		if (elapsed >= 1.05f && !controls.rpmValid) {
+			mixer.NotifyEngineRunning();
+			controls.rpmValid = true;
+			controls.rpm = profile.physicalIdleRPM;
+		}
+		controls.retainedPlaying = played >= 0 && played < profile.startSeconds;
+		mixer.Update(controls, frame);
+		float gain = VoiceGain(frame);
+		if ((played < 0 && gain > 0) || gain + 0.001f < previous) return false;
+		if (played >= profile.startSeconds && gain < 0.5f) return false;
+		if (gain > 0 && controls.retainedPlaying && frame.retainedGainValid && frame.retainedGain > 0)
+			overlapped = true;
+		if (gain > 0 && !controls.rpmValid && profile.MapsRPM()
+			&& !Near(mixer.SmoothedRPM(), profile.sourceIdleRPM, 0.1f)) return false;
+		previous = gain;
+	}
+	return overlapped;
+}
+
 static bool DeployedRegistryGate()
 {
 	ParseResult result;
@@ -2314,6 +2376,25 @@ static bool DeployedRegistryGate()
 		if (!profile.shutdownSample.empty()) withShutdown++;
 	}
 	bool pass = !result.profiles.empty() && result.rejected.empty();
+	for (const Profile& profile : result.profiles) {
+		if (profile.startSample.empty() || profile.startSeconds <= 0 || profile.startSeconds >= 1.05f) continue;
+		for (int hz : {30, 60, 75, 144}) {
+			for (int delay : {1, hz / 2}) {
+				if (!ShortStarterGate(profile, hz, delay)) {
+					printf("short starter: %s %d Hz queue %d frames -> FAIL\n", profile.id.c_str(), hz, delay);
+					pass = false;
+				}
+			}
+		}
+	}
+	const Profile* bike = FindProfile(result.profiles, "motorcycle");
+	for (int hz : {30, 60, 75, 144}) {
+		//first upshift rpm from the motorcycle and chariot drive logs
+		bool motorcycle = bike && BikeShiftGate(*bike, hz, 5703, 4153, 5149);
+		bool chariot = bike && BikeShiftGate(*bike, hz, 7148, 4135, 6445);
+		printf("bike shift %d Hz: motorcycle %s chariot %s\n", hz, motorcycle ? "PASS" : "FAIL", chariot ? "PASS" : "FAIL");
+		pass = pass && motorcycle && chariot;
+	}
 	const Profile* hotrod = FindProfile(result.profiles, "hotrod");
 	bool hotrodTrace = false;
 	int firstSwaps = -1, secondSwaps = -1;

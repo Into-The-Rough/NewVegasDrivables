@@ -46,7 +46,6 @@ def record(form_id, edid, name, mesh, report):
 		"subrecords": [
 			{"type": "EDID", "text": edid + "\0"},
 			{"type": "OBND", "hex": struct.pack("<6h", *bounds(report[mesh])).hex()},
-			{"type": "FULL", "text": name + "\0"},
 			{"type": "MODL", "text": f"drivables\\{mesh}.nif\0"},
 		],
 		"editor_id": edid,

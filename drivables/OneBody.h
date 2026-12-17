@@ -91,6 +91,8 @@ namespace Drivables
 		void RefreshFilters();
 		//the player's own collision group on layer 37, sees the heightfield and statics, nothing else
 		UInt32 WalkerProbeFilter();
+		void BeginLoad();
+		void OnPostLoad(bool succeeded);
 		void Reset();
 		//a mid-air save's hull must keep its altitude for the ride resume, the
 		//ground datum would drag it to terrain before the mount claims it

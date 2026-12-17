@@ -218,6 +218,7 @@ unsigned s_cycleAPGeneration = 0, s_playerRideGeneration = 0;
 #define s_crashSpeed (s_cur->crashSpeed)
 #define s_fVertTimer (s_cur->vertTimer)
 bool s_aiDriving = false, s_engineOn = true;
+namespace EasyBikes { bool easy = false; bool Thrown(float strength) { return !easy && strength >= 0.25f; } }
 float s_mountSettle = 0, s_fCollTimer = 0;
 HavokBody::PhysicalRolloverState s_hkRollover;
 Actor vehicle, replacementVehicle;

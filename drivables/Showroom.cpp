@@ -473,6 +473,7 @@ namespace Drivables::Showroom
 	}
 
 	void Update() { s_preview.Update(); }
+	NiAVObject* Model(UInt32 formID) { return formID && formID == s_formID ? s_model : nullptr; }
 
 	void EndFrame() { s_preview.EndFrame(); }
 

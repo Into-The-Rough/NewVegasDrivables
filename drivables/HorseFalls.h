@@ -18,7 +18,7 @@ namespace Drivables::HorseFalls
 	bool InitHooks(bool knockAnimationGuard);
 	//the knockdown checks refuse seated occupants only once the hooks are in
 	bool KnockRefusalReady();
-	void SetRidden(unsigned refID);
+	void SetRidden(unsigned refID, bool resume = false);
 	HorseFall::Sample BeforeMove(Actor* actor, bhkCharacterController* controller,
 		float dt, NiVector3* delta);
 	void AfterMove(Actor* actor, bhkCharacterController* controller,

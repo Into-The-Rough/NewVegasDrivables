@@ -315,12 +315,17 @@ namespace VehicleAudio
 					else if (key == "fIdleBoostDb") profile.idleBoostDb = value;
 					else if (key == "fIdleBoostStartRPM") profile.idleBoostStartRPM = value;
 					else if (key == "fIdleBoostEndRPM") profile.idleBoostEndRPM = value;
+					else if (key == "fNodeSwitchFraction") profile.nodeSwitchFraction = value;
 					else if (key == "fCrossfadeWidth") profile.crossfadeWidth = value;
 					else if (key == "fLoadCrossfadeWidth") profile.loadCrossfadeWidth = value;
 					else if (key == "fStartSeconds") profile.startSeconds = value;
 					else if (key == "fShutdownSeconds") profile.shutdownSeconds = value;
 					else if (key == "fSourceIdleRPM") profile.sourceIdleRPM = value;
 					else if (key == "fSourceRedlineRPM") profile.sourceRedlineRPM = value;
+					else if (key == "fMidrangeLift") profile.midrangeLift = value;
+					else if (key == "fPitchRise") profile.pitchRise = value;
+					else if (key == "fPitchRiseStartRPM") profile.pitchRiseStartRPM = value;
+					else if (key == "fPitchRiseEndRPM") profile.pitchRiseEndRPM = value;
 					else if (key == "fPhysicalIdleRPM") profile.physicalIdleRPM = value;
 					else if (key == "fPhysicalRedlineRPM") profile.physicalRedlineRPM = value;
 					else unknown++;
@@ -365,6 +370,25 @@ namespace VehicleAudio
 			if (anyMapKey && !profile.MapsRPM()) {
 				failure.reason = "rpm-map-incomplete";
 				failure.field = "fSourceRedlineRPM";
+				return false;
+			}
+			//the hump's steepest fall is 3.85 times its height, keep pitch rising
+			if (profile.midrangeLift < 0 || profile.midrangeLift > 0.2f
+				|| (profile.midrangeLift > 0 && !profile.MapsRPM())) {
+				failure.reason = "midrange-lift-invalid";
+				failure.field = "fMidrangeLift";
+				return false;
+			}
+			if (profile.pitchRise < 0 || profile.pitchRise > 0.5f || profile.pitchRiseStartRPM < 0
+				|| !std::isfinite(profile.pitchRiseStartRPM) || !std::isfinite(profile.pitchRiseEndRPM) || profile.pitchRiseEndRPM < 0
+				|| (profile.pitchRise > 0 && !(profile.pitchRiseEndRPM > profile.pitchRiseStartRPM))) {
+				failure.reason = "pitch-rise-invalid";
+				failure.field = "fPitchRise";
+				return false;
+			}
+			if (profile.nodeSwitchFraction != 0 && (!profile.switchNodes || profile.nodeSwitchFraction <= 0.5f || profile.nodeSwitchFraction >= 1.0f)) {
+				failure.reason = "node-switch-fraction-invalid";
+				failure.field = "fNodeSwitchFraction";
 				return false;
 			}
 			if (profile.crossfadeWidth <= 0 || profile.crossfadeWidth > 1.0f) {

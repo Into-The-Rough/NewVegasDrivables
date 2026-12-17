@@ -1,4 +1,4 @@
-"""Keep the bicycle exit pose fixed while its capsule moves and native translations fade."""
+"""Exercise the bicycle and horse exit handoffs against fresh native poses."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -8,8 +8,18 @@ path = root / 'tests/CycleMountPoseHarness.py'
 context = {'__file__': str(path)}
 exec(compile(path.read_text().split("fixture += r'''")[0], str(path), 'exec'), context)
 fixture, function = context['fixture'], context['function']
-fixture = fixture.replace('struct NiAVObject {', 'struct NiAVObject { const char* name="";')
-fixture = fixture.replace('struct Actor {};', 'struct Actor {NiNode* root=nullptr;NiNode* GetRefNiNode(){return root;}};')
+fixture = fixture.replace('struct Transform {', 'struct Transform { float scale=1;')
+fixture = fixture.replace('struct NiAVObject {', """
+struct NiFixedString {const char* value=nullptr;static NiFixedString Intern(const char* s){return {s};}
+ explicit operator bool() const{return value!=nullptr;}};
+struct NiAVObject {const char* name="";
+ NiAVObject* GetObjectByName(const NiFixedString* key){
+  if(!std::strcmp(name,key->value))return this;
+  for(auto child:children)if(auto found=child->GetObjectByName(key))return found;
+  return nullptr;
+ }
+""")
+fixture = fixture.replace('struct Actor {};', 'struct Actor {NiVector3 position{};void* parentCell=nullptr;NiNode* root=nullptr;NiNode* GetRefNiNode(){return root;}};')
 fixture = fixture.replace('struct BicycleRider {', 'struct BicycleRider {NiNode* sceneRoot=nullptr;NiNode* visualPivot=nullptr;bool visualActive=false,visualMissingLogged=false;int handGrip=0;')
 fixture += r'''
 #define __cdecl
@@ -24,8 +34,9 @@ uintptr_t kAddr_GetObjectByName=(uintptr_t)&Find,kAddr_MakeZRotation=(uintptr_t)
 bool IsPlayerRider(Actor* actor){return actor==PlayerCharacter::GetSingleton();}
 BicycleRider s_player;
 struct { unsigned releases=0; void Release(){++releases;} } s_driverSeatScale;
-struct Bank{NiNode* seatedRiderSceneRoot=nullptr;NiAVObject* seatedRiderVisualPivot=nullptr;bool seatedRiderVisualActive=false;int carAnim=0;}s_playerSession;
+struct Bank{bool driving=false;struct {bool livingMount=false;}cfg;NiNode* seatedRiderSceneRoot=nullptr;NiAVObject* seatedRiderVisualPivot=nullptr;bool seatedRiderVisualActive=false;int carAnim=0;}s_playerSession;
 namespace CarAnim{bool TransitionAvailable(int){return false;}}
+namespace HorseExitPose {void Clear(Actor*,NiNode*,NiAVObject*);}
 void RefreshSeatedRiderPivot(Bank&,Actor*){}
 void RefreshBicycleRiderNodes(BicycleRider& rider,NiNode* root){if(root==rider.sceneRoot)rider.visualPivot=FindNode(root,kRiderPivotName);}
 void RestoreBicycleHandGrip(int,Actor*){}void RestoreMotorcycleGrip(BicycleRider&,Actor*){}
@@ -42,13 +53,21 @@ DWORD GetTickCount(){return s_tick;}
 static DWORD s_driverExitStart=0;
 constexpr float kDriverExitFadeSeconds=1.5f;
 '''
+feature = (root / 'drivables/HorseExitContact.cpp').read_text()
+feature = feature[feature.index('namespace Drivables::HorseExitContact'):].replace('namespace Drivables::HorseExitContact', 'namespace HorseExitContact')
+feature = feature.replace(function(feature, 'Bone'), 'NiAVObject* Bone(NiNode* root, const char* key){return FindNode(root,key);}')
+fixture += 'using TESObjectCELL=void; namespace VehicleProfiles { unsigned long long gen=0; auto LifetimeGeneration(){return gen;} } namespace AiRideEnd{constexpr float kStandLift=5;}\n'
+fixture = '#include <algorithm>\n' + fixture + feature
+pose = (root / "drivables/HorseExitPose.cpp").read_text()
+fixture += "}\n" + pose[pose.index("namespace Drivables::HorseExitPose {"):] + "\nnamespace Drivables {\n"
 source = (root / 'drivables/RiderAnim.cpp').read_text()
 fixture += '\n'.join(function(source, name) for name in ('ClearSeatedRiderRest', 'CaptureSeatedRiderRest',
-                     'ClearDriverExitBlend', 'BeginSeatedRiderExitBlend', 'ApplySeatedRiderExitBlend', 'NeutralizeBicycleRiderVisual'))
+                     'ClearDriverExitBlend', 'BeginSeatedRiderExitBlend', 'BeginHorseRiderExitBlend', 'ApplySeatedRiderExitBlend', 'NeutralizeBicycleRiderVisual'))
 fixture += r'''
 }
 using namespace Drivables;
 void Near(NiVector3 a,NiVector3 b){assert(std::fabs(a.x-b.x)<.0001f&&std::fabs(a.y-b.y)<.0001f&&std::fabs(a.z-b.z)<.0001f);}
+void AssertAngle(const NiAVObject& n,float a){auto& m=n.m_transformLocal.rotate;assert(std::fabs(std::atan2(m.cr[1][0],m.cr[0][0])-a)<.0001f);}
 int main(){
  NiNode root,pivot,pelvis,spine;
  root.children={&pivot};pivot.m_parent=&root;pivot.name=kRiderPivotName;
@@ -83,6 +102,55 @@ int main(){
  assert(std::fabs(s_driverAlignmentWeight-.5f)<.001f);
  s_tick=5000+1200;ApplySeatedRiderExitBlend(pc);assert(s_driverExitRoot&&s_driverAlignmentWeight<.21f);
  s_tick=5000+1500;ApplySeatedRiderExitBlend(pc);assert(!s_driverExitRoot);Near(pivot.m_transformLocal.translate,{});
+ NiNode wrapper,left,right;
+ wrapper.name="Bip01 NonAccum";left.name="Bip01 L Toe0";right.name="Bip01 R Toe0";
+ wrapper.m_parent=&pivot;pelvis.m_parent=&wrapper;left.m_parent=&pelvis;right.m_parent=&pelvis;
+ pivot.children={&wrapper};wrapper.children={&pelvis};pelvis.children={&left,&right};
+ root.m_transformLocal.translate={};pivot.m_transformLocal.translate={0,0,100};
+ pelvis.m_transformLocal.translate={0,-40,-48};left.m_transformLocal.translate={0,0,-54};
+ right.m_transformLocal.translate={0,0,-35};UpdateSceneObject((UInt8*)&root);
+ s_playerSession.driving=true;s_playerSession.cfg.livingMount=true;ClearSeatedRiderRest();
+ BeginHorseRiderExitBlend(pc,{0,-40,5});assert(HorseExitContact::Active());
+ ApplySeatedRiderExitBlend(pc);assert(s_driverExitRoot==&root);
+ pivot.m_transformLocal.translate={};pc->position={0,-40,5};root.m_transformLocal.translate=pc->position;
+ UpdateSceneObject((UInt8*)&root);s_playerSession.driving=false;ApplySeatedRiderExitBlend(pc);
+ assert(HorseExitContact::Applied());Near(left.m_transformWorld.translate,{0,-40,0});
+ pc->position.z=-50;root.m_transformLocal.translate.z=-50;UpdateSceneObject((UInt8*)&root);ApplySeatedRiderExitBlend(pc);
+ assert(std::fabs(left.m_transformWorld.translate.z+50)<.001f);
+ pc->position={8,-36,1};root.m_transformLocal.translate=pc->position;pelvis.m_transformLocal.translate={};
+ wrapper.m_transformLocal.translate.z=25;UpdateSceneObject((UInt8*)&root);ApplySeatedRiderExitBlend(pc);
+ assert(std::fabs(left.m_transformWorld.translate.z)<.001f);
+ left.m_transformLocal.translate.z=-65;wrapper.m_transformLocal.translate.z=60;UpdateSceneObject((UInt8*)&root);
+ ApplySeatedRiderExitBlend(pc);assert(HorseExitContact::Active()&&std::fabs(left.m_transformWorld.translate.z)<.001f);
+ left.m_transformLocal.translate.z=-54;UpdateSceneObject((UInt8*)&root);ApplySeatedRiderExitBlend(pc);
+ assert(!HorseExitContact::Active()&&!s_driverExitRoot);
+ Near(pivot.m_transformLocal.translate,{});
+ s_playerSession.driving=true;BeginHorseRiderExitBlend(pc,{8,-36,1});assert(s_driverExitRoot==&root);
+ pivot.m_transformLocal.translate={19,3,7};
+ ++VehicleProfiles::gen;s_playerSession.driving=false;ApplySeatedRiderExitBlend(pc);
+ assert(!HorseExitContact::Active());Near(pivot.m_transformLocal.translate,{19,3,7});
+ //native pelvis and wrapper can reach idle in one frame while the body still faces the stirrup
+ wrapper.children.push_back(&spine);spine.m_parent=&wrapper;
+ for(float angle:{-1.75f,1.54f}){
+  s_tick+=500;s_playerSession.driving=true;
+  pc->position={0,0,5};root.m_transformLocal.translate=pc->position;
+  MakeZ(&root.m_transformLocal.rotate,0);MakeZ(&pivot.m_transformLocal.rotate,angle);
+  pivot.m_transformLocal.translate={0,0,100};wrapper.m_transformLocal.translate={};
+  pelvis.m_transformLocal.translate={0,-40,-48};left.m_transformLocal.translate={0,0,-54};
+  UpdateSceneObject((UInt8*)&root);NiVector3 stand=left.m_transformWorld.translate;stand.z=5;
+  MakeZ(&spine.m_transformLocal.rotate,.7f);UpdateSceneObject((UInt8*)&root);
+  BeginHorseRiderExitBlend(pc,stand);s_playerSession.driving=false;s_tick+=500;
+  MakeZ(&spine.m_transformLocal.rotate,-.3f);
+  pc->position=stand;root.m_transformLocal.translate=stand;pivot.m_transformLocal.translate={};
+  MakeZ(&pivot.m_transformLocal.rotate,0);wrapper.m_transformLocal.translate.z=54;pelvis.m_transformLocal.translate={};
+  UpdateSceneObject((UInt8*)&root);ApplySeatedRiderExitBlend(pc);AssertAngle(pivot,angle);AssertAngle(spine,.7f);
+  s_tick+=150;ApplySeatedRiderExitBlend(pc);AssertAngle(pivot,angle*.5f);AssertAngle(spine,.2f);
+  NiVector3 held=left.m_transformWorld.translate;ApplySeatedRiderExitBlend(pc);Near(left.m_transformWorld.translate,held);
+  s_tick+=350;ApplySeatedRiderExitBlend(pc);assert(!s_driverExitRoot);
+  AssertAngle(pivot,0);AssertAngle(spine,-.3f);Near(pivot.m_transformLocal.translate,{});
+ }
+ puts("PASS both exit sides ease the body heading after native contact releases");
+ puts("PASS horse exit preserves ground contact after teleport, stale NonAccum, native pose and capsule settling");
  puts("PASS bicycle exit anchor survives capsule teleport and rider teardown, fades with native pelvis, only falls, ends with its fade and rejects lost roots/baselines");
 }
 '''

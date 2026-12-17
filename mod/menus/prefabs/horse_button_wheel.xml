@@ -32,8 +32,10 @@
 <user4> 66.0 </user4>
 <user5> 320.0 </user5>
 
+<user14> 1 </user14>
 <alpha>
   <copy src="me()" trait="user10"/>
+  <mult src="me()" trait="user14"/>
   <mult src="globals()" trait="_background_fill_alpha"/>
 </alpha>
 <_enabled> &true; </_enabled>

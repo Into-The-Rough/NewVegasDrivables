@@ -326,12 +326,21 @@ def parse_profiles(path, require_files=False, runtime=False):
             blend = values.get("sNodeBlend", "crossfade").strip().lower()
             if blend not in ("switch", "crossfade"):
                 _fail("node-blend-invalid", f"{section}.sNodeBlend must be switch or crossfade: {blend}")
+            fraction = profile.settings.get("fNodeSwitchFraction", 0)
+            if fraction and (blend != "switch" or not .5 < fraction < 1):
+                _fail("node-switch-fraction-invalid", f"{section}.fNodeSwitchFraction requires switch mode and a value in (0.5, 1)")
             for width_key in ("fCrossfadeWidth", "fLoadCrossfadeWidth"):
                 width = profile.settings.get(width_key, 1.0)
                 if not 0 < width <= 1:
                     _fail("crossfade-width-invalid", f"{section}.{width_key} must be within (0, 1]")
             map_keys = ("fSourceIdleRPM", "fSourceRedlineRPM", "fPhysicalIdleRPM", "fPhysicalRedlineRPM")
             present = [key for key in map_keys if profile.settings.get(key, 0) > 0]
+            rise, start, end = (profile.settings.get(k, 0) for k in ("fPitchRise", "fPitchRiseStartRPM", "fPitchRiseEndRPM"))
+            if not 0 <= rise <= .5 or min(start, end) < 0 or (rise and start >= end):
+                _fail("pitch-rise-invalid", f"{section}.fPitchRise needs an ordered RPM range and a rise in [0, 0.5]")
+            lift = profile.settings.get("fMidrangeLift", 0)
+            if not 0 <= lift <= .2 or (lift and not present):
+                _fail("midrange-lift-invalid", f"{section}.fMidrangeLift requires an RPM map and a value in [0, 0.2]")
             if present and len(present) != len(map_keys):
                 _fail("rpm-map-incomplete", f"{section} has a partial source-RPM map: {present}")
             if present and (profile.settings["fSourceRedlineRPM"] <= profile.settings["fSourceIdleRPM"]

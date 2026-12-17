@@ -12,6 +12,21 @@ namespace Drivables::ControlsKeysPage {
 		return !RideControls::IsMove(action) && !RideControls::IsTrim(action);
 	}
 
+	inline const char* MovePadLabel(RideControls::Ride ride, RideControls::Action action)
+	{
+		using namespace RideControls;
+		bool triggers = TriggersDrive(ride);
+		switch (action) {
+			case Action::MoveForward: return triggers ? "RT / DRIVE" : "LEFT STICK UP / DRIVE";
+			case Action::MoveBack: return triggers ? "LT / DRIVE" : "LEFT STICK DOWN / DRIVE";
+			case Action::MoveLeft: return "LEFT STICK LEFT / DRIVE";
+			case Action::MoveRight: return "LEFT STICK RIGHT / DRIVE";
+			case Action::AirLeanForward: return "LEFT STICK UP / LEAN";
+			case Action::AirLeanBack: return "LEFT STICK DOWN / LEAN";
+			default: return "RIDE MOVEMENT";
+		}
+	}
+
 	inline unsigned Rows(RideControls::Ride ride, RideControls::PadRow* rows, unsigned capacity)
 	{
 		unsigned count = RideControls::PadRows(ride, rows, capacity);
@@ -46,7 +61,8 @@ namespace Drivables::ControlsKeysPage {
 		TextFit(draw, canvas, GameFonts::kLarge, x + 12, y, 22, keyX - x - 24, Hud(selected ? 1.0f : 0.7f), action);
 		TextFit(draw, canvas, GameFonts::kLarge, keyX + 12, y, 20, padX - keyX - 24, Hud(0.9f), keyboard);
 		char button[96];
-		if (!HasPadCell(entry.action)) strcpy_s(button, RideControls::IsTrim(entry.action) ? "KEYBOARD ONLY" : "RIDE MOVEMENT");
+		if (!HasPadCell(entry.action))
+			strcpy_s(button, RideControls::IsTrim(entry.action) ? "KEYBOARD ONLY" : MovePadLabel(ride, entry.action));
 		else if (chord) strcpy_s(button, chord);
 		else if (capturing) strcpy_s(button, "PRESS A PAD BUTTON");
 		else if (entry.binding.source == RideControls::Source::Control)

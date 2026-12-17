@@ -368,8 +368,8 @@ def compile_script(form_id, name, source, resolver):
 
 #DATA: flags (start game enabled 0x01 | run after reset 0x10), priority, unused, delay seconds
 def quest(form_id, editor_id, full, script_id, delay):
-	return records.record("QUST", form_id, editor_id, [textsub("EDID", editor_id), textsub("FULL", full),
-		formsub("SCRI", script_id), hexsub("DATA", struct.pack("<BBHf", 0x11, 50, 0, delay))])
+	return records.record("QUST", form_id, editor_id, [textsub("EDID", editor_id), formsub("SCRI", script_id),
+		textsub("FULL", full), hexsub("DATA", struct.pack("<BBHf", 0x11, 50, 0, delay))])
 
 
 #layout of the vanilla corner notifications (P04CompanionFireMSG): no icon, DNAM 0 is not a message box, TNAM seconds

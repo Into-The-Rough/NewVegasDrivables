@@ -30,7 +30,7 @@ class Actor;
 struct TESIdleForm {};
 struct Idle {TESIdleForm* idleForm=nullptr;};
 struct AnimData {
- Idle* idleAnim=nullptr;Idle* queuedIdleAnim=nullptr;unsigned stops=0;Actor* actor=nullptr;
+ Idle* idleAnim=nullptr;Idle* queuedIdleAnim=nullptr;unsigned stops=0;Actor* actor=nullptr;void* nSceneRoot=this; void* controllerMngr=this; unsigned byte0CD=0;
  void StopIdle(){++stops;idleAnim=queuedIdleAnim=nullptr;}
 };
 class Actor {public:unsigned refID=0;AnimData anim;bool IsActor(){return true;}};
@@ -38,8 +38,8 @@ using TESObjectREFR=Actor;
 class PlayerCharacter:public Actor {public:static PlayerCharacter* GetSingleton(){return nullptr;}};
 void Log(const char*,...){}
 namespace Drivables::RideContinuation {
- struct Token{};
- Token Capture(Actor*,AnimData* = nullptr){return {};}
+ struct Token{Actor* actor;AnimData* animation;};
+ Token Capture(Actor* a,AnimData* d = nullptr){return {a,d};}
  bool Current(const Token&){return true;}
  struct PlayerToken {bool selected=false;unsigned vehicleID=0;};
  PlayerToken CapturePlayer(TESObjectREFR*){return {};}
@@ -120,7 +120,7 @@ int main(){
   s_livingMountJumping=true;s_livingMountSawAirborne=true;s_livingMountJumpTime=0.9f;
   s_hopperLaunchMS=4.5f;s_jumpGrace=0.2f;
   Idle riderIdle{s_actionRiderForms[action]},horseIdle{s_actionHorseForms[action]};
-  player.anim={&riderIdle,nullptr,0};horse.anim={&horseIdle,nullptr,0};
+  player.anim={&riderIdle,nullptr,0};horse.anim={&horseIdle,nullptr,0,&horse};player.anim.actor=&player;
   HorseFalls::sample={};HorseFalls::sample.valid=true;HorseFalls::sample.state=HorseFall::kInAir;
   HorseFalls::sample.flight={0,1,2,0.8f,true,false};
   Handover(&player,&horse);assert(JumpActionActive() && player.anim.stops==0 && horse.anim.stops==0);
@@ -148,7 +148,7 @@ int main(){
  s_player.action.id=kJumpCanter;horse.refID=3;
  assert(!ReleaseJumpForFall(&player,&horse) && JumpActionActive());horse.refID=2;
  assert(!ReleaseJumpForFall(nullptr,&horse));assert(!ReleaseJumpForFall(&player,nullptr));
- Idle foreign{&foreignForm};player.anim={&foreign,nullptr,0};horse.anim={&foreign,nullptr,0};
+ Idle foreign{&foreignForm};player.anim={&foreign,nullptr,0,&player};horse.anim={&foreign,nullptr,0,&horse};
  assert(ReleaseJumpForFall(&player,&horse));
  assert(player.anim.stops==0 && horse.anim.stops==0 && player.anim.idleAnim==&foreign);
  std::puts("horse fall presentation: deep jumps release both owned idles, clear launch, present fall immediately, preserve foreign actions passed");

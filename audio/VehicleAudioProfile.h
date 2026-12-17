@@ -86,9 +86,14 @@ namespace VehicleAudio
 		float loadCrossfadeWidth = 1.0f;
 		//switch plays one node per bank and swaps with a short timed fade, never a sustained blend
 		bool switchNodes = false;
+		float nodeSwitchFraction = 0;
 		//set only when the donor bank cannot cover the physical rev range within the pitch bounds
 		float sourceIdleRPM = 0;
 		float sourceRedlineRPM = 0;
+		float midrangeLift = 0;
+		float pitchRise = 0;
+		float pitchRiseStartRPM = 0;
+		float pitchRiseEndRPM = 0;
 		float physicalIdleRPM = 0;
 		float physicalRedlineRPM = 0;
 		bool MapsRPM() const { return sourceRedlineRPM > sourceIdleRPM && physicalRedlineRPM > physicalIdleRPM; }

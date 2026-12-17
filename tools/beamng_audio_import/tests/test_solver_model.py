@@ -55,6 +55,22 @@ class SolverModelTests(unittest.TestCase):
         #a physical sweep point must map back to the donor node it came from
         self.assertAlmostEqual(levels.map_source_rpm(profile, 6300.0), 2000.0, delta=1.0)
 
+    def test_pitch_rise_keeps_source_recording(self):
+        profile = build("sNodeBlend=switch\nfPitchRise=.25\nfPitchRiseStartRPM=3300\nfPitchRiseEndRPM=7900\n",
+                        nodes=("3300", "5600", "7900"))
+        for index, (rpm, speed) in enumerate([(3300, 1), (5600, 1.125), (7900, 1.25)]):
+            [(path, _, pitch)] = levels.bank_voices(profile, "engine.on", rpm)
+            self.assertEqual(path, profile.banks["engine.on"][index].path)
+            self.assertAlmostEqual(pitch, speed)
+
+    def test_midrange_lift_round_trip(self):
+        profile = build("fSourceIdleRPM=2300\nfSourceRedlineRPM=11000\n"
+                        "fPhysicalIdleRPM=1300\nfPhysicalRedlineRPM=10500\nfMidrangeLift=0.20\n")
+        for physical, source in [(1300, 2300), (3140, 4040), (6820, 9260), (10500, 11000)]:
+            self.assertAlmostEqual(levels.map_source_rpm(profile, physical), source)
+        for rpm in range(1300, 10501, 25):
+            self.assertAlmostEqual(levels.inverse_map_rpm(profile, levels.map_source_rpm(profile, rpm)), rpm, places=4)
+
     def test_layers_clamp_independently(self):
         #engine far below unity, exhaust already at it, so one trim cannot move both the same way
         profile = build("fEngineMainGainDb=-27\nfExhaustMainGainDb=-1\nsNodeBlend=switch\n")

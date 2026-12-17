@@ -12,6 +12,7 @@ assert source.count('*(SceneGraph**)0x11DEB7C') == 1
 source = source.replace('*(SceneGraph**)0x11DEB7C', 'sceneBoundary')
 stubs = r'''
 #include <cassert>
+#include "drivables/HorseAnimTrace.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -40,6 +41,7 @@ struct VATSCameraData { unsigned mode=0; static VATSCameraData* Get(){static VAT
 #include "camera/CameraLookDiagnostics.h"
 #include "camera/DrivingCameraMotion.h"
 #include "camera/DrivingCameraClearance.h"
+#include "camera/ChaseOrbit.h"
 static uint32_t owner=42,frameNumber=1;
 namespace Drivables {
  namespace MountInput { bool MouseHeld(unsigned){return false;} }
@@ -65,6 +67,15 @@ namespace Drivables {
   const Sample& Read(){return sample;}
   unsigned ActorSkips(){return 123;}
  }
+ namespace ChaseOrbit {
+  static Plan plan;
+  const Plan& LastPlan(){return plan;}
+ }
+}
+namespace HorseAnimTrace {
+ static Frame active{};
+ Frame* Current(unsigned id){return id==42 ? &active : nullptr;}
+ void RecordCamera(Frame& frame,unsigned flags){++frame.cameraCalls; frame.cameraFlags=flags;}
 }
 void Log(const char*, ...) {}
 '''
@@ -77,6 +88,12 @@ int main() {
  view.m_transformWorld.translate={40,50,60};
  replacement.m_transformWorld.translate={70,80,90};
  scene.camera=&view;
+ Camera(Stage::CameraAfter,nullptr,Shot);
+ assert(HorseAnimTrace::active.cameraCalls==1 && HorseAnimTrace::active.camera.x==40);
+ owner=43;
+ Camera(Stage::CameraAfter,nullptr,Shot);
+ assert(HorseAnimTrace::active.cameraCalls==1);
+ owner=42;
  Config config;
  DrivingCameraClearance::sample.hitRef=0xFF00214D;
  DrivingCameraClearance::sample.nativeHitRef=0x001711EA;
@@ -108,10 +125,14 @@ int main() {
  state.lookYaw=0.25f;
  Motion(config,motion,true);
  VATSCameraData::Get()->mode=4;
+ ChaseOrbit::plan.hull[2]=8300; ChaseOrbit::plan.pivotIn[2]=8400; ChaseOrbit::plan.pivotOut[2]=8390;
+ ChaseOrbit::plan.orbitZ=8500; ChaseOrbit::plan.floorLift=2; ChaseOrbit::plan.frame=frameNumber;
  Camera(Stage::CameraBefore,&boom,Vats);
+ ChaseOrbit::plan.frame=frameNumber+1;
  VATSCameraData::Get()->mode=0;
  scene.camera=&replacement;
  Camera(Stage::CameraAfter,nullptr,Shot|LoopShot);
+ assert(HorseAnimTrace::active.camera.x==70 && HorseAnimTrace::active.cameraFlags==(Shot|LoopShot));
  assert(player.rotation.x==0&&player.rotation.z==0);
  assert(mouse.currMouseMovementX==240&&mouse.currMouseMovementY==-180);
  assert(boom.m_transformLocal.translate.x==10&&view.m_transformWorld.translate.x==40);
@@ -165,7 +186,9 @@ with tempfile.TemporaryDirectory(prefix="drivables-camera-") as directory:
     assert float(first[0]['look_yaw']) == 0 and float(first[1]['look_yaw']) == .25
     assert int(first[0]['flags']) & 8 and not int(first[0]['flags']) & 16, "expired plane look hold is not active"
     assert float(first[2]['local_x']) == 10
-    assert '#camera_look_trace,4' in traces[0][0]
+    assert '#camera_look_trace,5' in traces[0][0]
+    assert [float(first[2][k]) for k in ('hull_z', 'pivot_in_z', 'pivot_out_z', 'orbit_z', 'floor_lift')] == [8300, 8400, 8390, 8500, 2]
+    assert float(first[3]['hull_z']) == 0 and float(first[3]['orbit_z']) == 0, "a plan from another frame reads zero"
     assert int(first[2]['actor_skips']) == 123
     assert int(first[2]['vats_mode']) == 4 and int(first[2]['camera_flags']) == 16
     assert int(first[3]['vats_mode']) == 0 and int(first[3]['camera_flags']) == 2 | 512

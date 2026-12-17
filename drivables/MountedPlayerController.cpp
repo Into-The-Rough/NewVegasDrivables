@@ -1,6 +1,7 @@
 #include "nvse/GameObjects.h"
 #include "internal/havok.h"
 #include "MountedPlayerController.h"
+#include "HorseResumeTrace.h"
 #include "ActorAnimationApi.h"
 #include "ActorVelocity.h"
 #include "ParachuteRuntime.h"
@@ -43,6 +44,9 @@ namespace Drivables::MountedPlayerController
 			if (phase) Log(phase, pc);
 			return;
 		}
+#if defined(DRIVABLES_BUILD_MODE) && DRIVABLES_BUILD_MODE == 0
+		HorseResumeTrace::Controller(pc->refID, cc);
+#endif
 		if (!s_owned) {
 			Log("acquire-pre", pc);
 			s_savedGravityMult = std::isfinite(cc->gravityMult)

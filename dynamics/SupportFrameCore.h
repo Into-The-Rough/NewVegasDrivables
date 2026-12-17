@@ -14,6 +14,15 @@ namespace SupportFrameCore
 	constexpr float kFullOvertravel = 18.0f;
 	constexpr float kReleaseOvertravel = 70.0f;
 
+	//one on ground that reads as level, fading to zero at the tilt the world-height helpers stop at
+	inline float LevelBlend(float normalZ)
+	{
+		float blend = (normalZ - kWorldLevelUp) / 0.07f;
+		return std::isfinite(blend) ? (blend < 0 ? 0 : blend > 1 ? 1
+																 : blend)
+									: 0;
+	}
+
 	inline float Dot(const float a[3], const float b[3])
 	{
 		return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

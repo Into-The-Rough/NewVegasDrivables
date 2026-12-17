@@ -7,6 +7,9 @@ class TESObjectREFR;
 class TESIdleForm;
 struct AnimData;
 namespace Drivables { struct Config; }
+namespace Drivables::HorseBoarding {
+	enum class Move;
+}
 
 namespace HorseMount
 {
@@ -71,6 +74,10 @@ namespace HorseMount
 		kSoloSwimLeft,
 		kSoloSwimRight,
 		kSoloSwimEnter,
+		//the ridden mount's own sMountHornClip, its form is built from the profile path
+		kSoloMountHorn,
+		//its sMountHornRunClip, played over a moving mount
+		kSoloMountHornRun,
 		kSoloClipCount
 	};
 
@@ -100,7 +107,11 @@ namespace HorseMount
 		NiVector3& outFeet, float& outYaw);
 	//the dismount clip over the seat, returns its length or zero
 	float BeginDismountClip();
-	float MountClipSeconds();
+	float MountClipSeconds(unsigned id);
+	bool VariantAvailable(unsigned id, Drivables::HorseBoarding::Move move, bool right);
+	int ShoulderStep();
+	float ExitClipPhase();
+	float DismountClipSeconds();
 	bool DismountClipActive();
 	bool Active();
 	bool IsSeatLoop(TESIdleForm* form);
@@ -123,10 +134,11 @@ namespace HorseMount
 	bool RequestPat(PlayerCharacter* pc);
 	bool PatActive();
 	void CancelPat(const char* reason);
-	bool PlaySoloClip(TESObjectREFR* horse, unsigned clip);
+	//kSoloMountHorn and kSoloMountHornRun play the profile's clips, every other slot is the horse's own
+	bool PlaySoloClip(TESObjectREFR* horse, unsigned clip, const Drivables::Config* profile = nullptr);
 	bool SoloClipActive(TESObjectREFR* horse);
 	bool StopSoloClip(TESObjectREFR* horse);
-	float SoloClipSeconds(unsigned clip);
+	float SoloClipSeconds(unsigned clip, const Drivables::Config* profile = nullptr);
 	void HoldSoloClipRate(TESObjectREFR* horse, unsigned clip, float frequency);
 	float SoloClipSweepDegrees(unsigned clip);
 	const char* SoloClipName(unsigned clip);

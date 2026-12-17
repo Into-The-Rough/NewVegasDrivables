@@ -62,6 +62,27 @@ int main()
 		glass.parts = parts; glass.shape = name + "Glass"; glass.group = VehicleGlass::kSecondary;
 		glass.meshPicking = true;
 		definitions.glass.push_back(glass);
+		VehicleFeatures::SteeringWheel wheel;
+		wheel.parts = parts;
+		wheel.node = name + "Wheel";
+		wheel.lockDegrees = static_cast<float>(plugin * 10);
+		definitions.steeringWheels.push_back(wheel);
+		VehicleFeatures::Gauge speed;
+		speed.parts = parts;
+		speed.node = name + "Speed";
+		speed.reading = RoadInstrumentPolicy::kSpeed;
+		speed.maximum = 200;
+		speed.units = DashboardPolicy::kKmh;
+		definitions.gauges.push_back(speed);
+		VehicleFeatures::Gauge fuel;
+		fuel.parts = parts;
+		fuel.node = name + "Fuel";
+		fuel.reading = RoadInstrumentPolicy::kFuel;
+		fuel.maximum = 1;
+		fuel.slide = true;
+		fuel.start = -2;
+		fuel.sweep = 4;
+		definitions.gauges.push_back(fuel);
 	}
 	assert(Init());
 	assert(FindBonnetProfile(0x01000B03) == BonnetProfiles::Find(0xB03));
@@ -79,6 +100,11 @@ int main()
 	assert(!FindRearLightProfile(0x42000B03));
 	unsigned count = 0;
 	assert(!GlassShapes(0x42000B03, count) && !count);
+	assert(!SteeringWheel(0x01000B03) && !SteeringWheel(0x42000B03));
+	count = 9;
+	assert(!Gauges(0x01000B03, count) && !count);
+	count = 9;
+	assert(!Gauges(0x42000B03, count) && !count);
 	for (unsigned plugin = 2; plugin < 42; ++plugin) {
 		const unsigned form = (plugin << 24) | 0xB03;
 		const std::string name = "pack" + std::to_string(plugin);
@@ -102,13 +128,25 @@ int main()
 		const auto* glass = GlassShapes(form, count);
 		assert(count == 1 && name + "Glass" == glass[0].name && glass[0].bit == VehicleGlass::kSecondary);
 		assert(GlassUsesMeshPicking(form));
+		const auto* wheel = SteeringWheel(form);
+		assert(wheel && SteeringWheel(form + 20) == wheel && name + "Wheel" == wheel->node);
+		assert(wheel->lockDegrees == static_cast<float>(plugin * 10));
+		const auto* gauges = Gauges(form, count);
+		assert(count == 2 && gauges[0].reading == RoadInstrumentPolicy::kSpeed && name + "Speed" == gauges[0].node);
+		assert(gauges[0].units == DashboardPolicy::kKmh && gauges[0].maximum == 200 && !gauges[0].slide);
+		assert(gauges[0].start == -135 && gauges[0].sweep == 270 && !gauges[0].markCount);
+		assert(gauges[1].slide && gauges[1].reading == RoadInstrumentPolicy::kFuel && gauges[1].start == -2 && gauges[1].sweep == 4);
+		unsigned liveryCount = 0;
+		assert(Gauges(form + 20, liveryCount) == gauges && liveryCount == 2);
 	}
 	const auto* held = FindBonnetProfile(0x02000B03);
 	definitions = {};
 	profiles = {};
+	const auto* heldWheel = SteeringWheel(0x02000B03);
 	assert(Init() && FindBonnetProfile(0x02000B03) == held && std::strcmp(held->node, "pack2Bonnet") == 0);
+	assert(SteeringWheel(0x02000B03) == heldWheel && std::strcmp(heldWheel->node, "pack2Wheel") == 0);
 	const auto* boots = BootForms(count);
 	assert(boots && count == 80 + sizeof(BootProfiles::kProfiles) / sizeof(BootProfiles::kProfiles[0]));
 	assert(!DoorNode(0x02000B03, 2) && !RearLampNode(0x02000B03, 2, 0, false));
-	std::cout << "VehicleAddonParts: 40 independent part profiles, namespace isolation and immutable ownership passed\n";
+	std::cout << "VehicleAddonParts: 40 independent part profiles, steering wheels, gauges, namespace isolation and immutable ownership passed\n";
 }

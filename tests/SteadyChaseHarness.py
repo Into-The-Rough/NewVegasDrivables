@@ -365,6 +365,34 @@ int main()
 	g_car.refID = 10;
 	g_horse.refID = 20;
 
+	//vehicle travel and camera steps alternate out of phase on a flat road
+	{
+		Config car;
+		car.cameraMotion = CameraMotionPolicy::kSteady;
+		car.camFrameGap = 200;
+		float boom = 0;
+		assert(ChaseOrbit::FramedBoom(car, &g_car, 200, 0, 1, boom));
+		NiVector3 hull(0, 0, 100);
+		for (int i = 0; i < 120; i++) {
+			++g_frame;
+			float dt = i % 2 ? 0.033f : 0.017f;
+			float travel = 0.05f - dt;
+			hull.x += 1400 * travel;
+			hull.y -= 700 * travel;
+			g_carRoot.m_transformWorld.translate = hull;
+			ChaseOrbit::Arm(car, 10, 10, false, 0, false, dt);
+			NiVector3 anchor(hull.x, hull.y, hull.z + 80);
+			NiVector3 desired(hull.x, hull.y - 400, anchor.z), look(hull.x, hull.y + 100, anchor.z), centre, aim;
+			bool framed = false;
+			assert(ChaseOrbit::Reshape(desired, anchor, look, centre, framed) && framed);
+			assert(ChaseOrbit::AimPoint(aim));
+			assert(std::fabs(centre.x - hull.x) < 0.01f && std::fabs(centre.y - hull.y) < 0.01f);
+			assert(std::fabs(aim.x - hull.x) < 0.01f && std::fabs(aim.y - hull.y) < 0.01f);
+			assert(std::fabs(desired.x - hull.x) < 0.01f && std::fabs(desired.y - (hull.y - 400)) < 0.01f);
+		}
+		ChaseOrbit::Disarm();
+	}
+
 	//1. Unsteadied pitching/rolling tank in STEADY mode: level pivot, damped Z, lockstep aim
 	{
 		Config tank;
@@ -455,6 +483,54 @@ int main()
 		}
 		assert(std::fabs(aimZ[0] - (50.0f + 170.0f * 0.5f)) < 1e-3f);
 		assert(std::fabs(aimZ[1] - (50.0f + 230.0f * 0.5f)) < 1e-3f);
+		for (float bodyZ : {320.f, 225.f, 120.f}) {
+			++g_frame;
+			g_eye.z = bodyZ;
+			ChaseOrbit::Arm(horse, 0, 20, false, 0, false, 1.0f / 60.0f, true);
+			NiVector3 point;
+			assert(ChaseOrbit::AimPoint(point) && std::fabs(point.z - aimZ[1]) < 1e-3f);
+		}
+		ChaseOrbit::Disarm();
+	}
+
+	{
+		g_player.position = {-66630.7f,399.3f,8447.f};
+		NiVector3 anchor(0,0,0), desired(-66690.2f,734.7f,81.8f), look(0,0,0);
+		ChaseOrbit::ResumeHorse(20,260);
+		ChaseOrbit::SampleFootAnchor(&g_player, anchor);
+		assert(!ChaseOrbit::s_haveFootAnchor);
+		assert(!ChaseOrbit::RestoreResumeAnchor(10,&g_player,anchor,desired,look));
+		assert(ChaseOrbit::RestoreResumeAnchor(20,&g_player,anchor,desired,look));
+		assert(anchor.z>8447 && look.z==anchor.z && std::fabs(desired.z-anchor.z)<=260);
+		assert(!ChaseOrbit::RestoreResumeAnchor(20,&g_player,anchor,desired,look));
+		ChaseOrbit::Disarm();
+	}
+	for (int side : {-1, 1}) {
+		Config horse;
+		horse.livingMount = 1;
+		horse.cameraMotion = CameraMotionPolicy::kFull;
+		g_horse.position = {50, 90, 100};
+		g_player.position = {50, 90, 180};
+		g_eye = {50, 90, 280};
+		NiVector3 landing(side * 48.f, -20.f, 0);
+		if (side == 1) ChaseOrbit::SampleFootAnchor(&g_player, {50, 90, 275});
+		for (int frame = 0; frame <= 60; ++frame) {
+			float w = frame / 60.f;
+			++g_frame;
+			ChaseOrbit::Arm(horse, 0, 20, false, 0, false, 1.f / 60, true, w, &landing);
+			float nativeZ = side == 1 ? 275.f - 80.f * w : 275.f;
+			NiVector3 anchor(50, 90, nativeZ), desired(50, -30, nativeZ), look(50, 190, nativeZ), centre;
+			bool framed = false;
+			assert(ChaseOrbit::Reshape(desired, anchor, look, centre, framed));
+			assert(std::fabs(centre.z - (nativeZ + (195.f - nativeZ) * w)) < .01f);
+			assert(desired.z >= 195.f - .01f);
+			assert(std::fabs(desired.x - (50 + side * 48 * w)) < .01f);
+			ChaseOrbit::Aim(desired, look);
+			if (frame == 60) {
+				assert(framed && std::fabs(desired.z - 195) < .01f);
+				assert(std::fabs(look.x - desired.x) < .01f && std::fabs(look.z - desired.z) < .01f && look.y > desired.y);
+			}
+		}
 		ChaseOrbit::Disarm();
 	}
 

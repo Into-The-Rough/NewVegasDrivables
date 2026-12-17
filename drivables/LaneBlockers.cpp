@@ -247,6 +247,7 @@ namespace Drivables::LaneBlockers {
 		const std::vector<RoadObstacles::Index>* indices)
 	{
 		if (!s_built || generation != s_generation || s_statics.size() != roads.size()) {
+			RoadObstacles::Reset();
 			s_statics.clear();
 			s_statics.resize(roads.size());
 			s_learned.clear();
@@ -262,10 +263,16 @@ namespace Drivables::LaneBlockers {
 			s_built = true;
 		}
 		s_dirty.assign(roads.size(), 0);
+		uint32_t due = uint32_t(roads.size());
 		for (uint32_t r = 0; r < roads.size(); ++r) {
-			if (r >= ridden.size() || !ridden[r] || !roads[r].ready || (s_statics[r].scanIn -= dt) > 0) continue;
-			s_statics[r].scanIn = kStaticsScan;
-			if (Scan(r, roads[r])) s_dirty[r] = 1;
+			if (r >= ridden.size() || !ridden[r] || !roads[r].ready) continue;
+			auto& remaining = s_statics[r].scanIn;
+			remaining -= dt;
+			if (remaining <= 0 && (due == roads.size() || remaining < s_statics[due].scanIn)) due = r;
+		}
+		if (due < roads.size() && RoadObstacles::Advance()) {
+			s_statics[due].scanIn = kStaticsScan;
+			if (Scan(due, roads[due])) s_dirty[due] = 1;
 		}
 		for (auto& statics : s_statics)
 			for (auto& slice : statics.slices) slice.retry -= dt;

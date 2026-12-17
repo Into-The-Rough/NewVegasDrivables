@@ -5,10 +5,16 @@
 #include "BumperProfiles.h"
 #include "GeneratedDoorProfiles.h"
 #include "RearLightProfiles.h"
+#include "RoadInstrumentPolicy.h"
 #include "VehicleGlass.h"
 
 namespace Drivables::VehicleAddonParts
 {
+	struct SteeringWheelContract {
+		const char* node = nullptr;
+		float lockDegrees = 0;
+	};
+
 	bool Init();
 	const BonnetProfiles::Profile* FindBonnetProfile(unsigned fullForm);
 	const BootProfiles::Profile* FindBootProfile(unsigned fullForm);
@@ -29,4 +35,8 @@ namespace Drivables::VehicleAddonParts
 	const unsigned* BootForms(unsigned& count);
 	const unsigned* BumperForms(unsigned& count);
 	const unsigned* RearLightForms(unsigned& count);
+	//changes when a reload replaces the catalog and every pointer it handed out
+	unsigned Generation();
+	const SteeringWheelContract* SteeringWheel(unsigned fullForm);
+	const RoadInstrumentPolicy::Dial* Gauges(unsigned fullForm, unsigned& count);
 }

@@ -36,7 +36,7 @@ namespace Drivables
 		return VehicleServicePolicy::kRoadVehicle;
 	}
 
-	bool VehicleCargoWeight(TESObjectREFR* vehicle, float& weight)
+	static bool CargoWeight(TESObjectREFR* vehicle, float& weight, bool refresh)
 	{
 		if (!vehicle) return false;
 		//0x4bf220 creates inventory changes when absent; the sdk list getter does not
@@ -44,10 +44,21 @@ namespace Drivables
 			((ExtraContainerChanges::Data*(__cdecl*)(TESObjectREFR*))
 				kAddr_GetInvChanges)(vehicle);
 		if (!changes) return false;
-		double value = changes->GetInventoryWeight();
+		double value = !refresh && changes->totalWgCurrent >= 0 ? changes->totalWgCurrent : changes->GetInventoryWeight();
 		if (!std::isfinite(value) || value < 0 || value > FLT_MAX) return false;
 		weight = (float)value;
 		return true;
+	}
+
+	bool VehicleCargoWeight(TESObjectREFR* vehicle, float& weight)
+	{
+		return CargoWeight(vehicle, weight, true);
+	}
+
+	bool SaddlebagWeight(TESObjectREFR* mount, float& weight)
+	{
+		//the actor inventory weight getter clamps non-player loads to carry capacity
+		return CargoWeight(mount, weight, false);
 	}
 
 	VehicleServicePolicy::RefuelQuote BuildVehicleRefuelQuote(
@@ -121,7 +132,8 @@ namespace Drivables
 		snapshot.vehicleClass = VehicleClassFor(config);
 		snapshot.visualFamily =
 			VehicleServicePolicy::VisualFamilyForStyle(config.hudStyle);
-		snapshot.storageAvailable = HasVehicleStorage(config);
+		//a car with a boot lid is loaded at the lid
+		snapshot.storageAvailable = HasVehicleStorage(config) && Boots::LidState(vehicle) == Boots::Lid::None;
 		snapshot.cargoLimit = config.cargoLimit;
 		if (snapshot.storageAvailable) {
 			snapshot.cargoWeightAvailable = VehicleCargoWeight(vehicle,

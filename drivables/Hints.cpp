@@ -5,6 +5,7 @@
 #include "RideControls.h"
 #include "ConfigMenu.h"
 #include "Plane.h"
+#include "MountNoun.h"
 #include "Log.h"
 #include <cmath>
 #include <cstdio>
@@ -36,6 +37,9 @@ namespace Drivables::Hints
 	static bool s_riding = false;
 	static Ride s_ride = Ride::OnFoot;
 	static Ride s_lastRide = Ride::OnFoot;
+	static char s_mountNoun[24] = "horse";
+	static uint8_t s_mountAbilities = 0;
+	static char s_mountHorn[24] = "";
 	static float s_afterRide = 0;
 	static float s_rideTime = 0;
 	static float s_speed = 0;
@@ -47,6 +51,7 @@ namespace Drivables::Hints
 	static bool s_vehicleChoice = false;
 	static bool s_inspectionShown = false;
 	static unsigned s_horseGuides = 0;
+	static unsigned s_readGuides = 0;
 	static float s_haltTime = 0;
 	static int s_gait = -1;
 	static float s_gaitNotice = 0;
@@ -67,15 +72,16 @@ namespace Drivables::Hints
 		int mode = GetPrivateProfileIntA("Hints", "iMode", -1, path);
 		s_progress.mode = mode > 0 ? HintMode::On : mode == 0 ? HintMode::Off : HintMode::Unasked;
 		s_inspectionShown = GetPrivateProfileIntA("Hints", "bInspectionShown", 0, path) != 0;
+		s_readGuides = GetPrivateProfileIntA("Hints", "iReadGuides", 0, path);
 		s_horseGuides = GetPrivateProfileIntA("Hints", "iHorseGuides", 0, path);
 		static char learned[4096], shown[4096], seconds[32];
 		GetPrivateProfileStringA("Hints", "sLearned", "", learned, sizeof(learned), path);
 		GetPrivateProfileStringA("Hints", "sShown", "", shown, sizeof(shown), path);
 		LoadLists(s_progress, learned, shown);
 		if (LearnHorseGuides(s_progress, s_runtime, s_horseGuides)) s_dirty = true;
-		GetPrivateProfileStringA("Hints", "fCardSeconds", "20", seconds, sizeof(seconds), path);
+		GetPrivateProfileStringA("Hints", "fCardSeconds", "8", seconds, sizeof(seconds), path);
 		float cardSeconds = (float)atof(seconds);
-		s_settings.cardSeconds = std::isfinite(cardSeconds) && cardSeconds >= 3.0f && cardSeconds <= 120.0f ? cardSeconds : 20.0f;
+		s_settings.cardSeconds = std::isfinite(cardSeconds) && cardSeconds >= 3.0f && cardSeconds <= 120.0f ? cardSeconds : 8.0f;
 		int maxShows = GetPrivateProfileIntA("Hints", "iMaxShows", 2, path);
 		s_settings.maxShows = maxShows < 1 ? 1 : maxShows > 20 ? 20 : (unsigned)maxShows;
 		s_settings.repeatCards = GetPrivateProfileIntA("Hints", "iRepeatCards", 1, path) != 0;
@@ -93,6 +99,8 @@ namespace Drivables::Hints
 		snprintf(value, sizeof(value), "%d", (int)s_progress.mode);
 		bool ok = WritePrivateProfileStringA("Hints", "iMode", value, path) != 0;
 		ok &= WritePrivateProfileStringA("Hints", "bInspectionShown", s_inspectionShown ? "1" : "0", path) != 0;
+		snprintf(value, sizeof(value), "%u", s_readGuides);
+		ok &= WritePrivateProfileStringA("Hints", "iReadGuides", value, path) != 0;
 		snprintf(value, sizeof(value), "%u", s_horseGuides);
 		ok &= WritePrivateProfileStringA("Hints", "iHorseGuides", value, path) != 0;
 		ok &= WritePrivateProfileStringA("Hints", "sLearned", SaveLearned(s_progress).c_str(), path) != 0;
@@ -105,6 +113,14 @@ namespace Drivables::Hints
 		if (!ok) Log("hints: progress save failed error %u", GetLastError());
 		s_dirty = false;
 		s_saveTimer = 0;
+	}
+
+	static uint64_t KitBindingsAvailable()
+	{
+		uint64_t mask = 0;
+		for (Action action : {Action::WeaponToggle, Action::Aim, Action::Fire})
+			if (PadLabel(Ride::Car, action, RideControls::KitPadCode(action))) mask |= 1ull << (unsigned)action;
+		return mask;
 	}
 
 	void Update(const Inputs& in, float dt)
@@ -148,6 +164,10 @@ namespace Drivables::Hints
 		frame.ride = s_ride;
 		frame.lastRide = s_lastRide;
 		frame.nuclearRack = in.nuclearRack;
+		frame.mountAbilities = in.mountAbilities;
+		s_mountAbilities = in.mountAbilities;
+		strncpy_s(s_mountNoun, in.mountNoun, _TRUNCATE);
+		strncpy_s(s_mountHorn, in.mountHorn, _TRUNCATE);
 		frame.pad = RideControls::PadUsedLast();
 		frame.aerobatics = s_ride == Ride::Plane && Plane::ManualAerobatics();
 		uint64_t states = 0;
@@ -166,6 +186,12 @@ namespace Drivables::Hints
 			if (in.horseUnstabled && s_ride == Ride::Horse) states |= Bit(State::UnstabledHorse);
 			if (in.horseUnnamed && s_ride == Ride::Horse) states |= Bit(State::HorseUnnamed);
 			if (in.horseGhoul && s_ride == Ride::Horse) states |= Bit(State::GhoulHorse);
+			if (in.kitGuns) states |= Bit(State::KitGuns);
+			if (in.kitFlames) states |= Bit(State::KitFlames);
+			if (in.kitCannon) states |= Bit(State::KitCannon);
+			if (in.kitBoostFire) states |= Bit(State::KitBoostFire);
+			if (in.kitSpikes) states |= Bit(State::KitSpikes);
+			if (in.kitBlades) states |= Bit(State::KitBlades);
 		}
 		else if (s_afterRide > 0) states |= Bit(State::AfterRide);
 		if (in.airborne) states |= Bit(State::InAir);
@@ -206,8 +232,13 @@ namespace Drivables::Hints
 		if (s_riding && in.loaderTravel) states |= Bit(State::LoaderTravel);
 		if (s_riding && in.loaderWork) states |= Bit(State::LoaderWork);
 		if (s_riding && in.loaderBlocked) states |= Bit(State::LoaderBlocked);
+		if (s_riding && in.crusherBed && s_settings.repeatCards && s_haltTime >= 0.5f && !in.airborne && !in.fighting && !in.inRace && !in.inTrouble)
+			states |= Bit(State::CrusherBed);
 		frame.states = states;
 		frame.calm = in.calm && !ChoicePending();
+		frame.feedback = in.feedback;
+		if (frame.pad && (in.kitGuns || in.kitFlames || in.kitCannon))
+			frame.kitAvailable = KitBindingsAvailable() & ~in.unavailable;
 		frame.available = (s_ride == Ride::OnFoot ? ~0ull : RideControls::PresentMask()) & ~in.unavailable;
 		OSInputGlobals* input = OSInputGlobals::GetSingleton();
 		for (unsigned i = 0; i < RideControls::kActionCount; i++) {
@@ -295,9 +326,15 @@ namespace Drivables::Hints
 		if (pad) {
 			uint8_t code = RideControls::ResolvePad(RideControls::PadControl(control), input->controllerBinds);
 			if (const char* name = PadLabel(Ride::OnFoot, Action::Count, code)) strcpy_s(out, name);
-		} else if (input->keyBinds[control] != 0xFF && input->keyBinds[control] != 0)
-			ScanName(input->keyBinds[control], out);
-		else if (input->mouseBinds[control] < 10)
+		} else if (input->keyBinds[control] != 0xFF && input->keyBinds[control] != 0) {
+			static uint8_t scans[MAX_CONTROL_BIND] = {};
+			static char names[MAX_CONTROL_BIND][48] = {};
+			if (scans[control] != input->keyBinds[control]) {
+				scans[control] = input->keyBinds[control];
+				ScanName(scans[control], names[control]);
+			}
+			strcpy_s(out, names[control]);
+		} else if (input->mouseBinds[control] < 10)
 			MouseName(input->mouseBinds[control], out);
 	}
 
@@ -322,7 +359,8 @@ namespace Drivables::Hints
 		return false;
 	}
 
-	static bool Format(int hint, Ride ride, bool pad, const uint8_t* codes, Card& out)
+	//horn is the mount in hand's own name for its horn clip
+	static bool Format(int hint, Ride ride, bool pad, const uint8_t* codes, const char* noun, Card& out, const char* horn = nullptr)
 	{
 		out = Card();
 		if (hint < 0 || (unsigned)hint >= kHintCount) return false;
@@ -371,7 +409,8 @@ namespace Drivables::Hints
 			if (own) name++;
 			size_t length = (size_t)(close - name);
 			char label[48] = {};
-			if (length == 4 && !strncmp(name, "Menu", 4)) {
+			if (!own && MountNoun::Cased(name, length, noun, label, sizeof(label))) push(label, false);
+			else if (length == 4 && !strncmp(name, "Menu", 4)) {
 				if (pad) {
 					push("L3", true);
 					push(" + ", false);
@@ -405,7 +444,7 @@ namespace Drivables::Hints
 				push(label, true);
 			} else {
 				Action action = ActionNamed(name, length);
-				if (own) push(RideControls::ActionLabel(ride, action), false);
+				if (own) push(ride == Ride::Horse && action == Action::Horn && horn && horn[0] ? horn : RideControls::ActionLabel(ride, action), false);
 				else {
 					uint8_t code = action < Action::Count ? codes[(unsigned)action] : RideControls::kPadNone;
 					if (Label(ride, action, pad, code, label)) push("Hold ", false);
@@ -424,9 +463,11 @@ namespace Drivables::Hints
 		bool pad = RideControls::PadUsedLast();
 		uint8_t codes[RideControls::kActionCount] = {};
 		if (pad) {
-			for (unsigned i = 0; i < RideControls::kActionCount; i++) codes[i] = RideControls::PadCode((Action)i);
+			bool kit = KitBindings(kHints[hint].state);
+			for (unsigned i = 0; i < RideControls::kActionCount; i++)
+				codes[i] = kit ? RideControls::KitPadCode((Action)i) : RideControls::PadCode((Action)i);
 		}
-		if (!Format(hint, s_ride, pad, codes, out) || !out.available) return false;
+		if (!Format(hint, s_ride, pad, codes, s_mountNoun, out, s_mountHorn) || !out.available) return false;
 		out.alpha = alpha;
 		out.ticked = ticked;
 		return true;
@@ -443,6 +484,13 @@ namespace Drivables::Hints
 	}
 
 	bool HasCard() { return (s_output.card >= 0 && s_output.alpha > 0) || s_output.alertCount > 0; }
+
+	bool HasPriorityAlert()
+	{
+		for (unsigned i = 0; i < s_output.alertCount; ++i)
+			if (PriorityAlert(kHints[s_output.alerts[i]].state)) return true;
+		return false;
+	}
 
 	bool RequestVehicleChoice()
 	{
@@ -509,10 +557,25 @@ namespace Drivables::Hints
 		s_progress = Progress();
 		s_inspectionShown = false;
 		s_horseGuides = 0;
+		s_readGuides = 0;
 		s_progress.mode = mode;
 		s_runtime = Runtime();
 		s_output = Output();
 		Log("hints: progress reset");
+		Save();
+	}
+
+	unsigned ReadGuides()
+	{
+		Load();
+		return s_readGuides;
+	}
+
+	void CompleteGuide(unsigned mask)
+	{
+		Load();
+		if (!(mask & ~s_readGuides)) return;
+		s_readGuides |= mask;
 		Save();
 	}
 
@@ -540,6 +603,18 @@ namespace Drivables::Hints
 		else ScanName(ConfigMenu::ToggleKey(), out);
 	}
 
+	void ControlLabel(uint8_t control, char (&out)[48], bool pad)
+	{
+		BoundControl(control, pad, out);
+	}
+
+	void RideLabel(Ride ride, Action action, char (&out)[48], bool pad)
+	{
+		uint8_t codes[RideControls::kActionCount] = {};
+		if (pad) RideControls::TipPadCodes(ride, codes);
+		Label(ride, action, pad, codes[(unsigned)action], out);
+	}
+
 	void KeyLabel(Action action, char (&out)[48], bool pad)
 	{
 		Label(s_ride, action, pad, pad ? RideControls::PadCode(action) : RideControls::kPadNone, out);
@@ -553,7 +628,7 @@ namespace Drivables::Hints
 			bool match = scope == (uint8_t)ride
 				|| (scope == kAnyRide && ride != Ride::OnFoot && ride != Ride::Parachute)
 				|| (scope == kAircraft && (ride == Ride::Plane || ride == Ride::Vertibird || ride == Ride::Balloon));
-			if (match) indices[count++] = i;
+			if (match && (s_ride != Ride::Horse || MountMatches(kHints[i], s_mountAbilities))) indices[count++] = i;
 		}
 		return count;
 	}
@@ -567,7 +642,8 @@ namespace Drivables::Hints
 		uint8_t codes[RideControls::kActionCount] = {};
 		if (pad) RideControls::TipPadCodes(context, codes);
 		Card card;
-		if (!Format(index, context, pad, codes, card)) return;
+		bool mounted = s_ride == Ride::Horse;
+		if (!Format(index, context, pad, codes, mounted ? s_mountNoun : "mount", card, mounted ? s_mountHorn : nullptr)) return;
 		std::string text;
 		if (!card.available) text = pad ? "No controller binding. " : "No keyboard/mouse binding. ";
 		for (unsigned i = 0; i < card.count; i++) {

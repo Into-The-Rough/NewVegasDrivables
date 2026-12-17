@@ -28,6 +28,7 @@ namespace Drivables::SteeringRuntime
 		float footDown = 0; //0..1, a planted foot opens the motorcycle crawl lock toward steerMax
 		float legOut = 0; //0..1, a leg thrown out at speed scales the motorcycle lateral envelope
 		float pull = 0; //steer share the flats offset the wheels by, right positive, never a key press
+		UInt32 handlingPreset = DrivingDynamics::kHandlingBalanced; //the rider's assists for this frame
 	};
 	struct Support
 	{

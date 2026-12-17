@@ -61,6 +61,7 @@ namespace Drivables {
 struct Config { float dynamicsFrontDistance=3,dynamicsCGHeight=4; UInt32 lamps=1; };
 inline UInt32 Headlamps(const Config& c){return c.lamps;}
 inline bool HasHeadlights(const Config& c){return c.lamps>0;}
+namespace ScrapyardCrusher {bool active=false;bool Pressing(TESObjectREFR*){return active;}}
 namespace HeadlightPolicy {
 float MountForward(float x){return x;} float MountHeight(float x){return x;}
 constexpr float kSourceRadius=130, kBeamRadius=400, kBeamFadeScale=1.25f;
@@ -108,6 +109,14 @@ int main()
     assert(bank.casting&&created==2&&queued==2);
     for(NiPointLight* p:bank.headlightPoints)assert(p->switchState);
 
+    ScrapyardCrusher::active=true;
+    assert(SetHeadlights(bank,config,1,&vehicle,true,true));
+    assert(bank.lightsOn && bank.casting && (glow.m_flags&1) && (cone.m_flags&1));
+    for(NiPointLight* p:bank.headlightPoints)assert(!p->switchState);
+    ScrapyardCrusher::active=false;
+    assert(SetHeadlights(bank,config,1,&vehicle,true,true));
+    assert(!(cone.m_flags&1)&&!(glow.m_flags&1));
+    for(NiPointLight* p:bank.headlightPoints)assert(p->switchState);
     assert(SetHeadlights(bank,config,1,nullptr,false));
     assert(!bank.lightsOn&&!bank.casting&&(glow.m_flags&1)&&(cone.m_flags&1));
     for(NiPointLight* p:bank.headlightPoints)assert(!p->switchState);

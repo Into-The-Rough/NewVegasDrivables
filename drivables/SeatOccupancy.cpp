@@ -61,6 +61,8 @@ namespace Drivables::SeatOccupancy {
 		UInt32 idleRequests = 0;
 		UInt32 lastMoveFrame = 0;
 		UInt32 lastMoveCellID = 0;
+		IdleQueue::Request idle;
+		float idleWait = 0;
 		float idleRetry = 0;
 		float capsuleFwd = 0;
 		float capsuleZ = 380.0f;
@@ -251,8 +253,7 @@ namespace Drivables::SeatOccupancy {
 			animData = nullptr;
 			return false;
 		}
-		return animData->idleAnim && animData->idleAnim->idleForm
-			&& animData->idleAnim->idleForm->refID == state.idleFormID;
+		return IdleQueue::Live(animData, actor) && IdleQueue::Playing(animData, state.idleFormID);
 	}
 
 	static void ResetPassengerVisual(PassengerState& state, Actor* actor)
@@ -375,7 +376,9 @@ namespace Drivables::SeatOccupancy {
 		state.idleOwned = false;
 		state.idleRetry = 0;
 		state.idleRequests = 0;
-		if (stop) IdleCleanup::StopOwned(animData, state.idleFormID);
+		state.idleWait = 0;
+		if (stop) state.idle.Stop(animData);
+		else state.idle = {};
 	}
 
 	static void ReleasePassengerPresentation(PassengerState& state)
@@ -825,7 +828,28 @@ namespace Drivables::SeatOccupancy {
 			return;
 		}
 		AnimData* animData = nullptr;
-		if (PassengerIdlePlaying(state, actor, animData)) {
+		bool playing = PassengerIdlePlaying(state, actor, animData);
+		if (!IdleQueue::Live(animData, actor)) return;
+		if (state.idle.Bind(animData)) {
+			state.visualBuildFailed = false;
+			state.idleWait = 0;
+			state.idleRequests = 0;
+			state.idleRetry = 0;
+			state.idleActive = state.idleEverActive = state.idleOwned = false;
+			state.idleStableFrames = 0;
+		}
+		if (state.visualBuildFailed) return;
+		if (state.idleStableFrames >= 2) state.idleWait = 0;
+		else state.idleWait += dt;
+		if (state.idleWait >= IdleQueue::kPatience) {
+			//a missing copy leaves the companion protected in its seat
+			state.visualBuildFailed = true;
+			Log("passenger: %08X seat copy timed out after %u requests", state.refID, state.idleRequests);
+			state.idle.Withdraw(animData);
+			return;
+		}
+		if (!state.idle.Observe(animData, dt)) return;
+		if (playing) {
 			if (!state.idleEverActive) {
 				state.idleEverActive = true;
 				Log("passenger: %08X seat idle active after %u request(s)",
@@ -863,13 +887,12 @@ namespace Drivables::SeatOccupancy {
 			InvalidatePassengerPresentation(state, actor, true);
 			Log("passenger: %08X seat presentation invalidated", actor->refID);
 		}
-		if (state.idleRequests >= 4) return;
 		state.idleRetry -= dt;
-		if (!animData || state.idleRetry > 0) return;
+		if (state.idleRetry > 0 || state.idleRequests >= 4 || !state.idle.Ready(animData, actor)) return;
 		TESForm* idle = LookupForm(state.idleFormID);
 		if (!idle || idle->typeID != kFormType_TESIdleForm) return;
 		auto continuation = CapturePassenger(state, actor, animData);
-		animData->PlayIdle((TESIdleForm*)idle);
+		if (!state.idle.Submit(animData, (TESIdleForm*)idle)) return;
 		if (!PassengerCurrent(state, continuation)) return;
 		state.idleOwned = true;
 		state.idleRequests++;

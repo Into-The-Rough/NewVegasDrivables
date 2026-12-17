@@ -1,7 +1,9 @@
 #include "nvse/GameAPI.h"
 #include "VehicleProfiles.h"
+#include "KitFits.h"
 #include "HullPersistence.h"
 #include "SpawnRetirement.h"
+#include "VehicleReference.h"
 #include "nvse/GameForms.h"
 #include "nvse/GameObjects.h"
 #include "nvse/GameData.h"
@@ -154,6 +156,67 @@ namespace Drivables
 		static void ResetRideEnds();
 		static void ResetAparts();
 
+		struct SavedHull {
+			UInt32 id, base, profile;
+			float hp;
+		};
+		struct PendingRetirement {
+			UInt32 id, base;
+			uintptr_t address;
+			float delay;
+		};
+		static std::vector<PendingRetirement> s_beforeRetirement;
+		static std::vector<SavedHull> s_beforeLoad;
+		static bool s_loadingHulls;
+
+		void BeginLoad()
+		{
+			if (s_loadingHulls) return;
+			s_loadingHulls = true;
+			auto remember = [](UInt32 id, float delay) {
+				TESForm* form = LookupForm(id);
+				if (!form || !form->IsActor()) return;
+				auto* ref = static_cast<TESObjectREFR*>(form);
+				if (ref->baseForm && !ref->IsDeleted())
+					s_beforeRetirement.push_back({id, ref->baseForm->refID, (uintptr_t)ref, delay});
+			};
+			for (UInt32 id : s_condemned) remember(id, -1);
+			for (const auto& [id, delay] : s_doomed) remember(id, delay);
+			s_beforeLoad.reserve(s_hulls.size());
+			for (const auto& [id, state] : s_hulls) {
+				TESForm* form = LookupForm(id);
+				auto* ref = form && form->GetIsReference() ? (TESObjectREFR*)form : nullptr;
+				if (ref && ref->baseForm && !ref->IsDeleted())
+					s_beforeLoad.push_back({id, ref->baseForm->refID, state.profileForm, state.hp});
+			}
+		}
+
+		void OnPostLoad(bool succeeded)
+		{
+			if (!s_loadingHulls) return;
+			s_loadingHulls = false;
+			if (!succeeded) {
+				Reset();
+				//a failed load advances the world generation even when the original references survive
+				for (const auto& row : s_beforeRetirement) {
+					TESForm* form = LookupForm(row.id);
+					if ((uintptr_t)form != row.address || !form->IsActor()) continue;
+					auto* ref = static_cast<TESObjectREFR*>(form);
+					if (ref->IsDeleted() || !ref->baseForm || ref->baseForm->refID != row.base) continue;
+					if (row.delay < 0) s_condemned.insert(row.id);
+					else if (ref->GetDisabled()) s_doomed[row.id] = row.delay;
+				}
+				for (const SavedHull& row : s_beforeLoad) {
+					TESForm* form = LookupForm(row.id);
+					auto* ref = form && form->GetIsReference() ? (TESObjectREFR*)form : nullptr;
+					if (ref && !ref->IsDeleted() && ref->baseForm && ref->baseForm->refID == row.base)
+						ImportHull(row.id, row.profile, row.hp, 0, HullPersistence::kRecordVersion);
+				}
+			}
+			s_beforeLoad.clear();
+			s_beforeRetirement.clear();
+		}
+
 		void Reset()
 		{
 			++s_bumpGeneration;
@@ -181,10 +244,13 @@ namespace Drivables
 		static void RetireCreature(Actor* veh)
 		{
 			if (!veh) return;
+			VehicleReference original(veh);
 			if (veh->isInCombat || veh->combatTarget) veh->StopCombat(nullptr);
+			if (!original.Get()) return;
 			((void(__thiscall*)(TESObjectREFR*))kAddr_RefrDisable)(veh);
-			ForgetVehicleRef(veh->refID);
-			s_doomed[veh->refID] = 2.0f;
+			if (!original.Get() || !veh->GetDisabled()) return;
+			ForgetVehicleRef(original.id);
+			if (original.Get() && veh->GetDisabled()) s_doomed[original.id] = 2.0f;
 		}
 
 		//layer 8 rays pass through the landscape heightfield, only statics come
@@ -1193,9 +1259,11 @@ namespace Drivables
 			if (it == s_hulls.end() || amount <= 0) return Health(hullRefID);
 			if (it->second.hp < 0) it->second.hp = ProfileHealth(it->second.profileForm);
 			float before = it->second.hp;
-			if (allowFire)
+			if (allowFire) {
+				amount *= KitFits::DamageScale(hullRefID);
 				amount = PrepareHullFireDamage(hullRefID, it->second.profileForm,
 					before, amount);
+			}
 			it->second.hp -= amount;
 			if (it->second.hp < 0) it->second.hp = 0;
 			if (before > 0 && it->second.hp <= 0 && !it->second.destroyPending) {
@@ -1631,12 +1699,13 @@ namespace Drivables
 
 		static bool ConfigureParked(TESObjectREFR* hull, bool ground, bool released)
 		{
-			if (hull && CarCrush::IsClaiming(hull->refID)) return false;
-			if (hull && Health(hull->refID)==0) return true;
-			if (ground && hull && hull->refID == s_resumeHullID) ground = false;
+			if (!hull || !hull->parentCell || !hull->parentCell->IsAttached()) return false;
+			if (CarCrush::IsClaiming(hull->refID)) return false;
+			if (Health(hull->refID) == 0) return true;
+			if (ground && hull->refID == s_resumeHullID) ground = false;
 			//a bumped hull is live physics, the reconciler and claims must not
 			//re-park it mid flight, the settle watcher owns its return
-			if (hull && s_bumped.count(hull->refID)) return false;
+			if (s_bumped.count(hull->refID)) return false;
 			ResetBaseRest(hull);
 			UInt8* worldObj = nullptr;
 			NiAVObject* root = nullptr;
@@ -1802,7 +1871,7 @@ namespace Drivables
 			TESForm* form = LookupForm(hullRefID);
 			if (!form || form->typeID != kFormType_TESObjectREFR) return false;
 			TESObjectREFR* hull = (TESObjectREFR*)form;
-			if (!hull->parentCell || hull->IsDeleted() || hull->GetDisabled()) return false;
+			if (!hull->parentCell || !hull->parentCell->IsAttached() || hull->IsDeleted() || hull->GetDisabled()) return false;
 			Config* bumpProfile = ProfileForForm(DatumProfileForm(hull));
 			//unoccupied boats are moored; the road bump watcher has no buoyancy solver
 			if (bumpProfile && (bumpProfile->boat || bumpProfile->fixedWing)) return false;
@@ -1822,7 +1891,8 @@ namespace Drivables
 				TESObjectREFR* fresh = nullptr; NiAVObject* freshRoot = nullptr; UInt8* freshWrapper = nullptr;
 				auto freshBody = (hkpRigidBody*)HkResolveBodyByID(hullRefID, &freshWrapper, &freshRoot, &fresh);
 				return fresh == hull && freshBody == rigid && freshRoot == root && freshWrapper == worldObj
-					&& fresh && !fresh->IsDeleted() && !fresh->GetDisabled() && freshBody
+					&& fresh && fresh->parentCell && fresh->parentCell->IsAttached()
+					&& !fresh->IsDeleted() && !fresh->GetDisabled() && freshBody
 					&& freshBody->pWorld && !freshBody->pWorld->criticalOperationsLockCount
 					&& freshBody->cdBody.shape == shape;
 			};
@@ -1852,7 +1922,7 @@ namespace Drivables
 			TESObjectREFR* hull = form && form->typeID == kFormType_TESObjectREFR
 				? (TESObjectREFR*)form
 				: nullptr;
-			if (!hull) return false;
+			if (!hull || !hull->parentCell || !hull->parentCell->IsAttached()) return false;
 			Config* profile = ProfileForForm(DatumProfileForm(hull));
 			bool supported = profile && RestingVehicle::Eligible(*profile);
 			bool done = supported ? WakeHull(hullRefID, 0) : MotorcycleParking::Seat(hull);
@@ -1904,6 +1974,11 @@ namespace Drivables
 		void SettleAfterRide(UInt32 hullRefID, const float (&linear)[3], const float (&angular)[3])
 		{
 			if (!hullRefID) return;
+			TESForm* form = LookupForm(hullRefID);
+			TESObjectREFR* hull = form && form->typeID == kFormType_TESObjectREFR
+				? (TESObjectREFR*)form
+				: nullptr;
+			if (!hull || !hull->parentCell || !hull->parentCell->IsAttached()) return;
 			RideEnd* slot = nullptr;
 			for (RideEnd& e : s_rideEnds)
 				if (e.hull == hullRefID || (!slot && !e.hull)) slot = &e;
@@ -2148,20 +2223,26 @@ namespace Drivables
 			UpdateRideEnds(dt);
 			UpdateAparts(dt);
 			UpdateDatumSyncAudits();
+			UInt32 generation = s_bumpGeneration;
 			for (auto it = s_doomed.begin(); it != s_doomed.end();) {
 				it->second -= dt;
 				if (it->second > 0) { ++it; continue; }
-				ForgetVehicleRef(it->first);
-				TESForm* f = LookupForm(it->first);
-				if (f && f->IsActor() && !(f->flags & 0x20))
-					DeleteTemporaryReference((TESObjectREFR*)f);
-				it = s_doomed.erase(it);
+				UInt32 id = it->first;
+				s_doomed.erase(it);
+				TESForm* f = LookupForm(id);
+				VehicleReference actor(f && f->IsActor() ? static_cast<TESObjectREFR*>(f) : nullptr);
+				ForgetVehicleRef(id);
+				if (auto* ref = actor.Get(); ref && ref->GetDisabled()) DeleteTemporaryReference(ref);
+				if (generation != s_bumpGeneration) return;
+				it = s_doomed.upper_bound(id);
 			}
-			for (auto it = s_condemned.begin(); it != s_condemned.end();) {
-				TESForm* f = LookupForm(*it);
-				if (f && f->IsActor() && !(f->flags & 0x20))
-					RetireCreature((Actor*)f);
-				it = s_condemned.erase(it);
+			while (!s_condemned.empty()) {
+				UInt32 id = *s_condemned.begin();
+				s_condemned.erase(s_condemned.begin());
+				TESForm* f = LookupForm(id);
+				if (f && f->IsActor() && !static_cast<TESObjectREFR*>(f)->IsDeleted())
+					RetireCreature(static_cast<Actor*>(f));
+				if (generation != s_bumpGeneration) return;
 			}
 			s_bodyAuditTimer -= dt;
 			if (s_bodyAuditTimer <= 0) {
@@ -2282,8 +2363,10 @@ namespace Drivables
 						? (TESObjectREFR*)f : nullptr;
 					UInt8* worldObj = nullptr;
 					NiAVObject* root = nullptr;
-					UInt8* body = hull && hull->parentCell
-						? HkResolveBody(hull, &worldObj, &root) : nullptr;
+					const bool attached = hull && hull->parentCell && hull->parentCell->IsAttached();
+					UInt8* body = attached
+						? HkResolveBody(hull, &worldObj, &root)
+						: nullptr;
 					if (profile && profile->fixedWing) {
 						bool parked = !driving && !coasting && !bumped && kv.first != s_resumeHullID;
 						if (parked) Plane::PresentParked(kv.first, root);
@@ -2319,7 +2402,7 @@ namespace Drivables
 						contract.friction = rigid->friction;
 					}
 					audit = OneBodyPolicy::AuditBody(
-						false, false, false, hull && hull->parentCell,
+						false, false, false, attached,
 						body && ((hkpWorldObject*)body)->pWorld,
 						kv.second.configuredBody, body, contract);
 					if (audit == OneBodyPolicy::kBodyAuditKeep) continue;
@@ -2356,7 +2439,10 @@ namespace Drivables
 					it = s_pendingCfg.erase(it);
 					continue;
 				}
-				if (!hull->parentCell) { ++it; continue; }
+				if (!hull->parentCell || !hull->parentCell->IsAttached()) {
+					++it;
+					continue;
+				}
 				auto state = s_hulls.find(*it);
 				bool ground = state != s_hulls.end() && state->second.groundOnConfigure;
 				if (ConfigureParked(hull, ground, false)) {
@@ -2409,7 +2495,7 @@ namespace Drivables
 		void RequestParkedDatum(UInt32 hullRefID)
 		{
 			auto state = s_hulls.find(hullRefID);
-			if (state == s_hulls.end()) return;
+			if (state == s_hulls.end() || state->second.datumPending) return;
 			state->second.datumPending = true;
 			state->second.datumRetryWait = 0;
 		}

@@ -12,6 +12,8 @@ namespace Drivables::RideKeyBindings {
 	inline constexpr KeyAction kKeyActions[] = {
 		{&Config::keyHandbrake, RideControls::Action::Handbrake},
 		{&Config::keyBoost, RideControls::Action::Boost},
+		{&Config::keyAirLeanForward, RideControls::Action::AirLeanForward},
+		{&Config::keyAirLeanBack, RideControls::Action::AirLeanBack},
 		{&Config::keyHorn, RideControls::Action::Horn},
 		{&Config::keyLights, RideControls::Action::Lights},
 		{&Config::keyRadioToggle, RideControls::Action::RadioPower},

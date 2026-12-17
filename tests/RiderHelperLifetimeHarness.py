@@ -77,7 +77,17 @@ AnimData body,firstPerson,replacementAnimation;BaseProcess process,replacementPr
 TESObjectREFR vehicle,replacementVehicle;TESIdleForm idleForm,steerForm,foreignForm;
 std::map<UInt32,TESForm*> forms;
 namespace Drivables {
-struct Session {bool driving=true,driveActive=true;UInt32 vehicleID=77;Config cfg;struct {int motion=0;}driverSway;} bank,otherBank;
+namespace IdleQueue {
+struct Request {
+ bool Bind(AnimData*){return false;}
+ bool Observe(AnimData*,float,bool=false){return true;}
+ bool Ready(AnimData* data,Actor*){return data&&data->nSceneRoot&&!data->queuedIdleAnim;}
+ void Submit(AnimData* data,TESIdleForm* form,bool=false){assert(!data->queuedIdleAnim);data->PlayIdle(form);}
+ void Stop(AnimData*){native(5);}
+};
+bool Playing(AnimData* data,UInt32 id){return data->idleAnim&&data->idleAnim->idleForm->refID==id;}
+}
+struct Session {IdleQueue::Request driverIdle;bool driving=true,driveActive=true;UInt32 vehicleID=77;Config cfg;struct {int motion=0;}driverSway;} bank,otherBank;
 Session* s_cur=&bank;unsigned s_cycleAPGeneration=0;
 #define s_driving (s_cur->driving)
 #define s_driveActive (s_cur->driveActive)
@@ -87,7 +97,7 @@ TESForm* LookupForm(UInt32 id){auto i=forms.find(id);return i==forms.end()?nullp
 TESObjectREFR* ResolveVehicleRef(UInt32 id){return static_cast<TESObjectREFR*>(LookupForm(id));}
 void Log(const char*,...){}
 bool IsPlayerRider(Actor* actor){return actor==PlayerCharacter::current;}
-struct BicycleRider {
+struct BicycleRider {IdleQueue::Request bodyIdle,handlebarIdle;
  UInt32 bodyIdleFormID=20,idleFormID=20,bodyIdleRequests=0,idleRequests=0;
  bool bodyIdleActive=false,bodyIdleEverActive=false,idleActive=false,idleEverActive=false;
  bool idleBlocked=false;
@@ -182,7 +192,7 @@ int main(){
  Run();Run();Run();Check(nativeCalls==1,"riding pose resumes after cleanup");
  Reset();AnimIdle own{&idleForm};firstPerson.idleAnim=&own;firstPerson.queuedIdleAnim=&foreign;
  Run();Check(!nativeCalls&&s_player.idleBlocked&&firstPerson.queuedIdleAnim==&foreign,"foreign queued idle is preserved over our active pose");
- Reset();firstPerson.queuedIdleAnim=&own;Run();Check(!s_player.idleBlocked,"our own queue does not block the handover");
+ Reset();firstPerson.queuedIdleAnim=&own;Run();Check(!s_player.idleBlocked&&!nativeCalls,"our own queue waits without blocking the handover");
  for(path=0;path<8;++path)for(unsigned flags=0;flags<4;++flags)for(unsigned step=0;step<12;++step){
   auto seed=[&]{Reset();bank.driving=(flags&1)!=0;bank.driveActive=(flags&2)!=0;
    s_player.bodyIdleRetry=s_player.idleRetry=s_seatedRiderIdleRetry=(int(step)-5)*.1f;

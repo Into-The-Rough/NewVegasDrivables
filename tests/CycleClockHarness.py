@@ -46,7 +46,8 @@ namespace HorseAnimClock {
 bool ready=true;
 bool RiderLoopReady(){return ready;}
 '''
-fixture += '\n'.join(function(horse, marker) for marker in ('void SeedPhase(', 'bool BlendPhase(', 'bool CarryPhase(')) + '\n}\n'
+fixture += '\n'.join(function(horse, marker) for marker in (
+    'void SeedPhase(', 'static bool SetBlendFrame(', 'bool BlendPhase(', 'bool CarryPhase(')) + '\n}\n'
 fixture += clock[clock.index('namespace CycleClock {'):]
 fixture += r'''
 float distance(float a,float b){float d=std::fabs(a-b);return d>.5f?1-d:d;}

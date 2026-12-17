@@ -20,11 +20,14 @@ float s_clearTime=0;
 std::vector<unsigned> s_ghouls{1,2,3},damaged;
 struct PlayerCharacter {static PlayerCharacter* GetSingleton(){static PlayerCharacter p;return &p;}};
 struct Actor;std::function<void(Actor*)> callback;
+struct ActorHitData {void* projectile=this;};
+struct Process {ActorHitData hit;ActorHitData* GetHitData(){return &hit;}};
 struct Actor {
+ Process process;Process* baseProcess=&process;
  unsigned id=0;bool dead=false;
  struct {float GetActorValue(unsigned av){assert(av==kAVCode_Health);return 200.f;}} avOwner;
  bool GetDead(){return dead;}
- void DamageActorValue(unsigned av,float amount,PlayerCharacter* pc){assert(av==kAVCode_Health&&amount==-1200&&pc);dead=true;damaged.push_back(id);if(callback){auto cb=callback;cb(this);}}
+ void DamageActorValue(unsigned av,float amount,PlayerCharacter* pc){assert(av==kAVCode_Health&&amount==-1200&&pc);assert(!baseProcess || !baseProcess->hit.projectile);dead=true;damaged.push_back(id);if(callback){auto cb=callback;cb(this);}}
 };
 Actor* actors[4]{};
 Actor* ResolveGhoul(unsigned id){return id<4?actors[id]:nullptr;}
@@ -34,7 +37,7 @@ void Fresh(){for(unsigned i=1;i<4;++i){delete actors[i];actors[i]=new Actor;acto
 '''
 tests=r'''
 int main(){
- Fresh();callback=[](Actor*){s_ghouls.clear();Wipeout();};Wipeout();assert(damaged.size()==3&&HordeImpostors::calls==1&&s_clearTime==3&&!s_wiping);
+ Fresh();actors[2]->baseProcess=nullptr;callback=[](Actor*){s_ghouls.clear();Wipeout();};Wipeout();assert(damaged.size()==3&&HordeImpostors::calls==1&&s_clearTime==3&&!s_wiping);
  Fresh();callback=[](Actor* a){actors[a->id]=nullptr;delete a;};Wipeout();assert(damaged.size()==3);
  Fresh();callback=[](Actor*){++s_epoch;s_ghouls.clear();};Wipeout();assert(damaged.size()==1&&!s_wiping);
  Fresh();callback=[](Actor*){++s_runSerial;s_challenge=true;};Wipeout();assert(damaged.size()==1);

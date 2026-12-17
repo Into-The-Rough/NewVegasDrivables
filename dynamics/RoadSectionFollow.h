@@ -390,8 +390,9 @@ namespace RoadSectionFollow
 			frame.speedLimit = (std::min)(frame.speedLimit, route.nodes[i + 1].speedLimit * in.limitScale * (in.hurried ? kHurriedSpeedScale : 1.0f));
 			previousHeading = h;
 		}
-		//pursuit shorter than twice the wheelbase overcorrects into a weave on a long ride, a reined mount has no wheelbase to weave on
-		float shortest = ReinLaw::Reined(in.turn) ? 110.0f : (std::max)(110.0f, 2 * in.wheelbase);
+		//a short sight line chases each change of lane width before the previous turn settles
+		constexpr float kReinedLookaheadWheelbases = 0.75f;
+		float shortest = (std::max)(110.0f, (ReinLaw::Reined(in.turn) ? kReinedLookaheadWheelbases : 2.0f) * in.wheelbase);
 		const float feeler = frame.range, limit = frame.speedLimit;
 		//a ride keeps to its own side where the road has the room for its line, and closes on the centre where it has not.
 		//where no chord of its width lies in the strip it rides to the next point of its road, the one chord that always does

@@ -254,6 +254,18 @@ static void Following()
 	lead.speed=0; state={}; driver={}; world.casts=0; access=Access(world); access.query=ClearWorld;
 	cmd=Nav::Drive(track,state,driver,car,&lead,1,.02f,access);
 	assert(state.hit.stop==PathStop::Vehicle && state.hit.room<gap+1 && cmd.brake>0 && !cmd.throttle);
+	//the lead car clips the sweep before an immovable object in the same segment
+	lead = Place(car.distance + car.halfLength * 2 + 20, 0, 2);
+	lead.speed = 6;
+	state = {};
+	driver = {};
+	access.query = [](void*, const Nav::Path& path, unsigned) {
+		assert(path.length >= 85);
+		return Nav::Hit{85, 99, PathStop::World, true};
+	};
+	cmd = Nav::Drive(track, state, driver, car, &lead, 1, .02f, access);
+	assert(state.hit.id == lead.id && state.hit.room < 85 && state.lead > 0);
+	assert(state.target == 0 && cmd.brake == 1 && !cmd.throttle);
 	track.halfWidth=wide;
 	std::puts("PASS a slower car ahead is closed on, an equal one never blocks, a stopped one is braked for");
 }

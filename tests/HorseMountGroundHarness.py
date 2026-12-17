@@ -15,10 +15,11 @@ shared = {'__file__': str(path)}
 exec(compile(ast.Module(body=tree.body[:cut], type_ignores=[]), str(path), 'exec'), shared)
 fixture = shared['types'] + shared['math'] + shared['fixture']
 fixture = fixture.replace('unsigned loadingStage=6;', 'unsigned refID=17,loadingStage=6;')
+fixture = fixture.replace('void* worldSpace=nullptr;', 'struct World {unsigned refID;}; World* worldSpace=nullptr;')
 fixture = fixture.replace('struct TESObjectREFR:TESForm {};', 'struct TESObjectREFR:TESForm { NiNode* root=nullptr; TESObjectCELL* parentCell=&cell; NiVector3 position,rotation; NiNode* GetRefNiNode(){return root;} };')
 fixture = fixture.replace('TESForm* baseForm=&base;TESObjectCELL* parentCell=&cell;NiNode* root=nullptr;Process* baseProcess=&process;', 'TESForm* baseForm=&base;Process* baseProcess=&process;')
 fixture = fixture.replace('NiVector3 position,rotation;bool dead=', 'bool dead=')
-fixture = fixture.replace('struct Config {bool mountSlopeAlignment=true,horseAppearance=true;}', 'struct Config {bool mountSlopeAlignment=true,horseAppearance=true; char mountNode[16]="Saddle"; float mountRiderYaw=0,riderSideOffset=0,riderFwdOffset=0,riderZOffset=0;}')
+fixture = fixture.replace('struct Config {bool mountSlopeAlignment=true,horseAppearance=true;}', 'struct Config {bool mountSlopeAlignment=true,horseAppearance=true; char mountNode[16]="Saddle"; float mountRiderYaw=0,riderSideOffset=0,riderFwdOffset=0,riderZOffset=0,mountStandSide=37,mountStandDown=106;}')
 source = (root / 'drivables/HorseMount.cpp').read_text()
 parser = argparse.ArgumentParser()
 parser.add_argument('--old-mount-gate', action='store_true')
@@ -41,6 +42,7 @@ def stripped(path):
 fixture += stripped(root / 'drivables/HorseStandingGround.cpp').replace('0x4B4880', 'kInvert').replace('0x4B4500', 'kVector')
 fixture += r'''
 #include "drivables/HorseAction.h"
+#include "drivables/MountStandPolicy.h"
 Actor riderActor;
 namespace Drivables {
  struct Bank {Config& cfg=profile;struct {float speed=0;}planarMotion;struct {unsigned livingMountSolo=255;}mountSolo;} bank;
@@ -59,8 +61,9 @@ namespace HorseMount {
 @solos@;
 struct Rider {
  HorseSlope::State slope; HorseSlope::Grounding ground;
+ HorseSlope::Travel slopeTravel;
  UInt32 horseRefID=1,riderRefID=1,slopeRoot=0,slopeCell=0;
- float slopeRoll=0,mountHold=0,dismountHold=0;
+ float brakePose=0,slopeRoll=0,mountHold=0,dismountHold=0;
  bool active=true,deathActive=false,suspended=false,poseEverActive=true,hitActive=false,player=true;
  bool slopeWritten=false,slopeAttempted=false,slopeUnavailable=false;
  unsigned slopeLogCount=0,slopeLogReason=HorseSlope::kReleased,slopeLogGroup=~0u;
@@ -69,7 +72,6 @@ struct Rider {
 } mountedRider;
 Rider* MountedRider(unsigned id){return riding&&id==1?&mountedRider:nullptr;}
 void Log(const char*,...){}
-constexpr float kMountStandSide=37,kMountStandBack=5.6f,kMountStandDown=106;
 '''
 header = (root / 'drivables/HorseMount.h').read_text()
 fixture = fixture.replace('@signals@', block(header, 'struct Signals'))
@@ -77,7 +79,7 @@ fixture = fixture.replace('@actions@', block(source, 'enum Action :'))
 fixture = fixture.replace('@solos@', block(header, 'enum SoloClip :'))
 for name in ('static NiVector3 SlopeVector(', 'static NiMatrix33 SlopeProduct(',
              'static NiMatrix33 Transposed(', 'static NiAVObject* SlopeNode(',
-             'static void ForgetHorseSlope(', 'static void ResetHorseSlope(',
+             'static void ForgetHorseSlope(', 'static void ResetHorseSlope(', 'static void BindHorseSlope(',
              'static HorseSlope::Reason SlopeContextReason(', 'static HorseSlope::Solution SampleHorseGround(',
              'static void TraceSlope(', 'static void UpdateSlope(', 'static bool ApplyHorseSlope(',
              'bool MountGroundPoint('):
@@ -163,13 +165,22 @@ int main(){
   float angle=yaw+15*.0174532925f,side=2+(right?37.f:-37.f),forward=-35.6f;
   assert(std::fabs(feet.x-(10+std::cos(angle)*side+std::sin(angle)*forward))<.0001f);
   assert(std::fabs(feet.y-(20-std::sin(angle)*side+std::cos(angle)*forward))<.0001f);
-  assert(std::fabs(feet.z-(200-7.4f-106))<.0001f);bone.child=nullptr;
+  assert(std::fabs(feet.z-(200-7.4f-106))<.0001f);
+  //a profile's own stand moves the feet out and up by its numbers, back stays authored
+  profile.mountStandSide=48.1f;profile.mountStandDown=97.5f;
+  assert(MountGroundPoint(&horse,profile,right,feet,facing));
+  side=2+(right?48.1f:-48.1f);
+  assert(std::fabs(feet.x-(10+std::cos(angle)*side+std::sin(angle)*forward))<.0001f);
+  assert(std::fabs(feet.y-(20-std::sin(angle)*side+std::cos(angle)*forward))<.0001f);
+  assert(std::fabs(feet.z-(200-7.4f-97.5f))<.0001f);
+  profile.mountStandSide=37;profile.mountStandDown=106;bone.child=nullptr;
  }
  Fresh();Settle();mountedRider={};auto& r=mountedRider;riding=true;TakeStanding(r,&horse);
  Signals safe{};safe.grounded=safe.controllerValid=true;safe.animationGroup=LivingMount::kIdleGroup;
  s_mountPhase=0;s_cur->planarMotion.speed=300;
  for(int i=0;i<300;++i)UpdateSlope(r,safe,.02f);
- assert(r.slopeRoll==0&&r.slope.pitch!=0);
+ float side = r.ground.gradientX*std::cos(horse.rotation.z)-r.ground.gradientY*std::sin(horse.rotation.z);
+ assert(std::fabs(r.slopeRoll-HorseSlope::SideRoll(side,r.slope.pitch))<.00001f&&r.slope.pitch!=0);
  s_cur->planarMotion.speed=0;r.mountHold=1;s_mountPhase=1;
  for(unsigned failure=0;failure<5;++failure){
   Signals signals=safe;auto saved=r;r.slope.pitch=.2f;r.slope.height=-10;r.slopeRoll=.1f;
@@ -182,7 +193,7 @@ int main(){
   assert(r.slopeRoll<.1f);r=saved;s_livingMountSwimming=s_livingMountJumping=false;
  }
  printf("%u ground handoff cycles: approach, climb, seated, dismount, Wait; both sides; stale graph and cancellation passed\n",cycles);
- puts("flat-ground mount points unchanged; moving roll released; water, jump, controller, air and hit gates passed");
+ puts("flat-ground mount points unchanged; moving side slope follows the ground; water, jump, controller, air and hit gates passed");
 }
 '''
 with TemporaryDirectory(prefix='horse-mount-ground-') as folder:

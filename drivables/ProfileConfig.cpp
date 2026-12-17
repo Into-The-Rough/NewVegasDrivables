@@ -4,6 +4,7 @@
 #include "../camera/CameraMotionPolicy.h"
 #include "Log.h"
 #include "../src/BicycleMass.h"
+#include "../src/EngineCalibration.h"
 
 namespace Drivables
 {
@@ -86,6 +87,7 @@ namespace Drivables
 		bool pedalBike = IsPedalBike(config);
 		float minimumMass = p.bicycle ? 15.0f : 100.0f;
 		p.mass = config.mass > minimumMass ? config.mass : minimumMass;
+		float emptyMass = p.mass;
 		p.mass += BicycleMass::RiderMass(config, occupied);
 		p.frontDistance = EffectiveDynamicsFrontDistance(config) / 70.0f;
 		p.rearDistance = EffectiveDynamicsRearDistance(config) / 70.0f;
@@ -120,12 +122,13 @@ namespace Drivables
 		p.differentialYawAcceleration = DrivingDynamics::Clamp(
 			config.differentialYawAcceleration, 5.0f, 180.0f) * 0.0174532925f;
 		p.differentialRearCasterSpeed = DrivingDynamics::Clamp(config.differentialRearCasterSpeed, 0, 10.0f);
-		if (DrivingDynamics::Finite(config.tireLongitudinalStiffness) && config.tireLongitudinalStiffness >= 1000.0f)
-			p.longitudinalStiffness = config.tireLongitudinalStiffness;
-		if (DrivingDynamics::Finite(config.wheelInertia) && config.wheelInertia > 0)
-			p.wheelInertiaF = p.wheelInertiaR = config.wheelInertia;
-		if (DrivingDynamics::Finite(config.tireLowSpeedStiffness) && config.tireLowSpeedStiffness >= 100.0f)
-			p.lowSpeedStiffness = config.tireLowSpeedStiffness;
+		bool tyre = DrivingDynamics::Finite(config.tireLongitudinalStiffness) && config.tireLongitudinalStiffness >= 1000.0f;
+		bool wheel = DrivingDynamics::Finite(config.wheelInertia) && config.wheelInertia > 0;
+		bool crawlTyre = DrivingDynamics::Finite(config.tireLowSpeedStiffness) && config.tireLowSpeedStiffness >= 100.0f;
+		if (tyre) p.longitudinalStiffness = config.tireLongitudinalStiffness;
+		if (wheel) p.wheelInertiaF = p.wheelInertiaR = config.wheelInertia;
+		if (crawlTyre) p.lowSpeedStiffness = config.tireLowSpeedStiffness;
+		DrivingDynamics::FitRunningGear(p, emptyMass, !tyre, !crawlTyre, !wheel);
 		p.cornerStiffnessF = DrivingDynamics::Finite(config.tireCornerStiffnessF)
 			&& config.tireCornerStiffnessF > 1000.0f
 			? DrivingDynamics::Clamp(config.tireCornerStiffnessF, 5000.0f, 200000.0f)
@@ -145,10 +148,6 @@ namespace Drivables
 		p.limiterShiftDwell = config.limiterShiftDwell;
 		p.reverseGovernorGain = config.reverseGovernorGain;
 		if (pedalBike) {
-			p.engineFriction = 0.30f;
-			p.engineFrictionRPM = 0.10f;
-			p.engineIdleTorque = 0;
-			p.engineIdleGain = 0;
 			p.wheelInertiaF = config.humanPowered ? 0.02f : 0.20f;
 			p.wheelInertiaR = 0.25f;
 			p.wheelDamping = config.humanPowered ? 0.005f : 0.02f;
@@ -181,17 +180,7 @@ namespace Drivables
 		VehicleTorqueLimits torqueLimits = GetVehicleTorqueLimits(config);
 		if (p.engineTorque < torqueLimits.minimum) p.engineTorque = torqueLimits.minimum;
 		else if (p.engineTorque > torqueLimits.maximum) p.engineTorque = torqueLimits.maximum;
-		p.engineInertia = pedalBike ? 0.15f : 0.32f + p.engineTorque * 0.0002f;
-		if (!p.bicycle && !pedalBike && p.engineTorque < 110.0f) {
-			//car-sized pumping losses would consume a small engine's entire output
-			float engineScale = p.engineTorque / 110.0f;
-			p.engineFriction *= engineScale;
-			p.engineFrictionRPM *= engineScale;
-			p.engineIdleTorque *= engineScale;
-			p.engineIdleGain *= engineScale;
-			p.engineInertia *= engineScale;
-		}
-		p.clutchCapacity = p.engineTorque * 1.65f;
+		DrivingDynamics::FitEngine(p, pedalBike, config.engineInertia);
 		p.clutchEngage = config.clutchEngage;
 		p.shiftClutchTorque = config.shiftClutchTorque;
 		p.shiftClutchRelease = config.shiftClutchRelease;

@@ -17,14 +17,16 @@ from build_vehicle_onebody import load, body_summary
 from fit_old_rusty_lower_hull import DIRECTORY
 from build_vehicle_door_props import door_parts
 from car_crush_collision import bake
+from build_car_crush_assets import bake as bake_crush, BSA
+from bsa_archive import BSAReader
 
 BASELINE = "08b7c4003cf7628a6ea174c5a485c930bb7e5025"
 
 
-def baseline(path):
+def baseline(path, revision=BASELINE):
 	model = N.Data()
 	model.read(io.BytesIO(subprocess.check_output([
-		"git", "show", BASELINE + ":" + path.relative_to(ROOT).as_posix()], cwd=ROOT)))
+		"git", "show", revision + ":" + path.relative_to(ROOT).as_posix()], cwd=ROOT)))
 	return model
 
 
@@ -44,7 +46,7 @@ for suffix in ("onebody", "physproxy"):
 	old, new = baseline(path), load(path)
 	a, b = old.roots[0], new.roots[0]
 	assert not any(e.name == b"DrvChassisClearance" for e in b.get_extra_datas())
-	before, after = rendered(a), rendered(b)
+	before, after = rendered(baseline(path, "373fcc55c").roots[0]), rendered(b)
 	assert before.keys() == after.keys()
 	for name, vertices in before.items():
 		assert np.allclose(after[name], vertices, atol=0.0001), name
@@ -90,7 +92,7 @@ collision = folder / "drv_old_rusty_car_onebody.ccollision"
 assert collision.read_bytes() == bake(load(model), "meshes\\drivables\\old_rusty_car\\old_rusty_car_onebody.nif", digest)
 crush = folder / "drv_old_rusty_car_onebody.ccrush"
 assert crush.read_bytes()[140:172] == digest
-assert crush.read_bytes()[172:] == subprocess.check_output(["git", "show", BASELINE + ":" + crush.relative_to(ROOT).as_posix()], cwd=ROOT)[172:]
+assert crush.read_bytes() == bake_crush(BSAReader(str(BSA)), "meshes\\drivables\\old_rusty_car\\old_rusty_car_onebody.nif", [ROOT / "mod"], True)[0]
 loader = load(folder / "drv_old_rusty_car_onebody.load.nif")
 assert loader.roots[0].name == ("DrvLoad_" + digest.hex()).encode()
 assert not (ROOT / "tools/raise_old_rusty_chassis.py").exists()

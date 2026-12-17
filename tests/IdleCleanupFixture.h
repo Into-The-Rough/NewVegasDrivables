@@ -38,9 +38,12 @@ public:
 struct AnimIdle {
 	TESIdleForm* idleForm=nullptr;
 	NiControllerSequence* agSequence=nullptr;
-	unsigned sequenceID=0;
+	unsigned sequenceID = 0, unk08 = 0, unk10 = 0;
 };
 struct AnimData {
+	void* nSceneRoot = this;
+	void* controllerMngr = this;
+	unsigned byte0CD = 0;
 	enum { kSequence_Idle=0, kSequence_Movement=1, kSequence_SpecialIdle=7 };
 	Actor* actor=nullptr;
 	NiControllerSequence* animSequence[8]={};
@@ -119,6 +122,11 @@ template<class Result> Result ThisCall(UInt32 address, AnimData* data, bool clea
 	assert(address == 0x498910 && !instant);
 	data->StopIdle(clearQueue);
 	return Result();
+}
+template<class Result> Result ThisCall(UInt32 address, AnimData* data)
+{
+	assert(address == 0x498F80);
+	return Result(data->idleAnim && !data->idleAnim->agSequence && data->idleAnim->unk08 != 3);
 }
 struct BaseProcess { AnimData* data=nullptr; AnimData* GetAnimData() { return data; } };
 using Process = BaseProcess;

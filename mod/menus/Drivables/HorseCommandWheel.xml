@@ -150,7 +150,7 @@
         <id> 8 </id>
         <x><copy src="parent()" trait="width"/><div> 2 </div></x>
         <y><copy> 110 </copy><sub src="parent()" trait="y"/></y>
-        <string> Horse Commands </string>
+        <string> Mount Commands </string>
         <font> 3 </font>
         <zoom> 75 </zoom>
         <depth> 4 </depth>
@@ -178,7 +178,7 @@
         <zoom> 60 </zoom>
         <justify> &center; </justify>
         <wrapwidth> 190 </wrapwidth>
-        <string> Mount this horse. </string>
+        <string> Ride this mount. </string>
         <depth> 4 </depth>
       </text>
 
@@ -318,7 +318,7 @@
         <user3> 1.5707943 </user3>
         <user6> 566 </user6>
         <user7> 309 </user7>
-        <user8> Interface\Drivables\HorseWheel\feed_on.dds </user8>
+        <user8> Interface\Drivables\HorseWheel\feed_off.dds </user8>
         <user9> Interface\Drivables\HorseWheel\feed_on.dds </user9>
         <include src="horse_icon_wheel.xml"/>
       </radial>
@@ -331,7 +331,7 @@
         <user3> 2.094329 </user3>
         <user6> 566 </user6>
         <user7> 438 </user7>
-        <user8> Interface\Drivables\HorseWheel\follow_on.dds </user8>
+        <user8> Interface\Drivables\HorseWheel\follow_off.dds </user8>
         <user9> Interface\Drivables\HorseWheel\follow_on.dds </user9>
         <user12> Interface\Drivables\HorseWheel\wait_off.dds </user12>
         <user13> Interface\Drivables\HorseWheel\wait_on.dds </user13>
@@ -372,7 +372,7 @@
         <user3> 4.7123823 </user3>
         <user6> 82 </user6>
         <user7> 438 </user7>
-        <user8> Interface\Drivables\HorseWheel\pet_on.dds </user8>
+        <user8> Interface\Drivables\HorseWheel\pet_off.dds </user8>
         <user9> Interface\Drivables\HorseWheel\pet_on.dds </user9>
         <include src="horse_icon_wheel.xml"/>
       </radial>
