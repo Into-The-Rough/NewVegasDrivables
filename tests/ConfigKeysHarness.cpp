@@ -273,6 +273,10 @@ int main()
 		for (const char* bad : {"-1", "256", "42junk", "", "nan"})
 			Check(!ApplyKey(c, "iKeyBoost", bad, false) && c.keyBoost == 54, "invalid boost key preserves binding");
 		Check(ApplyKey(c, "iKeyBoost", "0", false) && c.keyBoost == 0, "boost key can be explicitly unbound");
+		Check(!c.autoStoreParked, "auto-store parked vehicles defaults off");
+		Check(ApplyKey(c, "bAutoStoreParked", "1", false) && c.autoStoreParked, "auto-store parked vehicles parses globally");
+		Check(!ApplyKey(c, "bAutoStoreParked", "2", false) && c.autoStoreParked, "invalid auto-store value preserves setting");
+		Check(!ApplyKey(c, "bAutoStoreParked", "0", true) && c.autoStoreParked, "vehicle profile cannot override auto-store");
 	}
 	{
 		Config c;

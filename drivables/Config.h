@@ -135,6 +135,11 @@ namespace Drivables
 		float jerrycanLootChance = 60.0f; //percent of drawn jerry can slots that hold a can, drives the DrvJerrycanLootChance global
 		float jerrycanValue = 100.0f; //caps, written over DrvJerrycan's value form
 		float fuelUse = 50.0f; //percent of each profile's authored burn, damage leaks and coolant excluded
+		bool autoStoreParked = false;
+		bool freeDelivery = false;
+		float deliveryFeeMultiplier = 1.0f;
+		bool freeCustomisation = false;
+		float kitPriceMultiplier = 1.0f;
 		bool horseMapMarker = true;
 		bool crashMarker = true;	//locate marker on the ride a thrown player left, requires jip ln
 		float deliveryMarkerSeconds = 120.0f; //the same marker over a delivered vehicle until it is mounted, 0 for none

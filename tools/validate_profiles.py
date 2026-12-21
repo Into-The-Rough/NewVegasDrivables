@@ -476,7 +476,7 @@ def number(section, key):
 
 
 FLYWHEEL_ENGINE_TORQUE = {
-    "Vehicle4": 100, "Vehicle33": 130, "Vehicle52": 110, "Vehicle53": 105,
+    "Vehicle4": 80, "Vehicle33": 130, "Vehicle52": 85, "Vehicle53": 84,
 }
 
 HULL_HEALTH = {
@@ -1184,8 +1184,8 @@ def validate_profiles(parser, only=None):
         if inertia != 0 and not 0.01 <= inertia <= 10:
             fail(f"{name} engine inertia must be zero or between 0.01 and 10 kg m^2")
         if name in FLYWHEEL_ENGINE_TORQUE:
-            if not 0 < inertia < 0.32:
-                fail(f"{name} needs a lighter flywheel than the standard car estimate")
+            if inertia != 0:
+                fail(f"{name} leaves its flywheel to the engine-sized estimate")
             torque = FLYWHEEL_ENGINE_TORQUE[name]
             if number(section, "fEngineTorque") != torque:
                 fail(f"{name} flywheel calibration must retain {torque} Nm of engine torque")
@@ -1715,6 +1715,11 @@ def validate_native_menu():
         'Encounters:bEncounterBossFiendWarlord',
         'Encounters:bEncounterBossLegionChariot',
         'Encounters:bEncounterBossRaiderRam',
+        'Garage:bAutoStoreParked',
+        'Garage:bFreeCustomisation',
+        'Garage:bFreeDelivery',
+        'Garage:fDeliveryFeeMultiplier',
+        'Garage:fPriceMultiplier',
     })
     if native_paths != expected_native_paths:
         fail(

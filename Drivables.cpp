@@ -463,6 +463,8 @@
 #include "drivables/HungParts.h"
 #include "drivables/KitHorn.h"
 #include "drivables/KitFits.h"
+#include "drivables/KitShop.h"
+#include "drivables/GarageManage.h"
 #include "drivables/CrashMarker.h"
 #include "drivables/BombSight.h"
 #include "drivables/FlightPathMarker.h"
@@ -12556,6 +12558,9 @@ namespace Drivables {
 		RideControls::LoadPadOverrides();
 		HorseCoatCache::Configure();
 		DeckTricksRuntime::Configure(s_cfgGlobal.deckTrickBanners);
+		VehicleGarage::Configure(s_cfgGlobal.autoStoreParked);
+		GarageManage::Configure(s_cfgGlobal.deliveryFeeMultiplier, s_cfgGlobal.freeDelivery);
+		KitShop::ApplyConfig(s_cfgGlobal.kitPriceMultiplier, s_cfgGlobal.freeCustomisation);
 	}
 
 	//the engine's collision matrix clears layer 35 against itself, so two driven hulls

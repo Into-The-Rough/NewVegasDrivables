@@ -11,6 +11,7 @@ namespace Drivables::GarageManage {
 		char status[96] = {};
 	};
 
+	void Configure(float scale, bool free);
 	bool OfferDelivery(uint32_t ref, uint32_t base, const char* name, uint32_t approvedFee);
 	uint32_t Deliver(uint32_t base, uint32_t ref, uint32_t fee, const char** failure);
 	bool Open(uint32_t refID, const char* name);

@@ -120,6 +120,7 @@ int main()
 	legacy.bicycle = legacy.motorcycle = 1;
 	legacy.engineTorque = 100;
 	auto bike = BuildDynamicsParameters(legacy);
-	assert(bike.engineTorque == 100 && bike.engineFriction == 24 && bike.engineFrictionRPM == 18);
-	puts("kart production profiles and drivetrain passed; legacy car/motorcycle calibration retained");
+	assert(bike.engineTorque == 100 && std::fabs(bike.engineFriction - 24 * 100.0f / 110.0f) < 0.0001f
+		&& std::fabs(bike.engineFrictionRPM - 18 * 100.0f / 110.0f) < 0.0001f);
+	puts("kart production profiles and drivetrain passed; legacy car calibration retained");
 }

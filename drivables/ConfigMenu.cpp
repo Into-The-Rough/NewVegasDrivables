@@ -108,11 +108,11 @@ namespace Drivables::ConfigMenu
 		constexpr float kCanvasWidth = 1600.0f;
 		constexpr float kCanvasHeight = 900.0f;
 		constexpr UInt32 kCategoryCount = 7;
-		constexpr UInt32 kGlobalCategoryCount = 12;
+		constexpr UInt32 kGlobalCategoryCount = 13;
 		//the SETTINGS tab lists the first of these, the WORLD tab draws the rest
-		constexpr UInt32 kGlobalMenuCategories = 7;
+		constexpr UInt32 kGlobalMenuCategories = 8;
 		constexpr UInt32 kGlobalRows = 47;
-		constexpr UInt32 kKeysCategory = 6;
+		constexpr UInt32 kKeysCategory = 7;
 		enum WorldCategory : UInt32 {
 			kWorldSwitches = kGlobalMenuCategories,
 			kWorldFinds,
@@ -343,7 +343,7 @@ namespace Drivables::ConfigMenu
 		const char* const kAffinityChoices[] = { "OFF", "MILESTONES", "FULL" };
 
 		const char* kGlobalCategories[kGlobalCategoryCount] = {
-			"AUDIO", "CAMERA", "DAMAGE", "DISPLAY", "DRIVING", "MOUNTS", "KEYS", "WORLD", "VEHICLES TO FIND", "HORSE CARTS", "HOSTILE ENCOUNTERS", "SUPPLIES"};
+			"AUDIO", "CAMERA", "DAMAGE", "DISPLAY", "DRIVING", "GARAGE", "MOUNTS", "KEYS", "WORLD", "VEHICLES TO FIND", "HORSE CARTS", "HOSTILE ENCOUNTERS", "SUPPLIES"};
 
 		// clang-format off
 		const GlobalSettingDef kGlobalSettings[kGlobalCategoryCount][kGlobalRows] = {
@@ -417,6 +417,18 @@ namespace Drivables::ConfigMenu
 					&Config::lateralGripScale, "Handling", "fLateralGripScale"),
 				BoolSetting({ "Rider load", "RIDER LOAD", "", "What you carry slows bikes, boards, the wheelchair and mounts and makes them harder to steer, and tires mounts faster. Small-engine cars lose a little top speed. Only a massive load, 1000 pounds by default, stops you getting on.", 0, 1, 0 },
 					&Config::riderLoad, "Handling", "bRiderLoad")
+			},
+			{
+				BoolSetting({ "Auto-store parked vehicles", "AUTO-STORE", "", "Automatically moves parked owned vehicles into garage storage when you leave their area. Off leaves them parked where you left them until you store or retrieve them.", 0, 1, 0 },
+					&Config::autoStoreParked, "Garage", "bAutoStoreParked"),
+				FloatSetting({ "Customisation prices", "KIT PRICES", "X", "Scales vehicle customisation prices in caps. Scrap Metal and Repair requirements stay fixed.", 0.1f, 10.0f, 1 },
+					&Config::kitPriceMultiplier, "Garage", "fPriceMultiplier"),
+				FloatSetting({ "Delivery fees", "DELIVERY FEES", "X", "Scales garage delivery fees in caps. Base fees are 250, 500 or 1000 caps by vehicle weight.", 0.1f, 10.0f, 1 },
+					&Config::deliveryFeeMultiplier, "Garage", "fDeliveryFeeMultiplier"),
+				BoolSetting({ "Free customisation", "FREE CUSTOMISE", "", "Waives all vehicle customisation cap, Scrap Metal and Repair requirements. Free parts have no scrap value.", 0, 1, 0 },
+					&Config::freeCustomisation, "Garage", "bFreeCustomisation"),
+				BoolSetting({ "Free delivery", "FREE DELIVERY", "", "Waives garage delivery fees so retrieving any owned vehicle is free.", 0, 1, 0 },
+					&Config::freeDelivery, "Garage", "bFreeDelivery")
 			},
 			{
 				BoolSetting({ "Active mount map marker", "MOUNT MARKER", "", "Shows your active stable mount on the world and local maps. Changing your active mount moves the marker. This does not create a fast-travel destination.", 0, 1, 0 },

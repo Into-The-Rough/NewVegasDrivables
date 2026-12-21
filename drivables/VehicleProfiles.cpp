@@ -208,6 +208,19 @@ namespace Drivables
 		ConfigMenu::ReloadOverrides();
 		LoadDestructibles(document.rawDestructibles, document.invalid);
 		document.ApplyGlobals(selected);
+		{
+			char kitsPath[MAX_PATH];
+			strcpy_s(kitsPath, iniPath);
+			if (char* kitsName = strrchr(kitsPath, '\\')) {
+				strcpy_s(kitsName + 1, sizeof(kitsPath) - (kitsName + 1 - kitsPath), "NewVegasDrivablesKits.ini");
+				char text[32];
+				GetPrivateProfileStringA("DEFAULT", "fPriceMultiplier", "", text, sizeof(text), kitsPath);
+				float scale = 0;
+				if (text[0] && ParseConfigFloat(text, scale) && scale >= 0.1f && scale <= 10.0f) selected.kitPriceMultiplier = scale;
+				UInt32 freeVal = GetPrivateProfileIntA("DEFAULT", "bFreeCustomisation", 2, kitsPath);
+				if (freeVal <= 1) selected.freeCustomisation = freeVal != 0;
+			}
+		}
 		ConfigMenu::ApplyGlobalOverride(selected);
 		char debugPath[MAX_PATH];
 		strcpy_s(debugPath, iniPath);

@@ -11,6 +11,7 @@ fixture = r'''
 #include "tests/msvc_compat.h"
 #include <cassert>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -72,7 +73,7 @@ namespace VehicleGarage {
 '''
 fixture += header[header.index("namespace Drivables"):header.index("bool OfferDelivery")] + "}\n"
 fixture += garage[garage.index("namespace Drivables"):garage.index("static bool AnyParked")]
-fixture += garage[garage.index("static uint32_t DeliveryFee"):garage.index("uint32_t Deliver(")]
+fixture += garage[garage.index("void Configure("):garage.index("uint32_t Deliver(")]
 fixture += garage[garage.index("bool IsOpen()"):]
 fixture += r'''
 int main()
@@ -119,6 +120,18 @@ int main()
         assert(OfferDelivery(11, 22, "Old Rusty", 0));
         assert(!Input(0, false, true, outcome) && !IsOpen());
     }
+    Configure(0.5f, false);
+    profile.mass = 1500;
+    balance = 250;
+    assert(OfferDelivery(11, 22, "Old Rusty", 0));
+    show();
+    assert(buttons.size() == 2 && buttons.front() == "PAY & DELIVER");
+    assert(Input(-1, true, false, outcome) && outcome.delivery == 11 && outcome.fee == 250);
+    assert(!OfferDelivery(11, 22, "Old Rusty", 250));
+    Configure(1.0f, true);
+    balance = 0;
+    assert(!OfferDelivery(11, 22, "Old Rusty", 0));
+    Configure(1.0f, false);
 }
 '''
 with tempfile.TemporaryDirectory() as d:

@@ -19,6 +19,7 @@ namespace Drivables::VehicleGarage {
 		Status status = Status::World;
 	};
 
+	void Configure(bool autoStore);
 	bool Track(uint32_t refID);
 	bool StoreAward(uint32_t refID);
 	bool IsStored(uint32_t refID);

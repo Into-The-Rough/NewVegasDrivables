@@ -467,7 +467,6 @@ namespace Drivables::KitPage {
 		UInt32 session = s_session;
 		if (!Rows()) {
 			s_revision = HungParts::CatalogueRevision();
-			KitShop::Configure(HungParts::ConfigPath());
 			HungParts::PrepareOptions(s_vehicle);
 			if (session != s_session) return;
 			StartDraft();

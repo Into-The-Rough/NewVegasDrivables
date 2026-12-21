@@ -45,18 +45,43 @@ static float PartThrottleDistance(const Parameters& p, float grip, float pedal, 
 	return distance;
 }
 
+static float BoostedClutchSlip(const Parameters& p, float grip)
+{
+	State state;
+	Reset(state, p);
+	FrameInput input;
+	input.dt = 1.0f / 75;
+	input.integrate = input.drivetrain = input.engineOn = input.positivePowerAllowed = true;
+	input.throttle = 1;
+	input.boost = true;
+	input.driveDirection = 1;
+	input.normalAcceleration = 9.81f;
+	input.motorcycleTractionControl = p.motorcycle ? 1.0f : 0;
+	SetSupport(input, p, grip);
+	float slipping = 0;
+	for (int frame = 0; frame < 14 * 75; frame++) {
+		input.loadTargetLong = state.contactAccelerationLong;
+		assert(StepPatchFrame(state, p, input).valid);
+		state.forward += input.observedAccelerationLong * input.dt;
+		if (state.clutch > 0.95f && std::fabs(state.clutchSlipRPM) > 300) slipping += input.dt;
+	}
+	return slipping;
+}
+
 static void CheckFlywheel(Drivables::Config config)
 {
 	auto tuned = Drivables::BuildDynamicsParameters(config);
-	assert(config.engineInertia > 0 && tuned.engineInertia == config.engineInertia);
-	config.engineInertia = 0;
-	auto original = Drivables::BuildDynamicsParameters(config);
-	assert(tuned.engineTorque == original.engineTorque && original.engineTorque == config.engineTorque);
-	assert(std::fabs(original.engineInertia - (0.32f + original.engineTorque * 0.0002f)) < 0.0001f);
+	float carFlywheel = 0.32f + tuned.engineTorque * 0.0002f;
+	assert(!config.engineInertia && tuned.engineTorque == config.engineTorque);
+	assert(std::fabs(tuned.engineInertia - kFlywheelSeconds * 2.0f * tuned.engineTorque / RPMToOmega(tuned.engineMaxRPM)) < 0.0001f);
+	assert(tuned.engineInertia < carFlywheel * 0.5f);
 	for (float invalid : {std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN(), -1.0f}) {
 		config.engineInertia = invalid;
-		assert(Drivables::BuildDynamicsParameters(config).engineInertia == original.engineInertia);
+		assert(Drivables::BuildDynamicsParameters(config).engineInertia == tuned.engineInertia);
 	}
+	config.engineInertia = carFlywheel;
+	auto original = Drivables::BuildDynamicsParameters(config);
+	assert(original.engineInertia == carFlywheel && original.engineTorque == tuned.engineTorque);
 	float grip = config.gripHard;
 	bool measured = config.supportRide && config.havokDrive && !config.nativeTyreCollision;
 	auto before = RunDrive(original, grip, false, 0, 90, measured);
@@ -66,9 +91,17 @@ static void CheckFlywheel(Drivables::Config config)
 	assert(after.longestUpshift < before.longestUpshift * 0.90f);
 	assert(std::fabs(after.speed / before.speed - 1) < 0.005f);
 	assert(before.timeTo60Mph > 0 && after.timeTo60Mph > 0);
-	assert(std::fabs(after.timeTo60Mph - before.timeTo60Mph) < 0.65f);
+	assert(after.timeTo60Mph < before.timeTo60Mph);
 	std::cout << tuned.engineTorque << " Nm, 0-60 mph " << before.timeTo60Mph << " -> " << after.timeTo60Mph
 			  << " s, longest upshift " << before.longestUpshift << " -> " << after.longestUpshift << " s\n";
+	if (config.boostOn) {
+		auto rated = tuned;
+		rated.clutchCapacity = tuned.engineTorque * kClutchRated;
+		assert(tuned.clutchCapacity == tuned.engineTorque * tuned.boostTorque * kClutchBoosted);
+		assert(BoostedClutchSlip(tuned, grip) < 1.5f && BoostedClutchSlip(rated, grip) > 4.0f);
+	} else {
+		assert(tuned.clutchCapacity == tuned.engineTorque * kClutchRated);
+	}
 	auto climb = RunDrive(tuned, grip, false, 0.2618f, 20, measured);
 	auto prior = RunDrive(original, grip, false, 0.2618f, 20, measured);
 	assert(!climb.bad && !prior.bad && climb.distance > prior.distance * 0.98f);

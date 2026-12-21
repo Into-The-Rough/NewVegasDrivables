@@ -1,5 +1,9 @@
 #include "../dynamics/DynamicsCore.h"
 #include "../src/EngineCalibration.h"
+#ifdef FLEET_PRODUCTION_CONFIG
+#include "../drivables/ConfigDocument.h"
+#include "../drivables/ProfileConfig.h"
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -34,6 +38,10 @@ struct RunResult
 	float limiterFraction = 0;
 	float cruiseLimiterFraction = 0;
 	float longestUpshift = 0;
+	float lockedClutchSlip = 0;
+	float minLimiterEngineTorque = 0;
+	float minLimiterAxleTorque = 0;
+	std::uint32_t limiterActiveFrames = 0;
 	std::uint32_t gear = 1;
 	std::uint32_t shifts = 0;
 	std::uint32_t bad = 0;
@@ -70,6 +78,8 @@ struct MotorcycleTurnResult
 	float peakLean = 0;
 	float peakLeanRate = 0;
 	float minThrottleScale = 1.0f;
+	float minLimiterEngineTorque = 0;
+	std::uint32_t limiterActiveFrames = 0;
 	std::uint32_t bad = 0;
 };
 
@@ -268,11 +278,14 @@ static Parameters BuildParameters(const Profile& profile, bool qualifiedForms = 
 								: (p.bicycle ? 180.0f : heavy ? 4000.0f
 															  : 1000.0f);
 	p.engineTorque = Clamp(p.engineTorque, minimumTorque, maximumTorque);
-	FitEngine(p, pedal, Number(profile, "fEngineInertia"));
+	bool tyreDriven = !Integer(profile, "bHopper") && !Integer(profile, "bHoverBike")
+		&& !Integer(profile, "bBoat") && !Integer(profile, "bFixedWing");
+	FitEngine(p, pedal, Number(profile, "fEngineInertia"), tyreDriven);
 	p.shiftClutchTorque = Number(profile, "fShiftClutchTorque", p.shiftClutchTorque);
 	float power = Number(profile, "fPower", 1.0f);
 	float boost = power > 0.01f ? Number(profile, "fBoostPower", power) / power : 1.5f;
 	p.boostTorque = Clamp(boost, 1.0f, 2.0f);
+	FitClutch(p, Integer(profile, "bBoost") != 0);
 	p.brakeTorque = Number(profile, "fBrakeTorque");
 	if (p.brakeTorque <= 0)
 		p.brakeTorque = p.mass * 9.81f * 0.95f * p.wheelRadiusR;
@@ -357,6 +370,15 @@ static RunResult RunDrive(const Parameters& p, float friction, bool boost, float
 			if (state.clutch > 0.9f && std::fabs(rpm - coupled) < 150.0f) settling = -1;
 			else settling += input.dt;
 			result.longestUpshift = std::max(result.longestUpshift, settling);
+		}
+		if (state.clutch > 0.95f && std::fabs(state.clutchSlipRPM) > 300.0f)
+			result.lockedClutchSlip += input.dt;
+		if (input.throttle > 0.05f && !state.limiterActive && state.shiftTimer <= 0
+			&& !state.revMatching && state.clutch > 0.5f
+			&& (state.carTractionScale < 0.999f || state.motorcycleThrottleScale < 0.999f)) {
+			result.limiterActiveFrames++;
+			result.minLimiterEngineTorque = std::min(result.minLimiterEngineTorque, state.engineOutputTorque);
+			result.minLimiterAxleTorque = std::min(result.minLimiterAxleTorque, state.axleTorque);
 		}
 		for (int wheel = 0; wheel < kPatchCount; wheel++) {
 			result.maxSlip = std::max(result.maxSlip, std::fabs(state.patch[wheel].slipRatio));
@@ -522,6 +544,9 @@ static SkateboardTurnResult RunSkateboardTurn(const Profile& profile,
 	input.engineOn = true;
 	input.throttle = 0;
 	SetSupport(input, p, friction);
+	MotorcycleControlPreset riderPreset = ResolveMotorcycleControlPreset(
+		Integer(profile, "iHandlingPreset", kHandlingBalanced), p.motorcycle);
+	input.motorcycleHandlingPreset = Integer(profile, "iHandlingPreset", kHandlingBalanced);
 	float steerDegrees = 0;
 	SkateboardTurnResult result;
 	for (int frame = 0; frame < 225; frame++) {
@@ -536,15 +561,22 @@ static SkateboardTurnResult RunSkateboardTurn(const Profile& profile,
 			p.frontDistance + p.rearDistance, envelope.lateralG,
 			Number(profile, "SteerMax", 24.0f), Number(profile, "SteerMin", 4.0f));
 		float demand = frame < 23 ? 1.0f : 0;
-		steerDegrees = AdvanceDigitalSteering(steerDegrees, demand,
-			Number(profile, "fRackInputRate", 56.05f) * envelope.inputRateScale,
-			Number(profile, "fRackCenterRate", 64.90f), input.dt, limit);
-		steerDegrees = Clamp(steerDegrees, -limit, limit);
-		input.steering = steerDegrees * 0.0174532925f;
+		if (BalanceSteeringEnabled(p)) {
+			input.steering = MotorcycleLowSpeedSteering(demand, riderPreset);
+			input.motorcycleRiderCommand = ShapeMotorcycleRiderIntent(demand, riderPreset);
+			input.motorcycleLateralG = envelope.lateralG;
+		} else {
+			steerDegrees = AdvanceDigitalSteering(steerDegrees, demand,
+				Number(profile, "fRackInputRate", 56.05f) * envelope.inputRateScale,
+				Number(profile, "fRackCenterRate", 64.90f), input.dt, limit);
+			steerDegrees = Clamp(steerDegrees, -limit, limit);
+			input.steering = steerDegrees * 0.0174532925f;
+		}
 		input.loadTargetLong = state.contactAccelerationLong;
 		input.loadTargetLat = state.contactAccelerationLat;
 		if (!StepFrame(state, p, input)) result.bad++;
-		result.peakSteer = std::max(result.peakSteer, std::fabs(steerDegrees));
+		result.peakSteer = std::max(result.peakSteer,
+			BalanceSteeringEnabled(p) ? std::fabs(state.patch[0].steer) * 57.2957795f : std::fabs(steerDegrees));
 		result.peakLeft = std::max(result.peakLeft, std::fabs(state.left));
 		if (frame == 22) result.yawAtRelease = std::fabs(state.yawRate);
 		if (frame >= 23)
@@ -613,6 +645,11 @@ static MotorcycleTurnResult RunMotorcycleTurn(const Profile& profile,
 		result.peakLeanRate = std::max(result.peakLeanRate, std::fabs(state.leanRate));
 		result.minThrottleScale = std::min(result.minThrottleScale,
 			state.motorcycleThrottleScale);
+		if (powered && input.throttle > 0.05f && !state.limiterActive && state.shiftTimer <= 0
+			&& !state.revMatching && state.clutch > 0.5f && state.motorcycleThrottleScale < 0.999f) {
+			result.limiterActiveFrames++;
+			result.minLimiterEngineTorque = std::min(result.minLimiterEngineTorque, state.engineOutputTorque);
+		}
 		if (frame == 119) result.yawAtRelease = std::fabs(state.yawRate);
 		if (frame >= 120)
 			result.peakYawAfterRelease = std::max(result.peakYawAfterRelease,
@@ -703,26 +740,106 @@ static MotorcycleSensitivityResult RunMotorcycleSensitivity(const Profile& profi
 	return result;
 }
 
+#ifdef FLEET_PRODUCTION_CONFIG
+void Log(const char*, ...) {}
+#endif
+
 int main(int argc, char** argv)
 {
 	const char* path = argc > 1 ? argv[1] : "config/NewVegasDrivables.ini";
 	std::vector<Profile> profiles = ReadProfiles(path);
 	if (profiles.size() < 16) return 2;
+#ifdef FLEET_PRODUCTION_CONFIG
+	std::ifstream configInput(path);
+	Drivables::ConfigSource configSource;
+	Drivables::ConfigDocument document = configSource.Read(configInput);
+	if (document.unknown || document.invalid) {
+		std::cerr << "config parse errors unknown/invalid " << document.unknown << '/' << document.invalid << " FAIL\n";
+		return 2;
+	}
+	Drivables::Config globalConfig;
+	document.ApplyGlobals(globalConfig);
+	std::map<std::string, Drivables::Config> loadedConfigs;
+	for (const auto& raw : document.rawVehicles) {
+		Drivables::Config authored = document.AuthoredProfile(raw, globalConfig);
+		loadedConfigs[raw.section] = Drivables::FinishLoadedProfile(raw.section.c_str(), authored);
+	}
+	auto buildProduction = [&](const Profile& profile) {
+		return Drivables::BuildDynamicsParameters(loadedConfigs.at(profile.section));
+	};
+#else
 	float gripScale = Clamp(ReadSectionNumber(path, "Handling", "fLateralGripScale", 1.0f), 0.5f, 1.5f);
+	auto buildProduction = [&](const Profile& profile) {
+		Parameters p = BuildParameters(profile);
+		p.lateralGripScale = gripScale;
+		return p;
+	};
+#endif
 	bool pass = true;
 	std::cout << "section\tname\tmass\tgears\ttop_target\ttop_measured\ttarget_rpm\tfinal_rpm\tmax_rpm\tcruise_limiter\tshifts\ttorque\tbrake\taero_drag\tlaunch\tboost\thill17\tbrake_from\tbrake_s\tbrake_m\tturn_g\tturn_exit\tlimit_turn_g\tlimit_turn_exit\tmax_slip\tmax_util\tspring_hz\tfuel_min\tbad\n";
 	for (const Profile& profile : profiles) {
 		if (Integer(profile, "bLivingMount") || Integer(profile, "bIndustrialMachine")
 			|| Integer(profile, "bTrailer") || Integer(profile, "bFixedWing")
-			|| Integer(profile, "bBoat") || Integer(profile, "bHoverBike")) continue;
-		Parameters p = BuildParameters(profile);
+			|| Integer(profile, "bBoat")) continue;
+		if (Integer(profile, "bHoverBike")) {
+			if (Integer(profile, "bBoost")) {
+				Parameters hp = buildProduction(profile);
+				float friction = Number(profile, "fGripHard", 1.0f);
+				RunResult boosted = RunDrive(hp, friction, true, 0, 14.0f);
+				if (boosted.lockedClutchSlip >= 1.5f) {
+					std::cerr << profile.section << " boosted clutch slip " << boosted.lockedClutchSlip << "s FAIL\n";
+					pass = false;
+				}
+				if (boosted.minLimiterEngineTorque < -0.1f || boosted.minLimiterAxleTorque < -1.0f) {
+					std::cerr << profile.section << " boosted limiter braking "
+							  << boosted.minLimiterEngineTorque << '/' << boosted.minLimiterAxleTorque << " FAIL\n";
+					pass = false;
+				}
+			}
+			continue;
+		}
+		Parameters p = buildProduction(profile);
 		bool humanPowered = Integer(profile, "bHumanPowered") != 0
 			|| (Integer(profile, "bBicycle") != 0
 				&& Integer(profile, "bMotorcycle") == 0);
-		p.lateralGripScale = gripScale;
 		float friction = Number(profile, "fGripHard", 1.0f);
 		RunResult launch = RunDrive(p, friction, false, 0);
 		RunResult boost = RunDrive(p, friction, true, 0);
+		bool hasBoost = Integer(profile, "bBoost") != 0;
+		RunResult boostLock = hasBoost && !humanPowered ? RunDrive(p, friction, true, 0, 14.0f) : boost;
+		bool clutchLockPass = humanPowered || (launch.lockedClutchSlip < 1.5f && (!hasBoost || boostLock.lockedClutchSlip < 1.5f));
+		if (!clutchLockPass)
+			std::cerr << profile.section << " clutch slip launch/boost "
+					  << launch.lockedClutchSlip << '/' << boostLock.lockedClutchSlip << "s FAIL\n";
+		bool limiterSignPass = launch.minLimiterEngineTorque >= -0.1f
+			&& launch.minLimiterAxleTorque >= -1.0f
+			&& (!hasBoost || (boostLock.minLimiterEngineTorque >= -0.1f && boostLock.minLimiterAxleTorque >= -1.0f));
+		if (!limiterSignPass)
+			std::cerr << profile.section << " limiter braking launch/boost "
+					  << launch.minLimiterEngineTorque << '/' << launch.minLimiterAxleTorque
+					  << ' ' << boostLock.minLimiterEngineTorque << '/' << boostLock.minLimiterAxleTorque << " FAIL\n";
+		if (p.tractionControl) {
+			RunResult wetLaunch = RunDrive(p, 0.35f, false, 0, 6.0f);
+			if (wetLaunch.limiterActiveFrames == 0 || wetLaunch.minLimiterEngineTorque < -0.1f
+				|| wetLaunch.minLimiterAxleTorque < -1.0f) {
+				limiterSignPass = false;
+				std::cerr << profile.section << " wet traction limiter frames " << wetLaunch.limiterActiveFrames
+						  << " torque " << wetLaunch.minLimiterEngineTorque << '/' << wetLaunch.minLimiterAxleTorque << " FAIL\n";
+			}
+		}
+		if (p.motorcycle) {
+			MotorcycleTurnResult dryCorner = RunMotorcycleTurn(profile, p, friction, true);
+			MotorcycleTurnResult wetCorner = RunMotorcycleTurn(profile, p, 0.55f, true, 12.0f);
+			//axle torque can dip negative during yaw-recovery acceleration even with positive engine torque
+			if (dryCorner.limiterActiveFrames == 0 || wetCorner.limiterActiveFrames == 0
+				|| dryCorner.minLimiterEngineTorque < -0.1f || wetCorner.minLimiterEngineTorque < -0.1f) {
+				limiterSignPass = false;
+				std::cerr << profile.section << " limiter braking dry/wet frames "
+						  << dryCorner.limiterActiveFrames << '/' << wetCorner.limiterActiveFrames
+						  << " engine " << dryCorner.minLimiterEngineTorque << '/' << wetCorner.minLimiterEngineTorque
+						  << " FAIL\n";
+			}
+		}
 		bool measured = Integer(profile, "bSupportRide") && Integer(profile, "bHavokDrive") && !Integer(profile, "bNativeTyreCollision");
 		RunResult hill = RunDrive(p, friction, false, .30f, 10, measured);
 		bool hillPass = humanPowered || hill.speed > 0;
@@ -773,12 +890,11 @@ int main(int argc, char** argv)
 		bool skateboardPass = true;
 		if (profile.section == "Vehicle6") {
 			skateboard = RunSkateboardTurn(profile, p, friction);
-			//agile yaw is intended, the lower bound keeps the old
-			//barge feel from regressing back in, stability still means no residual spin
+			//deck carve builds lean-driven yaw across the tap and straightens cleanly after release
 			skateboardPass = skateboard.bad == 0
-				&& skateboard.yawAtRelease > 0.020f
-				&& skateboard.yawAtRelease < 0.100f
-				&& skateboard.peakYawAfterRelease < 0.120f
+				&& skateboard.yawAtRelease > 0.10f
+				&& skateboard.yawAtRelease < 0.50f
+				&& skateboard.peakYawAfterRelease < 0.60f
 				&& skateboard.finalYaw < 0.001f
 				&& measuredTop.speed > 7.30f && measuredTop.speed < 7.60f;
 			std::cerr << "Skateboard turn steer " << skateboard.peakSteer
@@ -914,7 +1030,7 @@ int main(int argc, char** argv)
 			|| !std::isfinite(turn.peakG) || !std::isfinite(limitTurn.peakG)
 			|| launch.speed <= 0 || !hillPass
 			|| !chairPass || !skateboardPass || !bicyclePass || !motorcyclePass
-			|| !drivetrainPass || !directDrivePass)
+			|| !drivetrainPass || !directDrivePass || !clutchLockPass || !limiterSignPass)
 			pass = false;
 		std::cout << profile.section << '\t' << Name(profile.section) << '\t'
 			<< std::fixed << std::setprecision(2)

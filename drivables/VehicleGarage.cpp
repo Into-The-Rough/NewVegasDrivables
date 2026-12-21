@@ -41,7 +41,7 @@ namespace Drivables::VehicleGarage {
 	constexpr uint32_t kCreatedModIndex = 0xFF;
 	static Entry s_entries[kCapacity], s_beforeLoad[kCapacity];
 	static uint32_t s_count = 0, s_beforeCount = 0, s_cursor = 0, s_epoch = 0, s_revision = 0;
-	static bool s_busy = false, s_loading = false;
+	static bool s_busy = false, s_loading = false, s_autoStore = false;
 	static float s_poll = 0;
 	static HorseOwnershipPolicy::LoadState s_load;
 
@@ -93,6 +93,13 @@ namespace Drivables::VehicleGarage {
 	static bool Wrecked(const Entry& entry, TESObjectREFR* ref)
 	{
 		return VehicleWrecked(entry.row.id) || (entry.row.status == Status::World && entry.seen && ref->GetDisabled() && OneBody::ProfileFormForRef(ref) && !OneBody::IsHull(entry.row.id));
+	}
+
+	void Configure(bool autoStore)
+	{
+		s_autoStore = autoStore;
+		if (!s_autoStore)
+			for (uint32_t i = 0; i < s_count; ++i) s_entries[i].detached = false;
 	}
 
 	bool Track(uint32_t refID)
@@ -446,7 +453,7 @@ namespace Drivables::VehicleGarage {
 			TESForm* form = entry.cell ? LookupForm(entry.cell) : nullptr;
 			cell = form && form->typeID == kFormType_TESObjectCELL ? static_cast<TESObjectCELL*>(form) : nullptr;
 		}
-		if (InUse(entry.row.id)) {
+		if (!s_autoStore || InUse(entry.row.id)) {
 			s_entries[slot].detached = false;
 			return;
 		}

@@ -3551,15 +3551,20 @@ namespace DrivingDynamics
 		float forceLimit = rear.capacity * std::sqrt(1.0f - lateralUse * lateralUse);
 		float ratio = std::fabs(TransmissionRatio(state, p));
 		float radius = p.wheelRadiusR > 0.05f ? p.wheelRadiusR : 0.05f;
-		float engineTorque = p.engineTorque * TorqueCurve(p, state.engineOmega);
+		float engineTorque = p.engineTorque * TorqueCurve(p, state.engineOmega) * Clamp(input.throttle, 0, 1);
 		if (input.boost) engineTorque *= p.boostTorque;
-		float requestedForce = engineTorque * ratio * p.drivelineEfficiency
-			* Clamp(input.throttle, 0, 1) / radius;
-		if (requestedForce <= forceLimit || requestedForce <= 1.0f)
-			return accelerationReserve;
-		float scale = Clamp(forceLimit / requestedForce, 0.10f, 1.0f);
-		scale = 1.0f + (scale - 1.0f) * effectiveControl;
-		return scale < accelerationReserve ? scale : accelerationReserve;
+		float friction = EngineFrictionTorque(p, OmegaToRPM(state.engineOmega));
+		//below this share of the pedal the engine brakes the rear tyre
+		float neutral = engineTorque > 1.0f ? Clamp(friction / engineTorque, 0, 1) : 1.0f;
+		float drive = ratio * p.drivelineEfficiency / radius;
+		float requestedForce = (engineTorque - friction) * drive;
+		float scale = accelerationReserve;
+		if (requestedForce > forceLimit && requestedForce > 1.0f) {
+			float limited = Clamp((forceLimit / drive + friction) / engineTorque, neutral, 1.0f);
+			limited = 1.0f + (limited - 1.0f) * effectiveControl;
+			if (limited < scale) scale = limited;
+		}
+		return scale > neutral ? scale : neutral;
 	}
 
 #include "ParkingConstraint.inl"

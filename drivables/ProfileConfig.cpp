@@ -180,7 +180,7 @@ namespace Drivables
 		VehicleTorqueLimits torqueLimits = GetVehicleTorqueLimits(config);
 		if (p.engineTorque < torqueLimits.minimum) p.engineTorque = torqueLimits.minimum;
 		else if (p.engineTorque > torqueLimits.maximum) p.engineTorque = torqueLimits.maximum;
-		DrivingDynamics::FitEngine(p, pedalBike, config.engineInertia);
+		DrivingDynamics::FitEngine(p, pedalBike, config.engineInertia, UsesTyreContact(config));
 		p.clutchEngage = config.clutchEngage;
 		p.shiftClutchTorque = config.shiftClutchTorque;
 		p.shiftClutchRelease = config.shiftClutchRelease;
@@ -189,6 +189,7 @@ namespace Drivables
 		p.boostTorque = config.power > 0.01f ? config.boostPower / config.power : 1.5f;
 		if (p.boostTorque < 1.0f) p.boostTorque = 1.0f;
 		else if (p.boostTorque > 2.0f) p.boostTorque = 2.0f;
+		DrivingDynamics::FitClutch(p, config.boostOn != 0);
 		p.brakeTorque = config.brakeTorque > 0 ? config.brakeTorque
 			: p.mass * 9.81f * 0.95f * p.wheelRadiusR;
 		//at a share of one the handbrake locks the rear axle under its static load at peak grip

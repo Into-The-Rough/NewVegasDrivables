@@ -151,7 +151,7 @@ static void ExerciseShop()
 	Load(&saved, saved.version, saved.bytes.size());
 	assert(Owned(1, "cannon") && Owned(1, "@bell") && !Salvage(1));
 	repair = 0;
-	scale = "10";
+	KitShop::ApplyConfig(10, false);
 	Open(1);
 	Apply();
 	assert(Price("cannon").caps == kMaxPrice);
@@ -187,7 +187,7 @@ static void ExerciseShop()
 	assert(!crusher::payout.caps && !crusher::payout.scrap);
 	assert(!Owned(1, "cannon") && !Salvage(1));
 	driven = 3;
-	freeMode = 1;
+	KitShop::ApplyConfig(10, true);
 	Open(3);
 	Apply();
 	FitHorn(1);
@@ -195,11 +195,10 @@ static void ExerciseShop()
 	finish();
 	assert(Horn(3) && Owned(3, "@bell") && !Salvage(3) && !caps);
 	assert(!Price("cannon").caps && !Price("cannon").repair && !Price("cannon").scrap);
-	freeMode = 0;
+	KitShop::ApplyConfig(10, false);
 	driven = 1;
 	Close();
-	scale = "nan";
-	KitShop::Configure("");
+	KitShop::ApplyConfig(NAN, false);
 	assert(Price("plate").caps == 250);
 	Reset();
 	for (unsigned i = 2; i <= kCars + 1; ++i) SetParts(i, "plate");

@@ -62,13 +62,26 @@ namespace VehicleAudio {
 namespace VehicleImpact {void SetLogger(void(*)(const char*)){}void LoadImpactConfig(const char*){}}
 namespace Drivables {
 std::string input;
-static unsigned debugSetting=~0u,traceSetting=~0u;
+static unsigned debugSetting=~0u,traceSetting=~0u,freeCustomSetting=~0u;
+static const char* kitPriceSetting=nullptr;
 namespace CameraLookDiagnostics {bool traced=false;unsigned calls=0;void SetEnabled(bool enabled){traced=enabled;++calls;}}
 unsigned GetPrivateProfileIntA(const char* section,const char* key,unsigned fallback,const char* path){
+ if(!strcmp(section,"DEFAULT")){
+  assert(!strcmp(key,"bFreeCustomisation"));
+  assert(std::string(path)=="D:\\Game\\Data\\config\\NewVegasDrivablesKits.ini");
+  return freeCustomSetting==~0u ? fallback : freeCustomSetting;
+ }
  assert(!strcmp(section,"Debug")&&(!strcmp(key,"bSpawnDebug")||!strcmp(key,"bCameraLookTrace")));
  assert(std::string(path)=="D:\\Game\\Data\\config\\NewVegasDrivables_debug.ini");
  if(!strcmp(key,"bCameraLookTrace")){assert(fallback==0);return traceSetting==~0u ? fallback : traceSetting;}
  return debugSetting==~0u ? fallback : debugSetting;
+}
+unsigned GetPrivateProfileStringA(const char* section,const char* key,const char* fallback,char* out,unsigned size,const char* path){
+ assert(!strcmp(section,"DEFAULT")&&!strcmp(key,"fPriceMultiplier"));
+ assert(std::string(path)=="D:\\Game\\Data\\config\\NewVegasDrivablesKits.ini");
+ const char* value=kitPriceSetting ? kitPriceSetting : fallback;
+ std::snprintf(out,size,"%s",value ? value : "");
+ return (unsigned)std::strlen(out);
 }
 struct InputFile:std::istringstream{InputFile(const char*):std::istringstream(input){}bool is_open()const{return true;}};
 constexpr unsigned MAX_PATH=260,kMaxAiSessions=8;

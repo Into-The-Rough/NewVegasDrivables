@@ -5,7 +5,6 @@
 #include "RideApi.h"
 #include "Log.h"
 #include <cmath>
-#include <cstdlib>
 #include <cstring>
 
 namespace Drivables::KitShop {
@@ -13,14 +12,10 @@ namespace Drivables::KitShop {
 	static float s_scale = 1;
 	static bool s_free = false;
 
-	void Configure(const char* path)
+	void ApplyConfig(float scale, bool free)
 	{
-		char text[32];
-		GetPrivateProfileStringA("DEFAULT", "fPriceMultiplier", "1", text, sizeof(text), path);
-		char* end = nullptr;
-		float scale = strtof(text, &end);
-		s_scale = !*end && scale >= 0.1f && scale <= 10 ? scale : 1;
-		s_free = GetPrivateProfileIntA("DEFAULT", "bFreeCustomisation", 0, path) == 1;
+		s_scale = scale >= 0.1f && scale <= 10 ? scale : 1;
+		s_free = free;
 	}
 
 	static Cost BasePrice(const char* key)

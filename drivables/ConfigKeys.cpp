@@ -300,6 +300,21 @@ namespace Drivables
 			c.jerrycanValue = value;
 			return true;
 		}
+		if (!vehicleSection && (key == "bAutoStoreParked" || key == "bFreeDelivery" || key == "bFreeCustomisation")) {
+			UInt32 value;
+			if (!ParseConfigUInt(val, 0, value) || value > 1) return false;
+			if (key == "bAutoStoreParked") c.autoStoreParked = value != 0;
+			else if (key == "bFreeDelivery") c.freeDelivery = value != 0;
+			else c.freeCustomisation = value != 0;
+			return true;
+		}
+		if (!vehicleSection && (key == "fDeliveryFeeMultiplier" || key == "fPriceMultiplier")) {
+			float value;
+			if (!ParseConfigFloat(val, value) || value < 0.1f || value > 10.0f) return false;
+			if (key == "fDeliveryFeeMultiplier") c.deliveryFeeMultiplier = value;
+			else c.kitPriceMultiplier = value;
+			return true;
+		}
 		if (!vehicleSection && key == "fHorseAffinityVolume") {
 			float value;
 			if (!ParseConfigFloat(val, value) || value < 0 || value > 1) return false;

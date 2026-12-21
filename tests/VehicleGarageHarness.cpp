@@ -489,6 +489,29 @@ int main()
 	assert(!assignments && !VehicleAccess::IsRetained(10));
 	reset();
 	own();
+	//by default parked vehicles stay in the world when their cell unloads
+	detach();
+	assert(!disables && !car.disabled && !VehicleGarage::IsStored(10) && !VehicleGarage::Parked(10));
+	cell.loadingStage = TESObjectCELL::kState_Attached;
+	car.node = true;
+	car.parentCell = &cell;
+	tick();
+	assert(!disables && !car.disabled && VehicleGarage::Parked(10));
+	//opt-in auto-store disables after two unloaded polls and toggling it off clears any pending detach
+	VehicleGarage::Configure(true);
+	cell.loadingStage = TESObjectCELL::kState_NotLoaded;
+	car.node = false;
+	car.parentCell = nullptr;
+	tick();
+	assert(!disables);
+	VehicleGarage::Configure(false);
+	VehicleGarage::Configure(true);
+	tick();
+	assert(!disables);
+	tick();
+	assert(disables == 1 && VehicleGarage::IsStored(10) && car.disabled && !VehicleGarage::Parked(10));
+	reset();
+	own();
 	car.node = false;
 	tick();
 	tick();

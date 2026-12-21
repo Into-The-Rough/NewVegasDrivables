@@ -17,7 +17,7 @@ namespace Drivables::KitShop {
 		void Add(const char* key, Cost price);
 	};
 
-	void Configure(const char* path);
+	void ApplyConfig(float scale, bool free);
 	Cost Price(const char* key);
 	Cost Balance();
 	const char* Shortage(Cost need, Cost have);

@@ -1,5 +1,6 @@
 #include "nvse/GameAPI.h"
 #include "nvse/GameObjects.h"
+#include "nvse/GameEffects.h"
 #include "nvse/nvse/SafeWrite.h"
 #include "VehicleHooks.h"
 #include "VehicleProfiles.h"
@@ -36,6 +37,7 @@ namespace Drivables::VehicleHooks
 	static ActorLoad3DFn s_originalCreatureLoad3D = nullptr;
 	static ActorGetAnimationFn s_originalCreatureGetAnimation = nullptr;
 	static CreatureMagicTargetFn s_originalCreatureMagicTarget = nullptr;
+	static UInt32 s_mainThreadId = 0;
 	static VATSLoSFn s_originalVATSLoS = nullptr;
 	static UInt32 s_hookBackups[4] = {};
 	static ActivationHook s_activateHook = nullptr;
@@ -112,20 +114,30 @@ namespace Drivables::VehicleHooks
 	static bool __fastcall CreatureMagicTargetHook(MagicTarget* target, void*, MagicCaster* caster,
 		MagicItem* magicItem, ActiveEffect* activeEffect, bool arg4)
 	{
-		//this is the actor+0x94 magic-target subobject; its +4 virtual subtracts 0x94
-		Actor* actor = target ? target->GetActor() : nullptr;
-		if (actor && IsRegisteredVehicleActor(actor)) {
+		auto original = s_originalCreatureMagicTarget;
+		if (!original || !target || !activeEffect) return false;
+
+		//targetself reads the current spell again after the effect captured it
+		if (!magicItem) magicItem = activeEffect->magicItem;
+		if (!magicItem) return false;
+
+		Actor* actor = target->GetActor();
+		if (actor && GetCurrentThreadId() != s_mainThreadId) {
+			if (IsWorkerVehicleBase(actor->baseForm)) return false;
+		} else if (actor && IsRegisteredVehicleActor(actor)) {
+			constexpr UInt32 kMaxBlockedLogs = 16;
 			static UInt32 blockedLogs = 0;
-			if (blockedLogs < 16)
-				Log("status: blocked type %u on vehicle %08X", magicItem ? magicItem->GetType() : 0xFFFFFFFF, actor->refID);
-			else if (blockedLogs == 16)
+			if (blockedLogs < kMaxBlockedLogs) {
+				++blockedLogs;
+				UInt32 refID = actor->refID;
+				Log("status: blocked type %u on vehicle %08X", magicItem->GetType(), refID);
+			} else if (blockedLogs == kMaxBlockedLogs) {
+				++blockedLogs;
 				Log("status: further effect blocks suppressed");
-			if (blockedLogs <= 16) blockedLogs++;
+			}
 			return false;
 		}
-		return s_originalCreatureMagicTarget
-			? s_originalCreatureMagicTarget(target, caster, magicItem, activeEffect, arg4)
-			: false;
+		return original(target, caster, magicItem, activeEffect, arg4);
 	}
 
 	static bool __fastcall VATSLoSHook(Actor* pc, void*, UInt32 a1, TESObjectREFR* target, UInt32 a3, void* segView, UInt32 a5)
@@ -248,6 +260,7 @@ namespace Drivables::VehicleHooks
 				(UInt32)s_originalCreatureGetAnimation);
 		}
 		else Log("vehicle animdata guard slot invalid, skipped");
+		s_mainThreadId = GetCurrentThreadId();
 		s_originalCreatureMagicTarget = (CreatureMagicTargetFn)*(UInt32*)kAddr_CreatureMagicTargetSlot;
 		if (s_originalCreatureMagicTarget
 			&& s_originalCreatureMagicTarget != (CreatureMagicTargetFn)CreatureMagicTargetHook) {

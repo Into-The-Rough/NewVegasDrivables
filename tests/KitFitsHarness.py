@@ -148,8 +148,7 @@ reference = (root / "drivables/VehicleReference.h").read_text()
 menu = (root / "drivables/KitPage.h").read_text()
 fixture += r"""
 #include "drivables/KitShop.h"
-static int caps, scrap, freeMode;
-static const char* scale = "1";
+static int caps, scrap;
 static unsigned world, driven = 1;
 static void (*onPayment)() = nullptr;
 static bool shortMetal;
@@ -175,10 +174,6 @@ namespace Drivables::VehicleAccess {
     unsigned StolenFrom(unsigned) { return stolenCar ? 8 : 0; }
 }
 constexpr unsigned kAVCode_Repair = 1;
-unsigned GetPrivateProfileIntA(const char*, const char*, unsigned, const char*) { return freeMode; }
-void GetPrivateProfileStringA(const char*, const char*, const char*, char* buf, size_t n, const char*) {
-    snprintf(buf, n, "%s", scale);
-}
 template<size_t N> void strcpy_s(char (&out)[N], const char* text) { assert(strlen(text) < N); memcpy(out, text, strlen(text) + 1); }
 template<size_t N> void strcat_s(char (&out)[N], const char* text) { strcat_s(out, N, text); }
 #define strtok_s strtok_r
@@ -189,6 +184,7 @@ fixture += payment[payment.index('namespace Drivables'):]
 fixture += shop[shop.index('namespace Drivables'):]
 garage = (root / "drivables/GarageManage.cpp").read_text()
 garage_caps = re.search(r"constexpr\s+UInt32\s+kCaps\s*=[^;]+;", garage)[0]
+garage_fees = re.search(r"static\s+float\s+s_feeScale\s*=[^;]+;\s*static\s+bool\s+s_freeDelivery\s*=[^;]+;", garage)[0]
 mounts = (root / "drivables/HorseOwnership.cpp").read_text()
 fixture += r'''
 namespace Drivables {
@@ -208,7 +204,7 @@ namespace Drivables {
         }
     }
     namespace GarageManage {
-''' + garage_caps + function(garage, "DeliveryFee") + function(garage, "Deliver") + r'''
+''' + garage_caps + '\n' + garage_fees + '\n' + function(garage, "Configure") + function(garage, "ScaleFee") + function(garage, "DeliveryFee") + function(garage, "Deliver") + r'''
     }
     namespace HorseOwnership {
         using Actor = TESObjectREFR;
@@ -251,6 +247,14 @@ static void ExercisePayments()
     onPayment = nullptr;
     parked = false;
     assert(Deliver(1001,1,500,&failure)==1 && caps==2500 && delivered==2);
+    Configure(0.5f, false);
+    assert(DeliveryFee(1001) == 250);
+    assert(Deliver(1001,1,250,&failure)==1 && caps==2250 && delivered==3);
+    Configure(1.0f, true);
+    assert(DeliveryFee(1001) == 0);
+    assert(Deliver(1001,1,0,&failure)==1 && caps==2250 && delivered==4);
+    Configure(1.0f, false);
+    caps = 2500;
     assert(Deliver(1001,0,0,&failure)==42 && caps==2500);
     using HorseOwnership::PurchaseBrahmin;
     success = false;

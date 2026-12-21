@@ -8,6 +8,7 @@
 #include "VehicleGarage.h"
 #include "Log.h"
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -22,6 +23,8 @@ namespace Drivables::GarageManage {
 	static GarageManagePolicy::State s_state;
 	static uint32_t s_refID = 0, s_bonus = 0;
 	static uint32_t s_fee = 0, s_base = 0, s_balance = 0;
+	static float s_feeScale = 1.0f;
+	static bool s_freeDelivery = false;
 	static char s_name[64] = {};
 	static const char* s_sendRefusal = nullptr;
 	static const char* s_scrapRefusal = nullptr;
@@ -35,12 +38,24 @@ namespace Drivables::GarageManage {
 		return false;
 	}
 
+	void Configure(float scale, bool free)
+	{
+		s_feeScale = scale >= 0.1f && scale <= 10.0f ? scale : 1.0f;
+		s_freeDelivery = free;
+	}
+
+	static uint32_t ScaleFee(uint32_t fee)
+	{
+		return s_freeDelivery ? 0 : (uint32_t)std::lround(fee * s_feeScale);
+	}
+
 	static uint32_t DeliveryFee(uint32_t base)
 	{
 		auto* profile = ProfileForForm(base);
 		float mass = profile ? profile->mass : 1500;
-		return mass <= 500 ? 250 : mass <= 2000 ? 500
-												: 1000;
+		uint32_t fee = mass <= 500 ? 250 : mass <= 2000 ? 500
+														: 1000;
+		return ScaleFee(fee);
 	}
 
 	bool OfferDelivery(uint32_t ref, uint32_t base, const char* name, uint32_t approvedFee)
@@ -191,10 +206,13 @@ namespace Drivables::GarageManage {
 			if (s_bonus) sprintf_s(body + strlen(body), sizeof(body) - strlen(body), "\n\nFitted parts return %u caps.", s_bonus);
 		} else {
 			sprintf_s(title, "%.80s", s_name);
-			sprintf_s(body, "Storage is free. The boot goes with the car. Quest and essential captives can escape. Delivery costs 250 to 1000 caps.%s%s\n\n"
+			char delivery[64];
+			if (s_freeDelivery) strcpy_s(delivery, "Storage and delivery are free.");
+			else sprintf_s(delivery, "Storage is free. Delivery costs %u to %u caps.", ScaleFee(250), ScaleFee(1000));
+			sprintf_s(body, "%s The boot goes with the car. Quest and essential captives can escape.%s%s\n\n"
 							"Scrap frees quest and essential captives and deletes everything else.%s%s\n\n"
 							"Send all stores your parked rides. Rides in use stay where they are.",
-				s_sendRefusal ? " " : "", s_sendRefusal ? s_sendRefusal : "", s_scrapRefusal ? " " : "", s_scrapRefusal ? s_scrapRefusal : "");
+				delivery, s_sendRefusal ? " " : "", s_sendRefusal ? s_sendRefusal : "", s_scrapRefusal ? " " : "", s_scrapRefusal ? s_scrapRefusal : "");
 		}
 		for (char* c = title; *c; ++c) *c = (char)toupper((unsigned char)*c);
 		TextFit(draw, canvas, GameFonts::kGlowFutura, kX + 34, kY + 18, 44, kW - 68, Hud(1), title);
